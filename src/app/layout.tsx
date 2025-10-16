@@ -5,15 +5,24 @@ import { Analytics } from "@vercel/analytics/next"
 import "./globals.css"
 import { BookingProvider } from "@/contexts/booking-context"
 import { AuthProvider } from "@/contexts/auth-context"
-import ThemeToggle from "@/components/theme/theme-toggle"
+import { Navbar } from "@/components/layout/navbar"
+import Footer from "@/components/layout/footer"
 import { Suspense } from "react"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
 
 export const metadata: Metadata = {
-  title: "VibeTrip - Reserva Actividades",
+  title: "VibeTrip",
   description: "Descubre y reserva las mejores actividades",
-    generator: 'v0.app'
+  generator: 'v0.app',
+  icons: {
+    icon: [
+      { url: "/images/logo_sin_texto_celeste.png" },
+    ],
+    apple: [
+      { url: "/images/logo_sin_texto_celeste.png" },
+    ],
+  },
 }
 
 export default function RootLayout({
@@ -23,12 +32,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <body className={`${inter.variable} font-sans antialiased`}>
+  <body className={`${inter.variable} font-sans antialiased`}>
         <Suspense fallback={null}>
           <AuthProvider>
             <BookingProvider>
-              <ThemeToggle />
+              <Navbar />
               {children}
+              <Footer />
             </BookingProvider>
           </AuthProvider>
           <Analytics />

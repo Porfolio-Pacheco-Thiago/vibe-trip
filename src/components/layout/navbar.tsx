@@ -1,0 +1,150 @@
+"use client"
+
+import Link from "next/link"
+import Image from "next/image"
+import { usePathname } from "next/navigation"
+import { Menu, X as XIcon, ChevronRight, Sparkles } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { cn } from "@/lib/utils"
+import ThemeToggle from "@/components/theme/theme-toggle"
+import { useEffect, useState } from "react"
+
+const navItems = [
+  { href: "/", label: "Inicio" },
+  { href: "/activity", label: "Actividades" },
+  { href: "/booking", label: "Reservas" },
+  { href: "/#explorar", label: "Explorar" },
+]
+
+export function Navbar() {
+  const pathname = usePathname()
+  const [open, setOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 4)
+    onScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+
+  return (
+  <>
+  <div className="sticky top-0 z-40 w-full">
+
+      <header
+        className={cn(
+          "w-full px-3 sm:px-6 border-b transition-shadow",
+          "bg-background/70 supports-[backdrop-filter]:bg-background/60 backdrop-blur",
+          scrolled && "shadow-sm",
+        )}
+      >
+        <div className="flex h-16 w-full items-center justify-between gap-4">
+        <div className="relative flex items-center gap-3">
+          <Link href="/" className="group flex items-center gap-2">
+            <Image
+              src="/images/logo_sin_texto_celeste.png"
+              alt="VibeTrip"
+              width={42}
+              height={42}
+              className="object-contain"
+              priority
+            />
+            <span className="text-lg font-semibold tracking-tight md:text-2xl">
+              VibeTrip
+            </span>
+          </Link>
+        </div>
+
+        {/* Desktop nav */}
+        <nav className="hidden items-center gap-3 md:flex">
+          {navItems.map((item) => {
+            const active = pathname === item.href || (item.href !== "/" && pathname?.startsWith(item.href))
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "group relative rounded-md px-4 py-2.5 text-base font-medium text-foreground/85 transition",
+                  "hover:text-foreground",
+                )}
+              >
+                <span className="relative inline-flex items-center gap-1">
+                  {item.label}
+                  <span
+                    className={cn(
+                      "absolute -bottom-[8px] left-0 h-[3px] w-full origin-left scale-x-0 rounded-full bg-gradient-to-r from-primary via-primary-hover to-primary transition-[transform,opacity] duration-300 ease-out",
+                      active && "scale-x-100 opacity-100",
+                      "group-hover:scale-x-100 group-hover:opacity-100",
+                    )}
+                  />
+                </span>
+              </Link>
+            )
+          })}
+
+          <div className="ml-2 h-6 w-px bg-border/70" />
+          <ThemeToggle floating={false} className="rounded-full border-0 bg-transparent shadow-none hover:bg-transparent" />
+          <div className="h-6 w-px bg-border/70" />
+          <Button asChild size="sm" className="group">
+            <Link href="/auth/register">
+              Crear cuenta
+              <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+            </Link>
+          </Button>
+        </nav>
+
+        {/* Mobile actions */}
+        <div className="flex items-center gap-2 md:hidden">
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="Abrir menú">
+                {open ? <XIcon className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="z-[60] border-l border-border/60 bg-background/95 backdrop-blur">
+              <div className="flex items-center gap-2 p-4">
+                <div className="relative h-6 w-6 overflow-hidden rounded-sm ring-1 ring-border/70">
+                  <Image src="/images/logo_sin_texto_celeste.png" alt="VibeTrip" fill sizes="24px" className="object-contain" />
+                </div>
+                <span className="text-sm font-semibold">VibeTrip</span>
+              </div>
+              <div className="mt-2 flex flex-col gap-1 p-2">
+                {navItems.map((item) => (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      "flex items-center justify-between rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent",
+                      pathname === item.href && "bg-accent",
+                    )}
+                  >
+                    {item.label}
+                    <ChevronRight className="h-4 w-4 text-foreground/60" />
+                  </Link>
+                ))}
+
+                <Button asChild className="mt-2">
+                  <Link href="/auth/register" onClick={() => setOpen(false)}>
+                    Crear cuenta
+                  </Link>
+                </Button>
+              </div>
+            </SheetContent>
+          </Sheet>
+          <ThemeToggle floating={false} className="rounded-full border-0 bg-transparent shadow-none hover:bg-transparent" />
+        </div>
+
+        </div>
+      </header>
+
+      {/* Glass border with subtle gradient under header */}
+      <div className="h-px w-full bg-gradient-to-r from-transparent via-border to-transparent opacity-70" />
+    </div>
+    {/* spacer to prevent content overlap, matches header height */}
+    <div className="h-16" />
+  </>
+  )
+}

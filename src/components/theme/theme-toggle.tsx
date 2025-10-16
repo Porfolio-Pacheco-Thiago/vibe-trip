@@ -3,8 +3,14 @@
 import { Moon, Sun } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
-export default function ThemeToggle() {
+type ThemeToggleProps = {
+  floating?: boolean
+  className?: string
+}
+
+export default function ThemeToggle({ floating = true, className }: ThemeToggleProps) {
   const [theme, setTheme] = useState<"light" | "dark">("light")
 
   useEffect(() => {
@@ -26,10 +32,14 @@ export default function ThemeToggle() {
 
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       size="icon"
       onClick={toggleTheme}
-      className="fixed right-4 top-4 z-50 h-10 w-10 rounded-full border-border bg-background shadow-lg hover:bg-accent"
+      className={cn(
+        "h-9 w-9 rounded-full border-0 bg-transparent p-0 shadow-none hover:bg-transparent",
+        floating && "fixed right-4 top-4 z-50",
+        className,
+      )}
       aria-label="Toggle theme"
     >
       {theme === "light" ? <Moon className="h-5 w-5 text-foreground" /> : <Sun className="h-5 w-5 text-foreground" />}
