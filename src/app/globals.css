@@ -1,172 +1,182 @@
-@import 'tailwindcss';
+@import "tailwindcss";
+@import "tw-animate-css";
 
-/* CSS Reset y configuración responsive */
-html {
-  box-sizing: border-box;
-  scroll-behavior: smooth;
-}
-
-*, *:before, *:after {
-  box-sizing: inherit;
-}
+@custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  
-  /* Responsive font sizes */
-  --font-size-base: clamp(0.875rem, 2.5vw, 1rem);
-  --font-size-lg: clamp(1rem, 3vw, 1.125rem);
-  --font-size-xl: clamp(1.125rem, 4vw, 1.25rem);
-  --font-size-2xl: clamp(1.25rem, 5vw, 1.5rem);
-  --font-size-3xl: clamp(1.5rem, 6vw, 1.875rem);
-  --font-size-4xl: clamp(1.875rem, 7vw, 2.25rem);
-  
-  /* VibeTripFront colors */
-  --vibetrip-400: #74C7C7;
-  --vibetrip-500: #5cb3b3;
-  --vibetrip-600: #449f9f;
+  /* Brand Colors */
+  --brand-primary: #30cfcf; /* turquoise */
+  --brand-secondary: #ffd166; /* golden yellow */
+  --brand-tertiary: #bfa2ff; /* lavender */
+
+  /* Light Theme Semantic Tokens */
+  --background: oklch(1 0 0); /* white */
+  --foreground: oklch(0.145 0 0); /* dark gray for text */
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+
+  --primary: #30cfcf; /* turquoise */
+  --primary-foreground: oklch(0.985 0 0); /* white text on primary */
+  --primary-hover: #28b5b5; /* darker turquoise */
+
+  --secondary: #ffd166; /* golden yellow */
+  --secondary-foreground: oklch(0.205 0 0); /* dark text on secondary */
+
+  --tertiary: #bfa2ff; /* lavender */
+  --tertiary-foreground: oklch(0.205 0 0); /* dark text on tertiary */
+
+  --muted: oklch(0.97 0 0); /* light gray background */
+  --muted-foreground: oklch(0.556 0 0); /* medium gray text */
+
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+
+  --success: #059669; /* green */
+  --success-foreground: oklch(1 0 0);
+  --success-muted: #d1fae5; /* light green background */
+
+  --destructive: #dc2626; /* red */
+  --destructive-foreground: oklch(0.577 0.245 27.325);
+  --destructive-muted: #fee2e2; /* light red background */
+
+  --border: oklch(0.922 0 0); /* light gray border */
+  --input: oklch(0.922 0 0);
+  --ring: var(--primary);
+
+  --radius: 0.625rem;
+
+  /* Chart colors */
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #02021a;
-    --foreground: #f8fafc;
+.dark {
+  /* Dark theme with VibeTrip brand colors */
+  --background: oklch(0.145 0 0); /* very dark gray */
+  --foreground: oklch(0.985 0 0); /* light gray for text */
+
+  --card: oklch(0.145 0 0); /* slightly lighter than background */
+  --card-foreground: oklch(0.985 0 0);
+
+  --popover: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+
+  --primary: #30cfcf; /* turquoise - keep brand color */
+  --primary-foreground: oklch(0.205 0 0); /* dark text on primary */
+  --primary-hover: #3de0e0; /* lighter turquoise for dark mode */
+
+  --secondary: #ffd166; /* golden yellow - keep brand color */
+  --secondary-foreground: oklch(0.985 0 0); /* dark text on secondary */
+
+  --tertiary: #bfa2ff; /* lavender - keep brand color */
+  --tertiary-foreground: oklch(0.205 0 0); /* dark text on tertiary */
+
+  --muted: oklch(0.269 0 0); /* dark gray background */
+  --muted-foreground: oklch(0.708 0 0); /* light gray text */
+
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+
+  --success: #10b981; /* lighter green for dark mode */
+  --success-foreground: oklch(0.15 0 0);
+  --success-muted: oklch(0.2 0.05 160); /* dark green background */
+
+  --destructive: #ef4444; /* lighter red for dark mode */
+  --destructive-foreground: oklch(0.637 0.237 25.331);
+  --destructive-muted: oklch(0.2 0.05 25); /* dark red background */
+
+  --border: oklch(0.269 0 0); /* medium gray border */
+  --input: oklch(0.269 0 0);
+  --ring: var(--primary);
+
+  /* Chart colors for dark mode */
+  --chart-1: oklch(0.488 0.243 264.376);
+  --chart-2: oklch(0.696 0.17 162.48);
+  --chart-3: oklch(0.769 0.188 70.08);
+  --chart-4: oklch(0.627 0.265 303.9);
+  --chart-5: oklch(0.645 0.246 16.439);
+
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(0.269 0 0);
+  --sidebar-ring: oklch(0.439 0 0);
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  /* Map CSS variables to Tailwind colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-tertiary: var(--tertiary);
+  --color-tertiary-foreground: var(--tertiary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-muted: var(--success-muted);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-muted: var(--destructive-muted);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
-
-/* Reset básico */
-* {
-  margin: 0;
-  padding: 0;
-}
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-  font-size: var(--font-size-base);
-}
-
-body {
-  color: var(--foreground);
-  background: var(--background);
-  line-height: 1.6;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-/* Links responsive */
-a {
-  color: inherit;
-  text-decoration: none;
-  touch-action: manipulation;
-}
-
-/* Botones responsive */
-button {
-  touch-action: manipulation;
-  cursor: pointer;
-}
-
-/* Imágenes responsive por defecto */
-img {
-  max-width: 100%;
-  height: auto;
-}
-
-/* Utility classes para responsive */
-.container-responsive {
-  width: 100%;
-  max-width: 100%;
-  margin: 0 auto;
-  padding: 0 1rem;
-}
-
-@media (min-width: 640px) {
-  .container-responsive {
-    padding: 0 2rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .container-responsive {
-    padding: 0 4rem;
-  }
-}
-
-@media (min-width: 1280px) {
-  .container-responsive {
-    max-width: 1280px;
-    padding: 0 2rem;
-  }
-}
-
-/* Grid responsive para cards */
-.grid-responsive {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: 1fr;
-}
-
-@media (min-width: 640px) {
-  .grid-responsive {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 1.5rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .grid-responsive {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 2rem;
-  }
-}
-
-@media (min-width: 1280px) {
-  .grid-responsive {
-    grid-template-columns: repeat(4, 1fr);
-  }
-}
-
-/* Typography responsive */
-.text-responsive-sm {
-  font-size: var(--font-size-base);
-}
-
-.text-responsive-lg {
-  font-size: var(--font-size-lg);
-}
-
-.text-responsive-xl {
-  font-size: var(--font-size-xl);
-}
-
-.text-responsive-2xl {
-  font-size: var(--font-size-2xl);
-}
-
-.text-responsive-3xl {
-  font-size: var(--font-size-3xl);
-}
-
-.text-responsive-4xl {
-  font-size: var(--font-size-4xl);
-}
-
-/* Animaciones responsive */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
+  body {
+    @apply bg-background text-foreground;
   }
 }

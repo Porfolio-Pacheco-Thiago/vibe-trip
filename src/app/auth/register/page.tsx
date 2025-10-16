@@ -143,8 +143,8 @@ export default function RegisterPage() {
                 onClick={() => handleInputChange('accountType', 'tourist')}
                 className={`py-2.5 rounded-lg text-sm font-medium border transition ${
                   formData.accountType === 'tourist'
-                    ? 'bg-white text-gray-700 border-white'
-                    : 'bg-[#6BC8C4] text-white border-[#6BC8C4] hover:bg-[#57B2AE]'
+                    ? 'bg-[#6BC8C4] text-white border-[#6BC8C4]'
+                    : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'
                 }`}
               >
                 Turista
@@ -154,8 +154,8 @@ export default function RegisterPage() {
                 onClick={() => handleInputChange('accountType', 'establishment')}
                 className={`py-2.5 rounded-lg text-sm font-medium border transition ${
                   formData.accountType === 'establishment'
-                    ? 'bg-white text-gray-700 border-white'
-                    : 'bg-[#6BC8C4] text-white border-[#6BC8C4] hover:bg-[#57B2AE]'
+                    ? 'bg-[#6BC8C4] text-white border-[#6BC8C4]'
+                    : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'
                 }`}
               >
                 Establecimiento

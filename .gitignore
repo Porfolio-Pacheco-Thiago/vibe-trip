@@ -3,8 +3,12 @@
 # dependencies
 /node_modules
 /.pnp
-.pnp.js
-.yarn/install-state.gz
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
 
 # testing
 /coverage
@@ -24,10 +28,10 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+.pnpm-debug.log*
 
-# local env files
-.env*.local
-.env
+# env files (can opt-in for committing if needed)
+.env*
 
 # vercel
 .vercel
@@ -36,15 +40,71 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# IDEs
+# Generated files and caches
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+.cache/
+.parcel-cache/
+
+# VibeTripFront specific ignores
+# Evitar archivos duplicados en src/ (solo deben estar en raíz)
+src/next.config.mjs
+src/package.json
+src/pnpm-lock.yaml
+src/postcss.config.mjs
+src/tsconfig.json
+src/components.json
+src/.gitignore
+
+# Evitar carpeta public duplicada en src/
+src/public/
+
+# SVGs innecesarios de Next.js
+public/file.svg
+public/globe.svg
+public/next.svg
+public/vercel.svg
+public/window.svg
+
+# Imágenes placeholder que no necesitamos
+public/placeholder*.jpg
+public/placeholder*.png
+public/placeholder*.svg
+
+# Muchas imágenes de ejemplo que ocupan espacio
+public/argentine-steak-dinner.jpg
+public/art-museum-sculpture.jpg
+public/bike-*.jpg
+public/botanical-garden-*.jpg
+public/botanical-garden-*.png
+public/contemporary-art-exhibition.png
+public/cyclists-waterfront-park.jpg
+public/modern-art-*.jpg
+public/modern-art-*.png
+public/puerto-madero-*.jpg
+public/tango-*.jpg
+public/wine-tasting-*.jpg
+
+# Docker y desarrollo
+docker-compose.override.yml
+.dockerignore.local
+
+# IDE y editores
 .vscode/
 .idea/
 *.swp
 *.swo
-
-# OS generated files
-Thumbs.db
+*~
 
 # Logs
 logs
 *.log
+
+# Cache
+.cache/
+.parcel-cache/
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
