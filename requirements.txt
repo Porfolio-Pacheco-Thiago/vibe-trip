@@ -1,0 +1,54 @@
+# VibeTripFront - Requirements
+
+## Runtime Requirements
+- Node.js >= 20.0.0
+- npm >= 9.0.0
+
+## Core Dependencies
+next@15.5.2
+react@19.1.0
+react-dom@19.1.0
+typescript@^5
+
+## Styling & UI
+tailwindcss@^4
+@tailwindcss/postcss@^4
+clsx@^2.1.1
+lucide-react@^0.545.0
+
+## Development Tools
+eslint@^9
+eslint-config-next@15.5.2
+eslint-config-prettier@^10.1.8
+prettier@^3.6.2
+@eslint/eslintrc@^3
+
+## Type Definitions
+@types/node@^20
+@types/react@^19
+@types/react-dom@^19
+
+## Notifications
+react-hot-toast@^2.6.0
+
+## Build Tools
+turbopack (included with Next.js 15)
+
+## Installation Commands
+# Install all dependencies
+npm install
+
+# Development server
+npm run dev
+
+# Production build
+npm run build
+
+# Start production server
+npm start
+
+# Linting
+npm run lint
+
+# Format code
+npm run format

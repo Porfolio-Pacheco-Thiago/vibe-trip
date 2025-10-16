@@ -1,0 +1,26 @@
+services:
+  vibetrip-front:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    container_name: vibetrip-front
+    ports:
+      - '${PORT:-3000}:3000'
+    volumes:
+      # Mount source code for hot reload
+      - .:/app
+      # Use named volume for node_modules to avoid conflicts
+      - vibetrip_node_modules:/app/node_modules
+    env_file:
+      - .env
+    command: npm run dev
+    restart: unless-stopped
+    networks:
+      - vibetrip-net
+
+volumes:
+  vibetrip_node_modules:
+
+networks:
+  vibetrip-net:
+    driver: bridge
