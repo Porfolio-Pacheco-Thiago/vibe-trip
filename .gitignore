@@ -60,32 +60,6 @@ src/.gitignore
 # Evitar carpeta public duplicada en src/
 src/public/
 
-# SVGs innecesarios de Next.js
-public/file.svg
-public/globe.svg
-public/next.svg
-public/vercel.svg
-public/window.svg
-
-# Imágenes placeholder que no necesitamos
-public/placeholder*.jpg
-public/placeholder*.png
-public/placeholder*.svg
-
-# Muchas imágenes de ejemplo que ocupan espacio
-public/argentine-steak-dinner.jpg
-public/art-museum-sculpture.jpg
-public/bike-*.jpg
-public/botanical-garden-*.jpg
-public/botanical-garden-*.png
-public/contemporary-art-exhibition.png
-public/cyclists-waterfront-park.jpg
-public/modern-art-*.jpg
-public/modern-art-*.png
-public/puerto-madero-*.jpg
-public/tango-*.jpg
-public/wine-tasting-*.jpg
-
 # Docker y desarrollo
 docker-compose.override.yml
 .dockerignore.local
