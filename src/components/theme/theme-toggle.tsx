@@ -4,6 +4,7 @@ import { Moon, Sun } from "lucide-react"
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
+import { useTheme } from "next-themes"
 
 type ThemeToggleProps = {
   floating?: boolean
@@ -11,23 +12,13 @@ type ThemeToggleProps = {
 }
 
 export default function ThemeToggle({ floating = true, className }: ThemeToggleProps) {
-  const [theme, setTheme] = useState<"light" | "dark">("light")
-
-  useEffect(() => {
-    // Check for saved theme preference or default to light
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-
-    const initialTheme = savedTheme || (prefersDark ? "dark" : "light")
-    setTheme(initialTheme)
-    document.documentElement.classList.toggle("dark", initialTheme === "dark")
-  }, [])
+  const { theme, setTheme, resolvedTheme } = useTheme()
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
 
   const toggleTheme = () => {
-    const newTheme = theme === "light" ? "dark" : "light"
-    setTheme(newTheme)
-    localStorage.setItem("theme", newTheme)
-    document.documentElement.classList.toggle("dark", newTheme === "dark")
+    const current = (theme ?? resolvedTheme) === "dark" ? "dark" : "light"
+    setTheme(current === "light" ? "dark" : "light")
   }
 
   return (
@@ -42,7 +33,16 @@ export default function ThemeToggle({ floating = true, className }: ThemeToggleP
       )}
       aria-label="Toggle theme"
     >
-      {theme === "light" ? <Moon className="h-5 w-5 text-foreground" /> : <Sun className="h-5 w-5 text-foreground" />}
+      {mounted ? (
+        (theme ?? resolvedTheme) === "light" ? (
+          <Moon className="h-5 w-5 text-foreground" />
+        ) : (
+          <Sun className="h-5 w-5 text-foreground" />
+        )
+      ) : (
+        // render nothing until mounted to avoid SSR/CSR mismatch
+        null
+      )}
     </Button>
   )
 }
