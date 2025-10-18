@@ -1,1 +1,2 @@
-from .user import User
+from .establishment import Establishment
+from .tourist import Tourist

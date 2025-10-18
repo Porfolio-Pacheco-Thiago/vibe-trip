@@ -1,16 +1,11 @@
 from pydantic import BaseModel, EmailStr
 
 
-class SignupIn(BaseModel):
+class LoginRequest(BaseModel):
     email: EmailStr
     password: str
 
 
-class LoginIn(BaseModel):
-    email: EmailStr
-    password: str
-
-
-class TokenOut(BaseModel):
+class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"

@@ -1,6 +1,11 @@
 from fastapi import APIRouter
 
-from . import auth
+from vibetrip_backend.api.v1 import auth, establishments, tourists
 
 api_router = APIRouter()
+
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+api_router.include_router(tourists.router, prefix="/tourists", tags=["tourists"])
+api_router.include_router(
+    establishments.router, prefix="/establishments", tags=["establishments"]
+)
