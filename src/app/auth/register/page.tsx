@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 
 interface FormData {
@@ -66,20 +67,20 @@ export default function RegisterPage() {
         backgroundRepeat: 'no-repeat'
       }}
     >
-      <div className="w-full max-w-sm p-6">
+      <div className="w-full max-w-[90%] sm:max-w-sm px-4 py-6 sm:p-6">
         {/* Logo */}
-        <div className="flex justify-center mb-8">
+        <div className="flex justify-center mb-6 sm:mb-8">
           <img 
             src="/images/logo_blanco.png" 
             alt="VibeTripFront Logo" 
-            className="h-16 w-auto"
+            className="h-24 sm:h-44 w-auto" 
           />
         </div>
 
         <form className="grid gap-3" onSubmit={handleSubmit}>
           {/* Email */}
           <label className="grid gap-1 mb-6">
-            <span className="text-lg font-bold text-black">Correo electrónico</span>
+            <span className="text-lg font-bold text-white">Correo electrónico</span>
             <input
               type="email"
               value={formData.email}
@@ -100,7 +101,7 @@ export default function RegisterPage() {
 
           {/* Contraseña */}
           <label className="grid gap-1 mb-6">
-            <span className="text-lg font-bold text-black">Contraseña</span>
+            <span className="text-lg font-bold text-white">Contraseña</span>
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
@@ -119,12 +120,12 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2 text-black/70 hover:text-black"
+                className="absolute right-3 top-2 text-white/70 hover:text-white"
               >
                 {showPassword ? (
-                  <EyeOffIcon className="w-4 h-4" />
+                  <EyeOffIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 ) : (
-                  <EyeIcon className="w-4 h-4" />
+                  <EyeIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 )}
               </button>
             </div>
@@ -136,12 +137,12 @@ export default function RegisterPage() {
 
           {/* Tipo de cuenta */}
           <label className="grid gap-1 mb-8">
-            <span className="text-lg font-bold text-black">Tipo de cuenta</span>
+            <span className="text-lg font-bold text-white">Tipo de cuenta</span>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => handleInputChange('accountType', 'tourist')}
-                className={`py-2.5 rounded-lg text-sm font-medium border transition ${
+                className={`py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium border transition ${
                   formData.accountType === 'tourist'
                     ? 'bg-[#6BC8C4] text-white border-[#6BC8C4]'
                     : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'
@@ -152,7 +153,7 @@ export default function RegisterPage() {
               <button
                 type="button"
                 onClick={() => handleInputChange('accountType', 'establishment')}
-                className={`py-2.5 rounded-lg text-sm font-medium border transition ${
+                className={`py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium border transition ${
                   formData.accountType === 'establishment'
                     ? 'bg-[#6BC8C4] text-white border-[#6BC8C4]'
                     : 'bg-white text-gray-700 border-gray-300 hover:border-gray-400'
@@ -167,7 +168,7 @@ export default function RegisterPage() {
           <button
             type="submit"
             disabled={!isFormValid || isLoading}
-            className="mt-2 ml-10 mr-10 shadow-lg rounded-full px-3 py-3 hover:bg-gray-50 disabled:opacity-50 cursor-pointer font-bold"
+            className="mt-2 mx-4 sm:mx-10 shadow-lg rounded-full px-3 py-2.5 sm:py-3 hover:bg-gray-50 disabled:opacity-50 cursor-pointer font-bold w-auto"
             style={{
               backgroundColor: '#6BC8C4',
               color: 'white',
@@ -178,6 +179,16 @@ export default function RegisterPage() {
           >
             {isLoading ? 'Creando cuenta...' : 'Crear Cuenta'}
           </button>
+          
+          {/* Enlace Iniciar Sesión */}
+          <div className="text-center mt-4">
+            <Link 
+              href="/auth/login" 
+              className="text-white hover:text-[#6BC8C4] font-medium text-sm transition-colors duration-200"
+            >
+              ¿Ya tienes cuenta? <span className="font-bold underline underline-offset-2">Iniciar sesión</span>
+            </Link>
+          </div>
         </form>
       </div>
     </div>
