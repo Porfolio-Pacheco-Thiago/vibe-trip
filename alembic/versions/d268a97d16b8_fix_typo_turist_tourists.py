@@ -27,7 +27,12 @@ def upgrade() -> None:
     sa.Column('hashed_password', sa.String(length=255), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
-    op.create_index(op.f('ix_tourists_email'), 'tourists', ['email'], unique=True)
+    from sqlalchemy import inspect
+    bind = op.get_bind()
+    inspector = inspect(bind)
+    indexes = [ix['name'] for ix in inspector.get_indexes('turists')]
+    if 'ix_turists_email' in indexes:
+        op.drop_index('ix_turists_email', table_name='turists')
     op.drop_index(op.f('ix_turists_email'), table_name='turists')
     op.drop_table('turists')
     # ### end Alembic commands ###

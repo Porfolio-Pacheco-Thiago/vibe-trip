@@ -6,6 +6,5 @@ api_router = APIRouter()
 api_router.include_router(activity.router, prefix="/activities", tags=["activities"]) 
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(tourists.router, prefix="/tourists", tags=["tourists"])
-api_router.include_router(
-    establishments.router, prefix="/establishments", tags=["establishments"]
+api_router.include_router(establishments.router, prefix="/establishments", tags=["establishments"]
 )
