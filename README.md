@@ -4,6 +4,35 @@ FastAPI backend for VibeTrip. Built with async SQLAlchemy, JWT auth, and all tha
 
 ## Quick Start
 
+You can run this project either locally with Python or with Docker. Choose your preferred method:
+
+### Option A: Docker (Recommended for consistency)
+
+```bash
+# Clone the repo
+git clone <repo-url>
+cd vibetrip-backend
+
+# Setup environment
+cp .env.example .env
+# Edit .env with your config (see Environment Setup below)
+
+# Start with Docker Compose (includes SQLite database)
+docker-compose up -d
+
+# View logs
+docker-compose logs -f
+
+# Stop when done
+docker-compose down
+```
+
+The application will be available at:
+- Backend API: http://localhost:8000
+- API Documentation: http://localhost:8000/docs
+
+### Option B: Local Development
+
 You need Python 3.11+ installed. We'll set everything up in a virtual environment to keep it isolated.
 
 ### Option 1: Using uv (recommended - fast)
@@ -80,11 +109,20 @@ Either option works fine. Use uv if you want speed, use pip if you prefer the st
 
 Copy `.env.example` to `.env` and configure:
 
+### For Local Development (SQLite)
 ```bash
 APP_NAME=VibeTrip API
 ENV=dev
 JWT_SECRET=your-super-secret-key-change-this  # REQUIRED: Change in production!
-DATABASE_URL=sqlite+aiosqlite:///./dev.db      # SQLite for dev, use PostgreSQL in prod
+DATABASE_URL=sqlite+aiosqlite:///./dev.db      # SQLite for local dev
+```
+
+### For Docker Development (SQLite)
+```bash
+APP_NAME=VibeTrip API
+ENV=dev
+JWT_SECRET=your-super-secret-key-change-this  # REQUIRED: Change in production!
+DATABASE_URL=sqlite+aiosqlite:///./dev.db      # SQLite for Docker too
 ```
 
 **Important**: The `DATABASE_URL` must use async drivers:

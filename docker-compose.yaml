@@ -1,0 +1,30 @@
+services:
+  vibetrip-backend:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    container_name: vibetrip-backend
+    ports:
+      - '${PORT:-8000}:8000'
+    volumes:
+      # Mount source code for hot reload
+      - .:/app
+      # Use named volume for Python cache to avoid conflicts
+      - vibetrip_python_cache:/app/__pycache__
+      # Mount database file for persistence
+      - vibetrip_db:/app
+    env_file:
+      - .env
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///./dev.db
+    restart: unless-stopped
+    networks:
+      - vibetrip-net
+
+volumes:
+  vibetrip_python_cache:
+  vibetrip_db:
+
+networks:
+  vibetrip-net:
+    driver: bridge
