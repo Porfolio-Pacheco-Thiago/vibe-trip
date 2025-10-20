@@ -5,7 +5,7 @@ import jwt
 from passlib.context import CryptContext
 
 from vibetrip_backend.core.config import settings
-from typing import Union, Optional
+from typing import Union
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -47,26 +47,30 @@ def create_access_token(
         payload.update(extra)
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALG)
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from vibetrip_backend.db.session import get_session
+from fastapi.security import HTTPBearer
+from sqlalchemy import select
 
 
 bearer_scheme = HTTPBearer()
+
 
 def decode_access_token(token: str) -> dict:
     try:
         return jwt.decode(token, settings.JWT_SECRET, algorithms=[settings.JWT_ALG])
     except jwt.ExpiredSignatureError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expirado")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token expirado"
+        )
     except jwt.InvalidTokenError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido"
+        )
 
 
 bearer_scheme = HTTPBearer()
+
+
 def decode_token(token: str) -> Dict[str, Any]:
     """
     Lanza jwt.ExpiredSignatureError o jwt.InvalidTokenError si no es válido.
@@ -84,30 +88,23 @@ def get_subject_and_role(token: str) -> tuple[str, Optional[str]]:
         role = data.get("role")
         return sub, role
     except jwt.ExpiredSignatureError:
-        raise HTTPException(
-            status_code=401, 
-            detail="Token expirado."
-        )
+        raise HTTPException(status_code=401, detail="Token expirado.")
     except jwt.InvalidTokenError:
-        raise HTTPException(
-            status_code=401, 
-            detail="Token inválido."
-        )
-
+        raise HTTPException(status_code=401, detail="Token inválido.")
 
 
 # Powerful authentication + authorization function
 async def _get_current_user(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    required_role: str = None
+    required_role: str = None,
 ) -> Tourist | Establishment:
     """
     Get current user from token, optionally checking for specific role.
-    
+
     Args:
         token: JWT token from Authorization header
         required_role: If provided, user must have this role
-    
+
     Returns:
         Tourist or Establishment object based on token role
     """
@@ -115,44 +112,46 @@ async def _get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token no proporcionado",
-            headers={"WWW-Authenticate": "Bearer"}
+            headers={"WWW-Authenticate": "Bearer"},
         )
-    
+
     sub, role = get_subject_and_role(token.credentials)
-    
+
     # Validate that role exists and is valid
     if not role:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, 
-            detail="Token no contiene rol de usuario."
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Token no contiene rol de usuario.",
         )
-    
+
     if required_role and role != required_role:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, 
-            detail=f"Usuario no autorizado. Se requiere rol: {required_role}"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Usuario no autorizado. Se requiere rol: {required_role}",
         )
-    
+
     if role == "tourist":
         return Tourist(id=int(sub))
     elif role == "establishment":
         return Establishment(id=int(sub))
     else:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN, 
-            detail=f"Rol de usuario no válido: {role}. Roles válidos: tourist, establishment"
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Rol de usuario no válido: {role}. Roles válidos: tourist, establishment",
         )
+
 
 # Convenience functions for specific roles
 async def get_current_tourist(
-    token: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+    token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> Tourist:
     """Get current user, ensuring they are a tourist."""
     user = await _get_current_user(token, required_role="tourist")
     return user
 
+
 async def get_current_establishment(
-    token: HTTPAuthorizationCredentials = Depends(bearer_scheme)
+    token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> Establishment:
     """Get current user, ensuring they are an establishment."""
     user = await _get_current_user(token, required_role="establishment")
@@ -162,20 +161,20 @@ async def get_current_establishment(
 # General purpose function for endpoints that need to validate roles locally
 async def get_current_user(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    db: AsyncSession = Depends(get_session)
+    db: AsyncSession = Depends(get_session),
 ) -> Union[Tourist, Establishment]:
     """
     Get current user from token. Returns either Tourist or Establishment based on token role.
-    
+
     ⚠️  LIMITATION: This function does NOT enforce role-based authorization.
     Use get_current_tourist() or get_current_establishment() for endpoints that require
     specific roles. This function is only for general use cases where you need to
     validate the user locally in each endpoint.
-    
+
     Args:
         token: JWT token from Authorization header
         db: Database session
-    
+
     Returns:
         Tourist or Establishment object based on token role
     """
@@ -183,7 +182,7 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Credenciales no provistas",
-            headers={"WWW-Authenticate": "Bearer"}
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
     payload = decode_access_token(token.credentials)
@@ -192,12 +191,16 @@ async def get_current_user(
     role = payload.get("role")
 
     if sub is None or role not in ("tourist", "establishment"):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido"
+        )
 
     try:
         user_id = int(sub)
     except (ValueError, TypeError):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido"
+        )
 
     user: Optional[Union[Tourist, Establishment]] = None
 
@@ -210,6 +213,8 @@ async def get_current_user(
         user = q.scalar_one_or_none()
 
     if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario no encontrado")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Usuario no encontrado"
+        )
 
     return user
