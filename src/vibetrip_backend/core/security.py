@@ -14,7 +14,6 @@ from sqlalchemy.future import select
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.establishment import Establishment
-from vibetrip_backend.core.security import decode_access_token
 
 
 _pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
