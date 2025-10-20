@@ -48,14 +48,10 @@ async def get_activity(
 @router.post("/", response_model=ActivityOut, status_code=status.HTTP_201_CREATED)
 async def create_activity(
     payload: ActivityIn,
-    current_user: Establishment = Depends(security.get_current_user),
+    current_user: Establishment = Depends(security.get_current_establishment),
     db: AsyncSession = Depends(get_session),
 ):
-    if not isinstance(current_user, Establishment):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Solo los establecimientos pueden crear actividades."
-    )
+
     # Crear la actividad
     activity = Activity(
         titulo=payload.titulo,
