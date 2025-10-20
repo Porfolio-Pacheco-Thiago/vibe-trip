@@ -4,7 +4,6 @@ from typing import List
 
 class UserRole(str, Enum):
     """Centralized user roles for the application."""
-
     TOURIST = "tourist"
     ESTABLISHMENT = "establishment"
 

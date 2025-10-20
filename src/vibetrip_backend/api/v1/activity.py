@@ -7,7 +7,7 @@ from vibetrip_backend.schemas.activity import ActivityOut, ActivityIn
 from sqlalchemy.exc import IntegrityError
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.activity import Activity
-from vibetrip_backend.models import Establishment
+from vibetrip_backend.models import Tourist, Establishment
 import vibetrip_backend.core.security as security
 
 router = APIRouter()
@@ -24,14 +24,7 @@ async def list_activities(
             status_code=status.HTTP_404_NOT_FOUND, detail="Activity no encontrada"
         )
     return [
-        {
-            "id": a.id,
-            "titulo": a.titulo,
-            "descripcion": a.descripcion,
-            "tipo": a.tipo,
-            "ubicacion": a.ubicacion,
-            "precio": a.precio,
-        }
+        {"id": a.id, "titulo": a.titulo, "descripcion": a.descripcion, "tipo": a.tipo, "ubicacion": a.ubicacion, "precio": a.precio}
         for a in activities
     ]
 
@@ -41,20 +34,15 @@ async def get_activity(
     activity_id: int,
     db: AsyncSession = Depends(get_session),
 ):
+
     q = await db.execute(select(Activity).where(Activity.id == activity_id))
     activity = q.scalar_one_or_none()
     if not activity:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Activity no encontrada"
         )
-    return {
-        "id": activity.id,
-        "titulo": activity.titulo,
-        "descripcion": activity.descripcion,
-        "tipo": activity.tipo,
-        "ubicacion": activity.ubicacion,
-        "precio": activity.precio,
-    }
+    return {"id": activity.id, "titulo": activity.titulo, "descripcion": activity.descripcion, 
+            "tipo": activity.tipo, "ubicacion": activity.ubicacion, "precio": activity.precio}
 
 
 @router.post("/", response_model=ActivityOut, status_code=status.HTTP_201_CREATED)
@@ -63,13 +51,14 @@ async def create_activity(
     current_user: Establishment = Depends(security.get_current_establishment),
     db: AsyncSession = Depends(get_session),
 ):
+
     # Crear la actividad
     activity = Activity(
         titulo=payload.titulo,
         descripcion=payload.descripcion,
         tipo=payload.tipo,
         ubicacion=payload.ubicacion,
-        precio=payload.precio,
+        precio=payload.precio
     )
 
     db.add(activity)
@@ -80,13 +69,13 @@ async def create_activity(
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Ya existe una actividad con ese título.",
+            detail="Ya existe una actividad con ese título."
         )
     except Exception:
         await db.rollback()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Error inesperado al crear la actividad.",
+            detail="Error inesperado al crear la actividad."
         )
 
     return activity

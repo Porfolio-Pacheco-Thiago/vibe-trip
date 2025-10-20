@@ -9,6 +9,7 @@ from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.schemas.auth import TokenResponse
+from vibetrip_backend.schemas.tourist import TouristOut
 
 router = APIRouter()
 
@@ -16,7 +17,7 @@ router = APIRouter()
 @router.post(
     "/token",
     summary="Login (cualquier rol) - devuelve JWT",
-    response_model=TokenResponse,
+    response_model=TokenResponse
 )
 async def login_for_access_token(
     form_data: OAuth2PasswordRequestForm = Depends(),
