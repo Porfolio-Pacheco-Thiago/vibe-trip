@@ -10,3 +10,4 @@ class Activity(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     titulo: Mapped[str] = mapped_column(String(500), unique=True, index=True)
     descripcion: Mapped[str] = mapped_column(String(2000))
+    ubicacion: Mapped[str] = mapped_column(String(500), nullable=True) 
