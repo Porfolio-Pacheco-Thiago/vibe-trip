@@ -46,6 +46,5 @@ typing-inspection==0.4.2
 typing_extensions==4.15.0
 uvicorn==0.37.0
 uvloop==0.22.1
--e git+ssh://git@github.com/fedepagnotta/vibetrip-backend.git@208c448c779d8a062d36462491b0c61f9e369bf1#egg=vibetrip_backend
 watchfiles==1.1.1
 websockets==15.0.1
