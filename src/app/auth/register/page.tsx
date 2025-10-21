@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { authService } from '@/services/authService';
+import { useRouter } from 'next/navigation';
 
 interface FormData {
   email: string;
@@ -25,6 +27,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<{ [k: string]: string }>({});
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const router = useRouter();
   // Simulación de emails ya registrados
   const registeredEmails = ["test@demo.com", "usuario@ejemplo.com"];
 
@@ -51,6 +54,7 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    console.log('Submit presionado', formData);
     const newErrors: { [k: string]: string } = {};
 
     if (!formData.email) newErrors.email = 'El correo electrónico es obligatorio';
@@ -65,7 +69,6 @@ export default function RegisterPage() {
     else if (!/[^A-Za-z0-9]/.test(formData.password))
       newErrors.password = 'Debe tener al menos un carácter especial';
 
-    // Nombre y apellido son opcionales, pero si se completan deben tener al menos 2 caracteres
     if (formData.firstName && formData.firstName.length < 2) newErrors.firstName = 'El nombre es muy corto';
     if (formData.lastName && formData.lastName.length < 2) newErrors.lastName = 'El apellido es muy corto';
 
@@ -75,16 +78,45 @@ export default function RegisterPage() {
     }
 
     setIsLoading(true);
-    await new Promise(res => setTimeout(res, 1200));
-    setSuccess(true);
+    setErrors({});
+    setSuccess(false);
+    try {
+      if (formData.accountType === 'tourist') {
+        console.log('Llamando a registerTourist');
+        await authService.registerTourist({
+          email: formData.email,
+          password: formData.password,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+        });
+      } else {
+        console.log('Llamando a registerEstablishment');
+        await authService.registerEstablishment({
+          email: formData.email,
+          password: formData.password,
+        });
+      }
+      setSuccess(true);
+      setFormData({
+        email: '',
+        password: '',
+        firstName: '',
+        lastName: '',
+        accountType: 'tourist',
+      });
+      setTimeout(() => {
+        setSuccess(false);
+        router.push('/auth/login');
+      }, 3000);
+    } catch (err: any) {
+      console.error('Error en registro', err);
+      if (err.message === 'Email ya registrado') {
+        setErrors({ email: 'El correo ya está registrado' });
+      } else {
+        setErrors({ general: err.message || 'Error al registrar' });
+      }
+    }
     setIsLoading(false);
-    setFormData({
-      email: '',
-      password: '',
-      firstName: '',
-      lastName: '',
-      accountType: 'tourist',
-    });
   };
 
   const isFormValid =
@@ -113,7 +145,7 @@ export default function RegisterPage() {
           />
         </div>
 
-  <form className="grid gap-3" onSubmit={handleSubmit} autoComplete="off">
+        <form className="grid gap-3" onSubmit={handleSubmit} autoComplete="off">
           {/* Nombre (opcional) */}
           <label className="grid gap-1 mb-4">
             <span className="text-lg font-bold text-white">Nombre <span className="text-xs font-normal text-white/60">(opcional)</span></span>
@@ -253,9 +285,17 @@ export default function RegisterPage() {
               borderColor: 'rgba(255, 255, 255, 0.5)',
               borderWidth: '0.5px',
             }}
+            data-testid="register-submit-btn"
           >
             {isLoading ? 'Creando cuenta...' : 'Crear Cuenta'}
           </button>
+
+          {/* Mensaje de error general */}
+          {errors.general && (
+            <div className="mt-3 text-center text-red-300 font-semibold text-base bg-red-900/30 rounded-xl py-2 px-4">
+              {errors.general}
+            </div>
+          )}
 
           {/* Mensaje de éxito */}
           {success && (
