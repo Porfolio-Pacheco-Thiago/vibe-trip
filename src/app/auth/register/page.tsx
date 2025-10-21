@@ -7,6 +7,8 @@ import { EyeIcon, EyeOffIcon } from 'lucide-react';
 interface FormData {
   email: string;
   password: string;
+  firstName?: string;
+  lastName?: string;
   accountType: 'tourist' | 'establishment';
 }
 
@@ -14,15 +16,27 @@ export default function RegisterPage() {
   const [formData, setFormData] = useState<FormData>({
     email: '',
     password: '',
+    firstName: '',
+    lastName: '',
     accountType: 'tourist',
   });
 
   const [showPassword, setShowPassword] = useState(false);
-  const [errors, setErrors] = useState<Partial<FormData>>({});
+  const [errors, setErrors] = useState<{ [k: string]: string }>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [success, setSuccess] = useState(false);
+  // Simulación de emails ya registrados
+  const registeredEmails = ["test@demo.com", "usuario@ejemplo.com"];
 
   const validateEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  const validatePassword = (password: string) => password.length >= 6;
+  const validatePassword = (password: string) => {
+    // Al menos 8 caracteres, un número y un caracter especial
+    return (
+      password.length >= 8 &&
+      /[0-9]/.test(password) &&
+      /[^A-Za-z0-9]/.test(password)
+    );
+  };
 
   const handleInputChange = (field: keyof FormData, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -31,14 +45,23 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newErrors: Partial<FormData> = {};
+    const newErrors: { [k: string]: string } = {};
 
     if (!formData.email) newErrors.email = 'El correo electrónico es obligatorio';
     else if (!validateEmail(formData.email)) newErrors.email = 'Correo inválido';
+    else if (registeredEmails.includes(formData.email.trim().toLowerCase())) newErrors.email = 'El correo ya está registrado';
 
     if (!formData.password) newErrors.password = 'La contraseña es obligatoria';
-    else if (!validatePassword(formData.password))
-      newErrors.password = 'Debe tener al menos 6 caracteres';
+    else if (formData.password.length < 8)
+      newErrors.password = 'Debe tener al menos 8 caracteres';
+    else if (!/[0-9]/.test(formData.password))
+      newErrors.password = 'Debe tener al menos un número';
+    else if (!/[^A-Za-z0-9]/.test(formData.password))
+      newErrors.password = 'Debe tener al menos un carácter especial';
+
+    // Nombre y apellido son opcionales, pero si se completan deben tener al menos 2 caracteres
+    if (formData.firstName && formData.firstName.length < 2) newErrors.firstName = 'El nombre es muy corto';
+    if (formData.lastName && formData.lastName.length < 2) newErrors.lastName = 'El apellido es muy corto';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -46,9 +69,16 @@ export default function RegisterPage() {
     }
 
     setIsLoading(true);
-    await new Promise(res => setTimeout(res, 2000));
-    alert('¡Cuenta creada exitosamente!');
+    await new Promise(res => setTimeout(res, 1200));
+    setSuccess(true);
     setIsLoading(false);
+    setFormData({
+      email: '',
+      password: '',
+      firstName: '',
+      lastName: '',
+      accountType: 'tourist',
+    });
   };
 
   const isFormValid =
@@ -77,7 +107,48 @@ export default function RegisterPage() {
           />
         </div>
 
-        <form className="grid gap-3" onSubmit={handleSubmit}>
+  <form className="grid gap-3" onSubmit={handleSubmit} autoComplete="off">
+          {/* Nombre (opcional) */}
+          <label className="grid gap-1 mb-4">
+            <span className="text-lg font-bold text-white">Nombre <span className="text-xs font-normal text-white/60">(opcional)</span></span>
+            <input
+              type="text"
+              value={formData.firstName}
+              onChange={e => handleInputChange('firstName', e.target.value)}
+              placeholder=""
+              className="rounded-full px-3 py-2 text-black font-bold"
+              autoComplete="off"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                color: 'black',
+                fontWeight: 'bold',
+                borderColor: errors.firstName ? 'rgba(239, 68, 68, 0.8)' : 'rgba(255, 255, 255, 0.5)',
+                borderWidth: '0.5px',
+              }}
+            />
+            {errors.firstName && <p className="text-sm text-red-400 mt-1">{errors.firstName}</p>}
+          </label>
+
+          {/* Apellido (opcional) */}
+          <label className="grid gap-1 mb-4">
+            <span className="text-lg font-bold text-white">Apellido <span className="text-xs font-normal text-white/60">(opcional)</span></span>
+            <input
+              type="text"
+              value={formData.lastName}
+              onChange={e => handleInputChange('lastName', e.target.value)}
+              placeholder=""
+              className="rounded-full px-3 py-2 text-black font-bold"
+              autoComplete="off"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                color: 'black',
+                fontWeight: 'bold',
+                borderColor: errors.lastName ? 'rgba(239, 68, 68, 0.8)' : 'rgba(255, 255, 255, 0.5)',
+                borderWidth: '0.5px',
+              }}
+            />
+            {errors.lastName && <p className="text-sm text-red-400 mt-1">{errors.lastName}</p>}
+          </label>
           {/* Email */}
           <label className="grid gap-1 mb-6">
             <span className="text-lg font-bold text-white">Correo electrónico</span>
@@ -130,7 +201,7 @@ export default function RegisterPage() {
               </button>
             </div>
             <span className="text-xs mt-1 text-left text-white opacity-70">
-              La contraseña debe tener al menos 6 caracteres.
+              La contraseña debe tener al menos 8 caracteres, un número y un carácter especial.
             </span>
             {errors.password && <p className="text-sm text-red-400 mt-1">{errors.password}</p>}
           </label>
@@ -179,6 +250,13 @@ export default function RegisterPage() {
           >
             {isLoading ? 'Creando cuenta...' : 'Crear Cuenta'}
           </button>
+
+          {/* Mensaje de éxito */}
+          {success && (
+            <div className="mt-4 text-center text-green-300 font-semibold text-base bg-green-900/30 rounded-xl py-2 px-4">
+              ¡Cuenta creada exitosamente! Ya podés iniciar sesión.
+            </div>
+          )}
           
           {/* Enlace Iniciar Sesión */}
           <div className="text-center mt-4">
