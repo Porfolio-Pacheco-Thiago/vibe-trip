@@ -90,30 +90,34 @@ export default function ActivitiesPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      <section className="border-b border-border bg-card px-4 py-4 md:px-6 lg:px-8">
-        <div className="mx-auto max-w-7xl">
-          <h1 className="text-2xl font-bold text-foreground md:text-3xl">Explorá actividades</h1>
-          <p className="text-muted-foreground mb-2">Encontrá experiencias únicas y reservá tu próxima aventura</p>
-          <SearchBar value={searchQuery} onChange={setSearchQuery} />
-          <div className="flex items-center gap-2 mt-2">
+      <section className="border-b border-border bg-card px-4 py-10 md:px-6 lg:px-8">
+        <div className="mx-auto max-w-3xl flex flex-col items-center text-center gap-4">
+          <h1 className="text-3xl md:text-4xl font-extrabold text-primary drop-shadow-sm">Explorá actividades</h1>
+          <p className="text-lg md:text-xl text-muted-foreground mb-2">Encontrá experiencias únicas y reservá tu próxima aventura</p>
+          <div className="w-full flex flex-col md:flex-row gap-3 items-center justify-center mt-2">
+            <div className="flex-1 w-full max-w-xl">
+              <SearchBar value={searchQuery} onChange={setSearchQuery} />
+            </div>
             <Button
-              variant="outline"
-              size="sm"
+              variant="default"
+              size="lg"
+              className="flex items-center gap-2 px-6 py-3 font-semibold text-base shadow-md"
               onClick={() => setShowFilters((v) => !v)}
               aria-expanded={showFilters}
               aria-controls="filters-panel"
             >
-              Filtros {activeFiltersCount > 0 && <span className="ml-1">({activeFiltersCount})</span>}
-              {showFilters ? <ChevronUp className="ml-2 size-4" /> : <ChevronDown className="ml-2 size-4" />}
+              <span>Filtros</span>
+              {activeFiltersCount > 0 && <span className="ml-1 text-xs bg-primary/10 text-primary rounded px-2 py-0.5">{activeFiltersCount}</span>}
+              {showFilters ? <ChevronUp className="ml-2 size-5" /> : <ChevronDown className="ml-2 size-5" />}
             </Button>
-            {activeFiltersCount > 0 && (
-              <Button variant="ghost" size="sm" onClick={clearAllFilters}>
-                Limpiar filtros
-              </Button>
-            )}
           </div>
+          {activeFiltersCount > 0 && (
+            <Button variant="ghost" size="sm" onClick={clearAllFilters} className="mt-2">
+              Limpiar filtros
+            </Button>
+          )}
           {showFilters && (
-            <div id="filters-panel" className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
+            <div id="filters-panel" className="mt-8 mx-auto max-w-5xl grid grid-cols-1 md:grid-cols-3 gap-6 bg-background/80 rounded-2xl p-6 border border-border shadow-lg">
               <LocationFilter
                 country={filters.location.country}
                 city={filters.location.city}
@@ -180,5 +184,5 @@ export default function ActivitiesPage() {
         )}
       </section>
     </main>
-  )
+  );
 }
