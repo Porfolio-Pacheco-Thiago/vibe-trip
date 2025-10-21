@@ -1,17 +1,23 @@
-"use client"
+'use client';
 
-import { locations } from "@/lib/activities-data"
-import { Button } from "@/components/ui/button"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { locations } from '@/lib/activities-data';
+import { Button } from '@/components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 interface LocationFilterProps {
-  country: string
-  city: string
-  neighborhood: string
-  onCountryChange: (value: string) => void
-  onCityChange: (value: string) => void
-  onNeighborhoodChange: (value: string) => void
-  onClear: () => void
+  country: string;
+  city: string;
+  neighborhood: string;
+  onCountryChange: (value: string) => void;
+  onCityChange: (value: string) => void;
+  onNeighborhoodChange: (value: string) => void;
+  onClear: () => void;
 }
 
 export default function LocationFilter({
@@ -23,13 +29,32 @@ export default function LocationFilter({
   onNeighborhoodChange,
   onClear,
 }: LocationFilterProps) {
-  const countries = Object.keys(locations)
-  const cities = country && locations[country as keyof typeof locations]
-    ? Object.keys((locations as Record<string, unknown>)[country] as Record<string, unknown> || {})
-    : []
-  const neighborhoods: string[] = country && city && ((locations as Record<string, unknown>)[country] as Record<string, string[]>)[city]
-    ? ((locations as Record<string, unknown>)[country] as Record<string, string[]>)[city]
-    : []
+  const countries = Object.keys(locations);
+  const cities =
+    country && locations[country as keyof typeof locations]
+      ? Object.keys(
+          ((locations as Record<string, unknown>)[country] as Record<
+            string,
+            unknown
+          >) || {}
+        )
+      : [];
+  const neighborhoods: string[] =
+    country &&
+    city &&
+    (
+      (locations as Record<string, unknown>)[country] as Record<
+        string,
+        string[]
+      >
+    )[city]
+      ? (
+          (locations as Record<string, unknown>)[country] as Record<
+            string,
+            string[]
+          >
+        )[city]
+      : [];
 
   return (
     <div className="space-y-3">
@@ -62,7 +87,11 @@ export default function LocationFilter({
           </SelectContent>
         </Select>
 
-        <Select value={neighborhood} onValueChange={onNeighborhoodChange} disabled={!city}>
+        <Select
+          value={neighborhood}
+          onValueChange={onNeighborhoodChange}
+          disabled={!city}
+        >
           <SelectTrigger className="w-full">
             <SelectValue placeholder="Localidad/Barrio" />
           </SelectTrigger>
@@ -77,10 +106,14 @@ export default function LocationFilter({
       </div>
 
       {(country || city || neighborhood) && (
-        <Button variant="outline" onClick={onClear} className="w-full text-sm bg-transparent">
+        <Button
+          variant="outline"
+          onClick={onClear}
+          className="w-full text-sm bg-transparent"
+        >
           Limpiar filtro
         </Button>
       )}
     </div>
-  )
+  );
 }

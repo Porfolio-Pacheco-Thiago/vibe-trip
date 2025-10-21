@@ -1,56 +1,58 @@
-"use client"
+'use client';
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import type { Activity } from "@/lib/activities-data"
-import { useBooking } from "@/contexts/booking-context"
-import Image from "next/image"
-import { ArrowLeft } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Activity } from '@/lib/activities-data';
+import { useBooking } from '@/contexts/booking-context';
+import Image from 'next/image';
+import { ArrowLeft } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 interface BookingConfirmationProps {
-  activity: Activity
+  activity: Activity;
 }
 
-export default function BookingConfirmation({ activity }: BookingConfirmationProps) {
-  const router = useRouter()
-  const { selectedDate, clearBooking } = useBooking()
-  const [availableSpots] = useState(activity.capacity || 12)
-  const [isBooked, setIsBooked] = useState(false)
+export default function BookingConfirmation({
+  activity,
+}: BookingConfirmationProps) {
+  const router = useRouter();
+  const { selectedDate, clearBooking } = useBooking();
+  const [availableSpots] = useState(activity.capacity || 12);
+  const [isBooked, setIsBooked] = useState(false);
 
-  const serviceFee = Math.round(activity.price * 0.1)
-  const total = activity.price + serviceFee
+  const serviceFee = Math.round(activity.price * 0.1);
+  const total = activity.price + serviceFee;
 
   const handleReserve = () => {
-    setIsBooked(true)
+    setIsBooked(true);
     setTimeout(() => {
-      clearBooking()
-      router.push("/")
-    }, 2000)
-  }
+      clearBooking();
+      router.push('/');
+    }, 2000);
+  };
 
   const formatDate = (date: Date) => {
-    const day = date.getDate()
+    const day = date.getDate();
     const monthNames = [
-      "Enero",
-      "Febrero",
-      "Marzo",
-      "Abril",
-      "Mayo",
-      "Junio",
-      "Julio",
-      "Agosto",
-      "Septiembre",
-      "Octubre",
-      "Noviembre",
-      "Diciembre",
-    ]
-    const month = monthNames[date.getMonth()]
-    const year = date.getFullYear()
-    return `${day} ${month} ${year}`
-  }
+      'Enero',
+      'Febrero',
+      'Marzo',
+      'Abril',
+      'Mayo',
+      'Junio',
+      'Julio',
+      'Agosto',
+      'Septiembre',
+      'Octubre',
+      'Noviembre',
+      'Diciembre',
+    ];
+    const month = monthNames[date.getMonth()];
+    const year = date.getFullYear();
+    return `${day} ${month} ${year}`;
+  };
 
-  const hasAvailability = availableSpots > 0
+  const hasAvailability = availableSpots > 0;
 
   return (
     <main className="min-h-screen bg-background">
@@ -63,7 +65,9 @@ export default function BookingConfirmation({ activity }: BookingConfirmationPro
           <span className="font-medium">Volver</span>
         </button>
 
-        <h1 className="mb-6 text-2xl font-bold text-foreground lg:text-3xl">Confirmar Reserva</h1>
+        <h1 className="mb-6 text-2xl font-bold text-foreground lg:text-3xl">
+          Confirmar Reserva
+        </h1>
 
         {isBooked && (
           <div className="mb-6 rounded-lg bg-success-muted p-4 text-center text-success">
@@ -76,10 +80,17 @@ export default function BookingConfirmation({ activity }: BookingConfirmationPro
           <div className="p-6 lg:hidden">
             <div className="mb-6 flex gap-4">
               <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-md">
-                <Image src={activity.image || "/placeholder.svg"} alt={activity.name} fill className="object-cover" />
+                <Image
+                  src={activity.image || '/placeholder.svg'}
+                  alt={activity.name}
+                  fill
+                  className="object-cover"
+                />
               </div>
               <div className="flex-1">
-                <h2 className="mb-2 font-bold text-foreground">{activity.name}</h2>
+                <h2 className="mb-2 font-bold text-foreground">
+                  {activity.name}
+                </h2>
                 <span className="inline-block rounded-full bg-tertiary px-3 py-1 text-xs font-medium text-tertiary-foreground">
                   {activity.type}
                 </span>
@@ -88,19 +99,33 @@ export default function BookingConfirmation({ activity }: BookingConfirmationPro
 
             <div className="space-y-4">
               <div>
-                <h3 className="mb-1 font-semibold text-foreground">Fecha seleccionada</h3>
-                <p className="text-muted-foreground">{selectedDate ? formatDate(selectedDate) : "No seleccionada"}</p>
+                <h3 className="mb-1 font-semibold text-foreground">
+                  Fecha seleccionada
+                </h3>
+                <p className="text-muted-foreground">
+                  {selectedDate ? formatDate(selectedDate) : 'No seleccionada'}
+                </p>
               </div>
 
               <div>
-                <h3 className="mb-1 font-semibold text-foreground">Disponibilidad</h3>
-                <p className={hasAvailability ? "text-success" : "text-destructive"}>
-                  {hasAvailability ? `${availableSpots} cupos disponibles` : "Sin cupos disponibles"}
+                <h3 className="mb-1 font-semibold text-foreground">
+                  Disponibilidad
+                </h3>
+                <p
+                  className={
+                    hasAvailability ? 'text-success' : 'text-destructive'
+                  }
+                >
+                  {hasAvailability
+                    ? `${availableSpots} cupos disponibles`
+                    : 'Sin cupos disponibles'}
                 </p>
               </div>
 
               <div className="border-t border-border pt-4">
-                <h3 className="mb-3 font-semibold text-foreground">Desglose de precio</h3>
+                <h3 className="mb-3 font-semibold text-foreground">
+                  Desglose de precio
+                </h3>
                 <div className="space-y-2">
                   <div className="flex justify-between text-muted-foreground">
                     <span>Precio base</span>
@@ -112,7 +137,9 @@ export default function BookingConfirmation({ activity }: BookingConfirmationPro
                   </div>
                   <div className="flex justify-between border-t border-border pt-2 text-lg font-bold text-foreground">
                     <span>Total</span>
-                    <span className="text-primary">${total.toLocaleString()}</span>
+                    <span className="text-primary">
+                      ${total.toLocaleString()}
+                    </span>
                   </div>
                 </div>
               </div>
@@ -123,12 +150,19 @@ export default function BookingConfirmation({ activity }: BookingConfirmationPro
           <div className="hidden p-6 lg:block">
             <div className="flex gap-6">
               <div className="relative h-48 w-72 flex-shrink-0 overflow-hidden rounded-lg">
-                <Image src={activity.image || "/placeholder.svg"} alt={activity.name} fill className="object-cover" />
+                <Image
+                  src={activity.image || '/placeholder.svg'}
+                  alt={activity.name}
+                  fill
+                  className="object-cover"
+                />
               </div>
 
               <div className="flex-1 space-y-4">
                 <div>
-                  <h2 className="mb-2 text-xl font-bold text-foreground">{activity.name}</h2>
+                  <h2 className="mb-2 text-xl font-bold text-foreground">
+                    {activity.name}
+                  </h2>
                   <span className="inline-block rounded-full bg-tertiary px-4 py-1 text-sm font-medium text-tertiary-foreground">
                     {activity.type}
                   </span>
@@ -136,22 +170,36 @@ export default function BookingConfirmation({ activity }: BookingConfirmationPro
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <h3 className="mb-1 font-semibold text-foreground">Fecha seleccionada</h3>
+                    <h3 className="mb-1 font-semibold text-foreground">
+                      Fecha seleccionada
+                    </h3>
                     <p className="text-muted-foreground">
-                      {selectedDate ? formatDate(selectedDate) : "No seleccionada"}
+                      {selectedDate
+                        ? formatDate(selectedDate)
+                        : 'No seleccionada'}
                     </p>
                   </div>
 
                   <div>
-                    <h3 className="mb-1 font-semibold text-foreground">Disponibilidad</h3>
-                    <p className={hasAvailability ? "text-success" : "text-destructive"}>
-                      {hasAvailability ? `${availableSpots} cupos disponibles` : "Sin cupos disponibles"}
+                    <h3 className="mb-1 font-semibold text-foreground">
+                      Disponibilidad
+                    </h3>
+                    <p
+                      className={
+                        hasAvailability ? 'text-success' : 'text-destructive'
+                      }
+                    >
+                      {hasAvailability
+                        ? `${availableSpots} cupos disponibles`
+                        : 'Sin cupos disponibles'}
                     </p>
                   </div>
                 </div>
 
                 <div className="border-t border-border pt-4">
-                  <h3 className="mb-3 font-semibold text-foreground">Desglose de precio</h3>
+                  <h3 className="mb-3 font-semibold text-foreground">
+                    Desglose de precio
+                  </h3>
                   <div className="space-y-2">
                     <div className="flex justify-between text-muted-foreground">
                       <span>Precio base</span>
@@ -163,7 +211,9 @@ export default function BookingConfirmation({ activity }: BookingConfirmationPro
                     </div>
                     <div className="flex justify-between border-t border-border pt-2 text-xl font-bold text-foreground">
                       <span>Total</span>
-                      <span className="text-primary">${total.toLocaleString()}</span>
+                      <span className="text-primary">
+                        ${total.toLocaleString()}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -179,7 +229,7 @@ export default function BookingConfirmation({ activity }: BookingConfirmationPro
                 disabled={isBooked}
                 className="h-12 w-full rounded-md bg-primary text-base font-semibold text-primary-foreground hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50 lg:h-14 lg:w-auto lg:px-12 lg:text-lg"
               >
-                {isBooked ? "Reservando..." : "Reservar"}
+                {isBooked ? 'Reservando...' : 'Reservar'}
               </Button>
             ) : (
               <div className="space-y-3">
@@ -189,12 +239,14 @@ export default function BookingConfirmation({ activity }: BookingConfirmationPro
                 >
                   Sin cupos disponibles
                 </Button>
-                <p className="text-center text-sm text-muted-foreground">Por favor, selecciona otra fecha</p>
+                <p className="text-center text-sm text-muted-foreground">
+                  Por favor, selecciona otra fecha
+                </p>
               </div>
             )}
           </div>
         </div>
       </div>
     </main>
-  )
+  );
 }

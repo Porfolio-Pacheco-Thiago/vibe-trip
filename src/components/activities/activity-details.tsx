@@ -1,43 +1,49 @@
-"use client"
+'use client';
 
-import type { Activity } from "@/lib/activities-data"
-import Image from "next/image"
-import { useRouter } from "next/navigation"
-import { useAuth } from "@/contexts/auth-context"
-import { useBooking } from "@/contexts/booking-context"
-import { ArrowLeft, MapPin, Phone, Mail } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { useState } from "react"
-import { formatDistanceToNow } from "date-fns"
-import { es } from "date-fns/locale"
+import type { Activity } from '@/lib/activities-data';
+import Image from 'next/image';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/auth-context';
+import { useBooking } from '@/contexts/booking-context';
+import { ArrowLeft, MapPin, Phone, Mail } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useState } from 'react';
+import { formatDistanceToNow } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 interface ActivityDetailsProps {
-  activity: Activity
+  activity: Activity;
 }
 
 export default function ActivityDetails({ activity }: ActivityDetailsProps) {
-  const router = useRouter()
-  const { isLoggedIn } = useAuth()
-  const { setSelectedActivity } = useBooking()
-  const [currentImageIndex, setCurrentImageIndex] = useState(0)
+  const router = useRouter();
+  const { isLoggedIn } = useAuth();
+  const { setSelectedActivity } = useBooking();
+  const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
   const handleReserve = () => {
-    setSelectedActivity(activity)
+    setSelectedActivity(activity);
 
     if (isLoggedIn) {
-      router.push(`/booking/date/${activity.id}`)
+      router.push(`/booking/date/${activity.id}`);
     } else {
-      router.push("/register")
+      router.push('/register');
     }
-  }
+  };
 
-  const allMedia = [...(activity.media?.photos || [activity.image]), ...(activity.media?.videos || [])]
+  const allMedia = [
+    ...(activity.media?.photos || [activity.image]),
+    ...(activity.media?.videos || []),
+  ];
 
   return (
     <main className="min-h-screen bg-background">
       {/* Mobile Layout */}
       <div className="lg:hidden">
-        <button onClick={() => router.back()} className="flex items-center gap-2 p-4 text-foreground hover:text-primary">
+        <button
+          onClick={() => router.back()}
+          className="flex items-center gap-2 p-4 text-foreground hover:text-primary"
+        >
           <ArrowLeft className="h-5 w-5" />
           <span className="font-medium">Volver</span>
         </button>
@@ -45,7 +51,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
         <div className="relative">
           <div className="relative h-[300px] w-full">
             <Image
-              src={allMedia[currentImageIndex] || "/placeholder.svg"}
+              src={allMedia[currentImageIndex] || '/placeholder.svg'}
               alt={activity.name}
               fill
               className="object-cover"
@@ -64,10 +70,17 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   key={index}
                   onClick={() => setCurrentImageIndex(index)}
                   className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded border-2 ${
-                    currentImageIndex === index ? "border-primary" : "border-border"
+                    currentImageIndex === index
+                      ? 'border-primary'
+                      : 'border-border'
                   }`}
                 >
-                  <Image src={media || "/placeholder.svg"} alt={`Media ${index + 1}`} fill className="object-cover" />
+                  <Image
+                    src={media || '/placeholder.svg'}
+                    alt={`Media ${index + 1}`}
+                    fill
+                    className="object-cover"
+                  />
                 </button>
               ))}
             </div>
@@ -75,13 +88,19 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
         </div>
 
         <div className="p-4">
-          <h1 className="mb-2 text-2xl font-bold text-foreground">{activity.name}</h1>
+          <h1 className="mb-2 text-2xl font-bold text-foreground">
+            {activity.name}
+          </h1>
 
           <div className="mb-4 flex items-center gap-4">
             <div className="flex items-center gap-1">
-              <span className="text-lg font-semibold text-foreground">{activity.rating}</span>
+              <span className="text-lg font-semibold text-foreground">
+                {activity.rating}
+              </span>
               <span className="text-lg text-secondary">★</span>
-              <span className="text-sm text-muted-foreground">({activity.reviews} reseñas)</span>
+              <span className="text-sm text-muted-foreground">
+                ({activity.reviews} reseñas)
+              </span>
             </div>
             <span className="rounded-full bg-tertiary px-3 py-1 text-sm font-medium text-tertiary-foreground">
               {activity.type}
@@ -89,13 +108,19 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
           </div>
 
           <div className="mb-6">
-            <h2 className="mb-2 text-lg font-bold text-foreground">Descripción</h2>
-            <p className="leading-relaxed text-muted-foreground">{activity.description}</p>
+            <h2 className="mb-2 text-lg font-bold text-foreground">
+              Descripción
+            </h2>
+            <p className="leading-relaxed text-muted-foreground">
+              {activity.description}
+            </p>
           </div>
 
           <div className="mb-6">
             <h2 className="mb-2 text-lg font-bold text-foreground">Precio</h2>
-            <p className="text-2xl font-bold text-primary">${activity.price.toLocaleString()}</p>
+            <p className="text-2xl font-bold text-primary">
+              ${activity.price.toLocaleString()}
+            </p>
             <p className="text-sm text-muted-foreground">por persona</p>
           </div>
 
@@ -105,17 +130,23 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
           </div>
 
           <div className="mb-6">
-            <h2 className="mb-3 text-lg font-bold text-foreground">Ubicación</h2>
+            <h2 className="mb-3 text-lg font-bold text-foreground">
+              Ubicación
+            </h2>
             <div className="space-y-2">
               <div className="flex items-start gap-2">
                 <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-primary" />
                 <div>
-                  <p className="text-muted-foreground">{activity.location.address}</p>
+                  <p className="text-muted-foreground">
+                    {activity.location.address}
+                  </p>
                   <p className="text-sm text-muted-foreground">
                     {activity.location.neighborhood}, {activity.location.city}
                   </p>
                   {activity.location.reference && (
-                    <p className="mt-1 text-sm italic text-muted-foreground">{activity.location.reference}</p>
+                    <p className="mt-1 text-sm italic text-muted-foreground">
+                      {activity.location.reference}
+                    </p>
                   )}
                 </div>
               </div>
@@ -123,7 +154,10 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               {activity.location.phone && (
                 <div className="flex items-center gap-2">
                   <Phone className="h-5 w-5 text-primary" />
-                  <a href={`tel:${activity.location.phone}`} className="text-muted-foreground hover:text-primary">
+                  <a
+                    href={`tel:${activity.location.phone}`}
+                    className="text-muted-foreground hover:text-primary"
+                  >
                     {activity.location.phone}
                   </a>
                 </div>
@@ -132,7 +166,10 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               {activity.location.email && (
                 <div className="flex items-center gap-2">
                   <Mail className="h-5 w-5 text-primary" />
-                  <a href={`mailto:${activity.location.email}`} className="text-muted-foreground hover:text-primary">
+                  <a
+                    href={`mailto:${activity.location.email}`}
+                    className="text-muted-foreground hover:text-primary"
+                  >
                     {activity.location.email}
                   </a>
                 </div>
@@ -142,38 +179,63 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
           {activity.reviewsList && activity.reviewsList.length > 0 && (
             <div className="mb-6">
-              <h2 className="mb-3 text-lg font-bold text-foreground">Reseñas</h2>
+              <h2 className="mb-3 text-lg font-bold text-foreground">
+                Reseñas
+              </h2>
 
               <div className="mb-4 flex items-center gap-2">
-                <span className="text-3xl font-bold text-foreground">{activity.rating}</span>
+                <span className="text-3xl font-bold text-foreground">
+                  {activity.rating}
+                </span>
                 <span className="text-3xl text-secondary">★</span>
-                <span className="text-muted-foreground">({activity.reviews} reseñas)</span>
+                <span className="text-muted-foreground">
+                  ({activity.reviews} reseñas)
+                </span>
               </div>
 
               <div className="space-y-4">
                 {activity.reviewsList.slice(0, 3).map((review, index) => (
-                  <div key={index} className="rounded-lg border border-border bg-card p-4">
+                  <div
+                    key={index}
+                    className="rounded-lg border border-border bg-card p-4"
+                  >
                     <div className="mb-2 flex items-center justify-between">
-                      <span className="font-semibold text-foreground">{review.userName}</span>
+                      <span className="font-semibold text-foreground">
+                        {review.userName}
+                      </span>
                       <div className="flex items-center gap-1">
-                        <span className="font-semibold text-foreground">{review.rating}</span>
+                        <span className="font-semibold text-foreground">
+                          {review.rating}
+                        </span>
                         <span className="text-secondary">★</span>
                       </div>
                     </div>
 
-                    {review.title && <h3 className="mb-1 font-medium text-foreground">{review.title}</h3>}
+                    {review.title && (
+                      <h3 className="mb-1 font-medium text-foreground">
+                        {review.title}
+                      </h3>
+                    )}
 
-                    <p className="mb-2 text-sm leading-relaxed text-muted-foreground">{review.text}</p>
+                    <p className="mb-2 text-sm leading-relaxed text-muted-foreground">
+                      {review.text}
+                    </p>
 
                     <p className="text-xs text-muted-foreground">
-                      {formatDistanceToNow(new Date(review.date), { addSuffix: true, locale: es })}
+                      {formatDistanceToNow(new Date(review.date), {
+                        addSuffix: true,
+                        locale: es,
+                      })}
                     </p>
                   </div>
                 ))}
               </div>
 
               {activity.reviewsList.length > 3 && (
-                <Button variant="outline" className="mt-4 w-full bg-transparent">
+                <Button
+                  variant="outline"
+                  className="mt-4 w-full bg-transparent"
+                >
                   Ver todas las reseñas
                 </Button>
               )}
@@ -206,7 +268,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               <div className="mb-6">
                 <div className="relative mb-4 h-[400px] overflow-hidden rounded-lg">
                   <Image
-                    src={allMedia[currentImageIndex] || "/placeholder.svg"}
+                    src={allMedia[currentImageIndex] || '/placeholder.svg'}
                     alt={activity.name}
                     fill
                     className="object-cover"
@@ -225,11 +287,13 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                         key={index}
                         onClick={() => setCurrentImageIndex(index)}
                         className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded border-2 ${
-                          currentImageIndex === index ? "border-primary" : "border-border"
+                          currentImageIndex === index
+                            ? 'border-primary'
+                            : 'border-border'
                         }`}
                       >
                         <Image
-                          src={media || "/placeholder.svg"}
+                          src={media || '/placeholder.svg'}
                           alt={`Media ${index + 1}`}
                           fill
                           className="object-cover"
@@ -241,33 +305,52 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               </div>
 
               <div className="mb-8">
-                <h2 className="mb-3 text-2xl font-bold text-foreground">Descripción</h2>
-                <p className="text-lg leading-relaxed text-muted-foreground">{activity.description}</p>
+                <h2 className="mb-3 text-2xl font-bold text-foreground">
+                  Descripción
+                </h2>
+                <p className="text-lg leading-relaxed text-muted-foreground">
+                  {activity.description}
+                </p>
               </div>
 
               <div className="mb-8">
-                <h2 className="mb-3 text-2xl font-bold text-foreground">Precio</h2>
-                <p className="text-3xl font-bold text-primary">${activity.price.toLocaleString()}</p>
+                <h2 className="mb-3 text-2xl font-bold text-foreground">
+                  Precio
+                </h2>
+                <p className="text-3xl font-bold text-primary">
+                  ${activity.price.toLocaleString()}
+                </p>
                 <p className="text-muted-foreground">por persona</p>
               </div>
 
               <div className="mb-8">
-                <h2 className="mb-3 text-2xl font-bold text-foreground">Horarios</h2>
-                <p className="text-lg text-muted-foreground">{activity.schedule}</p>
+                <h2 className="mb-3 text-2xl font-bold text-foreground">
+                  Horarios
+                </h2>
+                <p className="text-lg text-muted-foreground">
+                  {activity.schedule}
+                </p>
               </div>
 
               <div className="mb-8">
-                <h2 className="mb-4 text-2xl font-bold text-foreground">Ubicación</h2>
+                <h2 className="mb-4 text-2xl font-bold text-foreground">
+                  Ubicación
+                </h2>
                 <div className="space-y-3">
                   <div className="flex items-start gap-3">
                     <MapPin className="mt-1 h-6 w-6 flex-shrink-0 text-primary" />
                     <div>
-                      <p className="text-lg text-muted-foreground">{activity.location.address}</p>
+                      <p className="text-lg text-muted-foreground">
+                        {activity.location.address}
+                      </p>
                       <p className="text-muted-foreground">
-                        {activity.location.neighborhood}, {activity.location.city}
+                        {activity.location.neighborhood},{' '}
+                        {activity.location.city}
                       </p>
                       {activity.location.reference && (
-                        <p className="mt-1 italic text-muted-foreground">{activity.location.reference}</p>
+                        <p className="mt-1 italic text-muted-foreground">
+                          {activity.location.reference}
+                        </p>
                       )}
                     </div>
                   </div>
@@ -300,38 +383,63 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
               {activity.reviewsList && activity.reviewsList.length > 0 && (
                 <div className="mb-8">
-                  <h2 className="mb-4 text-2xl font-bold text-foreground">Reseñas</h2>
+                  <h2 className="mb-4 text-2xl font-bold text-foreground">
+                    Reseñas
+                  </h2>
 
                   <div className="mb-6 flex items-center gap-3">
-                    <span className="text-4xl font-bold text-[#333333]">{activity.rating}</span>
+                    <span className="text-4xl font-bold text-[#333333]">
+                      {activity.rating}
+                    </span>
                     <span className="text-4xl text-[#FFD166]">★</span>
-                    <span className="text-lg text-[#666666]">({activity.reviews} reseñas)</span>
+                    <span className="text-lg text-[#666666]">
+                      ({activity.reviews} reseñas)
+                    </span>
                   </div>
 
-                    <div className="space-y-4">
+                  <div className="space-y-4">
                     {activity.reviewsList.slice(0, 5).map((review, index) => (
-                      <div key={index} className="rounded-lg border border-border bg-card p-6">
+                      <div
+                        key={index}
+                        className="rounded-lg border border-border bg-card p-6"
+                      >
                         <div className="mb-3 flex items-center justify-between">
-                          <span className="text-lg font-semibold text-foreground">{review.userName}</span>
+                          <span className="text-lg font-semibold text-foreground">
+                            {review.userName}
+                          </span>
                           <div className="flex items-center gap-1">
-                            <span className="text-lg font-semibold text-foreground">{review.rating}</span>
+                            <span className="text-lg font-semibold text-foreground">
+                              {review.rating}
+                            </span>
                             <span className="text-lg text-secondary">★</span>
                           </div>
                         </div>
 
-                        {review.title && <h3 className="mb-2 text-lg font-medium text-foreground">{review.title}</h3>}
+                        {review.title && (
+                          <h3 className="mb-2 text-lg font-medium text-foreground">
+                            {review.title}
+                          </h3>
+                        )}
 
-                        <p className="mb-3 leading-relaxed text-muted-foreground">{review.text}</p>
+                        <p className="mb-3 leading-relaxed text-muted-foreground">
+                          {review.text}
+                        </p>
 
                         <p className="text-sm text-muted-foreground">
-                          {formatDistanceToNow(new Date(review.date), { addSuffix: true, locale: es })}
+                          {formatDistanceToNow(new Date(review.date), {
+                            addSuffix: true,
+                            locale: es,
+                          })}
                         </p>
                       </div>
                     ))}
                   </div>
 
                   {activity.reviewsList.length > 5 && (
-                    <Button variant="outline" className="mt-6 w-full bg-transparent">
+                    <Button
+                      variant="outline"
+                      className="mt-6 w-full bg-transparent"
+                    >
                       Ver todas las reseñas
                     </Button>
                   )}
@@ -341,13 +449,19 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
             {/* Right Column */}
             <div className="sticky top-8 h-fit rounded-lg border border-gray-200 p-6 shadow-lg">
-              <h1 className="mb-4 text-3xl font-bold text-foreground">{activity.name}</h1>
+              <h1 className="mb-4 text-3xl font-bold text-foreground">
+                {activity.name}
+              </h1>
 
               <div className="mb-4 flex items-center gap-4">
                 <div className="flex items-center gap-1">
-                  <span className="text-xl font-semibold text-foreground">{activity.rating}</span>
+                  <span className="text-xl font-semibold text-foreground">
+                    {activity.rating}
+                  </span>
                   <span className="text-xl text-secondary">★</span>
-                  <span className="text-muted-foreground">({activity.reviews} reseñas)</span>
+                  <span className="text-muted-foreground">
+                    ({activity.reviews} reseñas)
+                  </span>
                 </div>
               </div>
 
@@ -366,5 +480,5 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
         </div>
       </div>
     </main>
-  )
+  );
 }

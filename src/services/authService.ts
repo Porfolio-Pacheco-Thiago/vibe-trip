@@ -7,11 +7,14 @@ export const authService = {
     firstName?: string;
     lastName?: string;
   }) => {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/tourists`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/tourists`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }
+    );
     let responseData: unknown = null;
     try {
       responseData = await res.json();
@@ -20,7 +23,11 @@ export const authService = {
       let msg = res.statusText || 'Registro turista fallido';
       if (responseData && typeof responseData === 'object') {
         const data = responseData as Record<string, unknown>;
-        msg = (data.detail as string) || (data.error as string) || (data.message as string) || msg;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
       }
       throw new Error(msg);
     }
@@ -33,11 +40,14 @@ export const authService = {
     name?: string;
     // otros campos específicos de establecimiento
   }) => {
-    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
-    });
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      }
+    );
     let responseData: unknown = null;
     try {
       responseData = await res.json();
@@ -46,7 +56,11 @@ export const authService = {
       let msg = res.statusText || 'Registro establecimiento fallido';
       if (responseData && typeof responseData === 'object') {
         const data = responseData as Record<string, unknown>;
-        msg = (data.detail as string) || (data.error as string) || (data.message as string) || msg;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
       }
       throw new Error(msg);
     }

@@ -1,19 +1,24 @@
-"use client"
+'use client';
 
-import { Button } from "@/components/ui/button"
-import { X } from "lucide-react"
+import { Button } from '@/components/ui/button';
+import { X } from 'lucide-react';
 
 interface FilterSummaryProps {
-  activeFiltersCount: number
-  onClearAll: () => void
+  activeFiltersCount: number;
+  onClearAll: () => void;
 }
 
-export default function FilterSummary({ activeFiltersCount, onClearAll }: FilterSummaryProps) {
-  if (activeFiltersCount === 0) return null
+export default function FilterSummary({
+  activeFiltersCount,
+  onClearAll,
+}: FilterSummaryProps) {
+  if (activeFiltersCount === 0) return null;
 
   return (
     <div className="flex items-center justify-between rounded-md bg-primary/10 px-4 py-3">
-      <span className="text-sm font-medium text-foreground">{activeFiltersCount} filtros activos</span>
+      <span className="text-sm font-medium text-foreground">
+        {activeFiltersCount} filtros activos
+      </span>
       <Button
         variant="ghost"
         size="sm"
@@ -24,5 +29,5 @@ export default function FilterSummary({ activeFiltersCount, onClearAll }: Filter
         Limpiar todos
       </Button>
     </div>
-  )
+  );
 }
