@@ -105,19 +105,30 @@ ${colorConfig
 
 const ChartTooltip = RechartsPrimitive.Tooltip
 
-type CustomTooltipProps = TooltipProps<any, any> & {
+// Tipos para los items de payload de recharts
+interface ChartPayloadItem {
+  dataKey?: string;
+  name?: string;
+  value?: number | string;
+  color?: string;
+  payload?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+type CustomTooltipProps = {
+  active?: boolean;
+  payload?: unknown[];
+  className?: string;
   indicator?: 'dot' | 'line' | 'dashed';
   hideLabel?: boolean;
   hideIndicator?: boolean;
-  labelFormatter?: (value: any, payload: any[]) => React.ReactNode;
+  label?: unknown;
+  labelFormatter?: (value: unknown, payload: unknown[]) => React.ReactNode;
   labelClassName?: string;
-  formatter?: (...args: any[]) => React.ReactNode;
+  formatter?: (value: unknown, name: unknown, item: unknown, index: number, payload?: Record<string, unknown>) => React.ReactNode;
   color?: string;
   nameKey?: string;
   labelKey?: string;
-  className?: string;
-  payload?: any[]; // Add payload property to fix the error
-  label?: any; // Add label property to fix the error
 };
 
 function ChartTooltipContent(props: CustomTooltipProps) {
@@ -136,51 +147,42 @@ function ChartTooltipContent(props: CustomTooltipProps) {
     nameKey,
     labelKey,
   } = props;
-  const { config } = useChart()
+  const { config } = useChart();
 
-  const payloadArr = Array.isArray(payload) ? payload : []
+  // Type guard para los items de payload
+  const payloadArr: ChartPayloadItem[] = Array.isArray(payload)
+    ? payload.filter((item): item is ChartPayloadItem => typeof item === 'object' && item !== null)
+    : [];
 
   const tooltipLabel = React.useMemo(() => {
-    if (hideLabel || !payloadArr?.length) {
-      return null
+    if (hideLabel || !payloadArr.length) {
+      return null;
     }
-
-    const [item] = payloadArr
-    const key = `${labelKey || item?.dataKey || item?.name || 'value'}`
-    const itemConfig = getPayloadConfigFromPayload(config, item, key)
+    const [item] = payloadArr;
+    const key = `${labelKey || item?.dataKey || item?.name || 'value'}`;
+    const itemConfig = getPayloadConfigFromPayload(config, item, key);
     const value =
       !labelKey && typeof label === 'string'
         ? config[label as keyof typeof config]?.label || label
-        : itemConfig?.label
-
+        : itemConfig?.label;
     if (labelFormatter) {
       return (
         <div className={cn('font-medium', labelClassName)}>
           {labelFormatter(value, payloadArr)}
         </div>
-      )
+      );
     }
-
     if (!value) {
-      return null
+      return null;
     }
-
-    return <div className={cn('font-medium', labelClassName)}>{value}</div>
-  }, [
-    label,
-    labelFormatter,
-    payloadArr,
-    hideLabel,
-    labelClassName,
-    config,
-    labelKey,
-  ])
+    return <div className={cn('font-medium', labelClassName)}>{value}</div>;
+  }, [label, labelFormatter, payloadArr, hideLabel, labelClassName, config, labelKey]);
 
   if (!active || !payloadArr.length) {
-    return null
+    return null;
   }
 
-  const nestLabel = payloadArr.length === 1 && indicator !== 'dot'
+  const nestLabel = payloadArr.length === 1 && indicator !== 'dot';
 
   return (
     <div
@@ -191,7 +193,7 @@ function ChartTooltipContent(props: CustomTooltipProps) {
     >
       {!nestLabel ? tooltipLabel : null}
       <div className="grid gap-1.5">
-        {payloadArr.map((item: any, index: number) => {
+        {payloadArr.map((item, index) => {
           const key = `${nameKey || item.name || item.dataKey || 'value'}`;
           const itemConfig = getPayloadConfigFromPayload(config, item, key);
           const indicatorColor =
@@ -200,10 +202,9 @@ function ChartTooltipContent(props: CustomTooltipProps) {
               ? (item.payload as { fill?: string }).fill
               : undefined) ||
             item.color;
-
           return (
             <div
-              key={item.dataKey}
+              key={String(item.dataKey) || String(index)}
               className={cn(
                 '[&>svg]:text-muted-foreground flex w-full flex-wrap items-stretch gap-2 [&>svg]:h-2.5 [&>svg]:w-2.5',
                 indicator === 'dot' ? 'items-center' : undefined,
@@ -246,7 +247,7 @@ function ChartTooltipContent(props: CustomTooltipProps) {
                     </div>
                     {item.value && (
                       <span className="text-foreground font-mono font-medium tabular-nums">
-                        {item.value.toLocaleString()}
+                        {typeof item.value === 'number' ? item.value.toLocaleString() : item.value}
                       </span>
                     )}
                   </div>
@@ -257,7 +258,7 @@ function ChartTooltipContent(props: CustomTooltipProps) {
         })}
       </div>
     </div>
-  )
+  );
 }
 
 const ChartLegend = RechartsPrimitive.Legend
@@ -269,8 +270,10 @@ type CustomLegendProps = LegendProps & {
 
 function ChartLegendContent(props: CustomLegendProps) {
   const { className, hideIcon = false, verticalAlign = 'bottom', nameKey } = props;
-  // @ts-ignore: recharts pasa payload por props aunque no esté en el tipo
-  const payloadArr = Array.isArray((props as any).payload) ? (props as any).payload : [];
+  // Acceso seguro a payload
+  const payloadArr: ChartPayloadItem[] = Array.isArray((props as { payload?: unknown[] }).payload)
+    ? ((props as { payload?: unknown[] }).payload ?? []).filter((item): item is ChartPayloadItem => typeof item === 'object' && item !== null)
+    : [];
   const { config } = useChart();
 
   if (!payloadArr.length) {
@@ -285,13 +288,12 @@ function ChartLegendContent(props: CustomLegendProps) {
         className,
       )}
     >
-      {payloadArr.map((item: any) => {
+      {payloadArr.map((item, index) => {
         const key = `${nameKey || item.dataKey || 'value'}`;
         const itemConfig = getPayloadConfigFromPayload(config, item, key);
-
         return (
           <div
-            key={item.value}
+            key={String(item.value) || String(index)}
             className={
               '[&>svg]:text-muted-foreground flex items-center gap-1.5 [&>svg]:h-3 [&>svg]:w-3'
             }
@@ -302,7 +304,7 @@ function ChartLegendContent(props: CustomLegendProps) {
               <div
                 className="h-2 w-2 shrink-0 rounded-[2px]"
                 style={{
-                  backgroundColor: item.color,
+                  backgroundColor: typeof item.color === 'string' ? item.color : undefined,
                 }}
               />
             )}
