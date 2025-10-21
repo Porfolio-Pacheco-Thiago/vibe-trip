@@ -25,10 +25,10 @@ export default function LocationFilter({
 }: LocationFilterProps) {
   const countries = Object.keys(locations)
   const cities = country && locations[country as keyof typeof locations]
-    ? Object.keys((locations as Record<string, any>)[country] || {})
+    ? Object.keys((locations as Record<string, unknown>)[country] as Record<string, unknown> || {})
     : []
-  const neighborhoods: string[] = country && city && (locations as Record<string, any>)[country]?.[city]
-    ? (locations as Record<string, any>)[country][city]
+  const neighborhoods: string[] = country && city && ((locations as Record<string, unknown>)[country] as Record<string, string[]>)[city]
+    ? ((locations as Record<string, unknown>)[country] as Record<string, string[]>)[city]
     : []
 
   return (

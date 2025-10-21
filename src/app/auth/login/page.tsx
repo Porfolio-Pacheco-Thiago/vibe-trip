@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import Image from 'next/image';
 
 interface FormData {
   email: string;
@@ -68,10 +69,12 @@ export default function LoginPage() {
       <div className="w-full max-w-[90%] sm:max-w-sm px-4 py-6 sm:p-6">
         {/* Logo */}
         <div className="flex justify-center mb-6 sm:mb-8">
-          <img 
+          <Image 
             src="/images/logo_blanco.png" 
             alt="VibeTripFront Logo" 
-            className="h-24 sm:h-44 w-auto" 
+            width={96} // h-24 aprox en px
+            height={96}
+            className="h-24 w-auto" 
           />
         </div>
 

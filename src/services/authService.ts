@@ -12,12 +12,16 @@ export const authService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    let responseData: any = null;
+    let responseData: unknown = null;
     try {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      const msg = (responseData && (responseData.detail || responseData.error || responseData.message)) || res.statusText || 'Registro turista fallido';
+      let msg = res.statusText || 'Registro turista fallido';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg = (data.detail as string) || (data.error as string) || (data.message as string) || msg;
+      }
       throw new Error(msg);
     }
     return responseData;
@@ -34,12 +38,16 @@ export const authService = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    let responseData: any = null;
+    let responseData: unknown = null;
     try {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      const msg = (responseData && (responseData.detail || responseData.error || responseData.message)) || res.statusText || 'Registro establecimiento fallido';
+      let msg = res.statusText || 'Registro establecimiento fallido';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg = (data.detail as string) || (data.error as string) || (data.message as string) || msg;
+      }
       throw new Error(msg);
     }
     return responseData;

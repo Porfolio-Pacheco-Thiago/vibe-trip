@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import { authService } from '@/services/authService';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 
 interface FormData {
   email: string;
@@ -107,13 +108,14 @@ export default function RegisterPage() {
       setTimeout(() => {
         setSuccess(false);
         router.push('/auth/login');
-      }, 3000);
-    } catch (err: any) {
-      console.error('Error en registro', err);
-      if (err.message === 'Email ya registrado') {
+      }, 2000);
+    } catch (err) {
+      // Manejo seguro para tipo unknown
+      const errorMsg = typeof err === 'object' && err !== null && 'message' in err ? (err as { message?: string }).message : undefined;
+      if (errorMsg === 'Email ya registrado') {
         setErrors({ email: 'El correo ya está registrado' });
       } else {
-        setErrors({ general: err.message || 'Error al registrar' });
+        setErrors({ general: errorMsg || 'Error al registrar' });
       }
     }
     setIsLoading(false);
@@ -138,9 +140,11 @@ export default function RegisterPage() {
       <div className="w-full max-w-[90%] sm:max-w-sm px-4 py-6 sm:p-6">
         {/* Logo */}
         <div className="flex justify-center mb-6 sm:mb-8">
-          <img 
+          <Image 
             src="/images/logo_blanco.png" 
             alt="VibeTripFront Logo" 
+            width={176} // h-44 aprox en px
+            height={176}
             className="h-24 sm:h-44 w-auto" 
           />
         </div>
