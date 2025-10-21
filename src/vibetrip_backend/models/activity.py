@@ -1,8 +1,9 @@
-from sqlalchemy import String, Numeric
+from sqlalchemy import String, Numeric, Enum as SQLEnum
 from sqlalchemy.orm import Mapped, mapped_column
 from decimal import Decimal
 
 from vibetrip_backend.db.base import Base
+from vibetrip_backend.core.activity_types import ActivityType
 
 
 class Activity(Base):
@@ -11,5 +12,6 @@ class Activity(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     titulo: Mapped[str] = mapped_column(String(500), unique=True, index=True)
     descripcion: Mapped[str] = mapped_column(String(2000))
+    tipo: Mapped[ActivityType] = mapped_column(SQLEnum(ActivityType), nullable=False)
     ubicacion: Mapped[str] = mapped_column(String(500), nullable=True)
-    precio: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=True) 
+    precio: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=True)
