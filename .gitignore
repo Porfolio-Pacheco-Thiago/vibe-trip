@@ -40,13 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# Generated files and caches
-package-lock.json
-pnpm-lock.yaml
-yarn.lock
-.cache/
-.parcel-cache/
-
 # VibeTripFront specific ignores
 # Evitar archivos duplicados en src/ (solo deben estar en raíz)
 src/next.config.mjs
@@ -55,10 +48,28 @@ src/pnpm-lock.yaml
 src/postcss.config.mjs
 src/tsconfig.json
 src/components.json
-src/.gitignore
 
 # Evitar carpeta public duplicada en src/
 src/public/
+
+# Imágenes de ejemplo/placeholder (mantener solo las esenciales)
+public/placeholder-*.svg
+public/placeholder-*.jpg
+public/placeholder-*.png
+
+# Muchas imágenes de ejemplo que ocupan espacio
+public/argentine-steak-dinner.jpg
+public/art-museum-sculpture.jpg
+public/bike-*.jpg
+public/botanical-garden-*.jpg
+public/botanical-garden-*.png
+public/contemporary-art-exhibition.png
+public/cyclists-waterfront-park.jpg
+public/modern-art-*.jpg
+public/modern-art-*.png
+public/puerto-madero-*.jpg
+public/tango-*.jpg
+public/wine-tasting-*.jpg
 
 # Docker y desarrollo
 docker-compose.override.yml

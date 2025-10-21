@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import Image from 'next/image';
 
 interface FormData {
   email: string;
@@ -19,20 +20,23 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<Partial<FormData>>({});
   const [isLoading, setIsLoading] = useState(false);
 
-  const validateEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const validateEmail = (email: string) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const validatePassword = (password: string) => password.length >= 6;
 
   const handleInputChange = (field: keyof FormData, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
-    if (errors[field]) setErrors(prev => ({ ...prev, [field]: undefined }));
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    if (errors[field]) setErrors((prev) => ({ ...prev, [field]: undefined }));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: Partial<FormData> = {};
 
-    if (!formData.email) newErrors.email = 'El correo electrónico es obligatorio';
-    else if (!validateEmail(formData.email)) newErrors.email = 'Correo inválido';
+    if (!formData.email)
+      newErrors.email = 'El correo electrónico es obligatorio';
+    else if (!validateEmail(formData.email))
+      newErrors.email = 'Correo inválido';
 
     if (!formData.password) newErrors.password = 'La contraseña es obligatoria';
     else if (!validatePassword(formData.password))
@@ -44,7 +48,7 @@ export default function LoginPage() {
     }
 
     setIsLoading(true);
-    await new Promise(res => setTimeout(res, 2000));
+    await new Promise((res) => setTimeout(res, 2000));
     alert('¡Has iniciado sesión exitosamente!');
     setIsLoading(false);
   };
@@ -56,33 +60,37 @@ export default function LoginPage() {
     validatePassword(formData.password);
 
   return (
-    <div 
+    <div
       className="min-h-dvh grid place-items-center text-white"
       style={{
         backgroundImage: "url('/images/fondo.jpeg')",
         backgroundSize: 'cover',
         backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat'
+        backgroundRepeat: 'no-repeat',
       }}
     >
       <div className="w-full max-w-[90%] sm:max-w-sm px-4 py-6 sm:p-6">
         {/* Logo */}
         <div className="flex justify-center mb-6 sm:mb-8">
-          <img 
-            src="/images/logo_blanco.png" 
-            alt="VibeTripFront Logo" 
-            className="h-24 sm:h-44 w-auto" 
+          <Image
+            src="/images/logo_blanco.png"
+            alt="VibeTripFront Logo"
+            width={96} // h-24 aprox en px
+            height={96}
+            className="h-24 w-auto"
           />
         </div>
 
         <form className="grid gap-3" onSubmit={handleSubmit}>
           {/* Email */}
           <label className="grid gap-1 mb-6">
-            <span className="text-lg font-bold text-white">Correo electrónico</span>
+            <span className="text-lg font-bold text-white">
+              Correo electrónico
+            </span>
             <input
               type="email"
               value={formData.email}
-              onChange={e => handleInputChange('email', e.target.value)}
+              onChange={(e) => handleInputChange('email', e.target.value)}
               placeholder=""
               className="rounded-full px-3 py-2 text-black font-bold"
               autoComplete="email"
@@ -90,11 +98,15 @@ export default function LoginPage() {
                 backgroundColor: 'rgba(255, 255, 255, 0.2)',
                 color: 'black',
                 fontWeight: 'bold',
-                borderColor: errors.email ? 'rgba(239, 68, 68, 0.8)' : 'rgba(255, 255, 255, 0.5)',
+                borderColor: errors.email
+                  ? 'rgba(239, 68, 68, 0.8)'
+                  : 'rgba(255, 255, 255, 0.5)',
                 borderWidth: '0.5px',
               }}
             />
-            {errors.email && <p className="text-sm text-red-400 mt-1">{errors.email}</p>}
+            {errors.email && (
+              <p className="text-sm text-red-400 mt-1">{errors.email}</p>
+            )}
           </label>
 
           {/* Contraseña */}
@@ -104,14 +116,16 @@ export default function LoginPage() {
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={formData.password}
-                onChange={e => handleInputChange('password', e.target.value)}
+                onChange={(e) => handleInputChange('password', e.target.value)}
                 placeholder=""
                 className="rounded-full px-3 py-2 pr-10 text-black font-bold w-full"
                 style={{
                   backgroundColor: 'rgba(255, 255, 255, 0.2)',
                   color: 'black',
                   fontWeight: 'bold',
-                  borderColor: errors.password ? 'rgba(239, 68, 68, 0.8)' : 'rgba(255, 255, 255, 0.5)',
+                  borderColor: errors.password
+                    ? 'rgba(239, 68, 68, 0.8)'
+                    : 'rgba(255, 255, 255, 0.5)',
                   borderWidth: '0.5px',
                 }}
               />
@@ -130,7 +144,9 @@ export default function LoginPage() {
             <span className="text-xs mt-1 text-left text-white opacity-70">
               La contraseña debe tener al menos 6 caracteres.
             </span>
-            {errors.password && <p className="text-sm text-red-400 mt-1">{errors.password}</p>}
+            {errors.password && (
+              <p className="text-sm text-red-400 mt-1">{errors.password}</p>
+            )}
           </label>
 
           {/* Botón Iniciar Sesión */}
@@ -148,14 +164,17 @@ export default function LoginPage() {
           >
             {isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
           </button>
-          
+
           {/* Enlace Crear Cuenta */}
           <div className="text-center mt-4">
-            <Link 
-              href="/auth/register" 
+            <Link
+              href="/auth/register"
               className="text-white hover:text-[#6BC8C4] font-medium text-sm transition-colors duration-200"
             >
-              ¿No tienes cuenta? <span className="font-bold underline underline-offset-2">Crear cuenta</span>
+              ¿No tienes cuenta?{' '}
+              <span className="font-bold underline underline-offset-2">
+                Crear cuenta
+              </span>
             </Link>
           </div>
         </form>

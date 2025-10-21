@@ -10,29 +10,29 @@ const config: Config = {
     extend: {
       // Breakpoints específicos para plataforma de viajes
       screens: {
-        'xs': '475px',     // Mobile grande
-        'sm': '640px',     // Tablet pequeña
-        'md': '768px',     // Tablet
-        'lg': '1024px',    // Desktop pequeño
-        'xl': '1280px',    // Desktop
-        '2xl': '1536px',   // Desktop grande
-        '3xl': '1920px',   // Ultra wide
+        xs: '475px', // Mobile grande
+        sm: '640px', // Tablet pequeña
+        md: '768px', // Tablet
+        lg: '1024px', // Desktop pequeño
+        xl: '1280px', // Desktop
+        '2xl': '1536px', // Desktop grande
+        '3xl': '1920px', // Ultra wide
       },
-      
+
       // Sistema de espaciado responsive
       spacing: {
         '18': '4.5rem',
         '88': '22rem',
         '128': '32rem',
       },
-      
+
       // Typography responsive
       fontSize: {
-        'xs': ['0.75rem', { lineHeight: '1rem' }],
-        'sm': ['0.875rem', { lineHeight: '1.25rem' }],
-        'base': ['1rem', { lineHeight: '1.5rem' }],
-        'lg': ['1.125rem', { lineHeight: '1.75rem' }],
-        'xl': ['1.25rem', { lineHeight: '1.75rem' }],
+        xs: ['0.75rem', { lineHeight: '1rem' }],
+        sm: ['0.875rem', { lineHeight: '1.25rem' }],
+        base: ['1rem', { lineHeight: '1.5rem' }],
+        lg: ['1.125rem', { lineHeight: '1.75rem' }],
+        xl: ['1.25rem', { lineHeight: '1.75rem' }],
         '2xl': ['1.5rem', { lineHeight: '2rem' }],
         '3xl': ['1.875rem', { lineHeight: '2.25rem' }],
         '4xl': ['2.25rem', { lineHeight: '2.5rem' }],
@@ -42,7 +42,7 @@ const config: Config = {
         '8xl': ['6rem', { lineHeight: '1' }],
         '9xl': ['8rem', { lineHeight: '1' }],
       },
-      
+
       // Container responsive
       container: {
         center: true,
@@ -61,14 +61,14 @@ const config: Config = {
           '2xl': '1400px',
         },
       },
-      
+
       // Grid responsive para cards de lugares
       gridTemplateColumns: {
         'auto-fit-250': 'repeat(auto-fit, minmax(250px, 1fr))',
         'auto-fit-300': 'repeat(auto-fit, minmax(300px, 1fr))',
         'auto-fit-350': 'repeat(auto-fit, minmax(350px, 1fr))',
       },
-      
+
       // Colores de la plataforma de viajes
       colors: {
         primary: {
@@ -110,14 +110,14 @@ const config: Config = {
           900: '#1c4848',
         },
       },
-      
+
       // Animaciones responsive
       animation: {
         'fade-in': 'fadeIn 0.5s ease-in-out',
         'slide-up': 'slideUp 0.3s ease-out',
         'scale-in': 'scaleIn 0.2s ease-out',
       },
-      
+
       keyframes: {
         fadeIn: {
           '0%': { opacity: '0' },

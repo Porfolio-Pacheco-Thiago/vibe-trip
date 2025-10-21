@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { authService } from '@/services/authService';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 
 interface FormData {
   email: string;
@@ -25,10 +28,12 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<{ [k: string]: string }>({});
   const [isLoading, setIsLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const router = useRouter();
   // Simulación de emails ya registrados
-  const registeredEmails = ["test@demo.com", "usuario@ejemplo.com"];
+  const registeredEmails = ['test@demo.com', 'usuario@ejemplo.com'];
 
-  const validateEmail = (email: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const validateEmail = (email: string) =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const validatePassword = (password: string) => {
     // Al menos 8 caracteres, un número y un caracter especial
     return (
@@ -39,9 +44,9 @@ export default function RegisterPage() {
   };
 
   const handleInputChange = (field: keyof FormData, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    setFormData((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {
-      setErrors(prev => {
+      setErrors((prev) => {
         const newErrors = { ...prev };
         delete newErrors[field];
         return newErrors;
@@ -51,11 +56,15 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    console.log('Submit presionado', formData);
     const newErrors: { [k: string]: string } = {};
 
-    if (!formData.email) newErrors.email = 'El correo electrónico es obligatorio';
-    else if (!validateEmail(formData.email)) newErrors.email = 'Correo inválido';
-    else if (registeredEmails.includes(formData.email.trim().toLowerCase())) newErrors.email = 'El correo ya está registrado';
+    if (!formData.email)
+      newErrors.email = 'El correo electrónico es obligatorio';
+    else if (!validateEmail(formData.email))
+      newErrors.email = 'Correo inválido';
+    else if (registeredEmails.includes(formData.email.trim().toLowerCase()))
+      newErrors.email = 'El correo ya está registrado';
 
     if (!formData.password) newErrors.password = 'La contraseña es obligatoria';
     else if (formData.password.length < 8)
@@ -65,9 +74,10 @@ export default function RegisterPage() {
     else if (!/[^A-Za-z0-9]/.test(formData.password))
       newErrors.password = 'Debe tener al menos un carácter especial';
 
-    // Nombre y apellido son opcionales, pero si se completan deben tener al menos 2 caracteres
-    if (formData.firstName && formData.firstName.length < 2) newErrors.firstName = 'El nombre es muy corto';
-    if (formData.lastName && formData.lastName.length < 2) newErrors.lastName = 'El apellido es muy corto';
+    if (formData.firstName && formData.firstName.length < 2)
+      newErrors.firstName = 'El nombre es muy corto';
+    if (formData.lastName && formData.lastName.length < 2)
+      newErrors.lastName = 'El apellido es muy corto';
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -75,16 +85,49 @@ export default function RegisterPage() {
     }
 
     setIsLoading(true);
-    await new Promise(res => setTimeout(res, 1200));
-    setSuccess(true);
+    setErrors({});
+    setSuccess(false);
+    try {
+      if (formData.accountType === 'tourist') {
+        console.log('Llamando a registerTourist');
+        await authService.registerTourist({
+          email: formData.email,
+          password: formData.password,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+        });
+      } else {
+        console.log('Llamando a registerEstablishment');
+        await authService.registerEstablishment({
+          email: formData.email,
+          password: formData.password,
+        });
+      }
+      setSuccess(true);
+      setFormData({
+        email: '',
+        password: '',
+        firstName: '',
+        lastName: '',
+        accountType: 'tourist',
+      });
+      setTimeout(() => {
+        setSuccess(false);
+        router.push('/auth/login');
+      }, 2000);
+    } catch (err) {
+      // Manejo seguro para tipo unknown
+      const errorMsg =
+        typeof err === 'object' && err !== null && 'message' in err
+          ? (err as { message?: string }).message
+          : undefined;
+      if (errorMsg === 'Email ya registrado') {
+        setErrors({ email: 'El correo ya está registrado' });
+      } else {
+        setErrors({ general: errorMsg || 'Error al registrar' });
+      }
+    }
     setIsLoading(false);
-    setFormData({
-      email: '',
-      password: '',
-      firstName: '',
-      lastName: '',
-      accountType: 'tourist',
-    });
   };
 
   const isFormValid =
@@ -94,33 +137,40 @@ export default function RegisterPage() {
     validatePassword(formData.password);
 
   return (
-    <div 
+    <div
       className="min-h-dvh grid place-items-center text-white"
       style={{
         backgroundImage: "url('/images/fondo.jpeg')",
         backgroundSize: 'cover',
         backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat'
+        backgroundRepeat: 'no-repeat',
       }}
     >
       <div className="w-full max-w-[90%] sm:max-w-sm px-4 py-6 sm:p-6">
         {/* Logo */}
         <div className="flex justify-center mb-6 sm:mb-8">
-          <img 
-            src="/images/logo_blanco.png" 
-            alt="VibeTripFront Logo" 
-            className="h-24 sm:h-44 w-auto" 
+          <Image
+            src="/images/logo_blanco.png"
+            alt="VibeTripFront Logo"
+            width={176} // h-44 aprox en px
+            height={176}
+            className="h-24 sm:h-44 w-auto"
           />
         </div>
 
-  <form className="grid gap-3" onSubmit={handleSubmit} autoComplete="off">
+        <form className="grid gap-3" onSubmit={handleSubmit} autoComplete="off">
           {/* Nombre (opcional) */}
           <label className="grid gap-1 mb-4">
-            <span className="text-lg font-bold text-white">Nombre <span className="text-xs font-normal text-white/60">(opcional)</span></span>
+            <span className="text-lg font-bold text-white">
+              Nombre{' '}
+              <span className="text-xs font-normal text-white/60">
+                (opcional)
+              </span>
+            </span>
             <input
               type="text"
               value={formData.firstName}
-              onChange={e => handleInputChange('firstName', e.target.value)}
+              onChange={(e) => handleInputChange('firstName', e.target.value)}
               placeholder=""
               className="rounded-full px-3 py-2 text-black font-bold"
               autoComplete="off"
@@ -128,20 +178,29 @@ export default function RegisterPage() {
                 backgroundColor: 'rgba(255, 255, 255, 0.2)',
                 color: 'black',
                 fontWeight: 'bold',
-                borderColor: errors.firstName ? 'rgba(239, 68, 68, 0.8)' : 'rgba(255, 255, 255, 0.5)',
+                borderColor: errors.firstName
+                  ? 'rgba(239, 68, 68, 0.8)'
+                  : 'rgba(255, 255, 255, 0.5)',
                 borderWidth: '0.5px',
               }}
             />
-            {errors.firstName && <p className="text-sm text-red-400 mt-1">{errors.firstName}</p>}
+            {errors.firstName && (
+              <p className="text-sm text-red-400 mt-1">{errors.firstName}</p>
+            )}
           </label>
 
           {/* Apellido (opcional) */}
           <label className="grid gap-1 mb-4">
-            <span className="text-lg font-bold text-white">Apellido <span className="text-xs font-normal text-white/60">(opcional)</span></span>
+            <span className="text-lg font-bold text-white">
+              Apellido{' '}
+              <span className="text-xs font-normal text-white/60">
+                (opcional)
+              </span>
+            </span>
             <input
               type="text"
               value={formData.lastName}
-              onChange={e => handleInputChange('lastName', e.target.value)}
+              onChange={(e) => handleInputChange('lastName', e.target.value)}
               placeholder=""
               className="rounded-full px-3 py-2 text-black font-bold"
               autoComplete="off"
@@ -149,19 +208,25 @@ export default function RegisterPage() {
                 backgroundColor: 'rgba(255, 255, 255, 0.2)',
                 color: 'black',
                 fontWeight: 'bold',
-                borderColor: errors.lastName ? 'rgba(239, 68, 68, 0.8)' : 'rgba(255, 255, 255, 0.5)',
+                borderColor: errors.lastName
+                  ? 'rgba(239, 68, 68, 0.8)'
+                  : 'rgba(255, 255, 255, 0.5)',
                 borderWidth: '0.5px',
               }}
             />
-            {errors.lastName && <p className="text-sm text-red-400 mt-1">{errors.lastName}</p>}
+            {errors.lastName && (
+              <p className="text-sm text-red-400 mt-1">{errors.lastName}</p>
+            )}
           </label>
           {/* Email */}
           <label className="grid gap-1 mb-6">
-            <span className="text-lg font-bold text-white">Correo electrónico</span>
+            <span className="text-lg font-bold text-white">
+              Correo electrónico
+            </span>
             <input
               type="email"
               value={formData.email}
-              onChange={e => handleInputChange('email', e.target.value)}
+              onChange={(e) => handleInputChange('email', e.target.value)}
               placeholder=""
               className="rounded-full px-3 py-2 text-black font-bold"
               autoComplete="email"
@@ -169,11 +234,15 @@ export default function RegisterPage() {
                 backgroundColor: 'rgba(255, 255, 255, 0.2)',
                 color: 'black',
                 fontWeight: 'bold',
-                borderColor: errors.email ? 'rgba(239, 68, 68, 0.8)' : 'rgba(255, 255, 255, 0.5)',
+                borderColor: errors.email
+                  ? 'rgba(239, 68, 68, 0.8)'
+                  : 'rgba(255, 255, 255, 0.5)',
                 borderWidth: '0.5px',
               }}
             />
-            {errors.email && <p className="text-sm text-red-400 mt-1">{errors.email}</p>}
+            {errors.email && (
+              <p className="text-sm text-red-400 mt-1">{errors.email}</p>
+            )}
           </label>
 
           {/* Contraseña */}
@@ -183,14 +252,16 @@ export default function RegisterPage() {
               <input
                 type={showPassword ? 'text' : 'password'}
                 value={formData.password}
-                onChange={e => handleInputChange('password', e.target.value)}
+                onChange={(e) => handleInputChange('password', e.target.value)}
                 placeholder=""
                 className="rounded-full px-3 py-2 pr-10 text-black font-bold w-full"
                 style={{
                   backgroundColor: 'rgba(255, 255, 255, 0.2)',
                   color: 'black',
                   fontWeight: 'bold',
-                  borderColor: errors.password ? 'rgba(239, 68, 68, 0.8)' : 'rgba(255, 255, 255, 0.5)',
+                  borderColor: errors.password
+                    ? 'rgba(239, 68, 68, 0.8)'
+                    : 'rgba(255, 255, 255, 0.5)',
                   borderWidth: '0.5px',
                 }}
               />
@@ -207,9 +278,12 @@ export default function RegisterPage() {
               </button>
             </div>
             <span className="text-xs mt-1 text-left text-white opacity-70">
-              La contraseña debe tener al menos 8 caracteres, un número y un carácter especial.
+              La contraseña debe tener al menos 8 caracteres, un número y un
+              carácter especial.
             </span>
-            {errors.password && <p className="text-sm text-red-400 mt-1">{errors.password}</p>}
+            {errors.password && (
+              <p className="text-sm text-red-400 mt-1">{errors.password}</p>
+            )}
           </label>
 
           {/* Tipo de cuenta */}
@@ -229,7 +303,9 @@ export default function RegisterPage() {
               </button>
               <button
                 type="button"
-                onClick={() => handleInputChange('accountType', 'establishment')}
+                onClick={() =>
+                  handleInputChange('accountType', 'establishment')
+                }
                 className={`py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-medium border transition ${
                   formData.accountType === 'establishment'
                     ? 'bg-[#6BC8C4] text-white border-[#6BC8C4]'
@@ -253,9 +329,17 @@ export default function RegisterPage() {
               borderColor: 'rgba(255, 255, 255, 0.5)',
               borderWidth: '0.5px',
             }}
+            data-testid="register-submit-btn"
           >
             {isLoading ? 'Creando cuenta...' : 'Crear Cuenta'}
           </button>
+
+          {/* Mensaje de error general */}
+          {errors.general && (
+            <div className="mt-3 text-center text-red-300 font-semibold text-base bg-red-900/30 rounded-xl py-2 px-4">
+              {errors.general}
+            </div>
+          )}
 
           {/* Mensaje de éxito */}
           {success && (
@@ -263,14 +347,17 @@ export default function RegisterPage() {
               ¡Cuenta creada exitosamente! Ya podés iniciar sesión.
             </div>
           )}
-          
+
           {/* Enlace Iniciar Sesión */}
           <div className="text-center mt-4">
-            <Link 
-              href="/auth/login" 
+            <Link
+              href="/auth/login"
               className="text-white hover:text-[#6BC8C4] font-medium text-sm transition-colors duration-200"
             >
-              ¿Ya tienes cuenta? <span className="font-bold underline underline-offset-2">Iniciar sesión</span>
+              ¿Ya tienes cuenta?{' '}
+              <span className="font-bold underline underline-offset-2">
+                Iniciar sesión
+              </span>
             </Link>
           </div>
         </form>
