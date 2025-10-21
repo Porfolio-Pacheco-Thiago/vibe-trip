@@ -13,8 +13,6 @@ import { useEffect, useState } from "react"
 const navItems = [
   { href: "/", label: "Inicio" },
   { href: "/activity", label: "Actividades" },
-  { href: "/booking", label: "Reservas" },
-  { href: "/#explorar", label: "Explorar" },
 ]
 
 export function Navbar() {
@@ -88,8 +86,8 @@ export function Navbar() {
           <ThemeToggle floating={false} className="rounded-full border-0 bg-transparent shadow-none hover:bg-transparent" />
           <div className="h-6 w-px bg-border/70" />
           <Button asChild size="sm" className="group">
-            <Link href="/auth/register">
-              Crear cuenta
+            <Link href="/auth/login">
+              Iniciar sesión
               <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </Button>
@@ -127,8 +125,8 @@ export function Navbar() {
                 ))}
 
                 <Button asChild className="mt-2">
-                  <Link href="/auth/register" onClick={() => setOpen(false)}>
-                    Crear cuenta
+                  <Link href="/auth/login" onClick={() => setOpen(false)}>
+                    Iniciar sesión
                   </Link>
                 </Button>
               </div>
@@ -143,8 +141,7 @@ export function Navbar() {
       {/* Glass border with subtle gradient under header */}
       <div className="h-px w-full bg-gradient-to-r from-transparent via-border to-transparent opacity-70" />
     </div>
-    {/* spacer to prevent content overlap, matches header height */}
-    <div className="h-16" />
+  {/* Eliminado el spacer para que el banner quede pegado arriba */}
   </>
   )
 }

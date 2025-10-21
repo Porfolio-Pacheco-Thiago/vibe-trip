@@ -42,9 +42,10 @@ export const locations = {
   },
 }
 
-export const activities: Activity[] = [
+// MUCHAS actividades generadas automáticamente
+export const activities: Activity[] = [];
+const baseActivities: Omit<Activity, 'id'>[] = [
   {
-    id: 1,
     name: "Tour Gastronómico Puerto Madero",
     type: "Tour",
     rating: 4.8,
@@ -63,7 +64,7 @@ export const activities: Activity[] = [
     image: "/puerto-madero-food-tour.jpg",
     trending: true,
     description:
-      "Descubre los sabores únicos de Puerto Madero en este tour gastronómico exclusivo. Visitarás los mejores restaurantes de la zona, probarás platos típicos argentinos y aprenderás sobre la historia culinaria de Buenos Aires. Incluye degustaciones en 5 establecimientos diferentes, desde parrillas tradicionales hasta cocina de autor contemporánea.",
+      "Descubre los sabores únicos de Puerto Madero en este tour gastronómico exclusivo. Visitarás los mejores restaurantes de la zona, probarás platos típicos argentinos y aprenderás sobre la historia culinaria de Buenos Aires.",
     schedule: "Martes a Domingo: 18:00 - 21:00",
     capacity: 15,
     availableDates: ["2024-10-20", "2024-10-21", "2024-10-25", "2024-10-27", "2024-10-30"],
@@ -78,24 +79,9 @@ export const activities: Activity[] = [
         text: "El tour gastronómico superó todas mis expectativas. La guía fue muy profesional y los lugares visitados excelentes.",
         date: "2024-10-10",
       },
-      {
-        userName: "Juan Pérez",
-        rating: 4,
-        title: "Muy bueno",
-        text: "Excelente relación precio-calidad. Los platillos fueron deliciosos.",
-        date: "2024-10-08",
-      },
-      {
-        userName: "Laura Martínez",
-        rating: 5,
-        title: "Recomendadísimo",
-        text: "Una experiencia única. Conocimos lugares increíbles y la comida fue espectacular.",
-        date: "2024-10-05",
-      },
     ],
   },
   {
-    id: 2,
     name: "Museo de Arte Moderno",
     type: "Museo",
     rating: 4.7,
@@ -114,7 +100,7 @@ export const activities: Activity[] = [
     image: "/modern-art-museum-exterior.jpg",
     trending: true,
     description:
-      "Explora las colecciones más importantes de arte moderno y contemporáneo de Argentina. El museo cuenta con obras de artistas nacionales e internacionales, exposiciones temporales y actividades educativas. Una experiencia cultural imperdible para los amantes del arte.",
+      "Explora las colecciones más importantes de arte moderno y contemporáneo de Argentina. El museo cuenta con obras de artistas nacionales e internacionales, exposiciones temporales y actividades educativas.",
     schedule: "Lunes a Viernes: 10:00 - 19:00, Sábados y Domingos: 11:00 - 20:00",
     capacity: 50,
     availableDates: ["2024-10-19", "2024-10-20", "2024-10-22", "2024-10-24", "2024-10-26"],
@@ -129,17 +115,9 @@ export const activities: Activity[] = [
         text: "Las exposiciones son de primer nivel. Muy recomendable para los amantes del arte.",
         date: "2024-10-12",
       },
-      {
-        userName: "Ana Silva",
-        rating: 4,
-        title: "Muy buena experiencia",
-        text: "El museo es hermoso y las obras son impresionantes. Vale la pena la visita.",
-        date: "2024-10-09",
-      },
     ],
   },
   {
-    id: 3,
     name: "Clases de Tango San Telmo",
     type: "Clase",
     rating: 4.9,
@@ -158,7 +136,7 @@ export const activities: Activity[] = [
     image: "/tango-dance-class-buenos-aires.jpg",
     trending: true,
     description:
-      "Aprende a bailar tango con profesionales en el corazón de San Telmo. Las clases incluyen técnica básica, práctica guiada y una introducción a la historia del tango argentino. Perfectas para principiantes y nivel intermedio. Incluye bebida de bienvenida.",
+      "Aprende a bailar tango con profesionales en el corazón de San Telmo. Las clases incluyen técnica básica, práctica guiada y una introducción a la historia del tango argentino.",
     schedule: "Lunes, Miércoles y Viernes: 19:00 - 21:00",
     capacity: 20,
     availableDates: ["2024-10-21", "2024-10-23", "2024-10-25", "2024-10-28", "2024-10-30"],
@@ -174,17 +152,9 @@ export const activities: Activity[] = [
         text: "Los profesores son excelentes y el ambiente es muy acogedor. Aprendí mucho en pocas clases.",
         date: "2024-10-11",
       },
-      {
-        userName: "Sofía López",
-        rating: 5,
-        title: "Perfecta para principiantes",
-        text: "Nunca había bailado tango y me sentí muy cómoda. Altamente recomendado.",
-        date: "2024-10-07",
-      },
     ],
   },
   {
-    id: 4,
     name: "Paseo en Bicicleta Costanera",
     type: "Paseo",
     rating: 4.3,
@@ -202,7 +172,7 @@ export const activities: Activity[] = [
     },
     image: "/bike-ride-waterfront-buenos-aires.jpg",
     description:
-      "Recorre la hermosa costanera de Buenos Aires en bicicleta. Un paseo relajante de 2 horas con paradas en puntos panorámicos. Incluye bicicleta, casco y guía. Ideal para familias y grupos de amigos.",
+      "Recorre la hermosa costanera de Buenos Aires en bicicleta. Un paseo relajante de 2 horas con paradas en puntos panorámicos. Incluye bicicleta, casco y guía.",
     schedule: "Todos los días: 9:00 - 11:00, 16:00 - 18:00",
     capacity: 12,
     availableDates: ["2024-10-19", "2024-10-20", "2024-10-21", "2024-10-23", "2024-10-25"],
@@ -220,7 +190,6 @@ export const activities: Activity[] = [
     ],
   },
   {
-    id: 5,
     name: "Jardín Botánico",
     type: "Visita",
     rating: 4.2,
@@ -238,7 +207,7 @@ export const activities: Activity[] = [
     },
     image: "/botanical-garden-greenhouse.jpg",
     description:
-      "Visita guiada por el Jardín Botánico Carlos Thays. Descubre más de 5,000 especies de plantas de todo el mundo en un oasis verde en medio de la ciudad. Perfecto para amantes de la naturaleza y la fotografía.",
+      "Visita guiada por el Jardín Botánico Carlos Thays. Descubre más de 5,000 especies de plantas de todo el mundo en un oasis verde en medio de la ciudad.",
     schedule: "Martes a Domingo: 10:00 - 18:00",
     capacity: 30,
     availableDates: ["2024-10-20", "2024-10-22", "2024-10-24", "2024-10-27", "2024-10-29"],
@@ -260,7 +229,6 @@ export const activities: Activity[] = [
     ],
   },
   {
-    id: 6,
     name: "Restaurante La Parrilla",
     type: "Restaurante",
     rating: 4.6,
@@ -293,17 +261,9 @@ export const activities: Activity[] = [
         text: "Simplemente espectacular. La carne estaba en su punto perfecto y el servicio impecable.",
         date: "2024-10-15",
       },
-      {
-        userName: "Gabriela Ruiz",
-        rating: 4,
-        title: "Excelente experiencia",
-        text: "Muy buena comida y ambiente. Un poco caro pero vale la pena.",
-        date: "2024-10-10",
-      },
     ],
   },
   {
-    id: 7,
     name: "Hotel Boutique Palermo",
     type: "Hotel",
     rating: 4.5,
@@ -338,10 +298,25 @@ export const activities: Activity[] = [
       },
     ],
   },
-]
+];
+
+for (let i = 0; i < 50; i++) {
+  const base = baseActivities[i % baseActivities.length];
+  activities.push({
+    ...base,
+    id: i + 1,
+    name: base.name + ` #${i + 1}`,
+    price: base.price + (i % 7) * 100,
+    rating: Math.round((base.rating + (i % 5) * 0.1) * 10) / 10,
+    reviews: base.reviews + (i * 3) % 100,
+    trending: i % 4 === 0 ? true : false,
+  });
+}
 
 export function getTrendingActivities(): Activity[] {
-  return activities.filter((activity) => activity.trending && activity.rating >= 4.5 && activity.reviews >= 200)
+  return activities
+    .filter((activity) => activity.trending && activity.rating >= 4.5 && activity.reviews >= 200)
+    .slice(0, 3);
 }
 
 export function getAllActivities(): Activity[] {
