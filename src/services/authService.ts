@@ -66,4 +66,39 @@ export const authService = {
     }
     return responseData;
   },
+
+  login: async (data: { email: string; password: string }) => {
+    // Enviar los datos como application/x-www-form-urlencoded, usando los campos correctos
+    const params = new URLSearchParams({
+      username: data.email,
+      password: data.password,
+      grant_type: 'password', // opcional, pero recomendado por el spec
+      scope: '', // opcional, vacío por defecto
+    });
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/token`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: params.toString(),
+      }
+    );
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Login fallido';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+    return responseData;
+  },
 };

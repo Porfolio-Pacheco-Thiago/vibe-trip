@@ -1,6 +1,9 @@
+"use client";
 import Link from 'next/link';
 import Image from 'next/image';
 import { Github, Instagram, Twitter, Linkedin, Heart } from 'lucide-react';
+import UserMenu from '@/components/layout/UserMenu';
+import { useEffect, useState } from 'react';
 
 const links = [
   { href: '/activity', label: 'Actividades' },
@@ -10,6 +13,14 @@ const links = [
 ];
 
 export function Footer() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
+      setIsAuthenticated(!!match);
+    }
+  }, []);
+
   return (
     <footer className="relative mt-12 border-t">
       {/* ambient gradient full-width */}
@@ -21,12 +32,16 @@ export function Footer() {
           <p className="text-sm text-foreground/80">
             ¿Listo para tu próxima experiencia?
           </p>
-          <Link
-            href="/auth/register"
-            className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition hover:bg-primary-hover"
-          >
-            Crear cuenta
-          </Link>
+          {isAuthenticated ? (
+            <UserMenu />
+          ) : (
+            <Link
+              href="/auth/register"
+              className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition hover:bg-primary-hover"
+            >
+              Crear cuenta
+            </Link>
+          )}
         </div>
       </div>
 

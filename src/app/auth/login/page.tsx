@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import Image from 'next/image';
+import { authService } from '@/services/authService';
 
 interface FormData {
   email: string;
@@ -19,6 +20,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Partial<FormData>>({});
   const [isLoading, setIsLoading] = useState(false);
+  const [generalError, setGeneralError] = useState<string | null>(null);
 
   const validateEmail = (email: string) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -32,6 +34,7 @@ export default function LoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newErrors: Partial<FormData> = {};
+    setGeneralError(null);
 
     if (!formData.email)
       newErrors.email = 'El correo electrónico es obligatorio';
@@ -48,8 +51,21 @@ export default function LoginPage() {
     }
 
     setIsLoading(true);
-    await new Promise((res) => setTimeout(res, 2000));
-    alert('¡Has iniciado sesión exitosamente!');
+    try {
+      const res = await authService.login({
+        email: formData.email,
+        password: formData.password,
+      });
+      // Guardar el token en una cookie (expira en 30 días)
+      if (res && typeof res === 'object' && 'access_token' in res) {
+        document.cookie = `vibetrip_token=${(res as { access_token: string }).access_token}; path=/; max-age=${60 * 60 * 24 * 30}`;
+      }
+      // Redirigir a la pantalla principal
+      window.location.href = '/';
+    } catch (err) {
+      const errorMsg = typeof err === 'object' && err !== null && 'message' in err ? (err as { message?: string }).message : undefined;
+      setGeneralError(errorMsg || 'Error al iniciar sesión');
+    }
     setIsLoading(false);
   };
 
@@ -164,6 +180,13 @@ export default function LoginPage() {
           >
             {isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
           </button>
+
+          {/* Mensaje de error general */}
+          {generalError && (
+            <div className="mt-3 text-center text-red-300 font-semibold text-base bg-red-900/30 rounded-xl py-2 px-4">
+              {generalError}
+            </div>
+          )}
 
           {/* Enlace Crear Cuenta */}
           <div className="text-center mt-4">

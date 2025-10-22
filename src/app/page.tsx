@@ -3,6 +3,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import { activities } from '@/lib/activities-data';
+import { useEffect, useState } from 'react';
 {
   /* TESTIMONIOS */
 }
@@ -75,6 +76,16 @@ import { activities } from '@/lib/activities-data';
 </section>;
 
 export default function HomePage() {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  useEffect(() => {
+    // Verifica si existe el token en la cookie
+    if (typeof document !== 'undefined') {
+      const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
+      setIsAuthenticated(!!match);
+    }
+  }, []);
+
   return (
     <main className="min-h-screen bg-background p-0 m-0 w-full max-w-none">
       <style jsx global>{`
@@ -149,12 +160,14 @@ export default function HomePage() {
           >
             Ver actividades
           </Link>
-          <Link
-            href="/auth/register"
-            className="px-8 py-3 rounded-full bg-white/90 text-primary font-bold text-lg shadow-md hover:bg-white transition-all duration-200 min-w-[180px] text-center"
-          >
-            Crear cuenta
-          </Link>
+          {!isAuthenticated && (
+            <Link
+              href="/auth/register"
+              className="px-8 py-3 rounded-full bg-white/90 text-primary font-bold text-lg shadow-md hover:bg-white transition-all duration-200 min-w-[180px] text-center"
+            >
+              Crear cuenta
+            </Link>
+          )}
         </div>
         {/* Buscador funcional */}
         <form
@@ -365,12 +378,14 @@ export default function HomePage() {
           Registrate gratis y empezá a descubrir, reservar y compartir
           actividades únicas.
         </p>
-        <Link
-          href="/auth/register"
-          className="inline-block rounded-lg bg-primary px-8 py-3 text-lg font-semibold text-white shadow-lg hover:bg-primary/90 transition"
-        >
-          Crear cuenta
-        </Link>
+        {!isAuthenticated && (
+          <Link
+            href="/auth/register"
+            className="inline-block rounded-lg bg-primary px-8 py-3 text-lg font-semibold text-white shadow-lg hover:bg-primary/90 transition"
+          >
+            Crear cuenta
+          </Link>
+        )}
       </section>
     </main>
   );

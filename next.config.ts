@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
         pathname: '/**',
       },
     ],
+    localPatterns: [
+      {
+        pathname: '/**', // permite cualquier imagen local, incluso con query string
+      },
+    ],
   },
 };
 
