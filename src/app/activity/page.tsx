@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { activities } from '@/lib/activities-data';
+import { useState, useMemo, useEffect } from 'react';
+import { activityService, type AppActivity } from '@/services/activityService';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
@@ -18,6 +18,9 @@ import { format } from 'date-fns';
 export default function ActivitiesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
+  const [activities, setActivities] = useState<AppActivity[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState({
     location: { country: '', city: '', neighborhood: '' },
     types: [] as string[],
@@ -26,8 +29,42 @@ export default function ActivitiesPage() {
     availability: null as Date | null,
   });
 
+  // Cargar actividades desde la API
+  useEffect(() => {
+    let mounted = true;
+    console.log('🔄 Iniciando carga de actividades...');
+    setLoading(true);
+    activityService
+      .fetchAppActivities()
+      .then((data: AppActivity[]) => {
+        console.log('✅ Actividades cargadas:', data.length, data);
+        if (mounted) {
+          setActivities(data);
+          setError(null);
+        }
+      })
+      .catch((err: unknown) => {
+        console.error('❌ Error al cargar actividades:', err);
+        if (mounted) {
+          setError(err instanceof Error ? err.message : 'Error desconocido');
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          console.log('🏁 Carga finalizada');
+          setLoading(false);
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
   const filteredActivities = useMemo(() => {
-    return activities.filter((activity) => {
+    console.log('🔍 Filtrando actividades. Total:', activities.length);
+    console.log('🔍 Filtros activos:', filters);
+    
+    const filtered = activities.filter((activity) => {
       // Search
       if (
         searchQuery &&
@@ -56,12 +93,14 @@ export default function ActivitiesPage() {
       if (filters.types.length > 0 && !filters.types.includes(activity.type)) {
         return false;
       }
-      // Rating
-      if (
-        activity.rating < filters.rating.min ||
-        activity.rating > filters.rating.max
-      ) {
-        return false;
+      // Rating - Solo filtrar si la actividad tiene rating asignado
+      if (activity.rating > 0) {
+        if (
+          activity.rating < filters.rating.min ||
+          activity.rating > filters.rating.max
+        ) {
+          return false;
+        }
       }
       // Price
       if (
@@ -79,7 +118,10 @@ export default function ActivitiesPage() {
       }
       return true;
     });
-  }, [searchQuery, filters]);
+    
+    console.log('✅ Actividades filtradas:', filtered.length);
+    return filtered;
+  }, [searchQuery, filters, activities]);
 
   const trendingActivities = filteredActivities.filter(
     (activity) =>
@@ -248,7 +290,7 @@ export default function ActivitiesPage() {
           />
         </div>
       </section>
-      {trendingActivities.length > 0 && (
+      {!loading && !error && trendingActivities.length > 0 && (
         <section className="px-4 py-6 md:px-6 lg:px-8">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="text-xl font-bold text-foreground md:text-2xl">
@@ -265,7 +307,21 @@ export default function ActivitiesPage() {
         <h2 className="mb-4 text-xl font-bold text-foreground md:text-2xl">
           Todas las Actividades
         </h2>
-        {filteredActivities.length > 0 ? (
+        {loading ? (
+          <div className="py-12 text-center">
+            <p className="text-lg text-muted-foreground">Cargando actividades...</p>
+          </div>
+        ) : error ? (
+          <div className="py-12 text-center">
+            <p className="text-lg text-destructive mb-4">Error: {error}</p>
+            <Button
+              onClick={() => window.location.reload()}
+              className="bg-primary text-primary-foreground hover:bg-primary-hover"
+            >
+              Reintentar
+            </Button>
+          </div>
+        ) : filteredActivities.length > 0 ? (
           <ActivityList activities={filteredActivities} />
         ) : (
           <div className="py-12 text-center">
