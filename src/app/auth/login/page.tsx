@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { EyeIcon, EyeOffIcon } from 'lucide-react';
 import Image from 'next/image';
 import { authService } from '@/services/authService';
+import { useAuth } from '@/contexts/auth-context';
 
 interface FormData {
   email: string;
@@ -12,12 +14,15 @@ interface FormData {
 }
 
 export default function LoginPage() {
+  const router = useRouter();
+  const { login } = useAuth();
   const [formData, setFormData] = useState<FormData>({
     email: '',
     password: '',
   });
 
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [errors, setErrors] = useState<Partial<FormData>>({});
   const [isLoading, setIsLoading] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -56,12 +61,21 @@ export default function LoginPage() {
         email: formData.email,
         password: formData.password,
       });
-      // Guardar el token en una cookie (expira en 30 días)
+      
+      // Guardar en el contexto con opción de recordar
       if (res && typeof res === 'object' && 'access_token' in res) {
-        document.cookie = `vibetrip_token=${(res as { access_token: string }).access_token}; path=/; max-age=${60 * 60 * 24 * 30}`;
+        const accessToken = (res as { access_token: string }).access_token;
+        
+        // Usar el contexto de autenticación
+        login(
+          { email: formData.email },
+          accessToken,
+          rememberMe
+        );
+        
+        // Redirigir a la pantalla principal
+        router.push('/');
       }
-      // Redirigir a la pantalla principal
-      window.location.href = '/';
     } catch (err) {
       const errorMsg = typeof err === 'object' && err !== null && 'message' in err ? (err as { message?: string }).message : undefined;
       setGeneralError(errorMsg || 'Error al iniciar sesión');
@@ -163,6 +177,19 @@ export default function LoginPage() {
             {errors.password && (
               <p className="text-sm text-red-400 mt-1">{errors.password}</p>
             )}
+          </label>
+
+          {/* Checkbox Recordarme */}
+          <label className="flex items-center gap-2 mb-4 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              className="w-4 h-4 rounded border-white/50 text-[#6BC8C4] focus:ring-[#6BC8C4] focus:ring-offset-0 cursor-pointer"
+            />
+            <span className="text-sm text-white font-medium">
+              Recordarme (mantener sesión abierta)
+            </span>
           </label>
 
           {/* Botón Iniciar Sesión */}

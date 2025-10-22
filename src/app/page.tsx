@@ -2,8 +2,9 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import TrendingCarousel from '@/components/activities/trending-carousel';
-import { activities } from '@/lib/activities-data';
+import { activityService, type AppActivity } from '@/services/activityService';
 import { useEffect, useState } from 'react';
+import { useAuth } from '@/contexts/auth-context';
 {
   /* TESTIMONIOS */
 }
@@ -76,14 +77,29 @@ import { useEffect, useState } from 'react';
 </section>;
 
 export default function HomePage() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const { isLoggedIn } = useAuth();
+  const [activities, setActivities] = useState<AppActivity[]>([]);
+  const [loading, setLoading] = useState(true);
 
+  // Cargar actividades desde la API
   useEffect(() => {
-    // Verifica si existe el token en la cookie
-    if (typeof document !== 'undefined') {
-      const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
-      setIsAuthenticated(!!match);
-    }
+    activityService
+      .fetchAppActivities()
+      .then((data) => {
+        // Asignar valores aleatorios para simular popularidad
+        const withTrending = data.map((act, idx) => ({
+          ...act,
+          trending: idx < 10, // Las primeras 10 son trending
+          rating: 3 + Math.random() * 2, // Rating entre 3 y 5
+          reviews: Math.floor(50 + Math.random() * 450), // Reviews entre 50 y 500
+        }));
+        setActivities(withTrending);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error('Error cargando actividades:', err);
+        setLoading(false);
+      });
   }, []);
 
   return (
@@ -160,7 +176,7 @@ export default function HomePage() {
           >
             Ver actividades
           </Link>
-          {!isAuthenticated && (
+          {!isLoggedIn && (
             <Link
               href="/auth/register"
               className="px-8 py-3 rounded-full bg-white/90 text-primary font-bold text-lg shadow-md hover:bg-white transition-all duration-200 min-w-[180px] text-center"
@@ -364,9 +380,13 @@ export default function HomePage() {
         <h2 className="text-2xl md:text-3xl font-bold text-foreground mb-6 text-center">
           Más populares
         </h2>
-        <TrendingCarousel
-          activities={activities.filter((a) => a.trending).slice(0, 6)}
-        />
+        {loading ? (
+          <p className="text-center text-muted-foreground">Cargando actividades...</p>
+        ) : (
+          <TrendingCarousel
+            activities={activities.filter((a) => a.trending).slice(0, 6)}
+          />
+        )}
       </section>
 
       {/* CTA FINAL */}
@@ -378,7 +398,7 @@ export default function HomePage() {
           Registrate gratis y empezá a descubrir, reservar y compartir
           actividades únicas.
         </p>
-        {!isAuthenticated && (
+        {!isLoggedIn && (
           <Link
             href="/auth/register"
             className="inline-block rounded-lg bg-primary px-8 py-3 text-lg font-semibold text-white shadow-lg hover:bg-primary/90 transition"

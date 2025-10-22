@@ -32,26 +32,23 @@ export default function ActivitiesPage() {
   // Cargar actividades desde la API
   useEffect(() => {
     let mounted = true;
-    console.log('🔄 Iniciando carga de actividades...');
     setLoading(true);
     activityService
       .fetchAppActivities()
       .then((data: AppActivity[]) => {
-        console.log('✅ Actividades cargadas:', data.length, data);
         if (mounted) {
           setActivities(data);
           setError(null);
         }
       })
       .catch((err: unknown) => {
-        console.error('❌ Error al cargar actividades:', err);
+        console.error('Error al cargar actividades:', err);
         if (mounted) {
           setError(err instanceof Error ? err.message : 'Error desconocido');
         }
       })
       .finally(() => {
         if (mounted) {
-          console.log('🏁 Carga finalizada');
           setLoading(false);
         }
       });
@@ -61,9 +58,6 @@ export default function ActivitiesPage() {
   }, []);
 
   const filteredActivities = useMemo(() => {
-    console.log('🔍 Filtrando actividades. Total:', activities.length);
-    console.log('🔍 Filtros activos:', filters);
-    
     const filtered = activities.filter((activity) => {
       // Search
       if (
@@ -119,14 +113,19 @@ export default function ActivitiesPage() {
       return true;
     });
     
-    console.log('✅ Actividades filtradas:', filtered.length);
     return filtered;
   }, [searchQuery, filters, activities]);
 
-  const trendingActivities = filteredActivities.filter(
-    (activity) =>
-      activity.trending && activity.rating >= 4.5 && activity.reviews >= 200
-  );
+  // Top 10 más populares (basado en rating y reviews)
+  const topPopular = useMemo(() => {
+    return [...activities]
+      .sort((a, b) => {
+        // Ordenar por rating primero, luego por reviews
+        if (b.rating !== a.rating) return b.rating - a.rating;
+        return b.reviews - a.reviews;
+      })
+      .slice(0, 10);
+  }, [activities]);
 
   const activeFiltersCount = useMemo(() => {
     let count = 0;
@@ -290,17 +289,23 @@ export default function ActivitiesPage() {
           />
         </div>
       </section>
-      {!loading && !error && trendingActivities.length > 0 && (
-        <section className="px-4 py-6 md:px-6 lg:px-8">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-foreground md:text-2xl">
-              Más Populares
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              Actualizado hoy
-            </span>
+      {/* TOP 10 MÁS POPULARES */}
+      {!loading && !error && topPopular.length > 0 && (
+        <section className="px-4 py-6 md:px-6 lg:px-8 bg-gradient-to-r from-primary/5 to-blue-50 dark:from-primary/10 dark:to-blue-950/20">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h2 className="text-2xl font-bold text-foreground md:text-3xl flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" className="text-yellow-500" viewBox="0 0 16 16">
+                  <path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/>
+                </svg>
+                Top 10 Más Populares
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                Las actividades mejor valoradas y más reservadas
+              </p>
+            </div>
           </div>
-          <TrendingCarousel activities={trendingActivities} />
+          <TrendingCarousel activities={topPopular} />
         </section>
       )}
       <section className="px-4 py-6 md:px-6 lg:px-8">

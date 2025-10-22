@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
-import { Menu, X as XIcon, ChevronRight, Sparkles } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Menu, X as XIcon, ChevronRight, Sparkles, LogOut, User } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import ThemeToggle from '@/components/theme/theme-toggle';
 import { useEffect, useState } from 'react';
 import UserMenu from '@/components/layout/UserMenu';
+import { useAuth } from '@/contexts/auth-context';
 
 const navItems = [
   { href: '/', label: 'Inicio' },
@@ -18,9 +19,10 @@ const navItems = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const router = useRouter();
+  const { isLoggedIn, user, logout, loading } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -29,12 +31,10 @@ export function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
-      setIsAuthenticated(!!match);
-    }
-  }, []);
+  const handleLogout = () => {
+    logout();
+    router.push('/');
+  };
 
   return (
     <>
@@ -98,15 +98,32 @@ export function Navbar() {
                 className="rounded-full border-0 bg-transparent shadow-none hover:bg-transparent"
               />
               <div className="h-6 w-px bg-border/70" />
-              {isAuthenticated ? (
-                <UserMenu />
-              ) : (
-                <Button asChild size="sm" className="group">
-                  <Link href="/auth/login">
-                    Iniciar sesión
-                    <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                  </Link>
-                </Button>
+              {!loading && (
+                <>
+                  {isLoggedIn ? (
+                    <div className="flex items-center gap-3">
+                      <span className="text-sm text-muted-foreground">
+                        {user?.email}
+                      </span>
+                      <Button
+                        onClick={handleLogout}
+                        size="sm"
+                        variant="outline"
+                        className="group gap-2"
+                      >
+                        <LogOut className="h-4 w-4" />
+                        Cerrar sesión
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button asChild size="sm" className="group">
+                      <Link href="/auth/login">
+                        Iniciar sesión
+                        <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                      </Link>
+                    </Button>
+                  )}
+                </>
               )}
             </nav>
 
@@ -154,16 +171,33 @@ export function Navbar() {
                       </Link>
                     ))}
 
-                    {isAuthenticated ? (
-                      <div className="mt-2">
-                        <UserMenu />
-                      </div>
-                    ) : (
-                      <Button asChild className="mt-2">
-                        <Link href="/auth/login" onClick={() => setOpen(false)}>
-                          Iniciar sesión
-                        </Link>
-                      </Button>
+                    {!loading && (
+                      <>
+                        {isLoggedIn ? (
+                          <div className="mt-4 space-y-2 border-t pt-3">
+                            <div className="px-3 text-sm text-muted-foreground">
+                              {user?.email}
+                            </div>
+                            <Button
+                              onClick={() => {
+                                handleLogout();
+                                setOpen(false);
+                              }}
+                              variant="outline"
+                              className="w-full gap-2"
+                            >
+                              <LogOut className="h-4 w-4" />
+                              Cerrar sesión
+                            </Button>
+                          </div>
+                        ) : (
+                          <Button asChild className="mt-2">
+                            <Link href="/auth/login" onClick={() => setOpen(false)}>
+                              Iniciar sesión
+                            </Link>
+                          </Button>
+                        )}
+                      </>
                     )}
                   </div>
                 </SheetContent>

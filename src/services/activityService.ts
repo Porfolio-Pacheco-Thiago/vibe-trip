@@ -45,12 +45,17 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
   // Convertir precio a número si viene como string
   const precio = typeof a.precio === 'string' ? parseFloat(a.precio) : (a.precio ?? 0);
   
+  // Generar rating y reviews aleatorios basados en el ID para consistencia
+  const seed = a.id;
+  const rating = 3 + ((seed * 7) % 20) / 10; // Rating entre 3.0 y 5.0
+  const reviews = 50 + ((seed * 13) % 450); // Reviews entre 50 y 500
+  
   return {
     id: a.id,
     name: a.titulo,
     type: a.tipo,
-    rating: 0,
-    reviews: 0,
+    rating: Math.round(rating * 10) / 10, // Redondear a 1 decimal
+    reviews: reviews,
     price: precio,
     location: {
       country: 'Argentina',
@@ -59,31 +64,27 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
       address: a.ubicacion ?? '',
       coordinates: { lat: 0, lng: 0 },
     },
-    image: '/placeholder.jpg',
-    trending: false,
+    image: '/placeholder.svg',
+    trending: seed % 3 === 0, // Aproximadamente 1/3 son trending
     description: a.descripcion,
     availableDates: [],
-    media: { photos: [] },
+    media: { photos: ['/placeholder.svg'] },
   };
 };
 
 export const activityService = {
   // GET /api/v1/activities/ - Lista todas las actividades
   getActivities: async (): Promise<ActivityOut[]> => {
-    console.log('📡 Fetching activities from:', BASE_URL);
     const res = await fetch(BASE_URL, {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
     });
     
-    console.log('📊 Response status:', res.status, res.statusText);
-    
     let responseData: unknown = null;
     try {
       responseData = await res.json();
-      console.log('📦 Response data:', responseData);
     } catch (e) {
-      console.error('❌ Error parsing JSON:', e);
+      console.error('Error parsing JSON:', e);
     }
     
     if (!res.ok) {
@@ -176,12 +177,8 @@ export const activityService = {
 
   // Helper: obtiene actividades y las mapea al formato de la app
   fetchAppActivities: async (): Promise<AppActivity[]> => {
-    console.log('🔄 fetchAppActivities: Starting...');
     const activities = await activityService.getActivities();
-    console.log('🔄 fetchAppActivities: Got', activities.length, 'activities');
-    const mapped = activities.map(mapActivityOutToApp);
-    console.log('✅ fetchAppActivities: Mapped to', mapped.length, 'AppActivities');
-    return mapped;
+    return activities.map(mapActivityOutToApp);
   },
 
   // Helper: obtiene una actividad por ID y la mapea al formato de la app
