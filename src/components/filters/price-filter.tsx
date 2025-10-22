@@ -1,18 +1,24 @@
-"use client"
+'use client';
 
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
 interface PriceFilterProps {
-  min: number
-  max: number
-  onMinChange: (value: number) => void
-  onMaxChange: (value: number) => void
-  onClear: () => void
+  min: number;
+  max: number;
+  onMinChange: (value: number) => void;
+  onMaxChange: (value: number) => void;
+  onClear: () => void;
 }
 
-export default function PriceFilter({ min, max, onMinChange, onMaxChange, onClear }: PriceFilterProps) {
-  const isFiltered = min !== 0 || max !== 10000
+export default function PriceFilter({
+  min,
+  max,
+  onMinChange,
+  onMaxChange,
+  onClear,
+}: PriceFilterProps) {
+  const isFiltered = min !== 0 || max !== 10000;
 
   return (
     <div className="space-y-3">
@@ -20,7 +26,9 @@ export default function PriceFilter({ min, max, onMinChange, onMaxChange, onClea
 
       <div className="space-y-2">
         <div>
-          <label className="mb-1 block text-sm text-muted-foreground">Precio mínimo</label>
+          <label className="mb-1 block text-sm text-muted-foreground">
+            Precio mínimo
+          </label>
           <Input
             type="number"
             min={0}
@@ -33,7 +41,9 @@ export default function PriceFilter({ min, max, onMinChange, onMaxChange, onClea
         </div>
 
         <div>
-          <label className="mb-1 block text-sm text-muted-foreground">Precio máximo</label>
+          <label className="mb-1 block text-sm text-muted-foreground">
+            Precio máximo
+          </label>
           <Input
             type="number"
             min={0}
@@ -51,10 +61,14 @@ export default function PriceFilter({ min, max, onMinChange, onMaxChange, onClea
       </div>
 
       {isFiltered && (
-        <Button variant="outline" onClick={onClear} className="w-full text-sm bg-transparent">
+        <Button
+          variant="outline"
+          onClick={onClear}
+          className="w-full text-sm bg-transparent"
+        >
           Limpiar filtro
         </Button>
       )}
     </div>
-  )
+  );
 }

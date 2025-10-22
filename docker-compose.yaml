@@ -1,6 +1,6 @@
 services:
   vibetrip-front:
-    build: 
+    build:
       context: .
       dockerfile: Dockerfile
     container_name: vibetrip-front

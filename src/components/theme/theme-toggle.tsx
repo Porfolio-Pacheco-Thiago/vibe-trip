@@ -1,38 +1,65 @@
-"use client"
+'use client';
 
-import { Moon, Sun } from "lucide-react"
-import { useEffect, useState } from "react"
-import { Button } from "@/components/ui/button"
+import { Moon, Sun } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { useTheme } from 'next-themes';
 
-export default function ThemeToggle() {
-  const [theme, setTheme] = useState<"light" | "dark">("light")
+type ThemeToggleProps = {
+  floating?: boolean;
+  className?: string;
+};
 
-  useEffect(() => {
-    // Check for saved theme preference or default to light
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-
-    const initialTheme = savedTheme || (prefersDark ? "dark" : "light")
-    setTheme(initialTheme)
-    document.documentElement.classList.toggle("dark", initialTheme === "dark")
-  }, [])
+export default function ThemeToggle({
+  floating = true,
+  className,
+}: ThemeToggleProps) {
+  const { theme, setTheme, resolvedTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
   const toggleTheme = () => {
-    const newTheme = theme === "light" ? "dark" : "light"
-    setTheme(newTheme)
-    localStorage.setItem("theme", newTheme)
-    document.documentElement.classList.toggle("dark", newTheme === "dark")
-  }
+    const current = (theme ?? resolvedTheme) === 'dark' ? 'dark' : 'light';
+    setTheme(current === 'light' ? 'dark' : 'light');
+  };
 
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       size="icon"
       onClick={toggleTheme}
-      className="fixed right-4 top-4 z-50 h-10 w-10 rounded-full border-border bg-background shadow-lg hover:bg-accent"
-      aria-label="Toggle theme"
+      className={cn(
+        'group h-9 w-9 rounded-full border-0 bg-transparent p-0 shadow-none hover:bg-transparent active:scale-95 transition',
+        floating && 'fixed right-4 top-4 z-50',
+        className
+      )}
+      aria-label="Cambiar tema"
+      aria-pressed={(theme ?? resolvedTheme) === 'dark'}
+      title="Cambiar tema"
     >
-      {theme === "light" ? <Moon className="h-5 w-5 text-foreground" /> : <Sun className="h-5 w-5 text-foreground" />}
+      {mounted ? (
+        <span className="relative inline-block h-5 w-5">
+          <Moon
+            className={cn(
+              'absolute inset-0 h-5 w-5 text-foreground transition-all duration-300 ease-out',
+              (theme ?? resolvedTheme) === 'light'
+                ? 'opacity-100 rotate-0 scale-100'
+                : 'opacity-0 -rotate-90 scale-75',
+              'group-active:rotate-180'
+            )}
+          />
+          <Sun
+            className={cn(
+              'absolute inset-0 h-5 w-5 text-foreground transition-all duration-300 ease-out',
+              (theme ?? resolvedTheme) === 'dark'
+                ? 'opacity-100 rotate-0 scale-100'
+                : 'opacity-0 rotate-90 scale-75',
+              'group-active:rotate-180'
+            )}
+          />
+        </span>
+      ) : null}
     </Button>
-  )
+  );
 }

@@ -1,39 +1,54 @@
-import type React from "react"
-import type { Metadata } from "next"
-import { Inter } from "next/font/google"
-import { Analytics } from "@vercel/analytics/next"
-import "./globals.css"
-import { BookingProvider } from "@/contexts/booking-context"
-import { AuthProvider } from "@/contexts/auth-context"
-import ThemeToggle from "@/components/theme/theme-toggle"
-import { Suspense } from "react"
+import type React from 'react';
+import type { Metadata } from 'next';
+import { Inter } from 'next/font/google';
+import { Analytics } from '@vercel/analytics/next';
+import './globals.css';
+import { BookingProvider } from '@/contexts/booking-context';
+import { AuthProvider } from '@/contexts/auth-context';
+import { Navbar } from '@/components/layout/navbar';
+import Footer from '@/components/layout/footer';
+import { Suspense } from 'react';
+import { ThemeProvider } from '@/components/theme-provider';
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" })
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-  title: "VibeTrip - Reserva Actividades",
-  description: "Descubre y reserva las mejores actividades",
-    generator: 'v0.app'
-}
+  title: 'VibeTrip',
+  description: 'Descubre y reserva las mejores actividades',
+  generator: 'v0.app',
+  icons: {
+    icon: [{ url: '/images/logo_sin_texto_celeste.png' }],
+    apple: [{ url: '/images/logo_sin_texto_celeste.png' }],
+  },
+};
 
 export default function RootLayout({
   children,
 }: Readonly<{
-  children: React.ReactNode
+  children: React.ReactNode;
 }>) {
   return (
-    <html lang="es">
+    <html lang="es" suppressHydrationWarning>
       <body className={`${inter.variable} font-sans antialiased`}>
         <Suspense fallback={null}>
           <AuthProvider>
             <BookingProvider>
-              <ThemeToggle />
-              {children}
+              <ThemeProvider
+                attribute="class"
+                enableSystem
+                disableTransitionOnChange
+                storageKey="theme"
+                defaultTheme="system"
+              >
+                <Navbar />
+                {children}
+                <Footer />
+              </ThemeProvider>
             </BookingProvider>
           </AuthProvider>
           <Analytics />
         </Suspense>
       </body>
     </html>
-  )
+  );
 }
