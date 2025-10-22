@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import ThemeToggle from '@/components/theme/theme-toggle';
 import { useEffect, useState } from 'react';
+import UserMenu from '@/components/layout/UserMenu';
 
 const navItems = [
   { href: '/', label: 'Inicio' },
@@ -19,12 +20,20 @@ export function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
+      setIsAuthenticated(!!match);
+    }
   }, []);
 
   return (
@@ -89,12 +98,16 @@ export function Navbar() {
                 className="rounded-full border-0 bg-transparent shadow-none hover:bg-transparent"
               />
               <div className="h-6 w-px bg-border/70" />
-              <Button asChild size="sm" className="group">
-                <Link href="/auth/login">
-                  Iniciar sesión
-                  <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </Link>
-              </Button>
+              {isAuthenticated ? (
+                <UserMenu />
+              ) : (
+                <Button asChild size="sm" className="group">
+                  <Link href="/auth/login">
+                    Iniciar sesión
+                    <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
+                </Button>
+              )}
             </nav>
 
             {/* Mobile actions */}
@@ -141,11 +154,17 @@ export function Navbar() {
                       </Link>
                     ))}
 
-                    <Button asChild className="mt-2">
-                      <Link href="/auth/login" onClick={() => setOpen(false)}>
-                        Iniciar sesión
-                      </Link>
-                    </Button>
+                    {isAuthenticated ? (
+                      <div className="mt-2">
+                        <UserMenu />
+                      </div>
+                    ) : (
+                      <Button asChild className="mt-2">
+                        <Link href="/auth/login" onClick={() => setOpen(false)}>
+                          Iniciar sesión
+                        </Link>
+                      </Button>
+                    )}
                   </div>
                 </SheetContent>
               </Sheet>
