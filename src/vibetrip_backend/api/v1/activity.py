@@ -24,7 +24,7 @@ async def list_activities(
             status_code=status.HTTP_404_NOT_FOUND, detail="Activity no encontrada"
         )
     return [
-        {"id": a.id, "titulo": a.titulo, "descripcion": a.descripcion, "tipo": a.tipo, "ubicacion": a.ubicacion, "precio": a.precio}
+        {"id": a.id, "titulo": a.titulo, "descripcion": a.descripcion, "tipo": a.tipo, "ubicacion": a.ubicacion, "precio": a.precio, "telefono": a.telefono, "email": a.email}
         for a in activities
     ]
 
@@ -42,7 +42,7 @@ async def get_activity(
             status_code=status.HTTP_404_NOT_FOUND, detail="Activity no encontrada"
         )
     return {"id": activity.id, "titulo": activity.titulo, "descripcion": activity.descripcion, 
-            "tipo": activity.tipo, "ubicacion": activity.ubicacion, "precio": activity.precio}
+            "tipo": activity.tipo, "ubicacion": activity.ubicacion, "precio": activity.precio, "telefono": activity.telefono, "email": activity.email}
 
 
 @router.post("/", response_model=ActivityOut, status_code=status.HTTP_201_CREATED)
@@ -58,7 +58,9 @@ async def create_activity(
         descripcion=payload.descripcion,
         tipo=payload.tipo,
         ubicacion=payload.ubicacion,
-        precio=payload.precio
+        precio=payload.precio,
+        telefono=payload.telefono,
+        email=payload.email
     )
 
     db.add(activity)
