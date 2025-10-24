@@ -147,7 +147,7 @@ export default function RegisterPage() {
     validatePassword(formData.password);
 
   return (
-    <div className="min-h-screen bg-white relative overflow-hidden">
+    <div className="min-h-screen bg-background relative overflow-hidden">
       <style jsx global>{`
         @keyframes float {
           0%,

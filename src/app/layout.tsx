@@ -28,7 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="es" suppressHydrationWarning className="bg-background text-foreground">
       <body className={`${inter.variable} font-sans antialiased`}>
         <Suspense fallback={null}>
           <AuthProvider>
