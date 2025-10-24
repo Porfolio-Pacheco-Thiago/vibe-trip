@@ -64,7 +64,7 @@ async def update_establishment(
             detail="No tienes permiso para actualizar este establecimiento"
         )
     
-    # Obtener el establecimiento de la base de datos
+    # Obtener el establecimiento completo de la base de datos
     result = await db.execute(
         select(Establishment).where(Establishment.id == establishment_id)
     )
