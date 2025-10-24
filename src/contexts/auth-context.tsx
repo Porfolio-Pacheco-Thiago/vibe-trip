@@ -1,6 +1,12 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  type ReactNode,
+} from 'react';
 
 interface User {
   email: string;
@@ -37,7 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Primero intentar cargar desde localStorage (si marcó "Recordarme")
       const savedToken = localStorage.getItem('vibetrip_token');
       const savedUser = localStorage.getItem('vibetrip_user');
-      
+
       if (savedToken && savedUser) {
         try {
           setToken(savedToken);
@@ -95,7 +101,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { success: true };
   };
 
-  const login = (userData: User, newToken: string, remember: boolean = false) => {
+  const login = (
+    userData: User,
+    newToken: string,
+    remember: boolean = false
+  ) => {
     setUser(userData);
     setToken(newToken);
 
@@ -122,14 +132,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem('vibetrip_user');
     localStorage.removeItem('access_token'); // Para compatibilidad
     sessionStorage.removeItem('vibetrip_user');
-    
+
     // Borrar cookie
-    document.cookie = 'vibetrip_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
+    document.cookie =
+      'vibetrip_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, token, isLoggedIn: !!user, loading, login, logout, register }}
+      value={{
+        user,
+        token,
+        isLoggedIn: !!user,
+        loading,
+        login,
+        logout,
+        register,
+      }}
     >
       {children}
     </AuthContext.Provider>

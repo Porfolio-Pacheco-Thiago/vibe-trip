@@ -12,7 +12,7 @@ export default function CreateActivityPage() {
   useEffect(() => {
     // Verificar si hay un token guardado (simulando autenticación)
     const storedToken = localStorage.getItem('access_token');
-    
+
     if (!storedToken) {
       // Si no hay token, redirigir al login
       router.push('/auth/login?redirect=/activity/create');
@@ -26,7 +26,9 @@ export default function CreateActivityPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <p className="text-lg text-muted-foreground">Verificando autenticación...</p>
+        <p className="text-lg text-muted-foreground">
+          Verificando autenticación...
+        </p>
       </div>
     );
   }

@@ -98,9 +98,7 @@ export default function ActivityForm({ token }: ActivityFormProps) {
           id="titulo"
           type="text"
           value={formData.titulo}
-          onChange={(e) =>
-            setFormData({ ...formData, titulo: e.target.value })
-          }
+          onChange={(e) => setFormData({ ...formData, titulo: e.target.value })}
           maxLength={500}
           placeholder="Ej: Tour Gastronómico por Palermo"
           className={errors.titulo ? 'border-destructive' : ''}
@@ -196,11 +194,7 @@ export default function ActivityForm({ token }: ActivityFormProps) {
       </div>
 
       <div className="flex gap-4">
-        <Button
-          type="submit"
-          disabled={loading}
-          className="flex-1"
-        >
+        <Button type="submit" disabled={loading} className="flex-1">
           {loading ? 'Creando...' : 'Crear Actividad'}
         </Button>
         <Button

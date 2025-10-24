@@ -3,7 +3,14 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X as XIcon, ChevronRight, Sparkles, LogOut, User } from 'lucide-react';
+import {
+  Menu,
+  X as XIcon,
+  ChevronRight,
+  Sparkles,
+  LogOut,
+  User,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
@@ -192,7 +199,10 @@ export function Navbar() {
                           </div>
                         ) : (
                           <Button asChild className="mt-2">
-                            <Link href="/auth/login" onClick={() => setOpen(false)}>
+                            <Link
+                              href="/auth/login"
+                              onClick={() => setOpen(false)}
+                            >
                               Iniciar sesión
                             </Link>
                           </Button>
