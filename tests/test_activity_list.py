@@ -89,7 +89,7 @@ async def test_list_activities_with_data(client: AsyncClient, db_session: AsyncS
     )
     assert activities[0]["tipo"] == ActivityType.EXPERIENCIA.value
     assert activities[0]["ubicacion"] == "Mendoza, Argentina"
-    assert float(activities[0]["precio"]) == 2500.00
+    assert Decimal(str(activities[0]["precio"])) == Decimal("2500.00")
     assert activities[0]["telefono"] == "+54 261 123-4567"
     assert activities[0]["email"] == "info@bodegaejemplo.com"
 
@@ -97,13 +97,13 @@ async def test_list_activities_with_data(client: AsyncClient, db_session: AsyncS
     assert activities[1]["titulo"] == "Restaurante El Buen Sabor"
     assert activities[1]["tipo"] == ActivityType.CULINARIO.value
     assert activities[1]["ubicacion"] == "San Carlos de Bariloche, Argentina"
-    assert float(activities[1]["precio"]) == 3500.50
+    assert Decimal(str(activities[1]["precio"])) == Decimal("3500.50")
 
     # Verify the third activity
     assert activities[2]["titulo"] == "Hotel Vista Hermosa"
     assert activities[2]["tipo"] == ActivityType.ALOJAMIENTO.value
     assert activities[2]["ubicacion"] == "Ushuaia, Argentina"
-    assert float(activities[2]["precio"]) == 15000.00
+    assert Decimal(str(activities[2]["precio"])) == Decimal("15000.00")
 
 
 @pytest.mark.asyncio
@@ -149,4 +149,4 @@ async def test_list_activities_returns_all_fields(
     assert activity_data["titulo"] == "Cabalgata por la Montaña"
     assert activity_data["tipo"] == ActivityType.EXPERIENCIA.value
     assert activity_data["ubicacion"] == "El Chaltén, Argentina"
-    assert float(activity_data["precio"]) == 5000.00
+    assert Decimal(str(activity_data["precio"])) == Decimal("5000.00")
