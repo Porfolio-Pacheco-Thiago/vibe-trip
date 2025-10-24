@@ -15,3 +15,5 @@ class Activity(Base):
     tipo: Mapped[ActivityType] = mapped_column(SQLEnum(ActivityType), nullable=False)
     ubicacion: Mapped[str] = mapped_column(String(500), nullable=True)
     precio: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=True)
+    telefono: Mapped[str] = mapped_column(String(50), nullable=True)
+    email: Mapped[str] = mapped_column(String(255), nullable=True)
