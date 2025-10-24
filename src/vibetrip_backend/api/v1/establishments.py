@@ -59,7 +59,8 @@ async def update_establishment_name(
             detail="Establecimiento no encontrado"
         )
     
-    establishment.name = payload.name
+    if payload.name:
+        establishment.name = payload.name
 
     await db.commit()
     await db.refresh(establishment)

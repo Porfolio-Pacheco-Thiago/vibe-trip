@@ -15,7 +15,7 @@ class EstablishmentOut(BaseModel):
     class Config:
         from_attributes = True
 
-class EstablishmentName(BaseModel):
+class EstablishmentAttributes(BaseModel):
     name:str
 
     class Config:
