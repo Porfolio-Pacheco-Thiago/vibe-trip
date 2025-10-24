@@ -7,7 +7,7 @@ from vibetrip_backend.core.security import get_current_establishment
 import vibetrip_backend.core.security as security
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.establishment import Establishment
-from vibetrip_backend.schemas.establishment import EstablishmentCreate, EstablishmentOut, EstablishmentName
+from vibetrip_backend.schemas.establishment import EstablishmentCreate, EstablishmentOut, EstablishmentAttributes
 
 router = APIRouter()
 
@@ -42,10 +42,10 @@ async def create_establishment(
     return obj
 
 
-@router.put("/{establishment_id}", response_model=EstablishmentName)
+@router.put("/{establishment_id}", response_model=EstablishmentAttributes)
 async def update_establishment_name(
     establishment_id: int,
-    payload: EstablishmentName,
+    payload: EstablishmentAttributes,
     current_user: Establishment = Depends(security.get_current_establishment),
     db: AsyncSession = Depends(get_session),
 ):
