@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import ActivityDetails from '@/components/activities/activity-details';
-import { activityService } from '@/services/activityService';
+import { activityService, type AppActivity } from '@/services/activityService';
 
 interface ActivityPageProps {
   params: Promise<{ id: string }>;
@@ -12,7 +12,7 @@ export default async function ActivityPage({ params }: ActivityPageProps) {
 
   try {
     const activity = await activityService.fetchAppActivityById(activityId);
-    return <ActivityDetails activity={activity as any} />;
+    return <ActivityDetails activity={activity as AppActivity} />;
   } catch (error) {
     console.error('Error al obtener actividad:', error);
     notFound();
