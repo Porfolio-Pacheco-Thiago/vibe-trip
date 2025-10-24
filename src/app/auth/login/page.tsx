@@ -9,9 +9,9 @@ import {
   Mail,
   Lock,
   ArrowRight,
-  Sparkles,
+  // Sparkles,
 } from 'lucide-react';
-import Image from 'next/image';
+// import Image from 'next/image';
 import { authService } from '@/services/authService';
 import { useAuth } from '@/contexts/auth-context';
 

@@ -20,6 +20,14 @@ const eslintConfig = [
       'next-env.d.ts',
     ],
   },
+  {
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'warn',
+        { varsIgnorePattern: '^actionTypes$' },
+      ],
+    },
+  },
 ];
 
 export default eslintConfig;

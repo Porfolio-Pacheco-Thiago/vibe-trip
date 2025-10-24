@@ -662,7 +662,7 @@ export default function HomePage() {
                 </div>
 
                 <p className="text-gray-700 dark:text-gray-300 leading-relaxed italic">
-                  "{testimonial.text}"
+                  &ldquo;{testimonial.text}&rdquo;
                 </p>
               </div>
             ))}

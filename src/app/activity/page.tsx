@@ -10,17 +10,13 @@ import TypeFilter from '@/components/filters/type-filter';
 import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
-import FilterSummary from '@/components/filters/filter-summary';
 import { Button } from '@/components/ui/button';
 import {
-  ChevronDown,
-  ChevronUp,
   SlidersHorizontal,
   X,
   TrendingUp,
   MapPin,
   Star,
-  DollarSign,
   Calendar,
 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -303,7 +299,7 @@ export default function ActivitiesPage() {
                 value: `${activities.length}+`,
               },
               { icon: Calendar, label: 'Reservas hoy', value: '120+' },
-            ].map((stat, idx) => (
+            ].map((stat) => (
               <div
                 key={stat.label}
                 className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 text-center hover:bg-white/20 transition-all duration-300 hover:scale-105"

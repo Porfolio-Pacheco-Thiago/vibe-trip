@@ -1,7 +1,7 @@
 // Menú de usuario para Navbar/Footer
 'use client';
 import { useState } from 'react';
-import { User, LogOut, Pencil, Settings } from 'lucide-react';
+import { User, LogOut, Pencil } from 'lucide-react';
 import Link from 'next/link';
 
 export default function UserMenu() {

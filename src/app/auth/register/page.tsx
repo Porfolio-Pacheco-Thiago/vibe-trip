@@ -10,12 +10,11 @@ import {
   User,
   Building2,
   ArrowRight,
-  Sparkles,
   CheckCircle,
 } from 'lucide-react';
+// import Image from 'next/image';
 import { authService } from '@/services/authService';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 
 interface FormData {
   email: string;

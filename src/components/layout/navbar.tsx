@@ -3,20 +3,12 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import {
-  Menu,
-  X as XIcon,
-  ChevronRight,
-  Sparkles,
-  LogOut,
-  User,
-} from 'lucide-react';
+import { Menu, X as XIcon, ChevronRight, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import ThemeToggle from '@/components/theme/theme-toggle';
 import { useEffect, useState } from 'react';
-import UserMenu from '@/components/layout/UserMenu';
 import { useAuth } from '@/contexts/auth-context';
 
 const navItems = [
