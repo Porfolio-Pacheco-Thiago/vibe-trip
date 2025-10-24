@@ -43,13 +43,14 @@ export type AppActivity = {
 
 const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
   // Convertir precio a número si viene como string
-  const precio = typeof a.precio === 'string' ? parseFloat(a.precio) : (a.precio ?? 0);
-  
+  const precio =
+    typeof a.precio === 'string' ? parseFloat(a.precio) : (a.precio ?? 0);
+
   // Generar rating y reviews aleatorios basados en el ID para consistencia
   const seed = a.id;
   const rating = 3 + ((seed * 7) % 20) / 10; // Rating entre 3.0 y 5.0
   const reviews = 50 + ((seed * 13) % 450); // Reviews entre 50 y 500
-  
+
   return {
     id: a.id,
     name: a.titulo,
@@ -75,35 +76,55 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
 export const activityService = {
   // GET /api/v1/activities/ - Lista todas las actividades
   getActivities: async (): Promise<ActivityOut[]> => {
-    const res = await fetch(BASE_URL, {
-      method: 'GET',
-      headers: { 'Content-Type': 'application/json' },
-    });
-    
-    let responseData: unknown = null;
     try {
-      responseData = await res.json();
-    } catch (e) {
-      console.error('Error parsing JSON:', e);
-    }
-    
-    if (!res.ok) {
-      if (res.status === 404) {
-        throw new Error('No se encontraron actividades');
+      const res = await fetch(BASE_URL, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      let responseData: unknown = null;
+      try {
+        responseData = await res.json();
+      } catch (e) {
+        console.error('Error parsing JSON:', e);
       }
-      let msg = res.statusText || 'Error al obtener actividades';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          throw new Error('No se encontraron actividades');
+        }
+        let msg = res.statusText || 'Error al obtener actividades';
+        if (responseData && typeof responseData === 'object') {
+          const data = responseData as Record<string, unknown>;
+          msg =
+            (data.detail as string) ||
+            (data.error as string) ||
+            (data.message as string) ||
+            msg;
+        }
+        throw new Error(msg);
       }
-      throw new Error(msg);
+
+      return responseData as ActivityOut[];
+    } catch (error) {
+      console.error('Error fetching activities:', error);
+      // Distinguir entre errores de red y errores del servidor
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        throw new Error('Error de conexión. Verifica tu conexión a internet.');
+      } else if (error instanceof Error && error.message.includes('500')) {
+        throw new Error(
+          'Error del servidor. Nuestro equipo está trabajando para solucionarlo.'
+        );
+      } else if (error instanceof Error && error.message.includes('404')) {
+        throw new Error(
+          'Servicio no disponible temporalmente. Intenta nuevamente en unos minutos.'
+        );
+      } else {
+        throw new Error(
+          'Error del servidor. Nuestro equipo está trabajando para solucionarlo.'
+        );
+      }
     }
-    
-    return responseData as ActivityOut[];
   },
 
   // GET /api/v1/activities/{id} - Obtiene una actividad por ID
@@ -112,12 +133,12 @@ export const activityService = {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
     });
-    
+
     let responseData: unknown = null;
     try {
       responseData = await res.json();
     } catch {}
-    
+
     if (!res.ok) {
       if (res.status === 404) {
         throw new Error('Actividad no encontrada');
@@ -133,32 +154,37 @@ export const activityService = {
       }
       throw new Error(msg);
     }
-    
+
     return responseData as ActivityOut;
   },
 
   // POST /api/v1/activities/ - Crea una nueva actividad (requiere JWT con role=establishment)
-  createActivity: async (activity: ActivityIn, token: string): Promise<ActivityOut> => {
+  createActivity: async (
+    activity: ActivityIn,
+    token: string
+  ): Promise<ActivityOut> => {
     const res = await fetch(BASE_URL, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(activity),
     });
-    
+
     let responseData: unknown = null;
     try {
       responseData = await res.json();
     } catch {}
-    
+
     if (!res.ok) {
       if (res.status === 400) {
         throw new Error('Error de validación. Verifica los datos enviados.');
       }
       if (res.status === 401 || res.status === 403) {
-        throw new Error('No autorizado. Debes iniciar sesión como establecimiento.');
+        throw new Error(
+          'No autorizado. Debes iniciar sesión como establecimiento.'
+        );
       }
       let msg = res.statusText || 'Error al crear actividad';
       if (responseData && typeof responseData === 'object') {
@@ -171,7 +197,7 @@ export const activityService = {
       }
       throw new Error(msg);
     }
-    
+
     return responseData as ActivityOut;
   },
 

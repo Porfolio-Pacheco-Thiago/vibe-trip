@@ -12,7 +12,17 @@ import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
 import FilterSummary from '@/components/filters/filter-summary';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp, SlidersHorizontal, X, TrendingUp, MapPin, Star, DollarSign, Calendar } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronUp,
+  SlidersHorizontal,
+  X,
+  TrendingUp,
+  MapPin,
+  Star,
+  DollarSign,
+  Calendar,
+} from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function ActivitiesPage() {
@@ -21,7 +31,9 @@ export default function ActivitiesPage() {
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'price-desc' | 'rating'>('popular');
+  const [sortBy, setSortBy] = useState<
+    'popular' | 'price-asc' | 'price-desc' | 'rating'
+  >('popular');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [filters, setFilters] = useState({
     location: { country: '', city: '', neighborhood: '' },
@@ -134,7 +146,7 @@ export default function ActivitiesPage() {
         filtered = filtered.sort((a, b) => b.rating - a.rating);
         break;
     }
-    
+
     return filtered;
   }, [searchQuery, filters, activities, sortBy]);
 
@@ -188,12 +200,21 @@ export default function ActivitiesPage() {
           }
         }
         @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
         }
         @keyframes pulse-subtle {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.8; }
+          0%,
+          100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.8;
+          }
         }
         .animate-slideDown {
           animation: slideDown 0.3s ease-out;
@@ -206,11 +227,14 @@ export default function ActivitiesPage() {
       {/* HERO SECTION - Mejorado */}
       <section className="relative bg-gradient-to-br from-blue-600 via-purple-600 to-pink-500 text-white overflow-hidden">
         <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=2000&q=80')] bg-cover bg-center opacity-20" />
-        
+
         {/* Efectos decorativos */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           <div className="absolute top-0 left-1/4 w-96 h-96 bg-yellow-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse" />
-          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-pink-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse" style={{ animationDelay: '1s' }} />
+          <div
+            className="absolute bottom-0 right-1/4 w-96 h-96 bg-pink-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"
+            style={{ animationDelay: '1s' }}
+          />
         </div>
 
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
@@ -236,7 +260,10 @@ export default function ActivitiesPage() {
           </p>
 
           {/* Buscador mejorado */}
-          <div className="max-w-4xl mx-auto mb-8 animate-fadeIn" style={{ animationDelay: '0.2s' }}>
+          <div
+            className="max-w-4xl mx-auto mb-8 animate-fadeIn"
+            style={{ animationDelay: '0.2s' }}
+          >
             <div className="relative">
               <div className="absolute inset-0 bg-gradient-to-r from-yellow-400 to-pink-400 rounded-2xl blur opacity-25" />
               <div className="relative bg-white dark:bg-gray-800 rounded-2xl p-2 shadow-2xl">
@@ -263,11 +290,18 @@ export default function ActivitiesPage() {
           </div>
 
           {/* Stats rápidos */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto animate-fadeIn" style={{ animationDelay: '0.3s' }}>
+          <div
+            className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto animate-fadeIn"
+            style={{ animationDelay: '0.3s' }}
+          >
             {[
               { icon: MapPin, label: 'Destinos', value: '50+' },
               { icon: Star, label: 'Valoración', value: '4.8★' },
-              { icon: TrendingUp, label: 'Actividades', value: `${activities.length}+` },
+              {
+                icon: TrendingUp,
+                label: 'Actividades',
+                value: `${activities.length}+`,
+              },
               { icon: Calendar, label: 'Reservas hoy', value: '120+' },
             ].map((stat, idx) => (
               <div
@@ -420,18 +454,31 @@ export default function ActivitiesPage() {
                   <MapPin className="w-3 h-3" />
                   {filters.location.city}
                   <button
-                    onClick={() => setFilters(f => ({ ...f, location: { ...f.location, city: '', neighborhood: '' } }))}
+                    onClick={() =>
+                      setFilters((f) => ({
+                        ...f,
+                        location: { ...f.location, city: '', neighborhood: '' },
+                      }))
+                    }
                     className="ml-1 hover:text-blue-600"
                   >
                     <X className="w-3 h-3" />
                   </button>
                 </span>
               )}
-              {filters.types.map(type => (
-                <span key={type} className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded-full text-sm font-medium">
+              {filters.types.map((type) => (
+                <span
+                  key={type}
+                  className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded-full text-sm font-medium"
+                >
                   {type}
                   <button
-                    onClick={() => setFilters(f => ({ ...f, types: f.types.filter(t => t !== type) }))}
+                    onClick={() =>
+                      setFilters((f) => ({
+                        ...f,
+                        types: f.types.filter((t) => t !== type),
+                      }))
+                    }
                     className="ml-1 hover:text-purple-600"
                   >
                     <X className="w-3 h-3" />
@@ -443,7 +490,9 @@ export default function ActivitiesPage() {
                   <Star className="w-3 h-3" />
                   {filters.rating.min} - {filters.rating.max} ★
                   <button
-                    onClick={() => setFilters(f => ({ ...f, rating: { min: 1, max: 5 } }))}
+                    onClick={() =>
+                      setFilters((f) => ({ ...f, rating: { min: 1, max: 5 } }))
+                    }
                     className="ml-1 hover:text-yellow-600"
                   >
                     <X className="w-3 h-3" />
@@ -483,11 +532,16 @@ export default function ActivitiesPage() {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
             <div>
               <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                {loading ? 'Cargando...' : `${filteredActivities.length} actividades`}
+                {loading
+                  ? 'Cargando...'
+                  : `${filteredActivities.length} actividades`}
               </h2>
               {searchQuery && (
                 <p className="text-gray-600 dark:text-gray-400">
-                  Resultados para: <span className="font-semibold">&quot;{searchQuery}&quot;</span>
+                  Resultados para:{' '}
+                  <span className="font-semibold">
+                    &quot;{searchQuery}&quot;
+                  </span>
                 </p>
               )}
             </div>
@@ -516,11 +570,44 @@ export default function ActivitiesPage() {
                   }`}
                   title="Vista cuadrícula"
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <rect x="3" y="3" width="7" height="7" strokeWidth="2" rx="1" />
-                    <rect x="14" y="3" width="7" height="7" strokeWidth="2" rx="1" />
-                    <rect x="3" y="14" width="7" height="7" strokeWidth="2" rx="1" />
-                    <rect x="14" y="14" width="7" height="7" strokeWidth="2" rx="1" />
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      x="3"
+                      y="3"
+                      width="7"
+                      height="7"
+                      strokeWidth="2"
+                      rx="1"
+                    />
+                    <rect
+                      x="14"
+                      y="3"
+                      width="7"
+                      height="7"
+                      strokeWidth="2"
+                      rx="1"
+                    />
+                    <rect
+                      x="3"
+                      y="14"
+                      width="7"
+                      height="7"
+                      strokeWidth="2"
+                      rx="1"
+                    />
+                    <rect
+                      x="14"
+                      y="14"
+                      width="7"
+                      height="7"
+                      strokeWidth="2"
+                      rx="1"
+                    />
                   </svg>
                 </button>
                 <button
@@ -532,13 +619,60 @@ export default function ActivitiesPage() {
                   }`}
                   title="Vista lista"
                 >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <line x1="8" y1="6" x2="21" y2="6" strokeWidth="2" strokeLinecap="round" />
-                    <line x1="8" y1="12" x2="21" y2="12" strokeWidth="2" strokeLinecap="round" />
-                    <line x1="8" y1="18" x2="21" y2="18" strokeWidth="2" strokeLinecap="round" />
-                    <line x1="3" y1="6" x2="3.01" y2="6" strokeWidth="2" strokeLinecap="round" />
-                    <line x1="3" y1="12" x2="3.01" y2="12" strokeWidth="2" strokeLinecap="round" />
-                    <line x1="3" y1="18" x2="3.01" y2="18" strokeWidth="2" strokeLinecap="round" />
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <line
+                      x1="8"
+                      y1="6"
+                      x2="21"
+                      y2="6"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="8"
+                      y1="12"
+                      x2="21"
+                      y2="12"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="8"
+                      y1="18"
+                      x2="21"
+                      y2="18"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="3"
+                      y1="6"
+                      x2="3.01"
+                      y2="6"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="3"
+                      y1="12"
+                      x2="3.01"
+                      y2="12"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="3"
+                      y1="18"
+                      x2="3.01"
+                      y2="18"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
                   </svg>
                 </button>
               </div>
@@ -559,34 +693,68 @@ export default function ActivitiesPage() {
           ) : error ? (
             <div className="flex flex-col items-center justify-center py-20 bg-red-50 dark:bg-red-900/10 rounded-3xl border border-red-200 dark:border-red-800">
               <div className="w-16 h-16 bg-red-100 dark:bg-red-900 rounded-full flex items-center justify-center mb-4">
-                <X className="w-8 h-8 text-red-600 dark:text-red-400" />
+                <svg
+                  className="w-8 h-8 text-red-600 dark:text-red-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
               </div>
               <h3 className="text-xl font-bold text-red-900 dark:text-red-100 mb-2">
-                Ups! Algo salió mal
+                Servidor temporalmente no disponible
               </h3>
-              <p className="text-red-700 dark:text-red-300 mb-6">{error}</p>
-              <Button
-                onClick={() => window.location.reload()}
-                className="bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white"
-              >
-                Reintentar
-              </Button>
+              <p className="text-red-700 dark:text-red-300 mb-6 text-center max-w-md">
+                Nuestro equipo está trabajando para solucionar el problema.
+                Podés intentar nuevamente en unos minutos.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Button
+                  onClick={() => window.location.reload()}
+                  className="bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white"
+                >
+                  Reintentar
+                </Button>
+                <Button
+                  onClick={() => window.history.back()}
+                  variant="outline"
+                  className="border-red-300 text-red-700 hover:bg-red-50"
+                >
+                  Volver atrás
+                </Button>
+              </div>
             </div>
           ) : filteredActivities.length > 0 ? (
             <ActivityList activities={filteredActivities} />
           ) : (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-blue-50 to-purple-50 dark:from-blue-950/20 dark:to-purple-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
               <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
-                <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg
+                  className="w-12 h-12 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
                   <circle cx="11" cy="11" r="8" strokeWidth="2" />
-                  <path strokeLinecap="round" strokeWidth="2" d="m21 21-4.35-4.35" />
+                  <path
+                    strokeLinecap="round"
+                    strokeWidth="2"
+                    d="m21 21-4.35-4.35"
+                  />
                 </svg>
               </div>
               <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
                 No encontramos resultados
               </h3>
               <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
-                Intentá con otros filtros o términos de búsqueda para descubrir más experiencias
+                Intentá con otros filtros o términos de búsqueda para descubrir
+                más experiencias
               </p>
               <Button
                 onClick={clearAllFilters}

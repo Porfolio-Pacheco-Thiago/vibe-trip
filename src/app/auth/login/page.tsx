@@ -3,7 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import {
+  EyeIcon,
+  EyeOffIcon,
+  Mail,
+  Lock,
+  ArrowRight,
+  Sparkles,
+} from 'lucide-react';
 import Image from 'next/image';
 import { authService } from '@/services/authService';
 import { useAuth } from '@/contexts/auth-context';
@@ -61,23 +68,22 @@ export default function LoginPage() {
         email: formData.email,
         password: formData.password,
       });
-      
+
       // Guardar en el contexto con opción de recordar
       if (res && typeof res === 'object' && 'access_token' in res) {
         const accessToken = (res as { access_token: string }).access_token;
-        
+
         // Usar el contexto de autenticación
-        login(
-          { email: formData.email },
-          accessToken,
-          rememberMe
-        );
-        
+        login({ email: formData.email }, accessToken, rememberMe);
+
         // Redirigir a la pantalla principal
         router.push('/');
       }
     } catch (err) {
-      const errorMsg = typeof err === 'object' && err !== null && 'message' in err ? (err as { message?: string }).message : undefined;
+      const errorMsg =
+        typeof err === 'object' && err !== null && 'message' in err
+          ? (err as { message?: string }).message
+          : undefined;
       setGeneralError(errorMsg || 'Error al iniciar sesión');
     }
     setIsLoading(false);
@@ -90,144 +96,262 @@ export default function LoginPage() {
     validatePassword(formData.password);
 
   return (
-    <div
-      className="min-h-dvh grid place-items-center text-white"
-      style={{
-        backgroundImage: "url('/images/fondo.jpeg')",
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-      }}
-    >
-      <div className="w-full max-w-[90%] sm:max-w-sm px-4 py-6 sm:p-6">
-        {/* Logo */}
-        <div className="flex justify-center mb-6 sm:mb-8">
-          <Image
-            src="/images/logo_blanco.png"
-            alt="VibeTripFront Logo"
-            width={96} // h-24 aprox en px
-            height={96}
-            className="h-24 w-auto"
-          />
-        </div>
+    <div className="min-h-screen bg-white relative overflow-hidden">
+      <style jsx global>{`
+        @keyframes float {
+          0%,
+          100% {
+            transform: translateY(0px);
+          }
+          50% {
+            transform: translateY(-20px);
+          }
+        }
+        @keyframes gradient {
+          0%,
+          100% {
+            background-position: 0% 50%;
+          }
+          50% {
+            background-position: 100% 50%;
+          }
+        }
+        @keyframes fadeInUp {
+          from {
+            opacity: 0;
+            transform: translateY(30px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes shimmer {
+          0% {
+            background-position: -1000px 0;
+          }
+          100% {
+            background-position: 1000px 0;
+          }
+        }
+        .animate-float {
+          animation: float 6s ease-in-out infinite;
+        }
+        .animate-gradient {
+          background-size: 200% 200%;
+          animation: gradient 8s ease infinite;
+        }
+        .animate-fadeInUp {
+          animation: fadeInUp 0.8s ease-out forwards;
+        }
+        .animate-shimmer {
+          background: linear-gradient(
+            90deg,
+            transparent,
+            rgba(255, 255, 255, 0.2),
+            transparent
+          );
+          background-size: 1000px 100%;
+          animation: shimmer 2s infinite;
+        }
+      `}</style>
 
-        <form className="grid gap-3" onSubmit={handleSubmit}>
-          {/* Email */}
-          <label className="grid gap-1 mb-6">
-            <span className="text-lg font-bold text-white">
-              Correo electrónico
-            </span>
-            <input
-              type="email"
-              value={formData.email}
-              onChange={(e) => handleInputChange('email', e.target.value)}
-              placeholder=""
-              className="rounded-full px-3 py-2 text-black font-bold"
-              autoComplete="email"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                color: 'black',
-                fontWeight: 'bold',
-                borderColor: errors.email
-                  ? 'rgba(239, 68, 68, 0.8)'
-                  : 'rgba(255, 255, 255, 0.5)',
-                borderWidth: '0.5px',
-              }}
-            />
-            {errors.email && (
-              <p className="text-sm text-red-400 mt-1">{errors.email}</p>
-            )}
-          </label>
+      {/* Efectos decorativos flotantes */}
+      <div className="absolute inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute top-20 left-10 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float" />
+        <div
+          className="absolute top-40 right-10 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float"
+          style={{ animationDelay: '2s' }}
+        />
+        <div
+          className="absolute -bottom-32 left-1/3 w-72 h-72 bg-teal-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float"
+          style={{ animationDelay: '4s' }}
+        />
+      </div>
 
-          {/* Contraseña */}
-          <label className="grid gap-1 mb-8">
-            <span className="text-lg font-bold text-white">Contraseña</span>
-            <div className="relative">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={formData.password}
-                onChange={(e) => handleInputChange('password', e.target.value)}
-                placeholder=""
-                className="rounded-full px-3 py-2 pr-10 text-black font-bold w-full"
-                style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                  color: 'black',
-                  fontWeight: 'bold',
-                  borderColor: errors.password
-                    ? 'rgba(239, 68, 68, 0.8)'
-                    : 'rgba(255, 255, 255, 0.5)',
-                  borderWidth: '0.5px',
-                }}
-              />
+      {/* Contenido principal */}
+      <div className="relative z-10 min-h-screen flex items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md">
+          {/* Título */}
+          <div className="text-center mb-8 animate-fadeInUp">
+            <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white mb-2">
+              ¡Bienvenido de vuelta!
+            </h1>
+            <p className="text-gray-600 dark:text-gray-300 text-lg">
+              Iniciá sesión para continuar tu aventura
+            </p>
+          </div>
+
+          {/* Formulario */}
+          <div
+            className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-md rounded-3xl p-8 shadow-2xl border border-gray-200 dark:border-gray-700 animate-fadeInUp"
+            style={{ animationDelay: '0.2s' }}
+          >
+            <form onSubmit={handleSubmit} className="space-y-6">
+              {/* Email */}
+              <div className="space-y-2">
+                <label className="text-gray-700 dark:text-gray-300 font-semibold text-sm">
+                  Correo electrónico
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Mail className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+                  </div>
+                  <input
+                    type="email"
+                    value={formData.email}
+                    onChange={(e) => handleInputChange('email', e.target.value)}
+                    placeholder="tu@email.com"
+                    className="w-full pl-12 pr-4 py-4 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-2xl text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-300"
+                    autoComplete="email"
+                  />
+                </div>
+                {errors.email && (
+                  <p className="text-red-500 dark:text-red-400 text-sm">
+                    {errors.email}
+                  </p>
+                )}
+              </div>
+
+              {/* Contraseña */}
+              <div className="space-y-2">
+                <label className="text-gray-700 dark:text-gray-300 font-semibold text-sm">
+                  Contraseña
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Lock className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+                  </div>
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={formData.password}
+                    onChange={(e) =>
+                      handleInputChange('password', e.target.value)
+                    }
+                    placeholder="Tu contraseña"
+                    className="w-full pl-12 pr-12 py-4 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-2xl text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 transition-colors"
+                  >
+                    {showPassword ? (
+                      <EyeOffIcon className="w-5 h-5" />
+                    ) : (
+                      <EyeIcon className="w-5 h-5" />
+                    )}
+                  </button>
+                </div>
+                {errors.password && (
+                  <p className="text-red-500 dark:text-red-400 text-sm">
+                    {errors.password}
+                  </p>
+                )}
+              </div>
+
+              {/* Recordarme */}
+              <div className="flex items-center justify-between">
+                <label className="flex items-center space-x-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="w-5 h-5 rounded border-gray-300 dark:border-gray-600 text-cyan-600 focus:ring-cyan-500 focus:ring-offset-0 cursor-pointer"
+                  />
+                  <span className="text-gray-700 dark:text-gray-300 text-sm font-medium">
+                    Recordarme
+                  </span>
+                </label>
+                <Link
+                  href="/auth/forgot-password"
+                  className="text-gray-600 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 text-sm font-medium transition-colors"
+                >
+                  ¿Olvidaste tu contraseña?
+                </Link>
+              </div>
+
+              {/* Botón de envío */}
               <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2 text-white/70 hover:text-white"
+                type="submit"
+                disabled={!isFormValid || isLoading}
+                className="w-full py-4 text-white font-bold text-lg rounded-2xl shadow-2xl hover:shadow-lg transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 flex items-center justify-center space-x-2"
+                style={{ backgroundColor: '#30CFCF' }}
               >
-                {showPassword ? (
-                  <EyeOffIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                {isLoading ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span>Iniciando sesión...</span>
+                  </>
                 ) : (
-                  <EyeIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <>
+                    <span>Iniciar Sesión</span>
+                    <ArrowRight className="w-5 h-5" />
+                  </>
                 )}
               </button>
+
+              {/* Mensaje de error general */}
+              {generalError && (
+                <div className="bg-red-500/20 border border-red-500/30 rounded-2xl p-4 text-red-200 text-center">
+                  <div className="flex items-center justify-center space-x-2">
+                    <svg
+                      className="w-5 h-5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                      />
+                    </svg>
+                    <span className="font-medium">{generalError}</span>
+                  </div>
+                </div>
+              )}
+            </form>
+
+            {/* Enlace a registro */}
+            <div className="mt-8 text-center">
+              <p className="text-gray-600 dark:text-gray-400 text-sm">
+                ¿No tenés cuenta?{' '}
+                <Link
+                  href="/auth/register"
+                  className="font-bold transition-colors duration-200 hover:underline"
+                  style={{ color: '#30CFCF' }}
+                >
+                  Crear cuenta gratis
+                </Link>
+              </p>
             </div>
-            <span className="text-xs mt-1 text-left text-white opacity-70">
-              La contraseña debe tener al menos 6 caracteres.
-            </span>
-            {errors.password && (
-              <p className="text-sm text-red-400 mt-1">{errors.password}</p>
-            )}
-          </label>
-
-          {/* Checkbox Recordarme */}
-          <label className="flex items-center gap-2 mb-4 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="w-4 h-4 rounded border-white/50 text-[#6BC8C4] focus:ring-[#6BC8C4] focus:ring-offset-0 cursor-pointer"
-            />
-            <span className="text-sm text-white font-medium">
-              Recordarme (mantener sesión abierta)
-            </span>
-          </label>
-
-          {/* Botón Iniciar Sesión */}
-          <button
-            type="submit"
-            disabled={!isFormValid || isLoading}
-            className="mt-2 mx-4 sm:mx-10 shadow-lg rounded-full px-3 py-2.5 sm:py-3 hover:bg-gray-50 disabled:opacity-50 cursor-pointer font-bold w-auto"
-            style={{
-              backgroundColor: '#6BC8C4',
-              color: 'white',
-              fontWeight: 'bold',
-              borderColor: 'rgba(255, 255, 255, 0.5)',
-              borderWidth: '0.5px',
-            }}
-          >
-            {isLoading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
-          </button>
-
-          {/* Mensaje de error general */}
-          {generalError && (
-            <div className="mt-3 text-center text-red-300 font-semibold text-base bg-red-900/30 rounded-xl py-2 px-4">
-              {generalError}
-            </div>
-          )}
-
-          {/* Enlace Crear Cuenta */}
-          <div className="text-center mt-4">
-            <Link
-              href="/auth/register"
-              className="text-white hover:text-[#6BC8C4] font-medium text-sm transition-colors duration-200"
-            >
-              ¿No tienes cuenta?{' '}
-              <span className="font-bold underline underline-offset-2">
-                Crear cuenta
-              </span>
-            </Link>
           </div>
-        </form>
+
+          {/* Footer */}
+          <div
+            className="text-center mt-8 animate-fadeInUp"
+            style={{ animationDelay: '0.4s' }}
+          >
+            <p className="text-gray-500 dark:text-gray-400 text-sm">
+              Al iniciar sesión, aceptás nuestros{' '}
+              <Link
+                href="/terms"
+                className="text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+              >
+                Términos de Servicio
+              </Link>{' '}
+              y{' '}
+              <Link
+                href="/privacy"
+                className="text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
+              >
+                Política de Privacidad
+              </Link>
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );
