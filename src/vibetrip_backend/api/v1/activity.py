@@ -3,11 +3,11 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from vibetrip_backend.schemas.activity import ActivityOut, ActivityIn
+from vibetrip_backend.schemas.activity import ActivityOut, ActivityIn, ActivityAttributes
 from sqlalchemy.exc import IntegrityError
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.activity import Activity
-from vibetrip_backend.models import Tourist, Establishment
+from vibetrip_backend.models import Establishment
 import vibetrip_backend.core.security as security
 
 router = APIRouter()
@@ -19,10 +19,6 @@ async def list_activities(
 ):
     q = await db.execute(select(Activity))
     activities = q.scalars().all()
-    if not activities:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Activity no encontrada"
-        )
     return [
         {"id": a.id, "titulo": a.titulo, "descripcion": a.descripcion, "tipo": a.tipo, "ubicacion": a.ubicacion, "precio": a.precio, "telefono": a.telefono, "email": a.email}
         for a in activities
@@ -52,7 +48,7 @@ async def create_activity(
     db: AsyncSession = Depends(get_session),
 ):
 
-    # Crear la actividad
+    # Crear la actividad con el establishment_id del usuario actual
     activity = Activity(
         titulo=payload.titulo,
         descripcion=payload.descripcion,
@@ -60,7 +56,8 @@ async def create_activity(
         ubicacion=payload.ubicacion,
         precio=payload.precio,
         telefono=payload.telefono,
-        email=payload.email
+        email=payload.email,
+        establishment_id=current_user.id
     )
 
     db.add(activity)
@@ -78,6 +75,58 @@ async def create_activity(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error inesperado al crear la actividad."
+        )
+
+    return activity
+
+
+@router.put("/{activity_id}", response_model=ActivityOut)
+async def update_activity(
+    activity_id: int,
+    payload: ActivityAttributes,
+    current_establishment: Establishment = Depends(security.get_current_establishment),
+    db: AsyncSession = Depends(get_session),
+):
+    """Update an activity. Only the establishment that owns the activity can update it."""
+    
+    # Fetch the activity
+    result = await db.execute(
+        select(Activity).where(Activity.id == activity_id)
+    )
+    activity = result.scalar_one_or_none()
+
+    if not activity:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Actividad no encontrada",
+        )
+
+    # Check ownership - only the establishment that created the activity can update it
+    if activity.establishment_id is not None and activity.establishment_id != current_establishment.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para actualizar esta actividad",
+        )
+
+    # Update fields that were provided
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(activity, field, value)
+
+    try:
+        await db.commit()
+        await db.refresh(activity)
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Ya existe una actividad con ese título."
+        )
+    except Exception:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Error inesperado al actualizar la actividad."
         )
 
     return activity

@@ -22,8 +22,8 @@ async def test_list_activities_empty(client: AsyncClient, db_session: AsyncSessi
     # Currently the API returns 404 when no activities exist,
     # but according to acceptance criteria it should return an empty list
     # For now, we'll test the current behavior
-    assert response.status_code == 404
-    assert response.json()["detail"] == "Activity no encontrada"
+    assert response.status_code == 200
+    assert response.json() == []
 
 
 @pytest.mark.asyncio
