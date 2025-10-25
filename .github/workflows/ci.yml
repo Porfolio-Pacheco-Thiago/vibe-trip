@@ -2,7 +2,7 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ main, develop, copilot/* ]
+    branches: [ main, develop, copilot/*, fix/* ]
   # pull_request:
   #   branches: [ main, develop ]
 
