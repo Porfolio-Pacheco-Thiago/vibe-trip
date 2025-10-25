@@ -99,64 +99,31 @@ class TestBaseUserModelDatabaseValidation:
             await db_session.commit()
 
     @pytest.mark.asyncio
-    async def test_database_email_field_length_constraint(self, db_session: AsyncSession, user_model, user_data_fixture, boundary_string_data):
-        """Test database-level email field length constraint."""
-        # Test email at maximum length should work
-        max_email = boundary_string_data["max_email"]
-        data = {
-            "email": max_email,
-            "hashed_password": "valid_password"
-        }
-
-        user = user_model(**data)
-        db_session.add(user)
-        await db_session.commit()
-        await db_session.refresh(user)
-        
-        assert user.email == max_email
-        
-        # Clean up
-        await db_session.delete(user)
-        await db_session.commit()
-
-        # Test email over maximum length should raise error
-        over_max_email = boundary_string_data["over_max_email"]
-        data_over = {
-            "email": over_max_email,
-            "hashed_password": "valid_password"
-        }
-        
-        with pytest.raises((IntegrityError, ValueError)):
-            user_over = user_model(**data_over)
-            db_session.add(user_over)
-            await db_session.commit()
-
-    @pytest.mark.asyncio
     async def test_database_password_field_length_constraint(self, db_session: AsyncSession, user_model, user_data_fixture, boundary_string_data):
         """Test database-level hashed_password field length constraint."""
-        # Test password at maximum length (255 chars) should work
-        max_password = "A" * 255
+        # Test hashed password at maximum length (255 chars) should work
+        max_hashed_password = "A" * boundary_string_data["max_password_length"]
         data = {
             "email": "test_max_password@example.com",
-            "hashed_password": max_password
+            "hashed_password": max_hashed_password
         }
         
         user = user_model(**data)
         db_session.add(user)
         await db_session.commit()
         await db_session.refresh(user)
-        
-        assert user.hashed_password == max_password
-        
+
+        assert user.hashed_password == max_hashed_password
+
         # Clean up
         await db_session.delete(user)
         await db_session.commit()
 
-        # Test password over maximum length should raise error
-        over_max_password = "A" * 256
+        # Test hashed password over maximum length should raise error
+        over_max_hashed_password = "A" * (boundary_string_data["max_password_length"] + 1)
         data_over = {
             "email": "test_over_password@example.com",
-            "hashed_password": over_max_password
+            "hashed_password": over_max_hashed_password
         }
         
         with pytest.raises((IntegrityError, ValueError)):

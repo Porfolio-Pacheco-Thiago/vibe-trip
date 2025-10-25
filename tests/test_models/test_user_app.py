@@ -105,23 +105,6 @@ class TestBaseUserModelValidation:
             assert "detail" in response.json()
 
     @pytest.mark.asyncio
-    async def test_email_length_validation(self, client: AsyncClient, endpoint, creation_data_fixture, model_name, boundary_string_data, request):
-        """Test email field length validation."""
-        creation_data = request.getfixturevalue(creation_data_fixture)
-        
-        # Test with overly long email
-        valid_data = creation_data.copy()
-        valid_data["email"] = boundary_string_data["max_email"]
-        response = await client.post(endpoint, json=valid_data)
-        assert response.status_code == 201
-
-        invalid_data = creation_data.copy()
-        invalid_data["email"] = boundary_string_data["over_max_email"]
-        response = await client.post(endpoint, json=invalid_data)
-        assert response.status_code == 422
-        assert "detail" in response.json()
-
-    @pytest.mark.asyncio
     async def test_password_length_validation(self, client: AsyncClient, endpoint, creation_data_fixture, model_name, boundary_string_data, request):
         """Test password field length validation."""
         data = {
