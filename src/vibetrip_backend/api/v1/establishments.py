@@ -69,7 +69,9 @@ async def update_establishment(
 
     update_data = payload.model_dump(exclude_unset=True)
     for field, value in update_data.items():
-        setattr(establishment, field, value)
+        # Only update if the value is not None
+        if value is not None:
+            setattr(establishment, field, value)
 
     await db.commit()
     await db.refresh(establishment)
