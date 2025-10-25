@@ -24,14 +24,14 @@ class ActivityIn(BaseModel):
     descripcion: str
     tipo: ActivityType
     ubicacion: str
-    precio: Optional[Decimal] = None
+    precio: Decimal
     telefono: Optional[str] = None
     email: Optional[str] = None
 
     @field_validator('precio')
     @classmethod
-    def validate_precio(cls, v: Optional[Decimal]) -> Optional[Decimal]:
-        if v is not None and v < 0:
+    def validate_precio(cls, v: Decimal) -> Decimal:
+        if v < 0:
             raise ValueError('El precio no puede ser negativo')
         return v
 
@@ -49,6 +49,8 @@ class ActivityAttributes(BaseModel):
     @field_validator('precio')
     @classmethod
     def validate_precio(cls, v: Optional[Decimal]) -> Optional[Decimal]:
-        if v is not None and v < 0:
+        if v is None:
+            raise ValueError('El precio no puede ser nulo')
+        if v < 0:
             raise ValueError('El precio no puede ser negativo')
         return v
