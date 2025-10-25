@@ -34,9 +34,12 @@ ENV PYTHONPATH=/app/src
 ENV PYTHONUNBUFFERED=1
 
 # Health check
-HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30m --timeout=30m --start-period=5m --retries=3 \
     CMD curl -f http://localhost:8000/api/v1/health || exit 1
 
+# Create data directory and make startup script executable
+RUN mkdir -p /app/data && chmod +x /app/start.sh && chown app:app /app/start.sh
+
 # Start the application
-CMD ["uvicorn", "vibetrip_backend.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+CMD ["bash", "/app/start.sh"]
 
