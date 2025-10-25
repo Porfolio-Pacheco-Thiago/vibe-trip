@@ -42,6 +42,13 @@ class EstablishmentAttributes(BaseModel):
 
         return v
 
+    @field_validator('name')
+    @classmethod
+    def validate_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v.strip() == "":
+            raise ValueError('El nombre no puede estar vacío o contener solo espacios en blanco')
+        return v
+
     class Config:
         from_attributes = True
 

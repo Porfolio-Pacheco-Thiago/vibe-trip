@@ -276,3 +276,85 @@ async def test_update_establishment_without_authentication(
     # Verify the name wasn't changed
     await db_session.refresh(establishment)
     assert establishment.name == "Original Name"
+
+
+@pytest.mark.asyncio
+async def test_update_establishment_whitespace_name_rejected(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that names with only whitespace are rejected."""
+    establishment = Establishment(
+        email="restaurant@example.com",
+        hashed_password=hash_password("password123"),
+        name="Original Name",
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    response = await client.put(
+        f"/api/v1/establishments/{establishment.id}",
+        json={"name": "   "},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_update_establishment_with_explicit_null_name_untouched(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that sending an explicit null for the name does not change it."""
+    establishment = Establishment(
+        email="restaurant@example.com",
+        hashed_password=hash_password("password123"),
+        name="Original Name",
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    response = await client.put(
+        f"/api/v1/establishments/{establishment.id}",
+        json={"name": None},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    await db_session.refresh(establishment)
+    assert establishment.name == "Original Name"
+
+
+@pytest.mark.asyncio
+async def test_update_establishment_by_tourist_forbidden(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that a user with a TOURIST role cannot update an establishment."""
+    from vibetrip_backend.models.tourist import Tourist
+
+    establishment = Establishment(
+        email="restaurant@example.com",
+        hashed_password=hash_password("password123"),
+        name="Original Name",
+    )
+    tourist = Tourist(
+        email="tourist@example.com", hashed_password=hash_password("touristpass")
+    )
+    db_session.add_all([establishment, tourist])
+    await db_session.commit()
+    await db_session.refresh(tourist)
+
+    # Create token for the tourist
+    token = create_access_token(sub=str(tourist.id), role=ROLES.TOURIST)
+
+    response = await client.put(
+        f"/api/v1/establishments/{establishment.id}",
+        json={"name": "Tourist Hack"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 403
+
