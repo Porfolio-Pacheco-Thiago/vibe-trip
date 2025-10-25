@@ -119,3 +119,33 @@ async def update_opening_hours(
     await db.commit()
     await db.refresh(opening_hours)
     return opening_hours
+
+@router.get(
+    "/{establishment_id}",
+    response_model=OpeningHoursOut,
+    summary="Obtener horarios de apertura",
+)
+async def get_opening_hours(
+    establishment_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    # Check if establishment exists
+    result = await db.execute(
+        select(Establishment).where(Establishment.id == establishment_id)
+    )
+    establishment = result.scalar_one_or_none()
+    if not establishment:
+        raise HTTPException(status_code=404, detail="Establecimiento no encontrado")
+
+    # Check if opening hours exist for this establishment
+    result = await db.execute(
+        select(EstablishmentOpeningHours).where(
+            EstablishmentOpeningHours.establishment_id == establishment_id
+        )
+    )
+
+    opening_hours = result.scalar_one_or_none()
+    if not opening_hours:
+        raise HTTPException(status_code=404, detail="Horarios no encontrados")
+
+    return opening_hours
