@@ -240,34 +240,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ESTADÍSTICAS - Sección nueva */}
-      <section className="relative z-20 pb-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
-            {[
-              { value: '1,000+', label: 'Actividades', icon: '🎯' },
-              { value: '50+', label: 'Destinos', icon: '📍' },
-              { value: '10,000+', label: 'Viajeros felices', icon: '😊' },
-              { value: '4.8★', label: 'Valoración', icon: '⭐' },
-            ].map((stat, idx) => (
-              <div
-                key={stat.label}
-                className="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 animate-scaleIn"
-                style={{ animationDelay: `${idx * 0.1}s` }}
-              >
-                <div className="text-4xl mb-2">{stat.icon}</div>
-                <div className="text-3xl md:text-4xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 to-purple-600">
-                  {stat.value}
-                </div>
-                <div className="text-sm text-gray-600 dark:text-gray-400 font-medium mt-1">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* CARACTERÍSTICAS - Sección nueva */}
       <section className="py-20 bg-gradient-to-b from-transparent to-blue-50/50 dark:to-gray-900/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

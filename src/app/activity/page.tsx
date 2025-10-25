@@ -14,10 +14,9 @@ import { Button } from '@/components/ui/button';
 import {
   SlidersHorizontal,
   X,
-  TrendingUp,
   MapPin,
   Star,
-  Calendar,
+  TrendingUp,
 } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -220,95 +219,35 @@ export default function ActivitiesPage() {
         }
       `}</style>
 
-      {/* HERO SECTION - Mejorado */}
-      <section className="relative bg-gradient-to-br from-blue-600 via-purple-600 to-pink-500 text-white overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=2000&q=80')] bg-cover bg-center opacity-20" />
-
-        {/* Efectos decorativos */}
-        <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-0 left-1/4 w-96 h-96 bg-yellow-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse" />
-          <div
-            className="absolute bottom-0 right-1/4 w-96 h-96 bg-pink-400 rounded-full mix-blend-multiply filter blur-3xl opacity-20 animate-pulse"
-            style={{ animationDelay: '1s' }}
-          />
-        </div>
-
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
-          {/* Badge superior */}
-          <div className="flex justify-center mb-6 animate-fadeIn">
-            <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-sm font-medium">
-              <TrendingUp className="w-4 h-4" />
-              <span>{activities.length}+ experiencias disponibles</span>
-            </div>
-          </div>
-
+      {/* HEADER SECTION - Simplificado */}
+      <section className="bg-background border-b border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Título */}
-          <h1 className="text-4xl md:text-6xl lg:text-7xl font-extrabold text-center mb-6 leading-tight animate-fadeIn">
-            Descubrí experiencias
-            <br />
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-yellow-300 via-pink-300 to-purple-300">
-              inolvidables
-            </span>
+          <h1 className="text-3xl md:text-4xl font-bold text-center mb-6 text-gray-900 dark:text-white">
+            Explorá actividades
           </h1>
 
-          <p className="text-xl md:text-2xl text-center text-white/90 mb-12 max-w-3xl mx-auto animate-fadeIn">
-            Explorá, compará y reservá las mejores actividades en Argentina
-          </p>
-
-          {/* Buscador mejorado */}
-          <div
-            className="max-w-4xl mx-auto mb-8 animate-fadeIn"
-            style={{ animationDelay: '0.2s' }}
-          >
-            <div className="relative">
-              <div className="absolute inset-0 bg-gradient-to-r from-yellow-400 to-pink-400 rounded-2xl blur opacity-25" />
-              <div className="relative bg-white dark:bg-gray-800 rounded-2xl p-2 shadow-2xl">
-                <div className="flex flex-col md:flex-row gap-2">
-                  <div className="flex-1">
-                    <SearchBar value={searchQuery} onChange={setSearchQuery} />
-                  </div>
-                  <Button
-                    onClick={() => setShowFilters(!showFilters)}
-                    size="lg"
-                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-semibold px-6 py-6 rounded-xl shadow-lg transition-all duration-300 hover:scale-105"
-                  >
-                    <SlidersHorizontal className="w-5 h-5 mr-2" />
-                    Filtros
-                    {activeFiltersCount > 0 && (
-                      <span className="ml-2 px-2 py-0.5 bg-yellow-400 text-gray-900 text-xs rounded-full font-bold">
-                        {activeFiltersCount}
-                      </span>
-                    )}
-                  </Button>
-                </div>
+          {/* Buscador y filtros */}
+          <div className="max-w-4xl mx-auto">
+            <div className="flex flex-col md:flex-row gap-3">
+              <div className="flex-1">
+                <SearchBar value={searchQuery} onChange={setSearchQuery} />
               </div>
-            </div>
-          </div>
-
-          {/* Stats rápidos */}
-          <div
-            className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto animate-fadeIn"
-            style={{ animationDelay: '0.3s' }}
-          >
-            {[
-              { icon: MapPin, label: 'Destinos', value: '50+' },
-              { icon: Star, label: 'Valoración', value: '4.8★' },
-              {
-                icon: TrendingUp,
-                label: 'Actividades',
-                value: `${activities.length}+`,
-              },
-              { icon: Calendar, label: 'Reservas hoy', value: '120+' },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                className="bg-white/10 backdrop-blur-md border border-white/20 rounded-xl p-4 text-center hover:bg-white/20 transition-all duration-300 hover:scale-105"
+              <Button
+                onClick={() => setShowFilters(!showFilters)}
+                size="lg"
+                variant="default"
+                className="px-6 py-6"
               >
-                <stat.icon className="w-6 h-6 mx-auto mb-2 text-yellow-300" />
-                <div className="text-2xl font-bold">{stat.value}</div>
-                <div className="text-xs text-white/80">{stat.label}</div>
-              </div>
-            ))}
+                <SlidersHorizontal className="w-5 h-5 mr-2" />
+                Filtros
+                {activeFiltersCount > 0 && (
+                  <span className="ml-2 px-2 py-0.5 bg-primary text-primary-foreground text-xs rounded-full font-bold">
+                    {activeFiltersCount}
+                  </span>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
       </section>
