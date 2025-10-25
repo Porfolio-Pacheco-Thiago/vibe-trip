@@ -76,4 +76,3 @@ async def update_establishment(
     await db.commit()
     await db.refresh(establishment)
     return establishment
-

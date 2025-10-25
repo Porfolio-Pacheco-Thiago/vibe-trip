@@ -206,8 +206,9 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-.claude/dev.db
-
-# Development database
-dev.db
+# Database files
 *.db
+*.sqlite
+*.sqlite3
+dev.db
+.claude/
