@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict
 
 
 class EstablishmentCreate(BaseModel):
@@ -7,8 +7,7 @@ class EstablishmentCreate(BaseModel):
 
 
 class EstablishmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
     id: int
     email: EmailStr
-
-    class Config:
-        from_attributes = True
