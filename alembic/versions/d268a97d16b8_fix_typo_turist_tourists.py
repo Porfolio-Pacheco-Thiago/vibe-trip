@@ -33,7 +33,6 @@ def upgrade() -> None:
     indexes = [ix['name'] for ix in inspector.get_indexes('turists')]
     if 'ix_turists_email' in indexes:
         op.drop_index('ix_turists_email', table_name='turists')
-    op.drop_index(op.f('ix_turists_email'), table_name='turists')
     op.drop_table('turists')
     # ### end Alembic commands ###
 
