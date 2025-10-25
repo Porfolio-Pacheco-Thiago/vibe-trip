@@ -10,14 +10,14 @@ class EstablishmentCreate(BaseModel):
 class EstablishmentOut(BaseModel):
     id: int
     email: EmailStr
-    name:str
+    name: str
 
     class Config:
         from_attributes = True
+
 
 class EstablishmentAttributes(BaseModel):
-    name:str
+    name: str
 
     class Config:
         from_attributes = True
-

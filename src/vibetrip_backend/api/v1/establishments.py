@@ -2,12 +2,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from vibetrip_backend.core.security import hash_password
-from vibetrip_backend.core.security import get_current_establishment
 import vibetrip_backend.core.security as security
+from vibetrip_backend.core.security import get_current_establishment, hash_password
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.establishment import Establishment
-from vibetrip_backend.schemas.establishment import EstablishmentCreate, EstablishmentOut, EstablishmentAttributes
+from vibetrip_backend.schemas.establishment import (
+    EstablishmentAttributes,
+    EstablishmentCreate,
+    EstablishmentOut,
+)
 
 router = APIRouter()
 
@@ -32,9 +35,7 @@ async def create_establishment(
 
     # Crear
     obj = Establishment(
-        email=data.email,
-        hashed_password=hash_password(data.password),
-        name = data.name
+        email=data.email, hashed_password=hash_password(data.password), name=data.name
     )
     db.add(obj)
     await db.commit()
@@ -43,26 +44,34 @@ async def create_establishment(
 
 
 @router.put("/{establishment_id}", response_model=EstablishmentAttributes)
-async def update_establishment_name(
+async def update_establishment(
     establishment_id: int,
     payload: EstablishmentAttributes,
-    current_user: Establishment = Depends(security.get_current_establishment),
+    current_establishment: Establishment = Depends(security.get_current_establishment),
     db: AsyncSession = Depends(get_session),
 ):
+    if current_establishment.id != establishment_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para actualizar este establecimiento",
+        )
 
-    result = await db.execute(select(Establishment).where(Establishment.id == establishment_id))
-    establishment = result.scalars().first()
+    result = await db.execute(
+        select(Establishment).where(Establishment.id == establishment_id)
+    )
+    establishment = result.scalar_one_or_none()
 
     if not establishment:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Establecimiento no encontrado"
+            detail="Establecimiento no encontrado",
         )
-    
-    if payload.name:
-        establishment.name = payload.name
+
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(establishment, field, value)
 
     await db.commit()
     await db.refresh(establishment)
-
     return establishment
+
