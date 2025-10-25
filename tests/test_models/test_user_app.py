@@ -1,4 +1,4 @@
-"""Comprehensive HTTP tests for BaseUser-derived models (Tourist and Establishment)."""
+"""Comprehensive HTTP tests for user models (Tourist and Establishment)."""
 
 import pytest
 from httpx import AsyncClient
@@ -10,7 +10,7 @@ from httpx import AsyncClient
     ("/api/v1/establishments", "valid_establishment_creation_data", "establishment"),
 ])
 class TestBaseUserModelCreation:
-    """Test BaseUser-derived model creation with various data scenarios."""
+    """Test models creation with various data scenarios."""
 
     @pytest.mark.asyncio
     async def test_create_user_with_valid_data(self, client: AsyncClient, endpoint, creation_data_fixture, model_name, request):
@@ -46,7 +46,7 @@ class TestBaseUserModelCreation:
     ("/api/v1/establishments", "valid_establishment_creation_data", "establishment"),
 ])
 class TestBaseUserModelValidation:
-    """Test BaseUser-derived model field validation and constraints."""
+    """Test models field validation and constraints."""
 
     @pytest.mark.asyncio
     async def test_email_uniqueness_constraint(self, client: AsyncClient, endpoint, creation_data_fixture, model_name, request):
@@ -230,7 +230,7 @@ class TestBaseUserModelValidation:
     ("/api/v1/establishments", "valid_establishment_creation_data", "establishment"),
 ])
 class TestBaseUserModelEdgeCases:
-    """Test edge cases and boundary conditions for BaseUser-derived models."""
+    """Test edge cases and boundary conditions for models."""
 
     @pytest.mark.asyncio
     async def test_user_with_special_characters_in_email(self, client: AsyncClient, endpoint, creation_data_fixture, model_name, request):

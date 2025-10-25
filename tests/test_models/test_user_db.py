@@ -1,4 +1,4 @@
-"""Comprehensive tests for BaseUser-derived models (Tourist and Establishment)."""
+"""Comprehensive tests for user models (Tourist and Establishment)."""
 
 import pytest
 from sqlalchemy import select
@@ -15,7 +15,7 @@ from vibetrip_backend.models.tourist import Tourist
     (Establishment, "valid_establishment_db_data"),
 ])
 class TestBaseUserModelDatabaseCreation:
-    """Test BaseUser-derived model database creation with various data scenarios."""
+    """Test database creation with various data scenarios."""
 
     @pytest.mark.asyncio
     async def test_create_user_with_valid_data(self, db_session: AsyncSession, user_model, user_data_fixture, request):
@@ -65,7 +65,7 @@ class TestBaseUserModelDatabaseCreation:
     (Establishment, "valid_establishment_db_data"),
 ])
 class TestBaseUserModelDatabaseValidation:
-    """Test BaseUser-derived model database-level validation and constraints."""
+    """Test database-level validation and constraints."""
 
     @pytest.mark.asyncio
     async def test_database_email_uniqueness_constraint(self, db_session: AsyncSession, user_model, user_data_fixture, request):
@@ -115,7 +115,7 @@ class TestBaseUserModelDatabaseValidation:
     (Establishment, "valid_establishment_db_data"),
 ])
 class TestBaseUserModelDatabaseOperations:
-    """Test database operations for BaseUser-derived models."""
+    """Test database operations for models."""
 
     @pytest.mark.asyncio
     async def test_query_user_by_email(self, db_session: AsyncSession, user_model, user_data_fixture, request):
@@ -198,7 +198,7 @@ class TestBaseUserModelDatabaseOperations:
     (Establishment, "valid_establishment_db_data"),
 ])
 class TestBaseUserModelStringRepresentation:
-    """Test string representation methods of BaseUser-derived models."""
+    """Test string representation methods of models."""
 
     def test_user_str_representation(self, user_model, user_data_fixture, request):
         """Test string representation of user model."""
