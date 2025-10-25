@@ -1,16 +1,19 @@
-from pydantic import BaseModel, EmailStr, field_validator
-from typing import Optional
 import re
+from typing import Optional
+
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class EstablishmentCreate(BaseModel):
     email: EmailStr
     password: str
+    name: str = Field(..., min_length=1, max_length=150)
 
 
-class EstablishmentUpdate(BaseModel):
+class EstablishmentAttributes(BaseModel):
     contact_phone: Optional[str] = None
     contact_email: Optional[EmailStr] = None
+    name: Optional[str] = Field(None, min_length=1, max_length=150)
 
     @field_validator("contact_phone")
     @classmethod
@@ -24,24 +27,23 @@ class EstablishmentUpdate(BaseModel):
         """
         if v is None:
             return v
-        
-        # Remove all non-digit characters to check length
-        digits_only = re.sub(r'\D', '', v)
-        
-        # Must have at least 10 digits (typical for most countries)
+
+        digits_only = re.sub(r"\D", "", v)
+
         if len(digits_only) < 10:
             raise ValueError("El número de teléfono debe tener al menos 10 dígitos")
-        
-        # Must not exceed 15 digits (E.164 international standard)
+
         if len(digits_only) > 15:
             raise ValueError("El número de teléfono no debe exceder 15 dígitos")
-        
-        # Validate format: optional +, digits, spaces, hyphens, parentheses, dots
-        pattern = r'^\+?[\d\s\-\(\)\.]+$'
+
+        pattern = r"^\+?[\d\s\-\(\)\.]+$"
         if not re.match(pattern, v):
             raise ValueError("El formato del número de teléfono no es válido")
-        
+
         return v
+
+    class Config:
+        from_attributes = True
 
 
 class EstablishmentOut(BaseModel):
@@ -49,6 +51,7 @@ class EstablishmentOut(BaseModel):
     email: EmailStr
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
+    name: str
 
     class Config:
         from_attributes = True
