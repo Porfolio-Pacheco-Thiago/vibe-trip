@@ -20,7 +20,7 @@ async def create_tourist(
     data: TouristCreate,
     db: AsyncSession = Depends(get_session),
 ):
-    result = await db.execute(select(Tourist).where(Tourist.email == data.email))
+    result = await db.execute(select(Tourist).where(Tourist.email.ilike(data.email)))
     existing = result.scalar_one_or_none()
     if existing:
         raise HTTPException(status_code=409, detail="Email ya registrado")

@@ -22,7 +22,7 @@ async def create_establishment(
 ):
     # ¿Email ya existe?
     result = await db.execute(
-        select(Establishment).where(Establishment.email == data.email)
+        select(Establishment).where(Establishment.email.ilike(data.email))
     )
     existing = result.scalar_one_or_none()
     if existing:
