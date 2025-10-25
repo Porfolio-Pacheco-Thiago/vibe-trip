@@ -124,16 +124,24 @@ class TestBaseUserModelValidation:
     @pytest.mark.asyncio
     async def test_password_length_validation(self, client: AsyncClient, endpoint, creation_data_fixture, model_name, boundary_string_data, request):
         """Test password field length validation."""
-        creation_data = request.getfixturevalue(creation_data_fixture)
+        data = {
+            "email": "test@example1.com",
+            "password": "password_123"
+        }
 
-        valid_data = creation_data.copy()
-        valid_data["password"] = boundary_string_data["max_password"]
-        response = await client.post(endpoint, json=valid_data)
+        max_password = "1!" + "a" * (boundary_string_data["max_password_length"] - 2)
+        data["password"] = max_password
+        response = await client.post(endpoint, json=data)
         assert response.status_code == 201
 
-        invalid_data = creation_data.copy()
-        invalid_data["password"] = boundary_string_data["over_max_password"]
-        response = await client.post(endpoint, json=invalid_data)
+        data_over = {
+            "email": "test@example2.com",
+            "password": "password_123"
+        }
+
+        over_max_password = "1!" + "a" * (boundary_string_data["max_password_length"] - 1)
+        data_over["password"] = over_max_password
+        response = await client.post(endpoint, json=data_over)
         assert response.status_code == 422
         assert "detail" in response.json()
 

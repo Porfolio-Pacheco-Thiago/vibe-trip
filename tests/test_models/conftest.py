@@ -67,8 +67,6 @@ async def tourist_in_db(db_session: AsyncSession, valid_tourist_db_data):
 def boundary_string_data():
     """Provide boundary test data for string fields."""
     return {
-        "max_email": "test@" + "a" * 245 + ".com",  # Maximum length for email (255)
-        "over_max_email": "test@" + "a" * 246 + ".com",  # Over maximum length for email
-        "max_password": "1_" + "M" * 253,  # Maximum length for password (255)
-        "over_max_password": "1_" + "O" * 254,  # Over maximum length for password
+        "min_password_length": 8,  # Minimum length for password
+        "max_password_length": 255,  # Maximum length for password
     }
