@@ -1,10 +1,11 @@
-from pydantic import BaseModel, EmailStr
+from typing import Optional
+from pydantic import BaseModel, EmailStr, Field
 
 
 class EstablishmentCreate(BaseModel):
     email: EmailStr
     password: str
-    name: str
+    name: str = Field(..., min_length=1, max_length=150)
 
 
 class EstablishmentOut(BaseModel):
@@ -17,7 +18,7 @@ class EstablishmentOut(BaseModel):
 
 
 class EstablishmentAttributes(BaseModel):
-    name: str
+    name: Optional[str] = Field(None, min_length=1, max_length=150)
 
     class Config:
         from_attributes = True
