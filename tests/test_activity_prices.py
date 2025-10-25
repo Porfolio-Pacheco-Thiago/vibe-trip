@@ -428,3 +428,114 @@ async def test_activity_price_displayed_in_public_info(
     data = response.json()
     assert "precio" in data
     assert Decimal(str(data["precio"])) == Decimal("3500.00")
+
+
+@pytest.mark.asyncio
+async def test_create_activity_with_invalid_price_format_rejected(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that non-numeric price strings are rejected.
+
+    Acceptance criteria:
+    - El precio debe aceptarse únicamente en valores numéricos válidos
+    """
+    establishment = Establishment(
+        email="test@example.com",
+        hashed_password=hash_password("password123"),
+        name="Test Establishment",
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    response = await client.post(
+        "/api/v1/activities/",
+        json={
+            "titulo": "Invalid Price Activity",
+            "descripcion": "This should not be created",
+            "tipo": "experiencia",
+            "ubicacion": "Nowhere",
+            "precio": "not-a-valid-price",
+            "telefono": "1234567890",
+            "email": "test@test.com",
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 422
+    assert "precio" in response.json()["detail"][0]["loc"]
+
+
+@pytest.mark.asyncio
+async def test_create_activity_without_price_rejected(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that omitting the price field during creation is rejected.
+
+    Acceptance criteria:
+    - No debe permitirse ingresar precios negativos ni nulos
+    """
+    establishment = Establishment(
+        email="test@example.com",
+        hashed_password=hash_password("password123"),
+        name="Test Establishment",
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    response = await client.post(
+        "/api/v1/activities/",
+        json={
+            "titulo": "No Price Activity",
+            "descripcion": "This should not be created",
+            "tipo": "experiencia",
+            "ubicacion": "Nowhere",
+            "telefono": "1234567890",
+            "email": "test@test.com",
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 422
+    assert "precio" in response.json()["detail"][0]["loc"]
+
+
+@pytest.mark.asyncio
+async def test_update_activity_with_invalid_price_format_rejected(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that updating with a non-numeric price string is rejected."""
+    establishment = Establishment(
+        email="test@example.com",
+        hashed_password=hash_password("password123"),
+        name="Test Establishment",
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+
+    activity = Activity(
+        titulo="Original Activity",
+        descripcion="Original description",
+        tipo=ActivityType.EXPERIENCIA,
+        ubicacion="Buenos Aires",
+        precio=Decimal("1500.00"),
+        establishment_id=establishment.id,
+    )
+    db_session.add(activity)
+    await db_session.commit()
+    await db_session.refresh(activity)
+
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    response = await client.put(
+        f"/api/v1/activities/{activity.id}",
+        json={"precio": "not-a-price"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 422
+    assert "precio" in response.json()["detail"][0]["loc"]
