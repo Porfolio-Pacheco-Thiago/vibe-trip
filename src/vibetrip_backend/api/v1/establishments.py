@@ -96,6 +96,7 @@ async def update_establishment_location(
             detail="No tienes permiso para actualizar este establecimiento",
         )
 
+    # Get the establishment in the current session context
     result = await db.execute(
         select(Establishment).where(Establishment.id == establishment_id)
     )
