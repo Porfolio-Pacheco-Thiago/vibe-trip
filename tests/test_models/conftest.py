@@ -14,7 +14,8 @@ def valid_establishment_creation_data():
     """Provide valid data for creating an Establishment."""
     return {
         "email": "establishment@example.com",
-        "password": "password_123"
+        "password": "password_123",
+        "name": "Test Establishment"
     }
 
 
@@ -23,7 +24,8 @@ def valid_establishment_db_data():
     """Provide valid data for creating an Establishment."""
     return {
         "email": "establishment@example.com",
-        "hashed_password": "hashed_password_123"
+        "hashed_password": "hashed_password_123",
+        "name": "Test Establishment"
     }
 
 @pytest_asyncio.fixture

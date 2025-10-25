@@ -34,11 +34,16 @@ class TestBaseUserModelDatabaseCreation:
     async def test_create_multiple_users(self, db_session: AsyncSession, user_model, user_data_fixture):
         """Test creating multiple users with different emails."""
         model_name = user_model.__name__.lower()
-        users_db_data = [
-            {"email": f"{model_name}1@example.com", "hashed_password": "hash1"},
-            {"email": f"{model_name}2@example.com", "hashed_password": "hash2"},
-            {"email": f"{model_name}3@example.com", "hashed_password": "hash3"}
-        ]
+        users_db_data = []
+        
+        for i in range(1, 4):
+            data = {
+                "email": f"{model_name}{i}@example.com",
+                "hashed_password": f"hash{i}"
+            }
+            if user_model == Establishment:
+                data["name"] = f"Test {model_name.capitalize()} {i}"
+            users_db_data.append(data)
 
         created_users = []
         for data in users_db_data:
@@ -85,7 +90,10 @@ class TestBaseUserModelDatabaseValidation:
         """Test database-level required email field constraint."""
         # Test missing email should raise IntegrityError
         with pytest.raises(IntegrityError):
-            user_no_email = user_model(hashed_password="valid_password")
+            data = {"hashed_password": "valid_password"}
+            if user_model == Establishment:
+                data["name"] = "Test Establishment"
+            user_no_email = user_model(**data)
             db_session.add(user_no_email)
             await db_session.commit()
 
@@ -94,7 +102,10 @@ class TestBaseUserModelDatabaseValidation:
         """Test database-level required password field constraint."""
         # Test missing password should raise IntegrityError
         with pytest.raises(IntegrityError):
-            user_no_password = user_model(email="test@example.com")
+            data = {"email": "test@example.com"}
+            if user_model == Establishment:
+                data["name"] = "Test Establishment"
+            user_no_password = user_model(**data)
             db_session.add(user_no_password)
             await db_session.commit()
 

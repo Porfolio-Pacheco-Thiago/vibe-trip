@@ -22,11 +22,15 @@ class TestBaseUserModelCreation:
     @pytest.mark.asyncio
     async def test_create_multiple_users(self, client: AsyncClient, endpoint, creation_data_fixture, model_name, request):
         """Test creating multiple users with different emails."""
-        users_data = [
-            {"email": f"{model_name}1@example.com", "password": "password_123"},
-            {"email": f"{model_name}2@example.com", "password": "password_456"},
-            {"email": f"{model_name}3@example.com", "password": "password_789"}
-        ]
+        users_data = []
+        for i in range(1, 4):
+            data = {
+                "email": f"{model_name}{i}@example.com",
+                "password": f"password_{i}23"
+            }
+            if model_name == "establishment":
+                data["name"] = f"Test {model_name.capitalize()} {i}"
+            users_data.append(data)
 
         created_users = []
         for data in users_data:
@@ -111,6 +115,8 @@ class TestBaseUserModelValidation:
             "email": "test@example1.com",
             "password": "password_123"
         }
+        if model_name == "establishment":
+            data["name"] = "Test Establishment"
 
         max_password = "1!" + "a" * (boundary_string_data["max_password_length"] - 2)
         data["password"] = max_password
@@ -121,6 +127,8 @@ class TestBaseUserModelValidation:
             "email": "test@example2.com",
             "password": "password_123"
         }
+        if model_name == "establishment":
+            data_over["name"] = "Test Establishment 2"
 
         over_max_password = "1!" + "a" * (boundary_string_data["max_password_length"] - 1)
         data_over["password"] = over_max_password
@@ -209,6 +217,8 @@ class TestBaseUserModelValidation:
                 "email": f"valid{i}@example.com",
                 "password": password
             }
+            if model_name == "establishment":
+                establishment_data["name"] = f"Test Establishment {i}"
             response = await client.post(endpoint, json=establishment_data)
             assert response.status_code == 201
             body = response.json()
@@ -239,6 +249,8 @@ class TestBaseUserModelEdgeCases:
                 "email": email,
                 "password": f"password_{i}"
             }
+            if model_name == "establishment":
+                user_data["name"] = f"Test Establishment {i}"
             response = await client.post(endpoint, json=user_data)
             assert response.status_code == 201
             assert response.json().get("email") == email
@@ -261,6 +273,8 @@ class TestBaseUserModelEdgeCases:
                 "email": f"test{i}_{model_name}@example.com",
                 "password": password
             }
+            if model_name == "establishment":
+                user_data["name"] = f"Test Establishment {i}"
             response = await client.post(endpoint, json=user_data)
             assert response.status_code == 201
             body = response.json()
@@ -274,6 +288,8 @@ class TestBaseUserModelEdgeCases:
             "email": "a@b.c",  # Minimum valid email
             "password": "pw_12345"  # Minimum valid password
         }
+        if model_name == "establishment":
+            user_data["name"] = "T"  # Minimum valid name (1 character)
 
         response = await client.post(endpoint, json=user_data)
         assert response.status_code == 201
