@@ -3,13 +3,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import vibetrip_backend.core.security as security
-from vibetrip_backend.core.security import get_current_establishment, hash_password
+from vibetrip_backend.core.security import hash_password
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.schemas.establishment import (
     EstablishmentAttributes,
     EstablishmentCreate,
     EstablishmentOut,
+    LocationUpdate,
 )
 
 router = APIRouter()
@@ -75,3 +76,41 @@ async def update_establishment(
     await db.refresh(establishment)
     return establishment
 
+
+@router.put("/{establishment_id}/location", response_model=LocationUpdate)
+async def update_establishment_location(
+    establishment_id: int,
+    payload: LocationUpdate,
+    current_establishment: Establishment = Depends(security.get_current_establishment),
+    db: AsyncSession = Depends(get_session),
+):
+    """Update establishment location from Google Places API data.
+
+    Allows the establishment owner to define or update the location of their establishment
+    including country, locality, place_id, postal_code, and additional information
+    like floor, apartment, or geographic references.
+    """
+    if current_establishment.id != establishment_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para actualizar este establecimiento",
+        )
+
+    result = await db.execute(
+        select(Establishment).where(Establishment.id == establishment_id)
+    )
+    establishment = result.scalar_one_or_none()
+
+    if not establishment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Establecimiento no encontrado",
+        )
+
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(establishment, field, value)
+
+    await db.commit()
+    await db.refresh(establishment)
+    return establishment
