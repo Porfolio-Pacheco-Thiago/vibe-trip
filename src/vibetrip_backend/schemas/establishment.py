@@ -11,6 +11,8 @@ class EstablishmentCreate(BaseModel):
 
 
 class EstablishmentAttributes(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
     contact_phone: Optional[str] = None
     contact_email: Optional[EmailStr] = None
     name: Optional[str] = Field(None, min_length=1, max_length=150)
@@ -42,9 +44,6 @@ class EstablishmentAttributes(BaseModel):
 
         return v
 
-    class Config:
-        from_attributes = True
-
 
 class EstablishmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -54,6 +53,3 @@ class EstablishmentOut(BaseModel):
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
     name: str
-
-    class Config:
-        from_attributes = True
