@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from typing import Optional
 from decimal import Decimal
 
@@ -27,3 +27,28 @@ class ActivityIn(BaseModel):
     precio: Optional[Decimal] = None
     telefono: Optional[str] = None
     email: Optional[str] = None
+
+    @field_validator('precio')
+    @classmethod
+    def validate_precio(cls, v: Optional[Decimal]) -> Optional[Decimal]:
+        if v is not None and v < 0:
+            raise ValueError('El precio no puede ser negativo')
+        return v
+
+
+class ActivityAttributes(BaseModel):
+    """Schema for updating activity attributes."""
+    titulo: Optional[str] = None
+    descripcion: Optional[str] = None
+    tipo: Optional[ActivityType] = None
+    ubicacion: Optional[str] = None
+    precio: Optional[Decimal] = None
+    telefono: Optional[str] = None
+    email: Optional[str] = None
+
+    @field_validator('precio')
+    @classmethod
+    def validate_precio(cls, v: Optional[Decimal]) -> Optional[Decimal]:
+        if v is not None and v < 0:
+            raise ValueError('El precio no puede ser negativo')
+        return v
