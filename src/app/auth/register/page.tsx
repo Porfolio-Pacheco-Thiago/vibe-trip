@@ -125,18 +125,15 @@ export default function RegisterPage() {
         router.push('/auth/login');
       }, 2000);
     } catch (err) {
-      // Manejo seguro para tipo unknown
       const errorMsg =
         typeof err === 'object' && err !== null && 'message' in err
-          ? (err as { message?: string }).message
-          : undefined;
-      if (errorMsg === 'Email ya registrado') {
-        setErrors({ email: 'El correo ya está registrado' });
-      } else {
-        setErrors({ general: errorMsg || 'Error al registrar' });
-      }
+          ? (err as { message: string }).message
+          : 'An unexpected error occurred during registration. Please try again later.';
+      // Mostrar el error general en la UI (usar la clave 'general' que ya se renderiza)
+      setErrors({ general: errorMsg });
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   const isFormValid =
@@ -426,7 +423,7 @@ export default function RegisterPage() {
 
               {/* Mensaje de error general */}
               {errors.general && (
-                <div className="bg-red-100 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-2xl p-4 text-red-500 dark:text-red-400 text-center">
+                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-2xl p-4 text-red-700 dark:text-red-400 text-center">
                   <div className="flex items-center justify-center space-x-2">
                     <svg
                       className="w-5 h-5"

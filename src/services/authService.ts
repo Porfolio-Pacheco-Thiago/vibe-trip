@@ -1,4 +1,13 @@
 // Servicio de autenticación para VibeTripFront
+// Helper to wrap fetch and normalize network errors to user-friendly messages
+async function safeFetch(input: RequestInfo, init?: RequestInit) {
+  try {
+    return await fetch(input, init);
+  } catch (err) {
+    // Normalizar errores de red (p. ej. "Failed to fetch") a un mensaje amigable
+    throw new Error('El servidor no responde. Intente más tarde.');
+  }
+}
 
 export const authService = {
   registerTourist: async (data: {
@@ -7,7 +16,7 @@ export const authService = {
     firstName?: string;
     lastName?: string;
   }) => {
-    const res = await fetch(
+    const res = await safeFetch(
       `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/tourists`,
       {
         method: 'POST',
@@ -40,7 +49,7 @@ export const authService = {
     name?: string;
     // otros campos específicos de establecimiento
   }) => {
-    const res = await fetch(
+    const res = await safeFetch(
       `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments`,
       {
         method: 'POST',
@@ -75,7 +84,7 @@ export const authService = {
       grant_type: 'password', // opcional, pero recomendado por el spec
       scope: '', // opcional, vacío por defecto
     });
-    const res = await fetch(
+    const res = await safeFetch(
       `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/token`,
       {
         method: 'POST',

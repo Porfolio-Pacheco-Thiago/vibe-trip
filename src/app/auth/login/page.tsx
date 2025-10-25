@@ -14,10 +14,15 @@ import {
 // import Image from 'next/image';
 import { authService } from '@/services/authService';
 import { useAuth } from '@/contexts/auth-context';
+import { Alert } from '@/components/ui/alert';
 
 interface FormData {
   email: string;
   password: string;
+}
+
+interface LoginErrors extends Partial<FormData> {
+  server?: string;
 }
 
 export default function LoginPage() {
@@ -30,7 +35,7 @@ export default function LoginPage() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
-  const [errors, setErrors] = useState<Partial<FormData>>({});
+  const [errors, setErrors] = useState<LoginErrors>({});
   const [isLoading, setIsLoading] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
 
@@ -69,24 +74,20 @@ export default function LoginPage() {
         password: formData.password,
       });
 
-      // Guardar en el contexto con opción de recordar
       if (res && typeof res === 'object' && 'access_token' in res) {
         const accessToken = (res as { access_token: string }).access_token;
-
-        // Usar el contexto de autenticación
         login({ email: formData.email }, accessToken, rememberMe);
-
-        // Redirigir a la pantalla principal
         router.push('/');
       }
     } catch (err) {
       const errorMsg =
         typeof err === 'object' && err !== null && 'message' in err
-          ? (err as { message?: string }).message
-          : undefined;
-      setGeneralError(errorMsg || 'Error al iniciar sesión');
+          ? (err as { message: string }).message
+          : 'We are experiencing technical difficulties. Please try again later.';
+      setGeneralError(errorMsg);
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   };
 
   const isFormValid =
@@ -293,7 +294,7 @@ export default function LoginPage() {
 
               {/* Mensaje de error general */}
               {generalError && (
-                <div className="bg-red-500/20 border border-red-500/30 rounded-2xl p-4 text-red-200 text-center">
+                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-2xl p-4 text-red-700 dark:text-red-200 text-center">
                   <div className="flex items-center justify-center space-x-2">
                     <svg
                       className="w-5 h-5"
