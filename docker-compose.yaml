@@ -1,21 +1,13 @@
 services:
   vibetrip-backend:
-    build: 
+    build:
       context: .
       dockerfile: Dockerfile
     container_name: vibetrip-backend
     ports:
       - '${PORT:-8000}:8000'
-    volumes:
-      # Mount source code for hot reload
-      - .:/app
-      # Mount database volume for persistence
-      - vibetrip_db:/app/data
-    env_file:
-      - .env
     environment:
       - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - ENV=${ENV:-production}
     restart: unless-stopped
-
-volumes:
-  vibetrip_db:
