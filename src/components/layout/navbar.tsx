@@ -63,6 +63,12 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
               Mis Datos
             </Link>
           </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/tourist" className="cursor-pointer">
+              <Settings className="mr-2 h-4 w-4" />
+              Dashboard
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={onLogout} className="text-destructive cursor-pointer">
             <LogOut className="mr-2 h-4 w-4" />

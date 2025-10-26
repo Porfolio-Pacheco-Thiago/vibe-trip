@@ -13,14 +13,10 @@ export default function HomePage() {
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [pageLoading, setPageLoading] = useState(true);
 
-  // Redirigir si está logueado
+  // Redirigir solo a establecimientos al dashboard
   useEffect(() => {
-    if (!loading && isLoggedIn && user?.role) {
-      if (user.role === 'establishment') {
-        router.push('/establishment');
-      } else {
-        router.push('/tourist');
-      }
+    if (!loading && isLoggedIn && user?.role === 'establishment') {
+      router.push('/establishment');
     }
   }, [isLoggedIn, user, loading, router]);
 

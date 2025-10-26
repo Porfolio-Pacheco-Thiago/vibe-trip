@@ -89,11 +89,12 @@ export default function LoginPage() {
           rememberMe
         );
         
-        // Redirigir según el rol del usuario al dashboard correspondiente
+        // Redirigir según el rol del usuario
         if (userRole === 'establishment') {
           router.push('/establishment');
         } else {
-          router.push('/tourist');
+          // Turista va al home
+          router.push('/');
         }
       }
     } catch (err) {
