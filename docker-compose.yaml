@@ -9,20 +9,13 @@ services:
     volumes:
       # Mount source code for hot reload
       - .:/app
-      # Use named volume for Python cache to avoid conflicts
-      - vibetrip_python_cache:/app/__pycache__
+      # Mount database volume for persistence
+      - vibetrip_db:/app/data
     env_file:
       - .env
     environment:
-      - DATABASE_URL=sqlite+aiosqlite:///./dev.db
+      - DATABASE_URL=${DATABASE_URL}
     restart: unless-stopped
-    networks:
-      - vibetrip-net
 
 volumes:
-  vibetrip_python_cache:
   vibetrip_db:
-
-networks:
-  vibetrip-net:
-    driver: bridge
