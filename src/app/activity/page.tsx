@@ -626,8 +626,8 @@ export default function ActivitiesPage() {
               </p>
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center justify-center py-20 bg-red-50 dark:bg-red-900/10 rounded-3xl border border-red-200 dark:border-red-800">
-              <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl border-4 border-red-500">
+            <div className="flex flex-col items-center justify-center py-20 bg-white/80 dark:bg-gray-800/80 rounded-3xl border border-gray-200 dark:border-gray-700">
+              <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
                 <svg
                   className="w-12 h-12 text-white"
                   fill="none"
@@ -642,24 +642,25 @@ export default function ActivitiesPage() {
                   />
                 </svg>
               </div>
-              <h3 className="text-2xl font-bold text-red-700 dark:text-red-300 mb-4 text-center">
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 text-center">
                 Servidor temporalmente no disponible
               </h3>
-              <p className="text-red-600 dark:text-red-400 mb-6 text-center max-w-md">
+              <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
                 Nuestro equipo está trabajando para solucionar el problema.
+                <br />
                 Podés intentar nuevamente en unos minutos.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Button
                   onClick={() => window.location.reload()}
-                  className="bg-gradient-to-r from-red-600 to-pink-600 hover:from-red-700 hover:to-pink-700 text-white"
+                  className="bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white"
                 >
                   Reintentar
                 </Button>
                 <Button
                   onClick={() => window.history.back()}
                   variant="outline"
-                  className="border-red-300 text-red-700 hover:bg-red-50"
+                  className="border-gray-300 text-gray-700 hover:bg-gray-50"
                 >
                   Volver atrás
                 </Button>
