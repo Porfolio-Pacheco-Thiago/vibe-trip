@@ -76,7 +76,12 @@ export default function LoginPage() {
 
       if (res && typeof res === 'object' && 'access_token' in res) {
         const accessToken = res.access_token;
-        const userRole = res.user_type || 'tourist'; // Por defecto, turista
+        
+        // Detectar automáticamente si es establishment o turista
+        const userRole = await authService.detectUserType(accessToken);
+        
+        console.log('Login response:', { accessToken, userRole, api_user_type: res.user_type });
+        console.log('Detected user role:', userRole);
         
         login(
           { 
@@ -88,6 +93,8 @@ export default function LoginPage() {
           accessToken, 
           rememberMe
         );
+        
+        console.log('Redirecting to:', userRole === 'establishment' ? '/establishment' : '/');
         
         // Redirigir según el rol del usuario
         if (userRole === 'establishment') {

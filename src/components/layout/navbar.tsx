@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X as XIcon, ChevronRight, LogOut, User, Store, Settings, LogIn } from 'lucide-react';
+import { Menu, X as XIcon, ChevronRight, LogOut, User, Building2, Settings, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import {
@@ -32,7 +32,9 @@ const roleNavItems: Record<UserRole, Array<{ href: string; label: string }>> = {
     { href: '/tourist/benefits', label: 'Beneficios' },
   ],
   establishment: [
+    { href: '/establishment', label: 'Inicio' },
     { href: '/establishment/reservations', label: 'Reservas' },
+    { href: '/establishment/reviews', label: 'Reseñas' },
     { href: '/establishment/statistics', label: 'Estadísticas' },
   ],
 };
@@ -84,7 +86,7 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size="icon" variant="ghost" className="rounded-full">
-            <Store className="h-5 w-5" />
+            <Building2 className="h-5 w-5" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
@@ -94,7 +96,7 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
             <Link href="/establishment/profile" className="cursor-pointer">
-              <Store className="mr-2 h-4 w-4" />
+              <Building2 className="mr-2 h-4 w-4" />
               Mi Establecimiento
             </Link>
           </DropdownMenuItem>
@@ -126,11 +128,19 @@ export function Navbar() {
 
   // Calcular enlaces de navegación según el rol del usuario
   const navItems = useMemo(() => {
+    console.log('Navbar - recalculating navItems:', {
+      isLoggedIn,
+      hasUser: !!user,
+      role: user?.role,
+    });
     if (!isLoggedIn || !user?.role) {
+      console.log('Using baseNavItems');
       return baseNavItems;
     }
-    return [...baseNavItems, ...roleNavItems[user.role]];
-  }, [isLoggedIn, user?.role]);
+    const items = [...baseNavItems, ...roleNavItems[user.role]];
+    console.log('Using roleNavItems for role:', user.role, 'items:', items);
+    return items;
+  }, [isLoggedIn, user, user?.role]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -293,7 +303,7 @@ export function Navbar() {
                                   onClick={() => setOpen(false)}
                                   className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent"
                                 >
-                                  <Store className="h-4 w-4" />
+                                  <Building2 className="h-4 w-4" />
                                   Mi Establecimiento
                                 </Link>
                                 <Link

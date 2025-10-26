@@ -16,12 +16,16 @@ export const authService = {
     firstName?: string;
     lastName?: string;
   }) => {
+    // El API solo espera email y password
     const res = await safeFetch(
       `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/tourists`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify({
+          email: data.email,
+          password: data.password,
+        }),
       }
     );
     let responseData: unknown = null;
@@ -152,5 +156,42 @@ export const authService = {
     }
     
     return responseData;
+  },
+
+  // Método para detectar el tipo de usuario (establishment o tourist)
+  detectUserType: async (token: string): Promise<'establishment' | 'tourist'> => {
+    console.log('detectUserType - Starting detection with token:', token?.substring(0, 20) + '...');
+    
+    // Intentar obtener como establishment primero
+    try {
+      const establishmentUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/me`;
+      console.log('Trying to fetch:', establishmentUrl);
+      
+      const res = await safeFetch(establishmentUrl, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      });
+      
+      console.log('Establishment endpoint response status:', res.status);
+      
+      if (res.ok) {
+        const data = await res.json();
+        console.log('✅ User is ESTABLISHMENT:', data);
+        return 'establishment';
+      } else {
+        console.log('❌ Establishment endpoint failed with status:', res.status);
+        const errorData = await res.json().catch(() => null);
+        console.log('Error response:', errorData);
+      }
+    } catch (err) {
+      console.error('❌ Error checking establishment endpoint:', err);
+    }
+
+    console.log('⚠️ Defaulting to TOURIST');
+    // Si no es establishment, es turista
+    return 'tourist';
   },
 };

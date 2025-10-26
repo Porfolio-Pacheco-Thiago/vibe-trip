@@ -46,10 +46,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const savedToken = localStorage.getItem('vibetrip_token');
       const savedUser = localStorage.getItem('vibetrip_user');
 
+      console.log('AuthContext - loadAuth:', { savedToken: !!savedToken, savedUser });
+
       if (savedToken && savedUser) {
         try {
+          const parsedUser = JSON.parse(savedUser);
+          console.log('Loaded from localStorage:', parsedUser);
           setToken(savedToken);
-          setUser(JSON.parse(savedUser));
+          setUser(parsedUser);
         } catch (e) {
           console.error('Error parsing saved user data:', e);
           localStorage.removeItem('vibetrip_token');
@@ -64,7 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           const sessionUser = sessionStorage.getItem('vibetrip_user');
           if (sessionUser) {
             try {
-              setUser(JSON.parse(sessionUser));
+              const parsedUser = JSON.parse(sessionUser);
+              console.log('Loaded from sessionStorage:', parsedUser);
+              setUser(parsedUser);
             } catch (e) {
               console.error('Error parsing session user data:', e);
             }
@@ -108,6 +114,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     newToken: string,
     remember: boolean = false
   ) => {
+    console.log('Auth context login called with:', userData);
     setUser(userData);
     setToken(newToken);
 
@@ -115,9 +122,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Guardar en localStorage (persistente)
       localStorage.setItem('vibetrip_token', newToken);
       localStorage.setItem('vibetrip_user', JSON.stringify(userData));
+      console.log('Saved to localStorage:', userData);
     } else {
       // Guardar solo en sessionStorage (se borra al cerrar navegador)
       sessionStorage.setItem('vibetrip_user', JSON.stringify(userData));
+      console.log('Saved to sessionStorage:', userData);
     }
 
     // Siempre guardar cookie de sesión

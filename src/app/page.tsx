@@ -13,15 +13,23 @@ export default function HomePage() {
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [pageLoading, setPageLoading] = useState(true);
 
-  // Redirigir solo a establecimientos al dashboard
+  // Redirigir establecimientos al dashboard
   useEffect(() => {
-    if (!loading && isLoggedIn && user?.role === 'establishment') {
-      router.push('/establishment');
+    // Solo verificar después de que termine de cargar
+    if (!loading) {
+      if (isLoggedIn && user?.role === 'establishment') {
+        router.push('/establishment');
+      }
     }
-  }, [isLoggedIn, user, loading, router]);
+  }, [loading, isLoggedIn, user?.role, router]);
 
   // Cargar actividades desde la API
   useEffect(() => {
+    // No cargar si es establecimiento o aún está cargando
+    if (loading || (isLoggedIn && user?.role === 'establishment')) {
+      return;
+    }
+
     activityService
       .fetchAppActivities()
       .then((data) => {
@@ -40,7 +48,7 @@ export default function HomePage() {
         setActivities([]);
         setPageLoading(false);
       });
-  }, []);
+  }, [loading, isLoggedIn, user?.role]);
 
   return (
     <main className="min-h-screen bg-background overflow-x-hidden">
