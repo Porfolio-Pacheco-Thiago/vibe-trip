@@ -8,11 +8,13 @@ import {
   type ReactNode,
 } from 'react';
 
+export type UserRole = 'tourist' | 'establishment';
+
 interface User {
   email: string;
   name?: string;
   surname?: string;
-  role?: string;
+  role: UserRole;
 }
 
 interface AuthContextType {
@@ -96,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { success: false, error: 'El correo ya existe' };
     }
 
-    const newUser = { email, name, surname };
+    const newUser: User = { email, name, surname, role: 'tourist' }; // Por defecto, registrar como turista
     setUser(newUser);
     return { success: true };
   };

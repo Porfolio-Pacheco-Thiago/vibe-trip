@@ -75,9 +75,26 @@ export default function LoginPage() {
       });
 
       if (res && typeof res === 'object' && 'access_token' in res) {
-        const accessToken = (res as { access_token: string }).access_token;
-        login({ email: formData.email }, accessToken, rememberMe);
-        router.push('/');
+        const accessToken = res.access_token;
+        const userRole = res.user_type || 'tourist'; // Por defecto, turista
+        
+        login(
+          { 
+            email: formData.email,
+            name: res.name,
+            surname: res.surname,
+            role: userRole,
+          }, 
+          accessToken, 
+          rememberMe
+        );
+        
+        // Redirigir según el rol del usuario
+        if (userRole === 'establishment') {
+          router.push('/establishment/reservations');
+        } else {
+          router.push('/');
+        }
       }
     } catch (err) {
       const errorMsg =

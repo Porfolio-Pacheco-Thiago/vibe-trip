@@ -8,13 +8,27 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import ThemeToggle from '@/components/theme/theme-toggle';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '@/contexts/auth-context';
+import type { UserRole } from '@/contexts/auth-context';
 
-const navItems = [
+// Enlaces base (sin autenticación)
+const baseNavItems = [
   { href: '/', label: 'Inicio' },
   { href: '/activity', label: 'Actividades' },
 ];
+
+// Enlaces adicionales por rol
+const roleNavItems: Record<UserRole, Array<{ href: string; label: string }>> = {
+  tourist: [
+    { href: '/tourist/bookings', label: 'Mis Reservas' },
+    { href: '/tourist/benefits', label: 'Beneficios' },
+  ],
+  establishment: [
+    { href: '/establishment/reservations', label: 'Reservas' },
+    { href: '/establishment/statistics', label: 'Estadísticas' },
+  ],
+};
 
 export function Navbar() {
   const pathname = usePathname();
@@ -22,6 +36,14 @@ export function Navbar() {
   const { isLoggedIn, user, logout, loading } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
+  // Calcular enlaces de navegación según el rol del usuario
+  const navItems = useMemo(() => {
+    if (!isLoggedIn || !user?.role) {
+      return baseNavItems;
+    }
+    return [...baseNavItems, ...roleNavItems[user.role]];
+  }, [isLoggedIn, user?.role]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);

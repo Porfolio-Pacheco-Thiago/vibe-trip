@@ -108,6 +108,15 @@ export const authService = {
       }
       throw new Error(msg);
     }
-    return responseData;
+    // La respuesta debe incluir access_token, token_type y user_type
+    // user_type puede ser 'tourist' o 'establishment'
+    return responseData as {
+      access_token: string;
+      token_type: string;
+      user_type?: 'tourist' | 'establishment';
+      email?: string;
+      name?: string;
+      surname?: string;
+    };
   },
 };
