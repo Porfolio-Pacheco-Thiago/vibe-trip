@@ -46,8 +46,7 @@ export const authService = {
   registerEstablishment: async (data: {
     email: string;
     password: string;
-    name?: string;
-    // otros campos específicos de establecimiento
+    name: string;
   }) => {
     const res = await safeFetch(
       `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments`,

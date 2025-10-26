@@ -626,7 +626,7 @@ export default function ActivitiesPage() {
               </p>
             </div>
           ) : error ? (
-            <div className="flex flex-col items-center justify-center py-20 bg-white/80 dark:bg-gray-800/80 rounded-3xl border border-gray-200 dark:border-gray-700">
+            <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
               <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
                 <svg
                   className="w-12 h-12 text-white"

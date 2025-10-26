@@ -21,6 +21,7 @@ interface FormData {
   password: string;
   firstName?: string;
   lastName?: string;
+  establishmentName?: string;
   accountType: 'tourist' | 'establishment';
 }
 
@@ -30,6 +31,7 @@ export default function RegisterPage() {
     password: '',
     firstName: '',
     lastName: '',
+    establishmentName: '',
     accountType: 'tourist',
   });
 
@@ -83,10 +85,19 @@ export default function RegisterPage() {
     else if (!/[^A-Za-z0-9]/.test(formData.password))
       newErrors.password = 'Debe tener al menos un carácter especial';
 
-    if (formData.firstName && formData.firstName.length < 2)
-      newErrors.firstName = 'El nombre es muy corto';
-    if (formData.lastName && formData.lastName.length < 2)
-      newErrors.lastName = 'El apellido es muy corto';
+    // Validaciones específicas según tipo de cuenta
+    if (formData.accountType === 'tourist') {
+      if (formData.firstName && formData.firstName.length < 2)
+        newErrors.firstName = 'El nombre es muy corto';
+      if (formData.lastName && formData.lastName.length < 2)
+        newErrors.lastName = 'El apellido es muy corto';
+    } else {
+      // Para establecimiento, el nombre es obligatorio
+      if (!formData.establishmentName)
+        newErrors.establishmentName = 'El nombre del establecimiento es obligatorio';
+      else if (formData.establishmentName.length < 2)
+        newErrors.establishmentName = 'El nombre del establecimiento es muy corto';
+    }
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
@@ -110,6 +121,7 @@ export default function RegisterPage() {
         await authService.registerEstablishment({
           email: formData.email,
           password: formData.password,
+          name: formData.establishmentName || '',
         });
       }
       setSuccess(true);
@@ -118,6 +130,7 @@ export default function RegisterPage() {
         password: '',
         firstName: '',
         lastName: '',
+        establishmentName: '',
         accountType: 'tourist',
       });
       setTimeout(() => {
@@ -239,66 +252,97 @@ export default function RegisterPage() {
               className="space-y-6"
               autoComplete="off"
             >
-              {/* Nombre y Apellido */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-gray-700 dark:text-gray-300 font-semibold text-sm">
-                    Nombre{' '}
-                    <span className="text-gray-500 dark:text-gray-400">
-                      (opcional)
-                    </span>
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                      <User className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+              {/* Campos dinámicos según tipo de cuenta */}
+              {formData.accountType === 'tourist' ? (
+                // Nombre y Apellido para turistas
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-gray-700 dark:text-gray-300 font-semibold text-sm">
+                      Nombre{' '}
+                      <span className="text-gray-500 dark:text-gray-400">
+                        (opcional)
+                      </span>
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <User className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+                      </div>
+                      <input
+                        type="text"
+                        value={formData.firstName}
+                        onChange={(e) =>
+                          handleInputChange('firstName', e.target.value)
+                        }
+                        placeholder="Tu nombre"
+                        className="w-full pl-12 pr-4 py-4 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-2xl text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-300"
+                        autoComplete="off"
+                      />
                     </div>
-                    <input
-                      type="text"
-                      value={formData.firstName}
-                      onChange={(e) =>
-                        handleInputChange('firstName', e.target.value)
-                      }
-                      placeholder="Tu nombre"
-                      className="w-full pl-12 pr-4 py-4 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-2xl text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-300"
-                      autoComplete="off"
-                    />
+                    {errors.firstName && (
+                      <p className="text-red-500 dark:text-red-400 text-sm">
+                        {errors.firstName}
+                      </p>
+                    )}
                   </div>
-                  {errors.firstName && (
-                    <p className="text-red-500 dark:text-red-400 text-sm">
-                      {errors.firstName}
-                    </p>
-                  )}
-                </div>
 
+                  <div className="space-y-2">
+                    <label className="text-gray-700 dark:text-gray-300 font-semibold text-sm">
+                      Apellido{' '}
+                      <span className="text-gray-500 dark:text-gray-400">
+                        (opcional)
+                      </span>
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <User className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+                      </div>
+                      <input
+                        type="text"
+                        value={formData.lastName}
+                        onChange={(e) =>
+                          handleInputChange('lastName', e.target.value)
+                        }
+                        placeholder="Tu apellido"
+                        className="w-full pl-12 pr-4 py-4 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-2xl text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-300"
+                        autoComplete="off"
+                      />
+                    </div>
+                    {errors.lastName && (
+                      <p className="text-red-500 dark:text-red-400 text-sm">
+                        {errors.lastName}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                // Nombre del Establecimiento para establecimientos
                 <div className="space-y-2">
                   <label className="text-gray-700 dark:text-gray-300 font-semibold text-sm">
-                    Apellido{' '}
-                    <span className="text-gray-500 dark:text-gray-400">
-                      (opcional)
-                    </span>
+                    Nombre del Establecimiento{' '}
+                    <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                      <User className="w-5 h-5 text-gray-500 dark:text-gray-400" />
+                      <Building2 className="w-5 h-5 text-gray-500 dark:text-gray-400" />
                     </div>
                     <input
                       type="text"
-                      value={formData.lastName}
+                      value={formData.establishmentName}
                       onChange={(e) =>
-                        handleInputChange('lastName', e.target.value)
+                        handleInputChange('establishmentName', e.target.value)
                       }
-                      placeholder="Tu apellido"
+                      placeholder="Nombre de tu establecimiento"
                       className="w-full pl-12 pr-4 py-4 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-2xl text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-300"
                       autoComplete="off"
                     />
                   </div>
-                  {errors.lastName && (
+                  {errors.establishmentName && (
                     <p className="text-red-500 dark:text-red-400 text-sm">
-                      {errors.lastName}
+                      {errors.establishmentName}
                     </p>
                   )}
                 </div>
-              </div>
+              )}
 
               {/* Email */}
               <div className="space-y-2">
