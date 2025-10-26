@@ -520,38 +520,35 @@ export default function HomePage() {
               activities={activities.filter((a) => a.trending).slice(0, 8)}
             />
           ) : (
-            <div className="text-center py-20">
-              <div className="max-w-md mx-auto">
-                <div className="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-blue-100 to-purple-100 dark:from-blue-900 dark:to-purple-900 rounded-full flex items-center justify-center">
-                  <svg
-                    className="w-12 h-12 text-blue-600 dark:text-blue-400"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                </div>
-                <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-                  Servidor temporalmente no disponible
-                </h3>
-                <p className="text-gray-600 dark:text-gray-400 mb-6">
-                  Nuestro equipo está trabajando para solucionar el problema.
-                  Volvé en unos minutos para descubrir nuestras experiencias.
-                </p>
-                <button
-                  onClick={() => window.location.reload()}
-                  className="px-8 py-4 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105"
-                  style={{ backgroundColor: '#30CFCF' }}
+            <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
+              <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
+                <svg
+                  className="w-12 h-12 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
                 >
-                  Reintentar
-                </button>
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
               </div>
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 text-center">
+                Servidor temporalmente no disponible
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
+                Nuestro equipo está trabajando para solucionar el problema.
+                Volvé en unos minutos para descubrir nuestras experiencias.
+              </p>
+              <button
+                onClick={() => window.location.reload()}
+                className="px-8 py-4 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600"
+              >
+                Reintentar
+              </button>
             </div>
           )}
         </div>
