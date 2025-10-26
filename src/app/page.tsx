@@ -5,11 +5,24 @@ import TrendingCarousel from '@/components/activities/trending-carousel';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
+import { useRouter } from 'next/navigation';
 
 export default function HomePage() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, user, loading } = useAuth();
+  const router = useRouter();
   const [activities, setActivities] = useState<AppActivity[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [pageLoading, setPageLoading] = useState(true);
+
+  // Redirigir si está logueado
+  useEffect(() => {
+    if (!loading && isLoggedIn && user?.role) {
+      if (user.role === 'establishment') {
+        router.push('/establishment');
+      } else {
+        router.push('/tourist');
+      }
+    }
+  }, [isLoggedIn, user, loading, router]);
 
   // Cargar actividades desde la API
   useEffect(() => {
@@ -23,13 +36,13 @@ export default function HomePage() {
           reviews: Math.floor(50 + Math.random() * 450),
         }));
         setActivities(withTrending);
-        setLoading(false);
+        setPageLoading(false);
       })
       .catch((err) => {
         console.error('Error cargando actividades:', err);
         // No mostrar actividades si la API falla
         setActivities([]);
-        setLoading(false);
+        setPageLoading(false);
       });
   }, []);
 
