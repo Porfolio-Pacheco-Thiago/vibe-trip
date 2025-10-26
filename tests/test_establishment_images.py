@@ -534,3 +534,64 @@ async def test_upload_without_authentication(client: AsyncClient, db_session: As
     )
     
     assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_get_image_file(client: AsyncClient, db_session: AsyncSession):
+    """Test retrieving the actual image file."""
+    from vibetrip_backend.core.storage import ensure_upload_dir
+    
+    # Create an establishment
+    establishment = Establishment(
+        email="restaurant@example.com",
+        hashed_password=hash_password("password123"),
+        name="Test Restaurant",
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+    
+    # Upload an image first
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+    filename, file_content = create_test_image("test.jpg")
+    files = {"file": (filename, file_content, "image/jpeg")}
+    
+    upload_response = await client.post(
+        f"/api/v1/establishments/{establishment.id}/images",
+        files=files,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert upload_response.status_code == 201
+    image_data = upload_response.json()
+    image_id = image_data["id"]
+    
+    # Now retrieve the image file
+    response = await client.get(
+        f"/api/v1/establishments/{establishment.id}/images/{image_id}/file"
+    )
+    
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/jpeg"
+    assert len(response.content) > 0
+
+
+@pytest.mark.asyncio
+async def test_get_image_file_not_found(client: AsyncClient, db_session: AsyncSession):
+    """Test retrieving non-existent image file returns 404."""
+    # Create an establishment
+    establishment = Establishment(
+        email="restaurant@example.com",
+        hashed_password=hash_password("password123"),
+        name="Test Restaurant",
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+    
+    # Try to get non-existent image
+    response = await client.get(
+        f"/api/v1/establishments/{establishment.id}/images/99999/file"
+    )
+    
+    assert response.status_code == 404

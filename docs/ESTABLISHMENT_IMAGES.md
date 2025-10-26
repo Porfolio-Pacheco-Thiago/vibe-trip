@@ -73,6 +73,21 @@ Retrieve all images for an establishment.
 **Error responses**:
 - `404 Not Found`: Establishment not found
 
+### Get Image File
+**GET** `/api/v1/establishments/{establishment_id}/images/{image_id}/file`
+
+Retrieve the actual image file (binary data) to display in the frontend.
+
+**Authentication**: Not required (public endpoint)
+
+**Response** (200 OK):
+- Returns the image file with appropriate `Content-Type` header
+- Content-Type: `image/jpeg`, `image/png`, etc. (based on the uploaded file)
+- Content-Disposition: Contains the original filename
+
+**Error responses**:
+- `404 Not Found`: Image not found or file does not exist on disk
+
 ### Delete Image
 **DELETE** `/api/v1/establishments/{establishment_id}/images/{image_id}`
 
@@ -122,6 +137,49 @@ curl -X POST \
 ### Get all images for an establishment
 ```bash
 curl http://localhost:8000/api/v1/establishments/1/images
+```
+
+### Get the actual image file
+```bash
+# Download the image file
+curl http://localhost:8000/api/v1/establishments/1/images/1/file -o image.jpg
+
+# Or display in browser/frontend by using the URL directly:
+# http://localhost:8000/api/v1/establishments/1/images/1/file
+```
+
+### Frontend Usage
+In your frontend application, you can display images using the file endpoint:
+
+```html
+<!-- HTML -->
+<img src="http://localhost:8000/api/v1/establishments/1/images/1/file" alt="Restaurant image" />
+```
+
+```javascript
+// React/JavaScript
+const ImageGallery = ({ establishmentId }) => {
+  const [images, setImages] = useState([]);
+  
+  useEffect(() => {
+    // Fetch image metadata
+    fetch(`http://localhost:8000/api/v1/establishments/${establishmentId}/images`)
+      .then(res => res.json())
+      .then(data => setImages(data));
+  }, [establishmentId]);
+  
+  return (
+    <div>
+      {images.map(image => (
+        <img 
+          key={image.id}
+          src={`http://localhost:8000/api/v1/establishments/${establishmentId}/images/${image.id}/file`}
+          alt={image.original_filename}
+        />
+      ))}
+    </div>
+  );
+};
 ```
 
 ### Delete an image

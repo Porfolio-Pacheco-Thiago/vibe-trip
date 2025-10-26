@@ -1,8 +1,10 @@
 """API endpoints for establishment image management."""
 
+from pathlib import Path
 from typing import List
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -197,3 +199,52 @@ async def delete_establishment_image(
     # Delete from database
     await db.delete(image)
     await db.commit()
+
+
+@router.get(
+    "/{establishment_id}/images/{image_id}/file",
+    summary="Obtener archivo de imagen",
+    response_class=FileResponse,
+)
+async def get_establishment_image_file(
+    establishment_id: int,
+    image_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Retrieve the actual image file.
+    
+    - **establishment_id**: ID of the establishment
+    - **image_id**: ID of the image
+    
+    Returns the image file.
+    """
+    # Get the image metadata
+    result = await db.execute(
+        select(EstablishmentImage).where(
+            EstablishmentImage.id == image_id,
+            EstablishmentImage.establishment_id == establishment_id,
+        )
+    )
+    image = result.scalar_one_or_none()
+    
+    if not image:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Imagen no encontrada",
+        )
+    
+    # Check if file exists
+    file_path = Path(image.image_url)
+    if not file_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Archivo de imagen no encontrado",
+        )
+    
+    # Return the file
+    return FileResponse(
+        path=str(file_path),
+        media_type=image.mime_type,
+        filename=image.original_filename,
+    )
