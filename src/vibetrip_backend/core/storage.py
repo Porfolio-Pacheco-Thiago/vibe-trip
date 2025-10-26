@@ -112,7 +112,7 @@ async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str
         )
     
     # Return the path as string and file size
-    return str(file_path), file_size
+    return f"/{file_path}", file_size
 
 
 def delete_image_file(image_url: str) -> None:
@@ -123,7 +123,8 @@ def delete_image_file(image_url: str) -> None:
         image_url: Path to the image file
     """
     try:
-        file_path = Path(image_url)
+        # Remove leading '/' to get the correct relative path
+        file_path = Path(image_url.lstrip('/'))
         if file_path.exists():
             file_path.unlink()
     except Exception:
