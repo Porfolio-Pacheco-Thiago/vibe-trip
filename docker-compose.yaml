@@ -10,4 +10,6 @@ services:
       - DATABASE_URL=${DATABASE_URL}
       - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
       - ENV=${ENV:-production}
+    volumes:
+      - ./data:/app/data  # Persist database data
     restart: unless-stopped
