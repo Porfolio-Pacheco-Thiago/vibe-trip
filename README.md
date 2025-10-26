@@ -45,7 +45,7 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -e .
 
 # Create environment file
-echo "DATABASE_URL=sqlite+aiosqlite:///./dev.db" > .env
+echo "DATABASE_URL=sqlite+aiosqlite:///./data/dev.db" > .env
 
 # Run database migrations
 alembic upgrade head
