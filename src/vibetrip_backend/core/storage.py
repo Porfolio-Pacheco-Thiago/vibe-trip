@@ -1,6 +1,5 @@
 """File storage utilities for handling image uploads."""
 
-import os
 import uuid
 from pathlib import Path
 from typing import Tuple
