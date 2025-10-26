@@ -4,9 +4,6 @@ from vibetrip_backend.api.v1 import auth, establishments, tourists, activity, es
 
 api_router = APIRouter()
 
-@api_router.get("/health")
-def health_check():
-    return {"status": "ok"}
 
 api_router.include_router(activity.router, prefix="/activities", tags=["activities"]) 
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
