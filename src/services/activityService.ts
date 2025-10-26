@@ -201,6 +201,53 @@ export const activityService = {
     return responseData as ActivityOut;
   },
 
+  // PUT /api/v1/activities/{id} - Actualiza una actividad (requiere JWT con role=establishment)
+  updateActivity: async (
+    id: number,
+    activity: Partial<ActivityIn>,
+    token: string
+  ): Promise<ActivityOut> => {
+    const res = await fetch(`${BASE_URL}/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(activity),
+    });
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+
+    if (!res.ok) {
+      if (res.status === 400) {
+        throw new Error('Error de validación. Verifica los datos enviados.');
+      }
+      if (res.status === 401 || res.status === 403) {
+        throw new Error(
+          'No autorizado. Solo el propietario del establecimiento puede actualizar esta actividad.'
+        );
+      }
+      if (res.status === 404) {
+        throw new Error('Actividad no encontrada');
+      }
+      let msg = res.statusText || 'Error al actualizar actividad';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+
+    return responseData as ActivityOut;
+  },
+
   // Helper: obtiene actividades y las mapea al formato de la app
   fetchAppActivities: async (): Promise<AppActivity[]> => {
     const activities = await activityService.getActivities();

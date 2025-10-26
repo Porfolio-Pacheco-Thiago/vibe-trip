@@ -3,9 +3,16 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X as XIcon, ChevronRight, LogOut } from 'lucide-react';
+import { Menu, X as XIcon, ChevronRight, LogOut, User, Store, Settings, LogIn } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import ThemeToggle from '@/components/theme/theme-toggle';
 import { useEffect, useState, useMemo } from 'react';
@@ -29,6 +36,80 @@ const roleNavItems: Record<UserRole, Array<{ href: string; label: string }>> = {
     { href: '/establishment/statistics', label: 'Estadísticas' },
   ],
 };
+
+// Componente de Menú de Usuario
+interface UserMenuProps {
+  user: { email: string; role: UserRole };
+  onLogout: () => void;
+}
+
+function UserMenu({ user, onLogout }: UserMenuProps) {
+  if (user.role === 'tourist') {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="icon" variant="ghost" className="rounded-full">
+            <User className="h-5 w-5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <div className="px-2 py-1.5 text-sm font-medium text-muted-foreground">
+            {user.email}
+          </div>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/tourist/profile" className="cursor-pointer">
+              <User className="mr-2 h-4 w-4" />
+              Mis Datos
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={onLogout} className="text-destructive cursor-pointer">
+            <LogOut className="mr-2 h-4 w-4" />
+            Cerrar Sesión
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  if (user.role === 'establishment') {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="icon" variant="ghost" className="rounded-full">
+            <Store className="h-5 w-5" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-56">
+          <div className="px-2 py-1.5 text-sm font-medium text-muted-foreground">
+            {user.email}
+          </div>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/establishment/profile" className="cursor-pointer">
+              <Store className="mr-2 h-4 w-4" />
+              Mi Establecimiento
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link href="/establishment/activities" className="cursor-pointer">
+              <Settings className="mr-2 h-4 w-4" />
+              Mis Actividades
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onClick={onLogout} className="text-destructive cursor-pointer">
+            <LogOut className="mr-2 h-4 w-4" />
+            Cerrar Sesión
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
+
+  return null;
+}
 
 export function Navbar() {
   const pathname = usePathname();
@@ -121,24 +202,12 @@ export function Navbar() {
               <div className="h-6 w-px bg-border/70" />
               {!loading && (
                 <>
-                  {isLoggedIn ? (
-                    <div className="flex items-center gap-3">
-                      <span className="text-sm text-muted-foreground">
-                        {user?.email}
-                      </span>
-                      <Button
-                        onClick={handleLogout}
-                        size="sm"
-                        variant="outline"
-                        className="group gap-2"
-                      >
-                        <LogOut className="h-4 w-4" />
-                        Cerrar sesión
-                      </Button>
-                    </div>
+                  {isLoggedIn && user ? (
+                    <UserMenu user={user} onLogout={handleLogout} />
                   ) : (
                     <Button asChild size="sm" className="group">
                       <Link href="/auth/login">
+                        <LogIn className="mr-1 h-4 w-4" />
                         Iniciar sesión
                         <ChevronRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                       </Link>
@@ -194,11 +263,43 @@ export function Navbar() {
 
                     {!loading && (
                       <>
-                        {isLoggedIn ? (
+                        {isLoggedIn && user ? (
                           <div className="mt-4 space-y-2 border-t pt-3">
                             <div className="px-3 text-sm text-muted-foreground">
-                              {user?.email}
+                              {user.email}
                             </div>
+                            {user.role === 'tourist' && (
+                              <>
+                                <Link
+                                  href="/tourist/profile"
+                                  onClick={() => setOpen(false)}
+                                  className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent"
+                                >
+                                  <User className="h-4 w-4" />
+                                  Mis Datos
+                                </Link>
+                              </>
+                            )}
+                            {user.role === 'establishment' && (
+                              <>
+                                <Link
+                                  href="/establishment/profile"
+                                  onClick={() => setOpen(false)}
+                                  className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent"
+                                >
+                                  <Store className="h-4 w-4" />
+                                  Mi Establecimiento
+                                </Link>
+                                <Link
+                                  href="/establishment/activities"
+                                  onClick={() => setOpen(false)}
+                                  className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent"
+                                >
+                                  <Settings className="h-4 w-4" />
+                                  Mis Actividades
+                                </Link>
+                              </>
+                            )}
                             <Button
                               onClick={() => {
                                 handleLogout();

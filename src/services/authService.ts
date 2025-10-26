@@ -119,4 +119,39 @@ export const authService = {
       surname?: string;
     };
   },
+
+  // Método para obtener el usuario actual (obtener perfil)
+  getCurrentProfile: async (token: string, userType: 'tourist' | 'establishment') => {
+    const endpoint = userType === 'tourist' ? 'tourists' : 'establishments';
+    const res = await safeFetch(
+      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/${endpoint}/me`,
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+    
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al obtener perfil';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+    
+    return responseData;
+  },
 };
