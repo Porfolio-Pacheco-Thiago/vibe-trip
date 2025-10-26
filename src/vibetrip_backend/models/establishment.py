@@ -20,3 +20,5 @@ class Establishment(Base):
     place_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     postal_code: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     additional_info: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    contact_phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    contact_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
