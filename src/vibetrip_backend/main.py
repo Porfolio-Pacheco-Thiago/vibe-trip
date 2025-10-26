@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.staticfiles import StaticFiles
 
 from vibetrip_backend.api.v1.router import api_router
 from vibetrip_backend.core.config import settings
@@ -23,6 +25,13 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
+
+# Create uploads directory if it doesn't exist
+UPLOADS_DIR = "uploads"
+os.makedirs(UPLOADS_DIR, exist_ok=True)
+
+# Mount uploads directory to serve static files
+app.mount(f"/{UPLOADS_DIR}", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 # Middleware CORS para permitir peticiones desde el frontend
 app.add_middleware(
