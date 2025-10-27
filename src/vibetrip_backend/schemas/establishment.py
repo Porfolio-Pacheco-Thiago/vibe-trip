@@ -1,7 +1,7 @@
 import re
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
 
 class EstablishmentCreate(BaseModel):
@@ -11,6 +11,8 @@ class EstablishmentCreate(BaseModel):
 
 
 class EstablishmentAttributes(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
     contact_phone: Optional[str] = None
     contact_email: Optional[EmailStr] = None
     name: Optional[str] = Field(None, min_length=1, max_length=150)
@@ -51,11 +53,10 @@ class EstablishmentAttributes(BaseModel):
             )
         return v
 
-    class Config:
-        from_attributes = True
-
 
 class EstablishmentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
     id: int
     email: EmailStr
 
