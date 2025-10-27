@@ -128,19 +128,21 @@ export function Navbar() {
 
   // Calcular enlaces de navegación según el rol del usuario
   const navItems = useMemo(() => {
-    console.log('Navbar - recalculating navItems:', {
-      isLoggedIn,
-      hasUser: !!user,
-      role: user?.role,
-    });
-    if (!isLoggedIn || !user?.role) {
-      console.log('Using baseNavItems');
+    console.log('🔄 Navbar - recalculating navItems');
+    console.log('  isLoggedIn:', isLoggedIn);
+    console.log('  user:', user);
+    console.log('  user?.role:', user?.role);
+    
+    if (!isLoggedIn || !user || !user.role) {
+      console.log('⚠️ Not logged in or no user role, using baseNavItems');
       return baseNavItems;
     }
+    
     const items = [...baseNavItems, ...roleNavItems[user.role]];
-    console.log('Using roleNavItems for role:', user.role, 'items:', items);
+    console.log('✅ Using roleNavItems for role:', user.role);
+    console.log('  Total items:', items.length, items.map(i => i.label));
     return items;
-  }, [isLoggedIn, user, user?.role]);
+  }, [isLoggedIn, user]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);

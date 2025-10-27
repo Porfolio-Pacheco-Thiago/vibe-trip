@@ -80,12 +80,10 @@ export const authService = {
   },
 
   login: async (data: { email: string; password: string }) => {
-    // Enviar los datos como application/x-www-form-urlencoded, usando los campos correctos
+    // Enviar los datos como application/x-www-form-urlencoded
     const params = new URLSearchParams({
       username: data.email,
       password: data.password,
-      grant_type: 'password', // opcional, pero recomendado por el spec
-      scope: '', // opcional, vacío por defecto
     });
     const res = await safeFetch(
       `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/token`,
@@ -111,8 +109,8 @@ export const authService = {
       }
       throw new Error(msg);
     }
-    // La respuesta debe incluir access_token, token_type y user_type
-    // user_type puede ser 'tourist' o 'establishment'
+    // La respuesta debe incluir access_token y token_type
+    // Usaremos detectUserType para determinar si es 'tourist' o 'establishment'
     return responseData as {
       access_token: string;
       token_type: string;
@@ -124,18 +122,20 @@ export const authService = {
   },
 
   // Método para obtener el usuario actual (obtener perfil)
-  getCurrentProfile: async (token: string, userType: 'tourist' | 'establishment') => {
-    const endpoint = userType === 'tourist' ? 'tourists' : 'establishments';
-    const res = await safeFetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/${endpoint}/me`,
-      {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
+  // Método para obtener el perfil del usuario actual
+  // Usa el endpoint unificado /api/v1/auth/me que funciona para ambos tipos
+  getCurrentProfile: async (token: string) => {
+    console.log('📋 getCurrentProfile - fetching from /api/v1/auth/me');
+    
+    const url = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`;
+    
+    const res = await safeFetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
     
     let responseData: unknown = null;
     try {
@@ -152,22 +152,24 @@ export const authService = {
           (data.message as string) ||
           msg;
       }
+      console.error('❌ getCurrentProfile failed:', msg);
       throw new Error(msg);
     }
     
+    console.log('✅ Profile loaded:', responseData);
     return responseData;
   },
 
   // Método para detectar el tipo de usuario (establishment o tourist)
+  // Usa el endpoint /api/v1/auth/me que devuelve el role automáticamente
   detectUserType: async (token: string): Promise<'establishment' | 'tourist'> => {
-    console.log('detectUserType - Starting detection with token:', token?.substring(0, 20) + '...');
+    console.log('🔍 detectUserType - fetching from /api/v1/auth/me');
     
-    // Intentar obtener como establishment primero
     try {
-      const establishmentUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/me`;
-      console.log('Trying to fetch:', establishmentUrl);
+      const meUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`;
+      console.log('  URL:', meUrl);
       
-      const res = await safeFetch(establishmentUrl, {
+      const res = await safeFetch(meUrl, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -175,23 +177,29 @@ export const authService = {
         },
       });
       
-      console.log('Establishment endpoint response status:', res.status);
+      console.log('  Response status:', res.status);
       
       if (res.ok) {
         const data = await res.json();
-        console.log('✅ User is ESTABLISHMENT:', data);
-        return 'establishment';
+        console.log('✅ /api/v1/auth/me response:', data);
+        
+        const role = data.role;
+        if (role === 'establishment' || role === 'tourist') {
+          console.log('✅ Role detected:', role);
+          return role;
+        } else {
+          console.warn('⚠️ Unknown role:', role, '- defaulting to tourist');
+          return 'tourist';
+        }
       } else {
-        console.log('❌ Establishment endpoint failed with status:', res.status);
-        const errorData = await res.json().catch(() => null);
-        console.log('Error response:', errorData);
+        const errorData = await res.json().catch(() => ({}));
+        console.error('❌ /api/v1/auth/me failed with status:', res.status, 'error:', errorData);
       }
     } catch (err) {
-      console.error('❌ Error checking establishment endpoint:', err);
+      console.error('❌ Exception in detectUserType:', err);
     }
 
-    console.log('⚠️ Defaulting to TOURIST');
-    // Si no es establishment, es turista
+    console.log('⚠️ Could not detect role - defaulting to tourist');
     return 'tourist';
   },
 };
