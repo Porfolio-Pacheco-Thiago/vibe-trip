@@ -3,8 +3,8 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from vibetrip_backend.core.security import create_access_token, verify_password
 from vibetrip_backend.core.roles import ROLES
+from vibetrip_backend.core.security import create_access_token, verify_password
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.models.tourist import Tourist
@@ -17,7 +17,7 @@ router = APIRouter()
 @router.post(
     "/token",
     summary="Login (cualquier rol) - devuelve JWT",
-    response_model=TokenResponse
+    response_model=TokenResponse,
 )
 async def login_for_access_token(
     form_data: OAuth2PasswordRequestForm = Depends(),
@@ -47,4 +47,4 @@ async def login_for_access_token(
         )
 
     token = create_access_token(sub=str(user.id), role=role)
-    return {"access_token": token, "token_type": "bearer"}
+    return {"access_token": token, "token_type": "bearer", "role": role}

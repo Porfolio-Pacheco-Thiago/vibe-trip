@@ -212,3 +212,6 @@ __marimo__/
 *.sqlite3
 dev.db
 .claude/
+
+# Uploaded files
+uploads/

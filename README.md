@@ -22,7 +22,7 @@ git clone <your-repo-url>
 cd vibetrip-backend
 
 # Create environment file
-echo "DATABASE_URL=sqlite+aiosqlite:///./data/dev.db" > .env
+cp env.example .env
 
 # Start the application
 docker-compose up -d
@@ -45,7 +45,7 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -e .
 
 # Create environment file
-echo "DATABASE_URL=sqlite+aiosqlite:///./dev.db" > .env
+cp env.example .env
 
 # Run database migrations
 alembic upgrade head
