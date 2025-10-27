@@ -51,6 +51,28 @@ export default function MediaGallery({ photos, videos, onPhotosChange, onVideosC
     setVideoPreviews(videoPreviews.filter((_, i) => i !== index));
   };
 
+  // Reordenar fotos
+  const movePhoto = (from: number, to: number) => {
+    if (to < 0 || to >= photoPreviews.length) return;
+    const newPhotos = [...photos];
+    const newPreviews = [...photoPreviews];
+    [newPhotos[from], newPhotos[to]] = [newPhotos[to], newPhotos[from]];
+    [newPreviews[from], newPreviews[to]] = [newPreviews[to], newPreviews[from]];
+    onPhotosChange(newPhotos);
+    setPhotoPreviews(newPreviews);
+  };
+
+  // Reordenar videos
+  const moveVideo = (from: number, to: number) => {
+    if (to < 0 || to >= videoPreviews.length) return;
+    const newVideos = [...videos];
+    const newPreviews = [...videoPreviews];
+    [newVideos[from], newVideos[to]] = [newVideos[to], newVideos[from]];
+    [newPreviews[from], newPreviews[to]] = [newPreviews[to], newPreviews[from]];
+    onVideosChange(newVideos);
+    setVideoPreviews(newPreviews);
+  };
+
   return (
     <div className="space-y-6">
       {/* Photos Section */}
@@ -88,11 +110,31 @@ export default function MediaGallery({ photos, videos, onPhotosChange, onVideosC
                   alt={`Preview ${index + 1}`}
                   className="h-full w-full object-cover"
                 />
+                <div className="absolute left-2 top-2 flex flex-row gap-1 z-10">
+                  <button
+                    type="button"
+                    className="rounded-full bg-background/80 p-1 text-xs shadow border border-border hover:bg-primary hover:text-primary-foreground"
+                    onClick={() => movePhoto(index, index - 1)}
+                    disabled={index === 0}
+                    title="Mover a la izquierda"
+                  >←</button>
+                  <button
+                    type="button"
+                    className="rounded-full bg-background/80 p-1 text-xs shadow border border-border hover:bg-primary hover:text-primary-foreground"
+                    onClick={() => movePhoto(index, index + 1)}
+                    disabled={index === photoPreviews.length - 1}
+                    title="Mover a la derecha"
+                  >→</button>
+                </div>
                 <button
                   onClick={() => removePhoto(index)}
-                  className="absolute right-2 top-2 rounded-full bg-destructive p-1.5 text-destructive-foreground opacity-0 transition-opacity group-hover:opacity-100"
+                  className="absolute right-2 top-2 rounded-full bg-destructive p-1.5 flex items-center justify-center shadow hover:bg-destructive/80 transition-opacity group-hover:opacity-100 opacity-0"
+                  aria-label="Eliminar foto"
                 >
-                  <X className="h-4 w-4 text-destructive" />
+                  <span className="block w-4 h-4 relative">
+                    <span className="absolute left-1/2 top-1/2 w-4 h-0.5 bg-white dark:bg-black rounded transform -translate-x-1/2 -translate-y-1/2 rotate-45"></span>
+                    <span className="absolute left-1/2 top-1/2 w-4 h-0.5 bg-white dark:bg-black rounded transform -translate-x-1/2 -translate-y-1/2 -rotate-45"></span>
+                  </span>
                 </button>
               </div>
             ))}
@@ -139,6 +181,22 @@ export default function MediaGallery({ photos, videos, onPhotosChange, onVideosC
             {videoPreviews.map((preview, index) => (
               <div key={index} className="group relative aspect-video overflow-hidden rounded-lg border border-border">
                 <video src={preview} className="h-full w-full object-cover" controls />
+                <div className="absolute left-2 top-2 flex flex-row gap-1 z-10">
+                  <button
+                    type="button"
+                    className="rounded-full bg-background/80 p-1 text-xs shadow border border-border hover:bg-primary hover:text-primary-foreground"
+                    onClick={() => moveVideo(index, index - 1)}
+                    disabled={index === 0}
+                    title="Mover a la izquierda"
+                  >←</button>
+                  <button
+                    type="button"
+                    className="rounded-full bg-background/80 p-1 text-xs shadow border border-border hover:bg-primary hover:text-primary-foreground"
+                    onClick={() => moveVideo(index, index + 1)}
+                    disabled={index === videoPreviews.length - 1}
+                    title="Mover a la derecha"
+                  >→</button>
+                </div>
                 <button
                   onClick={() => removeVideo(index)}
                   className="absolute right-2 top-2 rounded-full bg-destructive p-1.5 text-destructive-foreground opacity-0 transition-opacity group-hover:opacity-100"
