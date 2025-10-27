@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+import re
 
 import vibetrip_backend.core.security as security
 from vibetrip_backend.core.security import get_current_establishment, hash_password
@@ -25,15 +26,23 @@ async def create_establishment(
     data: EstablishmentCreate,
     db: AsyncSession = Depends(get_session),
 ):
-    # ¿Email ya existe?
     result = await db.execute(
-        select(Establishment).where(Establishment.email == data.email)
+        select(Establishment).where(Establishment.email.ilike(data.email))
     )
     existing = result.scalar_one_or_none()
     if existing:
         raise HTTPException(status_code=409, detail="Email ya registrado")
 
-    # Crear
+    # Check password constraints
+    if len(data.password) < 8:
+        raise HTTPException(status_code=422, detail="La contraseña debe tener al menos 8 caracteres")
+    if len(data.password) > 255:
+        raise HTTPException(status_code=422, detail="La contraseña no debe exceder los 255 caracteres")
+    if not re.search(r'[0-9]', data.password):
+        raise HTTPException(status_code=422, detail="La contraseña debe contener al menos un número")
+    if not re.search(r'[!@#$%^&*()_+\-=\[\]{};:\'",.<>?/\\|`~]', data.password):
+        raise HTTPException(status_code=422, detail="La contraseña debe contener al menos un carácter especial")
+
     obj = Establishment(
         email=data.email, hashed_password=hash_password(data.password), name=data.name
     )
