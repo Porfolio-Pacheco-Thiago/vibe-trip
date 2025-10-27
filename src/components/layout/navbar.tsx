@@ -3,7 +3,16 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { Menu, X as XIcon, ChevronRight, LogOut, User, Building2, Settings, LogIn } from 'lucide-react';
+import {
+  Menu,
+  X as XIcon,
+  ChevronRight,
+  LogOut,
+  User,
+  Building2,
+  Settings,
+  LogIn,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import {
@@ -72,7 +81,10 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onLogout} className="text-destructive cursor-pointer">
+          <DropdownMenuItem
+            onClick={onLogout}
+            className="text-destructive cursor-pointer"
+          >
             <LogOut className="mr-2 h-4 w-4" />
             Cerrar Sesión
           </DropdownMenuItem>
@@ -107,7 +119,10 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onLogout} className="text-destructive cursor-pointer">
+          <DropdownMenuItem
+            onClick={onLogout}
+            className="text-destructive cursor-pointer"
+          >
             <LogOut className="mr-2 h-4 w-4" />
             Cerrar Sesión
           </DropdownMenuItem>
@@ -132,15 +147,19 @@ export function Navbar() {
     console.log('  isLoggedIn:', isLoggedIn);
     console.log('  user:', user);
     console.log('  user?.role:', user?.role);
-    
+
     if (!isLoggedIn || !user || !user.role) {
       console.log('⚠️ Not logged in or no user role, using baseNavItems');
       return baseNavItems;
     }
-    
+
     const items = [...baseNavItems, ...roleNavItems[user.role]];
     console.log('✅ Using roleNavItems for role:', user.role);
-    console.log('  Total items:', items.length, items.map(i => i.label));
+    console.log(
+      '  Total items:',
+      items.length,
+      items.map((i) => i.label)
+    );
     return items;
   }, [isLoggedIn, user]);
 

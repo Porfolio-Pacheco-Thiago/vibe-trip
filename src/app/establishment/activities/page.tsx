@@ -1,11 +1,26 @@
 'use client';
 
 import { RouteGuard } from '@/components/auth/route-guard';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Edit2, Trash2, Eye, Calendar, Users, DollarSign, Star } from 'lucide-react';
-import Link from 'next/link';
+import {
+  Plus,
+  Edit2,
+  Trash2,
+  Eye,
+  Calendar,
+  Users,
+  DollarSign,
+  Star,
+} from 'lucide-react';
+import Image from 'next/image';
 
 interface Activity {
   id: string;
@@ -26,7 +41,7 @@ const mockActivities: Activity[] = [
     title: 'City Tour Guiado',
     description: 'Tour completo por el centro histórico de Madrid',
     category: 'Tours',
-    price: 25.00,
+    price: 25.0,
     capacity: 20,
     bookings: 45,
     rating: 4.8,
@@ -38,7 +53,7 @@ const mockActivities: Activity[] = [
     title: 'Degustación de Vinos',
     description: 'Experiencia de cata de vinos españoles premium',
     category: 'Gastronomía',
-    price: 30.00,
+    price: 30.0,
     capacity: 15,
     bookings: 38,
     rating: 4.9,
@@ -50,7 +65,7 @@ const mockActivities: Activity[] = [
     title: 'Senderismo en la Montaña',
     description: 'Ruta de senderismo de nivel medio',
     category: 'Deportes',
-    price: 20.00,
+    price: 20.0,
     capacity: 12,
     bookings: 32,
     rating: 4.7,
@@ -74,7 +89,9 @@ export default function EstablishmentActivitiesPage() {
       <div className="container mx-auto py-8 px-4">
         <div className="flex items-center justify-between mb-8">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight mb-2">Mis Actividades</h1>
+            <h1 className="text-3xl font-bold tracking-tight mb-2">
+              Mis Actividades
+            </h1>
             <p className="text-muted-foreground">
               Gestiona todas tus actividades y ofertas
             </p>
@@ -88,18 +105,22 @@ export default function EstablishmentActivitiesPage() {
         <div className="grid gap-6">
           {mockActivities.map((activity) => {
             const statusConfig = getStatusBadge(activity.status);
-            
+
             return (
-              <Card key={activity.id} className="overflow-hidden hover:shadow-lg transition-shadow">
+              <Card
+                key={activity.id}
+                className="overflow-hidden hover:shadow-lg transition-shadow"
+              >
                 <div className="md:flex">
                   <div className="md:w-48 h-48 relative bg-muted">
-                    <img
+                    <Image
                       src={activity.image}
                       alt={activity.title}
-                      className="object-cover w-full h-full"
+                      fill
+                      className="object-cover"
                     />
                   </div>
-                  
+
                   <div className="flex-1 flex flex-col">
                     <CardHeader>
                       <div className="flex items-start justify-between gap-2">
@@ -145,7 +166,11 @@ export default function EstablishmentActivitiesPage() {
                         <Edit2 className="h-4 w-4" />
                         Editar
                       </Button>
-                      <Button size="sm" variant="outline" className="gap-2 text-destructive">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="gap-2 text-destructive"
+                      >
                         <Trash2 className="h-4 w-4" />
                         Eliminar
                       </Button>
