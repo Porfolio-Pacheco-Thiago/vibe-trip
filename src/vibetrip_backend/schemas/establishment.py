@@ -1,7 +1,7 @@
 import re
 from typing import Optional, List
 
-from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator, HttpUrl
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
 
 class EstablishmentCreate(BaseModel):
@@ -20,27 +20,23 @@ class EstablishmentAttributes(BaseModel):
     website: Optional[str] = Field(None, max_length=500)
     description: Optional[str] = None
 
-    @field_validator("social_networks")
+    @field_validator("social_networks", "website")
     @classmethod
-    def validate_social_networks(cls, v: Optional[List[str]]) -> Optional[List[str]]:
-        """Validate that each social network link is a valid URL."""
+    def validate_url_fields(cls, v: Optional[List[str] | str], info) -> Optional[List[str] | str]:
+        """Validate that URLs are in valid format."""
         if v is None:
             return v
         
         url_pattern = r'^https?://.+\..+'
-        for url in v:
-            if not re.match(url_pattern, url):
-                raise ValueError(f"'{url}' no es una URL válida. Debe comenzar con http:// o https://")
-        return v
-
-    @field_validator("website")
-    @classmethod
-    def validate_website(cls, v: Optional[str]) -> Optional[str]:
-        """Validate that website is a valid URL."""
-        if v is None:
+        
+        # Handle list of URLs (social_networks)
+        if isinstance(v, list):
+            for url in v:
+                if not re.match(url_pattern, url):
+                    raise ValueError(f"'{url}' no es una URL válida. Debe comenzar con http:// o https://")
             return v
         
-        url_pattern = r'^https?://.+\..+'
+        # Handle single URL (website)
         if not re.match(url_pattern, v):
             raise ValueError("El sitio web debe ser una URL válida (comenzar con http:// o https://)")
         return v
