@@ -20,7 +20,7 @@ test_engine = create_async_engine(
 )
 
 # Create test session factory
-TestSessionLocal = async_sessionmaker(
+TestSessionLocal = async_sessionmaker[AsyncSession](
     test_engine,
     class_=AsyncSession,
     expire_on_commit=False,

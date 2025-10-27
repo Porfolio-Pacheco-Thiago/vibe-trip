@@ -7,7 +7,7 @@ from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 class EstablishmentCreate(BaseModel):
     email: EmailStr
     password: str
-    name: str = Field(..., min_length=1, max_length=150)
+    name: Optional[str] = Field(None, min_length=1, max_length=150)
 
 
 class EstablishmentAttributes(BaseModel):
@@ -44,6 +44,15 @@ class EstablishmentAttributes(BaseModel):
 
         return v
 
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None and v.strip() == "":
+            raise ValueError(
+                "El nombre no puede estar vacío o contener solo espacios en blanco"
+            )
+        return v
+
 
 class EstablishmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -52,4 +61,4 @@ class EstablishmentOut(BaseModel):
     email: EmailStr
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
-    name: str
+    name: Optional[str] = None
