@@ -1,5 +1,5 @@
 import re
-from typing import Optional
+from typing import Optional, List
 
 from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
@@ -16,6 +16,9 @@ class EstablishmentAttributes(BaseModel):
     contact_phone: Optional[str] = None
     contact_email: Optional[EmailStr] = None
     name: Optional[str] = Field(None, min_length=1, max_length=150)
+    social_networks: Optional[List[str]] = None
+    website: Optional[str] = Field(None, max_length=500)
+    description: Optional[str] = None
 
     @field_validator("contact_phone")
     @classmethod
@@ -62,3 +65,6 @@ class EstablishmentOut(BaseModel):
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
     name: Optional[str] = None
+    social_networks: Optional[List[str]] = None
+    website: Optional[str] = None
+    description: Optional[str] = None
