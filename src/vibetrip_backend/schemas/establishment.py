@@ -1,5 +1,5 @@
 import re
-from typing import Optional, List
+from typing import Optional, List, Union
 
 from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
@@ -22,7 +22,7 @@ class EstablishmentAttributes(BaseModel):
 
     @field_validator("social_networks", "website")
     @classmethod
-    def validate_url_fields(cls, v: Optional[List[str] | str], info) -> Optional[List[str] | str]:
+    def validate_url_fields(cls, v: Optional[Union[List[str], str]]) -> Optional[Union[List[str], str]]:
         """Validate that URLs are in valid format."""
         if v is None:
             return v
