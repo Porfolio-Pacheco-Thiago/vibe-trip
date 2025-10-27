@@ -1,8 +1,11 @@
-from typing import Optional
+from typing import List, Optional
 
-from sqlalchemy import String
+from sqlalchemy import JSON
+from sqlalchemy import Enum as SQLEnum
+from sqlalchemy import Float, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from vibetrip_backend.core.establishment_types import EstablishmentType
 from vibetrip_backend.db.base import Base
 
 
@@ -18,5 +21,16 @@ class Establishment(Base):
     place_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     postal_code: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     additional_info: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    formatted_address: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+
+    # Contact and profile fields
     contact_phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     contact_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    social_networks: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
+    website: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    type: Mapped[Optional[EstablishmentType]] = mapped_column(
+        SQLEnum(EstablishmentType), nullable=True
+    )

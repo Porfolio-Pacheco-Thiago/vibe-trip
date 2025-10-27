@@ -7,6 +7,7 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y \
     gcc \
     curl \
+    ffmpeg \
     && rm -rf /var/lib/apt/lists/*
 
 # Install uv
@@ -34,7 +35,7 @@ ENV PYTHONPATH=/app/src
 ENV PYTHONUNBUFFERED=1
 
 # Health check
-HEALTHCHECK --interval=30m --timeout=30m --start-period=5m --retries=3 \
+HEALTHCHECK --interval=10m --timeout=30m --start-period=5m --retries=3 \
     CMD curl -f http://localhost:8000/api/v1/health || exit 1
 
 # Create data directory and make startup script executable

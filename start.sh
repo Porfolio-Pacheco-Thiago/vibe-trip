@@ -7,19 +7,37 @@ echo "🚀 Starting VibeTrip Backend..."
 export PYTHONPATH=/app/src
 
 # Use DATABASE_URL from environment (required in .env)
-# For SQLite in Docker, ensure it uses the volume path
-if [[ "$DATABASE_URL" == *"sqlite+aiosqlite:///./dev.db"* ]]; then
-    export DATABASE_URL="sqlite+aiosqlite:///./data/dev.db"
+# For SQLite with relative paths, convert to absolute path
+if [[ "$DATABASE_URL" == *"sqlite+aiosqlite:///."* ]]; then
+    # Extract the relative path after sqlite+aiosqlite:///
+    RELATIVE_PATH="${DATABASE_URL#sqlite+aiosqlite:///}"
+    # Get absolute path from current working directory
+    ABSOLUTE_PATH="$(cd "$(dirname "$RELATIVE_PATH")" 2>/dev/null && pwd)/$(basename "$RELATIVE_PATH")"
+    # If the directory doesn't exist yet, construct absolute path manually
+    if [[ ! -f "$ABSOLUTE_PATH" ]]; then
+        ABSOLUTE_PATH="$(pwd)/${RELATIVE_PATH#./}"
+    fi
+    export DATABASE_URL="sqlite+aiosqlite:///${ABSOLUTE_PATH}"
+    echo "📊 Converted relative SQLite path to absolute: $ABSOLUTE_PATH"
+fi
+
+# For PostgreSQL, ensure it uses the async driver
+if [[ "$DATABASE_URL" == postgresql://* ]]; then
+    export DATABASE_URL="${DATABASE_URL/postgresql:/postgresql+asyncpg:}"
 fi
 
 echo "📊 Database URL: $DATABASE_URL"
 echo "📊 Creating database tables from current models..."
 python -c "
+import os
 import asyncio
 import sys
 from sqlalchemy.ext.asyncio import create_async_engine
 from vibetrip_backend.db.base import Base
 from vibetrip_backend.models import *
+
+# Set the environment variable for the settings
+os.environ['DATABASE_URL'] = '$DATABASE_URL'
 
 async def create_tables():
     try:
@@ -40,4 +58,6 @@ asyncio.run(create_tables())
 echo "✅ Database setup completed"
 
 echo "🌐 Starting FastAPI server..."
-exec uvicorn vibetrip_backend.main:app --host 0.0.0.0 --port 8000 --reload
+# Ensure DATABASE_URL is set for the main application
+export DATABASE_URL="$DATABASE_URL"
+exec python -m uvicorn vibetrip_backend.main:app --host 0.0.0.0 --port 8000 --reload
