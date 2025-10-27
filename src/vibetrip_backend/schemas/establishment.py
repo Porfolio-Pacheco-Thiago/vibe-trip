@@ -58,30 +58,68 @@ class EstablishmentAttributes(BaseModel):
 class EstablishmentOut(BaseModel):
     id: int
     email: EmailStr
+
+    # Profile fields
+    name: Optional[str] = None
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
+
+    # Location fields - Google Places integration
+    place_id: Optional[str] = None
+    formatted_address: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     country: Optional[str] = None
     locality: Optional[str] = None
-    place_id: Optional[str] = None
     postal_code: Optional[str] = None
     additional_info: Optional[str] = None
-    name: Optional[str] = None
 
     class Config:
         from_attributes = True
 
 
 class LocationUpdate(BaseModel):
-    """Schema for updating establishment location from Google Places API data."""
+    """Schema for updating establishment location from Google Places API data.
 
+    Designed to work with Google Places Autocomplete widget:
+    - Frontend gets place data from Google Places API
+    - Extracts place_id, coordinates, formatted_address, and components
+    - Sends complete payload to this endpoint
+    - User can add additional_info manually (floor, apartment, etc.)
+    """
+
+    # Google Places core fields
+    place_id: Optional[str] = Field(
+        None, max_length=255, description="Google Places ID for the location"
+    )
+    formatted_address: Optional[str] = Field(
+        None,
+        max_length=500,
+        description="Complete formatted address from Google Places API",
+    )
+    latitude: Optional[float] = Field(
+        None,
+        ge=-90.0,
+        le=90.0,
+        description="Latitude coordinate for map pin placement",
+    )
+    longitude: Optional[float] = Field(
+        None,
+        ge=-180.0,
+        le=180.0,
+        description="Longitude coordinate for map pin placement",
+    )
+
+    # Address component fields
     country: Optional[str] = Field(None, max_length=100)
     locality: Optional[str] = Field(None, max_length=100)
-    place_id: Optional[str] = Field(None, max_length=255)
     postal_code: Optional[str] = Field(None, max_length=20)
+
+    # User-provided additional information
     additional_info: Optional[str] = Field(
         None,
         max_length=500,
-        description="Additional location details like floor, apartment, geographic references",
+        description="User-provided details: floor, apartment, landmarks, etc.",
     )
 
     class Config:
