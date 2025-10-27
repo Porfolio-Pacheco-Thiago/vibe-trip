@@ -354,3 +354,159 @@ async def test_update_establishment_by_tourist_forbidden(
 
     assert response.status_code == 403
 
+
+@pytest.mark.asyncio
+async def test_update_establishment_cannot_change_own_email(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Establishments cannot change their account email via /me update."""
+    original_email = "restaurant6@example.com"
+    establishment = Establishment(
+        email=original_email,
+        hashed_password=hash_password("password123"),
+        name="Original Name",
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    # Attempt to change the email (field not allowed by schema, should be ignored)
+    response = await client.put(
+        "/api/v1/auth/me",
+        json={"email": "newemail@example.com"},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    # Endpoint succeeds, but email must remain unchanged
+    assert response.status_code == 200
+    data = response.json()
+    assert data["email"] == original_email
+
+    await db_session.refresh(establishment)
+    assert establishment.email == original_email
+
+
+@pytest.mark.asyncio
+async def test_update_establishment_contact_phone_success(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """An establishment can update its contact_phone with a valid format."""
+    establishment = Establishment(
+        email="restaurant@example.com",
+        hashed_password=hash_password("password123"),
+        name="Original Restaurant Name",
+        contact_phone=None,
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    new_phone = "+54 (11) 1234-5678"
+    response = await client.put(
+        "/api/v1/auth/me",
+        json={"contact_phone": new_phone},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["contact_phone"] == new_phone
+
+    await db_session.refresh(establishment)
+    assert establishment.contact_phone == new_phone
+
+
+@pytest.mark.asyncio
+async def test_update_establishment_contact_phone_invalid_length(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Phone numbers with fewer than 10 digits are rejected (422) and unchanged in DB."""
+    establishment = Establishment(
+        email="restaurant2@example.com",
+        hashed_password=hash_password("password123"),
+        name="Original Name",
+        contact_phone="1111111111",  # valid baseline (10 digits)
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    invalid_phone = "123-456-789"  # 9 digits
+    response = await client.put(
+        "/api/v1/auth/me",
+        json={"contact_phone": invalid_phone},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 422
+
+    await db_session.refresh(establishment)
+    assert establishment.contact_phone == "1111111111"
+
+
+@pytest.mark.asyncio
+async def test_update_establishment_contact_phone_invalid_chars(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Phone numbers with invalid characters are rejected (422)."""
+    establishment = Establishment(
+        email="restaurant3@example.com",
+        hashed_password=hash_password("password123"),
+        name="Original Name",
+        contact_phone="2222222222",
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    invalid_phone = "abc-123-4567"
+    response = await client.put(
+        "/api/v1/auth/me",
+        json={"contact_phone": invalid_phone},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 422
+
+    await db_session.refresh(establishment)
+    assert establishment.contact_phone == "2222222222"
+
+
+@pytest.mark.asyncio
+async def test_update_establishment_contact_email_success(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """An establishment can update its contact_email with a valid email address."""
+    establishment = Establishment(
+        email="restaurant4@example.com",
+        hashed_password=hash_password("password123"),
+        name="Original Name",
+        contact_email=None,
+    )
+    db_session.add(establishment)
+    await db_session.commit()
+    await db_session.refresh(establishment)
+
+    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+
+    new_email = "contact@resto.com"
+    response = await client.put(
+        "/api/v1/auth/me",
+        json={"contact_email": new_email},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["contact_email"] == new_email
+
+    await db_session.refresh(establishment)
+    assert establishment.contact_email == new_email
