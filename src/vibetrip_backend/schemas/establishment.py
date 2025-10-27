@@ -3,6 +3,8 @@ from typing import Optional, List, Union
 
 from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
+from vibetrip_backend.core.establishment_types import EstablishmentType
+
 
 class EstablishmentCreate(BaseModel):
     email: EmailStr
@@ -19,6 +21,7 @@ class EstablishmentAttributes(BaseModel):
     social_networks: Optional[List[str]] = None
     website: Optional[str] = Field(None, max_length=500)
     description: Optional[str] = None
+    type: Optional[EstablishmentType] = None
 
     @field_validator("social_networks", "website")
     @classmethod
@@ -100,6 +103,7 @@ class EstablishmentOut(BaseModel):
     locality: Optional[str] = None
     postal_code: Optional[str] = None
     additional_info: Optional[str] = None
+    type: Optional[EstablishmentType] = None
 
 class LocationUpdate(BaseModel):
     """Schema for updating establishment location from Google Places API data.
