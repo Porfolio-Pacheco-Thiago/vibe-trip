@@ -41,8 +41,6 @@ class TestBaseUserModelDatabaseCreation:
                 "email": f"{model_name}{i}@example.com",
                 "hashed_password": f"hash{i}"
             }
-            if user_model == Establishment:
-                data["name"] = f"Test {model_name.capitalize()} {i}"
             users_db_data.append(data)
 
         created_users = []
@@ -91,8 +89,6 @@ class TestBaseUserModelDatabaseValidation:
         # Test missing email should raise IntegrityError
         with pytest.raises(IntegrityError):
             data = {"hashed_password": "valid_password"}
-            if user_model == Establishment:
-                data["name"] = "Test Establishment"
             user_no_email = user_model(**data)
             db_session.add(user_no_email)
             await db_session.commit()
@@ -103,8 +99,6 @@ class TestBaseUserModelDatabaseValidation:
         # Test missing password should raise IntegrityError
         with pytest.raises(IntegrityError):
             data = {"email": "test@example.com"}
-            if user_model == Establishment:
-                data["name"] = "Test Establishment"
             user_no_password = user_model(**data)
             db_session.add(user_no_password)
             await db_session.commit()
