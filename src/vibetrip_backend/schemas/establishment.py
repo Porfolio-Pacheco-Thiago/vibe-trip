@@ -75,9 +75,6 @@ class EstablishmentOut(BaseModel):
     postal_code: Optional[str] = None
     additional_info: Optional[str] = None
 
-    class Config:
-        from_attributes = True
-
 
 class LocationUpdate(BaseModel):
     """Schema for updating establishment location from Google Places API data.
@@ -88,6 +85,8 @@ class LocationUpdate(BaseModel):
     - Sends complete payload to this endpoint
     - User can add additional_info manually (floor, apartment, etc.)
     """
+    
+    model_config = ConfigDict(from_attributes=True)
 
     # Google Places core fields
     place_id: Optional[str] = Field(
@@ -122,6 +121,3 @@ class LocationUpdate(BaseModel):
         max_length=500,
         description="User-provided details: floor, apartment, landmarks, etc.",
     )
-
-    class Config:
-        from_attributes = True
