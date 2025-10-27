@@ -44,6 +44,11 @@ interface BusinessProfile {
     photos: File[]
     videos: File[]
   }
+  horarios: Array<{
+    dias: string[] // Ej: ["Lunes", "Martes"]
+    inicio: string // "08:00"
+    fin: string // "16:00"
+  }>
 }
 
 export default function BusinessProfileEditor() {
@@ -68,6 +73,7 @@ export default function BusinessProfileEditor() {
       photos: [],
       videos: [],
     },
+    horarios: [],
   })
 
   // Validación para habilitar el botón de guardar cambios
@@ -90,6 +96,56 @@ export default function BusinessProfileEditor() {
       ...prev,
       socialMedia: { ...prev.socialMedia, [platform]: value },
     }))
+    setHasChanges(true)
+  }
+
+  // Funciones para manejar los horarios dinámicos
+  const diasSemana = [
+    "Lunes",
+    "Martes",
+    "Miércoles",
+    "Jueves",
+    "Viernes",
+    "Sábado",
+    "Domingo",
+  ]
+
+  const handleHorarioChange = (idx: number, field: "inicio" | "fin", value: string) => {
+    setProfile((prev) => {
+      const horarios = [...prev.horarios]
+      horarios[idx][field] = value
+      return { ...prev, horarios }
+    })
+    setHasChanges(true)
+  }
+
+  const handleDiasChange = (idx: number, dia: string) => {
+    setProfile((prev) => {
+      const horarios = prev.horarios.map((h, i) =>
+        i === idx
+          ? { ...h, dias: h.dias.includes(dia)
+              ? h.dias.filter((d) => d !== dia)
+              : [...h.dias, dia] }
+          : h
+      );
+      return { ...prev, horarios };
+    });
+    setHasChanges(true);
+  }
+
+  const addHorario = () => {
+    setProfile((prev) => ({
+      ...prev,
+      horarios: [...prev.horarios, { dias: [], inicio: "", fin: "" }],
+    }))
+    setHasChanges(true)
+  }
+
+  const removeHorario = (idx: number) => {
+    setProfile((prev) => {
+      const horarios = prev.horarios.filter((_, i) => i !== idx)
+      return { ...prev, horarios }
+    })
     setHasChanges(true)
   }
 
@@ -244,6 +300,76 @@ export default function BusinessProfileEditor() {
                 />
               </div>
 
+              <div>
+                <Label className="flex items-center gap-2 mb-1">
+                  <span className="h-4 w-4 text-muted-foreground">🕒</span>
+                  Horarios de atención
+                </Label>
+                <div className="flex flex-col gap-4">
+                  {profile.horarios.map((horario, idx) => (
+                    <div key={idx} className="flex flex-col gap-2 border rounded p-3 bg-muted/30">
+                      <div className="flex flex-wrap gap-2 mb-2">
+                        {diasSemana.map((dia) => {
+                          const seleccionado = horario.dias.includes(dia);
+                          return (
+                            <button
+                              type="button"
+                              key={dia}
+                              className={[
+                                "px-2 py-1 rounded text-xs border transition-colors duration-100 focus:outline-none",
+                                seleccionado
+                                  ? "bg-cyan-500 text-white border-cyan-500"
+                                  : "bg-background border-border text-muted-foreground hover:bg-cyan-100 hover:text-cyan-900"
+                              ].join(" ")}
+                              onClick={function(e) {
+                                e.preventDefault();
+                                handleDiasChange(idx, dia);
+                              }}
+                              aria-pressed={seleccionado}
+                              tabIndex={0}
+                            >
+                              {dia.slice(0, 3)}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div className="flex gap-2 items-center">
+                        <Label htmlFor={`inicio-${idx}`}>Desde</Label>
+                        <Input
+                          id={`inicio-${idx}`}
+                          type="time"
+                          value={horario.inicio}
+                          onChange={(e) => handleHorarioChange(idx, "inicio", e.target.value)}
+                          className="w-28"
+                        />
+                        <Label htmlFor={`fin-${idx}`}>Hasta</Label>
+                        <Input
+                          id={`fin-${idx}`}
+                          type="time"
+                          value={horario.fin}
+                          onChange={(e) => handleHorarioChange(idx, "fin", e.target.value)}
+                          className="w-28"
+                        />
+                        <button
+                          type="button"
+                          className="ml-2 text-destructive text-xs underline"
+                          onClick={() => removeHorario(idx)}
+                        >
+                          Quitar
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className="mt-2 px-3 py-1 rounded bg-primary text-primary-foreground text-xs w-fit"
+                    onClick={addHorario}
+                  >
+                    + Agregar horario
+                  </button>
+                </div>
+              </div>
+
               <div className="border-t border-border pt-4">
                 <Label className="mb-3 block">Redes sociales</Label>
                 <div className="space-y-3">
@@ -295,8 +421,8 @@ export default function BusinessProfileEditor() {
                   id="address"
                   value={profile.address}
                   onChange={(e) => {
-                    handleInputChange("address", e.target.value);
-                    setAddressInputActive(true);
+                    handleInputChange("address", e.target.value)
+                    setAddressInputActive(true)
                   }}
                   onFocus={() => setAddressInputActive(true)}
                   onBlur={() => setTimeout(() => setAddressInputActive(false), 300)}
