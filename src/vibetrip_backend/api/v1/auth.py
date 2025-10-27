@@ -70,17 +70,8 @@ async def read_users_me(
     
     # Return user with role field
     if isinstance(current_user, Tourist):
-        return TouristWithRoleOut(
-            id=current_user.id,
-            email=current_user.email,
-            role=role
-        )
+        data = {**current_user.__dict__, "role": role}
+        return TouristWithRoleOut(**data)
     else:  # Establishment
-        return EstablishmentWithRoleOut(
-            id=current_user.id,
-            email=current_user.email,
-            contact_phone=current_user.contact_phone,
-            contact_email=current_user.contact_email,
-            name=current_user.name,
-            role=role
-        )
+        data = {**current_user.__dict__, "role": role}
+        return EstablishmentWithRoleOut(**data)
