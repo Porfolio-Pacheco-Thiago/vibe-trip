@@ -1,5 +1,5 @@
 import re
-from typing import Optional
+from typing import Optional, List, Union
 
 from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
 
@@ -16,6 +16,30 @@ class EstablishmentAttributes(BaseModel):
     contact_phone: Optional[str] = None
     contact_email: Optional[EmailStr] = None
     name: Optional[str] = Field(None, min_length=1, max_length=150)
+    social_networks: Optional[List[str]] = None
+    website: Optional[str] = Field(None, max_length=500)
+    description: Optional[str] = None
+
+    @field_validator("social_networks", "website")
+    @classmethod
+    def validate_url_fields(cls, v: Optional[Union[List[str], str]]) -> Optional[Union[List[str], str]]:
+        """Validate that URLs are in valid format."""
+        if v is None:
+            return v
+        
+        url_pattern = r'^https?://.+\..+'
+        
+        # Handle list of URLs (social_networks)
+        if isinstance(v, list):
+            for url in v:
+                if not re.match(url_pattern, url):
+                    raise ValueError(f"'{url}' no es una URL válida. Debe comenzar con http:// o https://")
+            return v
+        
+        # Handle single URL (website)
+        if not re.match(url_pattern, v):
+            raise ValueError("El sitio web debe ser una URL válida (comenzar con http:// o https://)")
+        return v
 
     @field_validator("contact_phone")
     @classmethod
@@ -62,3 +86,6 @@ class EstablishmentOut(BaseModel):
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
     name: Optional[str] = None
+    social_networks: Optional[List[str]] = None
+    website: Optional[str] = None
+    description: Optional[str] = None
