@@ -1,12 +1,28 @@
 'use client';
 
 import { RouteGuard } from '@/components/auth/route-guard';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Progress } from '@/components/ui/progress';
-import { Gift, Percent, Star, TrendingUp, Crown, Zap, Lock, Unlock, Award } from 'lucide-react';
+import {
+  Gift,
+  Percent,
+  Star,
+  Crown,
+  Zap,
+  Lock,
+  Unlock,
+  Award,
+} from 'lucide-react';
+import Link from 'next/link';
 
 // Tipos
 interface Review {
@@ -124,19 +140,32 @@ const benefitTiers: BenefitTier[] = [
 ];
 
 // Calcular puntos totales
-const totalPoints = mockReviews.reduce((sum, review) => sum + review.pointsEarned, 0);
+const totalPoints = mockReviews.reduce(
+  (sum, review) => sum + review.pointsEarned,
+  0
+);
 
 // Encontrar tier actual
 const currentTierIndex = benefitTiers.findIndex(
-  (tier) => totalPoints >= tier.minPoints && (!tier.maxPoints || totalPoints < tier.maxPoints)
+  (tier) =>
+    totalPoints >= tier.minPoints &&
+    (!tier.maxPoints || totalPoints < tier.maxPoints)
 );
-const currentTier = currentTierIndex >= 0 ? benefitTiers[currentTierIndex] : benefitTiers[0];
-const nextTier = currentTierIndex < benefitTiers.length - 1 ? benefitTiers[currentTierIndex + 1] : null;
+const currentTier =
+  currentTierIndex >= 0 ? benefitTiers[currentTierIndex] : benefitTiers[0];
+const nextTier =
+  currentTierIndex < benefitTiers.length - 1
+    ? benefitTiers[currentTierIndex + 1]
+    : null;
 
 // Calcular progreso al siguiente nivel
 const pointsInCurrentTier = totalPoints - currentTier.minPoints;
-const pointsNeededForNext = nextTier ? nextTier.minPoints - currentTier.minPoints : 0;
-const progressPercentage = nextTier ? (pointsInCurrentTier / pointsNeededForNext) * 100 : 100;
+const pointsNeededForNext = nextTier
+  ? nextTier.minPoints - currentTier.minPoints
+  : 0;
+const progressPercentage = nextTier
+  ? (pointsInCurrentTier / pointsNeededForNext) * 100
+  : 100;
 const pointsUntilNext = nextTier ? nextTier.minPoints - totalPoints : 0;
 
 export default function TouristBenefitsPage() {
@@ -144,7 +173,9 @@ export default function TouristBenefitsPage() {
     <RouteGuard requiredRole="tourist">
       <div className="container mx-auto py-8 px-4">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight mb-2">Mis Beneficios</h1>
+          <h1 className="text-3xl font-bold tracking-tight mb-2">
+            Mis Beneficios
+          </h1>
           <p className="text-muted-foreground">
             Tus recompensas basadas en tus reseñas y experiencias
           </p>
@@ -163,8 +194,12 @@ export default function TouristBenefitsPage() {
               <CardHeader>
                 <div className="flex items-start justify-between gap-4">
                   <div className="space-y-1 flex-1">
-                    <CardTitle className="text-3xl">{currentTier.category}</CardTitle>
-                    <CardDescription className="text-base">{currentTier.title}</CardDescription>
+                    <CardTitle className="text-3xl">
+                      {currentTier.category}
+                    </CardTitle>
+                    <CardDescription className="text-base">
+                      {currentTier.title}
+                    </CardDescription>
                   </div>
                   <div className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-3 rounded-full shrink-0">
                     <Star className="h-6 w-6 fill-current" />
@@ -180,10 +215,17 @@ export default function TouristBenefitsPage() {
                 {nextTier && (
                   <div className="space-y-2 pt-2 border-t">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-muted-foreground">Progreso a {nextTier.category}</span>
-                      <span className="font-medium">{pointsUntilNext} pts faltantes</span>
+                      <span className="text-muted-foreground">
+                        Progreso a {nextTier.category}
+                      </span>
+                      <span className="font-medium">
+                        {pointsUntilNext} pts faltantes
+                      </span>
                     </div>
-                    <Progress value={Math.min(progressPercentage, 100)} className="h-3" />
+                    <Progress
+                      value={Math.min(progressPercentage, 100)}
+                      className="h-3"
+                    />
                   </div>
                 )}
 
@@ -191,8 +233,12 @@ export default function TouristBenefitsPage() {
                   <div className="flex items-center gap-2 mt-4 p-3 bg-green-500/10 rounded-lg border border-green-500/20">
                     <Percent className="h-5 w-5 text-green-500" />
                     <div>
-                      <p className="font-semibold text-green-600">{currentTier.discount}% de descuento</p>
-                      <p className="text-xs text-green-600/70">En tus próximas reservas</p>
+                      <p className="font-semibold text-green-600">
+                        {currentTier.discount}% de descuento
+                      </p>
+                      <p className="text-xs text-green-600/70">
+                        En tus próximas reservas
+                      </p>
                     </div>
                   </div>
                 )}
@@ -201,26 +247,37 @@ export default function TouristBenefitsPage() {
 
             {/* Current Benefits */}
             <div>
-              <h2 className="text-xl font-semibold mb-4">Beneficios Actuales</h2>
+              <h2 className="text-xl font-semibold mb-4">
+                Beneficios Actuales
+              </h2>
               <div className="grid gap-4 md:grid-cols-2">
                 {benefitTiers.slice(0, currentTierIndex + 1).map((tier) => {
                   const Icon = tier.icon;
                   return (
-                    <Card key={tier.id} className="border-green-500/20 bg-green-500/5">
+                    <Card
+                      key={tier.id}
+                      className="border-green-500/20 bg-green-500/5"
+                    >
                       <CardHeader className="pb-3">
                         <div className="flex items-start gap-3">
                           <div className="p-2 bg-green-500/20 rounded-lg">
                             <Icon className="h-5 w-5 text-green-600" />
                           </div>
                           <div className="flex-1">
-                            <CardTitle className="text-base">{tier.title}</CardTitle>
-                            <p className="text-xs text-muted-foreground mt-1">{tier.category}</p>
+                            <CardTitle className="text-base">
+                              {tier.title}
+                            </CardTitle>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {tier.category}
+                            </p>
                           </div>
                           <Badge className="shrink-0">✓ Activo</Badge>
                         </div>
                       </CardHeader>
                       <CardContent>
-                        <p className="text-sm text-muted-foreground">{tier.description}</p>
+                        <p className="text-sm text-muted-foreground">
+                          {tier.description}
+                        </p>
                       </CardContent>
                     </Card>
                   );
@@ -239,7 +296,9 @@ export default function TouristBenefitsPage() {
                         <Lock className="h-5 w-5 text-amber-600" />
                       </div>
                       <div className="flex-1">
-                        <CardTitle className="text-lg">{nextTier.category}</CardTitle>
+                        <CardTitle className="text-lg">
+                          {nextTier.category}
+                        </CardTitle>
                         <p className="text-sm text-amber-600 font-medium mt-1">
                           {pointsUntilNext} puntos para desbloquear
                         </p>
@@ -247,8 +306,12 @@ export default function TouristBenefitsPage() {
                     </div>
                   </CardHeader>
                   <CardContent className="space-y-3">
-                    <p className="text-sm text-muted-foreground">{nextTier.title}</p>
-                    <p className="text-sm text-muted-foreground">{nextTier.description}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {nextTier.title}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {nextTier.description}
+                    </p>
                     {nextTier.discount && (
                       <div className="text-sm font-semibold text-amber-600">
                         Incluye {nextTier.discount}% de descuento
@@ -262,17 +325,21 @@ export default function TouristBenefitsPage() {
 
           <TabsContent value="tiers" className="space-y-4">
             <div className="space-y-3">
-              {benefitTiers.map((tier, index) => {
-                const Icon = tier.icon;
+              {benefitTiers.map((tier) => {
                 const isUnlocked = totalPoints >= tier.minPoints;
-                const isReachable = !tier.maxPoints || totalPoints < tier.maxPoints;
+                const isReachable =
+                  !tier.maxPoints || totalPoints < tier.maxPoints;
                 const isCurrent = isUnlocked && isReachable;
-                
+
                 return (
-                  <Card 
-                    key={tier.id} 
+                  <Card
+                    key={tier.id}
                     className={`relative overflow-hidden transition-all ${
-                      isCurrent ? 'border-primary/50 bg-primary/5' : isUnlocked ? 'border-green-500/20 bg-green-500/5' : 'opacity-50'
+                      isCurrent
+                        ? 'border-primary/50 bg-primary/5'
+                        : isUnlocked
+                          ? 'border-green-500/20 bg-green-500/5'
+                          : 'opacity-50'
                     }`}
                   >
                     {isCurrent && (
@@ -280,21 +347,27 @@ export default function TouristBenefitsPage() {
                         ACTUAL
                       </div>
                     )}
-                    
+
                     <CardHeader className="pb-3">
                       <div className="flex items-start gap-4">
-                        <div className={`p-3 rounded-lg shrink-0 ${
-                          isUnlocked ? 'bg-green-500/20' : 'bg-muted'
-                        }`}>
+                        <div
+                          className={`p-3 rounded-lg shrink-0 ${
+                            isUnlocked ? 'bg-green-500/20' : 'bg-muted'
+                          }`}
+                        >
                           {isUnlocked ? (
-                            <Unlock className={`h-6 w-6 ${isUnlocked ? 'text-green-600' : 'text-muted-foreground'}`} />
+                            <Unlock
+                              className={`h-6 w-6 ${isUnlocked ? 'text-green-600' : 'text-muted-foreground'}`}
+                            />
                           ) : (
                             <Lock className="h-6 w-6 text-muted-foreground" />
                           )}
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-1">
-                            <CardTitle className="text-lg">{tier.category}</CardTitle>
+                            <CardTitle className="text-lg">
+                              {tier.category}
+                            </CardTitle>
                             {tier.discount && (
                               <Badge variant="secondary" className="shrink-0">
                                 -{tier.discount}%
@@ -303,20 +376,28 @@ export default function TouristBenefitsPage() {
                           </div>
                           <CardDescription>{tier.title}</CardDescription>
                           <p className="text-xs text-muted-foreground mt-1">
-                            {tier.minPoints} puntos {tier.maxPoints ? `- ${tier.maxPoints}` : '+'}
+                            {tier.minPoints} puntos{' '}
+                            {tier.maxPoints ? `- ${tier.maxPoints}` : '+'}
                           </p>
                         </div>
                       </div>
                     </CardHeader>
-                    
+
                     <CardContent>
-                      <p className="text-sm text-muted-foreground mb-3">{tier.description}</p>
+                      <p className="text-sm text-muted-foreground mb-3">
+                        {tier.description}
+                      </p>
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-muted-foreground">
-                          Válido hasta {new Date(tier.validUntil).toLocaleDateString('es-ES')}
+                          Válido hasta{' '}
+                          {new Date(tier.validUntil).toLocaleDateString(
+                            'es-ES'
+                          )}
                         </span>
                         {isUnlocked && (
-                          <span className="text-green-600 font-medium">✓ Desbloqueado</span>
+                          <span className="text-green-600 font-medium">
+                            ✓ Desbloqueado
+                          </span>
                         )}
                       </div>
                     </CardContent>
@@ -336,14 +417,25 @@ export default function TouristBenefitsPage() {
                         <CardDescription>Promedio de Reseñas</CardDescription>
                         <div className="flex items-center gap-2 mt-2">
                           <div className="text-3xl font-bold">
-                            {(mockReviews.reduce((sum, r) => sum + r.rating, 0) / mockReviews.length).toFixed(1)}
+                            {(
+                              mockReviews.reduce(
+                                (sum, r) => sum + r.rating,
+                                0
+                              ) / mockReviews.length
+                            ).toFixed(1)}
                           </div>
                           <div className="flex gap-0.5">
                             {[...Array(5)].map((_, i) => (
                               <Star
                                 key={i}
                                 className={`h-4 w-4 ${
-                                  i < Math.round(mockReviews.reduce((sum, r) => sum + r.rating, 0) / mockReviews.length)
+                                  i <
+                                  Math.round(
+                                    mockReviews.reduce(
+                                      (sum, r) => sum + r.rating,
+                                      0
+                                    ) / mockReviews.length
+                                  )
                                     ? 'fill-yellow-400 text-yellow-400'
                                     : 'text-muted-foreground'
                                 }`}
@@ -357,9 +449,12 @@ export default function TouristBenefitsPage() {
                     <Card>
                       <CardHeader className="pb-2">
                         <CardDescription>Puntos Totales</CardDescription>
-                        <div className="text-3xl font-bold mt-2">{totalPoints}</div>
+                        <div className="text-3xl font-bold mt-2">
+                          {totalPoints}
+                        </div>
                         <p className="text-xs text-muted-foreground mt-1">
-                          De {mockReviews.length} {mockReviews.length === 1 ? 'reseña' : 'reseñas'}
+                          De {mockReviews.length}{' '}
+                          {mockReviews.length === 1 ? 'reseña' : 'reseñas'}
                         </p>
                       </CardHeader>
                     </Card>
@@ -372,7 +467,9 @@ export default function TouristBenefitsPage() {
                         <CardHeader className="pb-2">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex-1 min-w-0">
-                              <CardTitle className="text-base">{review.activityName}</CardTitle>
+                              <CardTitle className="text-base">
+                                {review.activityName}
+                              </CardTitle>
                               <div className="flex items-center gap-1 mt-1">
                                 {[...Array(5)].map((_, i) => (
                                   <Star
@@ -386,11 +483,15 @@ export default function TouristBenefitsPage() {
                                 ))}
                               </div>
                             </div>
-                            <Badge className="shrink-0">+{review.pointsEarned} pts</Badge>
+                            <Badge className="shrink-0">
+                              +{review.pointsEarned} pts
+                            </Badge>
                           </div>
                         </CardHeader>
                         <CardContent className="space-y-2">
-                          <p className="text-sm text-muted-foreground">{review.comment}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {review.comment}
+                          </p>
                           <p className="text-xs text-muted-foreground">
                             {new Date(review.date).toLocaleDateString('es-ES', {
                               year: 'numeric',
@@ -407,12 +508,14 @@ export default function TouristBenefitsPage() {
                 <Card className="py-12">
                   <CardContent className="text-center">
                     <Star className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                    <h3 className="text-lg font-semibold mb-2">Sin reseñas aún</h3>
+                    <h3 className="text-lg font-semibold mb-2">
+                      Sin reseñas aún
+                    </h3>
                     <p className="text-muted-foreground mb-4">
                       Realiza actividades y déja reseñas para acumular puntos
                     </p>
                     <Button asChild>
-                      <a href="/activity">Explorar actividades</a>
+                      <Link href="/activity">Explorar actividades</Link>
                     </Button>
                   </CardContent>
                 </Card>

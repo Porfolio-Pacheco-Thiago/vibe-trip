@@ -11,13 +11,7 @@ import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
 import { Button } from '@/components/ui/button';
-import {
-  SlidersHorizontal,
-  X,
-  MapPin,
-  Star,
-  TrendingUp,
-} from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp } from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function ActivitiesPage() {

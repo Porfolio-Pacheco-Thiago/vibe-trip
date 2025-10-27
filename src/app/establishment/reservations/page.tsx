@@ -1,11 +1,26 @@
 'use client';
 
 import { RouteGuard } from '@/components/auth/route-guard';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Calendar, MapPin, Clock, Users, Mail, Phone, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import {
+  Calendar,
+  Clock,
+  Users,
+  Mail,
+  Phone,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+} from 'lucide-react';
 
 // Datos de ejemplo - reemplazar con llamada a API
 const mockReservations = {
@@ -20,7 +35,7 @@ const mockReservations = {
       time: '10:00',
       participants: 2,
       status: 'pending',
-      totalPrice: 50.00,
+      totalPrice: 50.0,
     },
     {
       id: '2',
@@ -32,7 +47,7 @@ const mockReservations = {
       time: '18:00',
       participants: 4,
       status: 'pending',
-      totalPrice: 120.00,
+      totalPrice: 120.0,
     },
   ],
   confirmed: [
@@ -46,7 +61,7 @@ const mockReservations = {
       time: '14:00',
       participants: 3,
       status: 'confirmed',
-      totalPrice: 90.00,
+      totalPrice: 90.0,
     },
   ],
   completed: [
@@ -60,7 +75,7 @@ const mockReservations = {
       time: '08:00',
       participants: 2,
       status: 'completed',
-      totalPrice: 60.00,
+      totalPrice: 60.0,
     },
   ],
 };
@@ -92,11 +107,15 @@ const getStatusConfig = (status: string) => {
       color: 'text-red-500',
     },
   };
-  
+
   return configs[status as keyof typeof configs] || configs.pending;
 };
 
-function ReservationCard({ reservation }: { reservation: typeof mockReservations.pending[0] }) {
+function ReservationCard({
+  reservation,
+}: {
+  reservation: (typeof mockReservations.pending)[0];
+}) {
   const statusConfig = getStatusConfig(reservation.status);
   const StatusIcon = statusConfig.icon;
 
@@ -105,7 +124,9 @@ function ReservationCard({ reservation }: { reservation: typeof mockReservations
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1 flex-1">
-            <CardTitle className="text-lg">{reservation.activityName}</CardTitle>
+            <CardTitle className="text-lg">
+              {reservation.activityName}
+            </CardTitle>
             <CardDescription>{reservation.customerName}</CardDescription>
           </div>
           <Badge variant={statusConfig.variant} className="shrink-0">
@@ -114,27 +135,32 @@ function ReservationCard({ reservation }: { reservation: typeof mockReservations
           </Badge>
         </div>
       </CardHeader>
-      
+
       <CardContent className="space-y-4">
         <div className="grid gap-2 text-sm">
           <div className="flex items-center gap-2 text-muted-foreground">
             <Calendar className="h-4 w-4" />
-            <span>{new Date(reservation.date).toLocaleDateString('es-ES', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            })}</span>
+            <span>
+              {new Date(reservation.date).toLocaleDateString('es-ES', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+              })}
+            </span>
           </div>
-          
+
           <div className="flex items-center gap-2 text-muted-foreground">
             <Clock className="h-4 w-4" />
             <span>{reservation.time}</span>
           </div>
-          
+
           <div className="flex items-center gap-2 text-muted-foreground">
             <Users className="h-4 w-4" />
-            <span>{reservation.participants} {reservation.participants === 1 ? 'persona' : 'personas'}</span>
+            <span>
+              {reservation.participants}{' '}
+              {reservation.participants === 1 ? 'persona' : 'personas'}
+            </span>
           </div>
 
           <div className="flex items-center gap-2 text-muted-foreground">
@@ -151,9 +177,11 @@ function ReservationCard({ reservation }: { reservation: typeof mockReservations
         <div className="pt-3 border-t">
           <div className="flex items-center justify-between mb-3">
             <span className="text-sm text-muted-foreground">Total:</span>
-            <span className="text-xl font-bold">${reservation.totalPrice.toFixed(2)}</span>
+            <span className="text-xl font-bold">
+              ${reservation.totalPrice.toFixed(2)}
+            </span>
           </div>
-          
+
           {reservation.status === 'pending' && (
             <div className="flex gap-2">
               <Button className="flex-1" size="sm">
@@ -164,7 +192,7 @@ function ReservationCard({ reservation }: { reservation: typeof mockReservations
               </Button>
             </div>
           )}
-          
+
           {reservation.status === 'confirmed' && (
             <Button className="w-full" size="sm" variant="outline">
               Ver detalles
@@ -193,101 +221,122 @@ export default function EstablishmentReservationsPage() {
           </p>
         </div>
 
-      {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Pendientes</CardDescription>
-            <CardTitle className="text-3xl">{mockReservations.pending.length}</CardTitle>
-          </CardHeader>
-        </Card>
-        
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Confirmadas</CardDescription>
-            <CardTitle className="text-3xl">{mockReservations.confirmed.length}</CardTitle>
-          </CardHeader>
-        </Card>
-        
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Completadas</CardDescription>
-            <CardTitle className="text-3xl">{mockReservations.completed.length}</CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+        {/* Summary Cards */}
+        <div className="grid gap-4 md:grid-cols-3 mb-8">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Pendientes</CardDescription>
+              <CardTitle className="text-3xl">
+                {mockReservations.pending.length}
+              </CardTitle>
+            </CardHeader>
+          </Card>
 
-      {/* Reservations Tabs */}
-      <Tabs defaultValue="pending" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="pending">
-            Pendientes ({mockReservations.pending.length})
-          </TabsTrigger>
-          <TabsTrigger value="confirmed">
-            Confirmadas ({mockReservations.confirmed.length})
-          </TabsTrigger>
-          <TabsTrigger value="completed">
-            Completadas ({mockReservations.completed.length})
-          </TabsTrigger>
-        </TabsList>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Confirmadas</CardDescription>
+              <CardTitle className="text-3xl">
+                {mockReservations.confirmed.length}
+              </CardTitle>
+            </CardHeader>
+          </Card>
 
-        <TabsContent value="pending" className="space-y-4">
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {mockReservations.pending.map((reservation) => (
-              <ReservationCard key={reservation.id} reservation={reservation} />
-            ))}
-          </div>
-          {mockReservations.pending.length === 0 && (
-            <Card className="py-12">
-              <CardContent className="text-center">
-                <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                <h3 className="text-lg font-semibold mb-2">No hay reservas pendientes</h3>
-                <p className="text-muted-foreground">
-                  Las nuevas reservas aparecerán aquí
-                </p>
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardDescription>Completadas</CardDescription>
+              <CardTitle className="text-3xl">
+                {mockReservations.completed.length}
+              </CardTitle>
+            </CardHeader>
+          </Card>
+        </div>
 
-        <TabsContent value="confirmed" className="space-y-4">
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {mockReservations.confirmed.map((reservation) => (
-              <ReservationCard key={reservation.id} reservation={reservation} />
-            ))}
-          </div>
-          {mockReservations.confirmed.length === 0 && (
-            <Card className="py-12">
-              <CardContent className="text-center">
-                <CheckCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                <h3 className="text-lg font-semibold mb-2">No hay reservas confirmadas</h3>
-                <p className="text-muted-foreground">
-                  Las reservas confirmadas aparecerán aquí
-                </p>
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
+        {/* Reservations Tabs */}
+        <Tabs defaultValue="pending" className="space-y-6">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="pending">
+              Pendientes ({mockReservations.pending.length})
+            </TabsTrigger>
+            <TabsTrigger value="confirmed">
+              Confirmadas ({mockReservations.confirmed.length})
+            </TabsTrigger>
+            <TabsTrigger value="completed">
+              Completadas ({mockReservations.completed.length})
+            </TabsTrigger>
+          </TabsList>
 
-        <TabsContent value="completed" className="space-y-4">
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {mockReservations.completed.map((reservation) => (
-              <ReservationCard key={reservation.id} reservation={reservation} />
-            ))}
-          </div>
-          {mockReservations.completed.length === 0 && (
-            <Card className="py-12">
-              <CardContent className="text-center">
-                <CheckCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
-                <h3 className="text-lg font-semibold mb-2">No hay reservas completadas</h3>
-                <p className="text-muted-foreground">
-                  Las reservas completadas aparecerán aquí
-                </p>
-              </CardContent>
-            </Card>
-          )}
-        </TabsContent>
-      </Tabs>
+          <TabsContent value="pending" className="space-y-4">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {mockReservations.pending.map((reservation) => (
+                <ReservationCard
+                  key={reservation.id}
+                  reservation={reservation}
+                />
+              ))}
+            </div>
+            {mockReservations.pending.length === 0 && (
+              <Card className="py-12">
+                <CardContent className="text-center">
+                  <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <h3 className="text-lg font-semibold mb-2">
+                    No hay reservas pendientes
+                  </h3>
+                  <p className="text-muted-foreground">
+                    Las nuevas reservas aparecerán aquí
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="confirmed" className="space-y-4">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {mockReservations.confirmed.map((reservation) => (
+                <ReservationCard
+                  key={reservation.id}
+                  reservation={reservation}
+                />
+              ))}
+            </div>
+            {mockReservations.confirmed.length === 0 && (
+              <Card className="py-12">
+                <CardContent className="text-center">
+                  <CheckCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <h3 className="text-lg font-semibold mb-2">
+                    No hay reservas confirmadas
+                  </h3>
+                  <p className="text-muted-foreground">
+                    Las reservas confirmadas aparecerán aquí
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="completed" className="space-y-4">
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {mockReservations.completed.map((reservation) => (
+                <ReservationCard
+                  key={reservation.id}
+                  reservation={reservation}
+                />
+              ))}
+            </div>
+            {mockReservations.completed.length === 0 && (
+              <Card className="py-12">
+                <CardContent className="text-center">
+                  <CheckCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <h3 className="text-lg font-semibold mb-2">
+                    No hay reservas completadas
+                  </h3>
+                  <p className="text-muted-foreground">
+                    Las reservas completadas aparecerán aquí
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+        </Tabs>
       </div>
     </RouteGuard>
   );

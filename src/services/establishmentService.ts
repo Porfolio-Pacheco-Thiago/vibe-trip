@@ -6,7 +6,7 @@ const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
   try {
     return await fetch(input, init);
-  } catch (err) {
+  } catch {
     throw new Error('El servidor no responde. Intente más tarde.');
   }
 }
@@ -131,16 +131,13 @@ export const establishmentService = {
   createOpeningHours: async (
     data: OpeningHoursCreate
   ): Promise<OpeningHoursOut> => {
-    const res = await safeFetch(
-      `${BASE_URL}/establishment-opening-hours`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      }
-    );
+    const res = await safeFetch(`${BASE_URL}/establishment-opening-hours`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
 
     let responseData: unknown = null;
     try {

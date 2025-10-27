@@ -14,7 +14,6 @@ import {
 // import Image from 'next/image';
 import { authService } from '@/services/authService';
 import { useAuth } from '@/contexts/auth-context';
-import { Alert } from '@/components/ui/alert';
 
 interface FormData {
   email: string;
@@ -76,25 +75,32 @@ export default function LoginPage() {
 
       if (res && typeof res === 'object' && 'access_token' in res) {
         const accessToken = res.access_token;
-        
+
         console.log('🔑 Login successful, token received');
-        
+
         // Obtener datos del usuario y su role desde /api/v1/auth/me
         let userRole: 'tourist' | 'establishment' = 'tourist';
         let userEmail = formData.email;
         let userName = '';
-        
+
         try {
           console.log('👤 Fetching user data from /api/v1/auth/me...');
           const profile = await authService.getCurrentProfile(accessToken);
-          
+
           if (profile && typeof profile === 'object') {
             const profileData = profile as Record<string, unknown>;
-            userRole = (profileData.role as string) === 'establishment' ? 'establishment' : 'tourist';
+            userRole =
+              (profileData.role as string) === 'establishment'
+                ? 'establishment'
+                : 'tourist';
             userEmail = (profileData.email as string) || userEmail;
             userName = (profileData.name as string) || '';
-            
-            console.log('✅ User data from /api/v1/auth/me:', { role: userRole, email: userEmail, name: userName });
+
+            console.log('✅ User data from /api/v1/auth/me:', {
+              role: userRole,
+              email: userEmail,
+              name: userName,
+            });
           }
         } catch (err) {
           console.error('❌ Error fetching user profile:', err);
@@ -103,18 +109,21 @@ export default function LoginPage() {
           userRole = await authService.detectUserType(accessToken);
           console.log('⚠️ Role detected:', userRole);
         }
-        
-        const userPayload = { 
+
+        const userPayload = {
           email: userEmail,
           name: userName,
           role: userRole,
         };
-        
+
         console.log('💾 Saving to auth context:', userPayload);
         login(userPayload, accessToken, rememberMe);
-        
-        console.log('🚀 Redirecting to:', userRole === 'establishment' ? '/establishment' : '/');
-        
+
+        console.log(
+          '🚀 Redirecting to:',
+          userRole === 'establishment' ? '/establishment' : '/'
+        );
+
         // Redirigir según el rol del usuario
         if (userRole === 'establishment') {
           router.push('/establishment');

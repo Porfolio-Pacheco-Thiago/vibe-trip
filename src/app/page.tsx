@@ -11,7 +11,6 @@ export default function HomePage() {
   const { isLoggedIn, user, loading } = useAuth();
   const router = useRouter();
   const [activities, setActivities] = useState<AppActivity[]>([]);
-  const [pageLoading, setPageLoading] = useState(true);
 
   // Redirigir establecimientos al dashboard
   useEffect(() => {
@@ -40,13 +39,11 @@ export default function HomePage() {
           reviews: Math.floor(50 + Math.random() * 450),
         }));
         setActivities(withTrending);
-        setPageLoading(false);
       })
       .catch((err) => {
         console.error('Error cargando actividades:', err);
         // No mostrar actividades si la API falla
         setActivities([]);
-        setPageLoading(false);
       });
   }, [loading, isLoggedIn, user?.role]);
 

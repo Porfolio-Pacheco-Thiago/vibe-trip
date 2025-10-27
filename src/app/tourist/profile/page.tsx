@@ -1,7 +1,7 @@
 'use client';
 
 import { RouteGuard } from '@/components/auth/route-guard';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,7 +40,8 @@ const mockProfile: TouristProfile = {
 export default function TouristProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState<TouristProfile>(mockProfile);
-  const [formData, setFormData] = useState<Partial<TouristProfile>>(mockProfile);
+  const [formData, setFormData] =
+    useState<Partial<TouristProfile>>(mockProfile);
 
   const handleEdit = () => {
     setIsEditing(true);
@@ -170,9 +171,7 @@ export default function TouristProfilePage() {
                       className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                       rows={3}
                       value={formData.bio || ''}
-                      onChange={(e) =>
-                        handleInputChange('bio', e.target.value)
-                      }
+                      onChange={(e) => handleInputChange('bio', e.target.value)}
                     />
                   </div>
 
@@ -181,10 +180,7 @@ export default function TouristProfilePage() {
                       <Save className="h-4 w-4" />
                       Guardar Cambios
                     </Button>
-                    <Button
-                      onClick={handleCancel}
-                      variant="outline"
-                    >
+                    <Button onClick={handleCancel} variant="outline">
                       Cancelar
                     </Button>
                   </div>
@@ -214,7 +210,9 @@ export default function TouristProfilePage() {
                     <div className="flex items-center gap-2">
                       <Phone className="h-4 w-4 text-muted-foreground" />
                       <div>
-                        <p className="text-sm text-muted-foreground">Teléfono</p>
+                        <p className="text-sm text-muted-foreground">
+                          Teléfono
+                        </p>
                         <p className="font-medium">{profile.phone}</p>
                       </div>
                     </div>
@@ -224,13 +222,18 @@ export default function TouristProfilePage() {
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
                       <div>
-                        <p className="text-sm text-muted-foreground">Nacimiento</p>
+                        <p className="text-sm text-muted-foreground">
+                          Nacimiento
+                        </p>
                         <p className="font-medium">
-                          {new Date(profile.birthDate).toLocaleDateString('es-ES', {
-                            year: 'numeric',
-                            month: 'long',
-                            day: 'numeric',
-                          })}
+                          {new Date(profile.birthDate).toLocaleDateString(
+                            'es-ES',
+                            {
+                              year: 'numeric',
+                              month: 'long',
+                              day: 'numeric',
+                            }
+                          )}
                         </p>
                       </div>
                     </div>
@@ -240,7 +243,9 @@ export default function TouristProfilePage() {
                     <div className="flex items-center gap-2">
                       <MapPin className="h-4 w-4 text-muted-foreground" />
                       <div>
-                        <p className="text-sm text-muted-foreground">Ubicación</p>
+                        <p className="text-sm text-muted-foreground">
+                          Ubicación
+                        </p>
                         <p className="font-medium">
                           {profile.city}, {profile.country}
                         </p>
@@ -250,7 +255,9 @@ export default function TouristProfilePage() {
 
                   {profile.bio && (
                     <div className="pt-2">
-                      <p className="text-sm text-muted-foreground mb-2">Sobre ti</p>
+                      <p className="text-sm text-muted-foreground mb-2">
+                        Sobre ti
+                      </p>
                       <p className="text-sm">{profile.bio}</p>
                     </div>
                   )}
@@ -281,7 +288,9 @@ export default function TouristProfilePage() {
               </div>
 
               <div className="space-y-1">
-                <p className="text-sm text-muted-foreground">Puntuación Media</p>
+                <p className="text-sm text-muted-foreground">
+                  Puntuación Media
+                </p>
                 <div className="flex items-center gap-2">
                   <span className="text-2xl font-bold">
                     {profile.averageRating}

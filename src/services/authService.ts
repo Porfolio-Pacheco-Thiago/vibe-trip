@@ -3,7 +3,7 @@
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
   try {
     return await fetch(input, init);
-  } catch (err) {
+  } catch {
     // Normalizar errores de red (p. ej. "Failed to fetch") a un mensaje amigable
     throw new Error('El servidor no responde. Intente más tarde.');
   }
@@ -126,9 +126,9 @@ export const authService = {
   // Usa el endpoint unificado /api/v1/auth/me que funciona para ambos tipos
   getCurrentProfile: async (token: string) => {
     console.log('📋 getCurrentProfile - fetching from /api/v1/auth/me');
-    
+
     const url = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`;
-    
+
     const res = await safeFetch(url, {
       method: 'GET',
       headers: {
@@ -136,12 +136,12 @@ export const authService = {
         Authorization: `Bearer ${token}`,
       },
     });
-    
+
     let responseData: unknown = null;
     try {
       responseData = await res.json();
     } catch {}
-    
+
     if (!res.ok) {
       let msg = res.statusText || 'Error al obtener perfil';
       if (responseData && typeof responseData === 'object') {
@@ -155,20 +155,22 @@ export const authService = {
       console.error('❌ getCurrentProfile failed:', msg);
       throw new Error(msg);
     }
-    
+
     console.log('✅ Profile loaded:', responseData);
     return responseData;
   },
 
   // Método para detectar el tipo de usuario (establishment o tourist)
   // Usa el endpoint /api/v1/auth/me que devuelve el role automáticamente
-  detectUserType: async (token: string): Promise<'establishment' | 'tourist'> => {
+  detectUserType: async (
+    token: string
+  ): Promise<'establishment' | 'tourist'> => {
     console.log('🔍 detectUserType - fetching from /api/v1/auth/me');
-    
+
     try {
       const meUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`;
       console.log('  URL:', meUrl);
-      
+
       const res = await safeFetch(meUrl, {
         method: 'GET',
         headers: {
@@ -176,13 +178,13 @@ export const authService = {
           Authorization: `Bearer ${token}`,
         },
       });
-      
+
       console.log('  Response status:', res.status);
-      
+
       if (res.ok) {
         const data = await res.json();
         console.log('✅ /api/v1/auth/me response:', data);
-        
+
         const role = data.role;
         if (role === 'establishment' || role === 'tourist') {
           console.log('✅ Role detected:', role);
@@ -193,7 +195,12 @@ export const authService = {
         }
       } else {
         const errorData = await res.json().catch(() => ({}));
-        console.error('❌ /api/v1/auth/me failed with status:', res.status, 'error:', errorData);
+        console.error(
+          '❌ /api/v1/auth/me failed with status:',
+          res.status,
+          'error:',
+          errorData
+        );
       }
     } catch (err) {
       console.error('❌ Exception in detectUserType:', err);
