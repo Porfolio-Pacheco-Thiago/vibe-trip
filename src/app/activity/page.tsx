@@ -36,16 +36,19 @@ export default function ActivitiesPage() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
+    console.log('📍 Fetching activities from:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/activities`);
+    
     activityService
       .fetchAppActivities()
       .then((data: AppActivity[]) => {
+        console.log('✅ Activities loaded:', data.length, 'activities');
         if (mounted) {
           setActivities(data);
           setError(null);
         }
       })
       .catch((err: unknown) => {
-        console.error('Error al cargar actividades:', err);
+        console.error('❌ Error al cargar actividades:', err);
         if (mounted) {
           setError(err instanceof Error ? err.message : 'Error desconocido');
         }

@@ -26,22 +26,27 @@ export default function HomePage() {
   useEffect(() => {
     // No cargar si es establecimiento o aún está cargando
     if (loading || (isLoggedIn && user?.role === 'establishment')) {
+      console.log('⏭️ Skipping activities load - loading:', loading, 'isEstablishment:', isLoggedIn && user?.role === 'establishment');
       return;
     }
 
+    console.log('📍 Fetching activities from home page...');
     activityService
       .fetchAppActivities()
       .then((data) => {
+        console.log('✅ Activities loaded:', data.length, 'activities');
+        console.log('📊 Sample activity:', data[0]);
         const withTrending = data.map((act, idx) => ({
           ...act,
           trending: idx < 10,
           rating: 3 + Math.random() * 2,
           reviews: Math.floor(50 + Math.random() * 450),
         }));
+        console.log('✅ After mapping, trending count:', withTrending.filter(a => a.trending).length);
         setActivities(withTrending);
       })
       .catch((err) => {
-        console.error('Error cargando actividades:', err);
+        console.error('❌ Error cargando actividades:', err);
         // No mostrar actividades si la API falla
         setActivities([]);
       });

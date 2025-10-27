@@ -16,9 +16,9 @@ export const authService = {
     firstName?: string;
     lastName?: string;
   }) => {
-    // El API solo espera email y password
+    // El API solo espera email y password (firstName/lastName son ignorados)
     const res = await safeFetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/tourists`,
+      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/tourists/`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -53,7 +53,7 @@ export const authService = {
     name: string;
   }) => {
     const res = await safeFetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments`,
+      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

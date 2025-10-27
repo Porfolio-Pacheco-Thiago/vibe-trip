@@ -11,69 +11,83 @@ async function safeFetch(input: RequestInfo, init?: RequestInit) {
   }
 }
 
-// Tipos para Establishement
+// Tipos para Establishement - Actualizados según documentación backend
 export interface EstablishmentAttributes {
-  email?: string;
-  name?: string;
-  description?: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  country?: string;
-  website?: string;
-  // Otros campos actualizables según backend
+  contact_phone?: string;      // Backend: contact_phone (10-15 dígitos)
+  contact_email?: string;      // Backend: contact_email (email válido)
+  name?: string;               // Backend: name (1-150 caracteres)
+  social_networks?: string[];  // Backend: social_networks (array de URLs)
+  website?: string;            // Backend: website (URL válida)
+  description?: string;        // Backend: description
+  type?: string;               // Backend: type (enum: RESTAURANT, HOTEL, etc.)
 }
 
 export interface EstablishmentOut {
   id: number;
   email: string;
+  contact_phone?: string;
+  contact_email?: string;
   name?: string;
-  description?: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  country?: string;
+  social_networks?: string[];
   website?: string;
+  description?: string;
+  type?: string;
 }
 
-// Tipos para Opening Hours
-export interface OpeningHoursDay {
-  open: string; // formato HH:MM
-  close: string; // formato HH:MM
-  is_closed: boolean;
-}
-
+// Tipos para Opening Hours - Actualizados según documentación backend
+// El backend espera campos planos (monday_open_hour, monday_close_hour), NO objetos anidados
 export interface OpeningHoursCreate {
   establishment_id: number;
-  monday?: OpeningHoursDay;
-  tuesday?: OpeningHoursDay;
-  wednesday?: OpeningHoursDay;
-  thursday?: OpeningHoursDay;
-  friday?: OpeningHoursDay;
-  saturday?: OpeningHoursDay;
-  sunday?: OpeningHoursDay;
+  monday_open_hour?: string;    // Formato: "HH:MM" (ej: "09:00")
+  monday_close_hour?: string;   // Formato: "HH:MM" (ej: "18:00")
+  tuesday_open_hour?: string;
+  tuesday_close_hour?: string;
+  wednesday_open_hour?: string;
+  wednesday_close_hour?: string;
+  thursday_open_hour?: string;
+  thursday_close_hour?: string;
+  friday_open_hour?: string;
+  friday_close_hour?: string;
+  saturday_open_hour?: string;
+  saturday_close_hour?: string;
+  sunday_open_hour?: string;    // null o ausente = cerrado ese día
+  sunday_close_hour?: string;
 }
 
 export interface OpeningHoursUpdate {
-  monday?: OpeningHoursDay;
-  tuesday?: OpeningHoursDay;
-  wednesday?: OpeningHoursDay;
-  thursday?: OpeningHoursDay;
-  friday?: OpeningHoursDay;
-  saturday?: OpeningHoursDay;
-  sunday?: OpeningHoursDay;
+  monday_open_hour?: string;
+  monday_close_hour?: string;
+  tuesday_open_hour?: string;
+  tuesday_close_hour?: string;
+  wednesday_open_hour?: string;
+  wednesday_close_hour?: string;
+  thursday_open_hour?: string;
+  thursday_close_hour?: string;
+  friday_open_hour?: string;
+  friday_close_hour?: string;
+  saturday_open_hour?: string;
+  saturday_close_hour?: string;
+  sunday_open_hour?: string;
+  sunday_close_hour?: string;
 }
 
 export interface OpeningHoursOut {
   id: number;
   establishment_id: number;
-  monday?: OpeningHoursDay;
-  tuesday?: OpeningHoursDay;
-  wednesday?: OpeningHoursDay;
-  thursday?: OpeningHoursDay;
-  friday?: OpeningHoursDay;
-  saturday?: OpeningHoursDay;
-  sunday?: OpeningHoursDay;
+  monday_open_hour?: string;
+  monday_close_hour?: string;
+  tuesday_open_hour?: string;
+  tuesday_close_hour?: string;
+  wednesday_open_hour?: string;
+  wednesday_close_hour?: string;
+  thursday_open_hour?: string;
+  thursday_close_hour?: string;
+  friday_open_hour?: string;
+  friday_close_hour?: string;
+  saturday_open_hour?: string;
+  saturday_close_hour?: string;
+  sunday_open_hour?: string;
+  sunday_close_hour?: string;
 }
 
 export const establishmentService = {
@@ -127,11 +141,11 @@ export const establishmentService = {
     return responseData as EstablishmentAttributes;
   },
 
-  // POST /api/v1/establishment-opening-hours - Crear horarios de apertura
+  // POST /api/v1/establishment-opening-hours/ - Crear horarios de apertura
   createOpeningHours: async (
     data: OpeningHoursCreate
   ): Promise<OpeningHoursOut> => {
-    const res = await safeFetch(`${BASE_URL}/establishment-opening-hours`, {
+    const res = await safeFetch(`${BASE_URL}/establishment-opening-hours/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
