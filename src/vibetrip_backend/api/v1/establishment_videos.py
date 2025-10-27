@@ -12,6 +12,7 @@ from vibetrip_backend.core.security import get_current_establishment
 from vibetrip_backend.core.storage import (
     MAX_VIDEOS_PER_ESTABLISHMENT,
     delete_video_file,
+    get_file_path,
     save_video_file,
     validate_video_file,
 )
@@ -237,12 +238,7 @@ async def get_establishment_video_file(
         )
     
     # Check if file exists
-    # Handle both absolute paths (starting with /) and paths with leading slash stripped
-    file_path = Path(video.video_url)
-    if not file_path.exists():
-        # Try without the leading slash if it has one
-        if video.video_url.startswith('/'):
-            file_path = Path(video.video_url[1:])
+    file_path = get_file_path(video.video_url)
     if not file_path.exists():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

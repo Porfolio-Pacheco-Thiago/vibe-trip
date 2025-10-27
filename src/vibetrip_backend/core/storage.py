@@ -30,6 +30,10 @@ ALLOWED_VIDEO_MIME_TYPES = {
     "video/webm",
 }
 
+# Constants for duration estimation fallback
+MB_TO_BYTES = 1024 * 1024
+ESTIMATED_SECONDS_PER_MB = 10  # Rough estimate for moderate quality video
+
 
 def ensure_upload_dir():
     """Ensure the upload directory exists."""
@@ -88,8 +92,8 @@ async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str
     if file.filename:
         # Get extension and ensure it's safe (no path separators)
         ext = Path(file.filename).suffix.lower()
-        # Only allow alphanumeric characters and dots in extension
-        if ext and ext[0] == '.' and ext[1:].replace('.', '').isalnum():
+        # Only allow one dot followed by alphanumeric characters (no nested dots)
+        if ext and ext.startswith('.') and ext[1:].isalnum():
             file_extension = ext[:10]  # Limit extension length
     
     if not file_extension:
@@ -200,8 +204,8 @@ async def save_video_file(file: UploadFile, establishment_id: int) -> Tuple[str,
     if file.filename:
         # Get extension and ensure it's safe (no path separators)
         ext = Path(file.filename).suffix.lower()
-        # Only allow alphanumeric characters and dots in extension
-        if ext and ext[0] == '.' and ext[1:].replace('.', '').isalnum():
+        # Only allow one dot followed by alphanumeric characters (no nested dots)
+        if ext and ext.startswith('.') and ext[1:].isalnum():
             file_extension = ext[:10]  # Limit extension length
     
     if not file_extension:
@@ -253,8 +257,7 @@ async def save_video_file(file: UploadFile, establishment_id: int) -> Tuple[str,
     except (subprocess.TimeoutExpired, subprocess.SubprocessError, ValueError, FileNotFoundError):
         # If ffprobe is not available or fails, we'll estimate based on file size
         # This is a fallback - in production, ffprobe should be installed
-        # Rough estimate: ~1MB per 10 seconds for moderate quality video
-        duration = max(1, file_size // (1024 * 1024) * 10)
+        duration = max(1, file_size // MB_TO_BYTES * ESTIMATED_SECONDS_PER_MB)
     
     # Validate duration
     if duration > MAX_VIDEO_DURATION:
@@ -291,3 +294,20 @@ def delete_video_file(video_url: str) -> None:
     except Exception:
         # Silently ignore deletion errors
         pass
+
+
+def get_file_path(file_url: str) -> Path:
+    """
+    Convert a file URL to a Path object, handling both absolute and relative paths.
+    
+    Args:
+        file_url: The URL/path to the file
+        
+    Returns:
+        Path object pointing to the file
+    """
+    file_path = Path(file_url)
+    if not file_path.exists() and file_url.startswith('/'):
+        # Try without the leading slash if it has one
+        file_path = Path(file_url[1:])
+    return file_path

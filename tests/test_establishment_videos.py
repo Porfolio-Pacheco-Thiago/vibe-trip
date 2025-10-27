@@ -14,6 +14,14 @@ from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.models.establishment_video import EstablishmentVideo
 
 
+# Minimal MP4 file header for testing
+# This is a simplified MP4 structure sufficient for upload tests
+TEST_MP4_HEADER = (
+    b'\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2mp41'
+    b'\x00\x00\x00\x08free'
+)
+
+
 def create_test_video(filename: str = "test.mp4", duration: int = 10, size_mb: float = 1.0) -> tuple:
     """
     Create a test video file.
@@ -21,15 +29,9 @@ def create_test_video(filename: str = "test.mp4", duration: int = 10, size_mb: f
     Note: This creates a minimal MP4 file header. For actual video processing,
     the backend uses ffprobe to extract duration, but this is sufficient for testing.
     """
-    # Create a minimal MP4 file with appropriate header
-    # This is a simplified MP4 structure for testing
-    content = (
-        b'\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2mp41'
-        b'\x00\x00\x00\x08free'
-    )
     # Add padding to reach desired size
     target_size = int(size_mb * 1024 * 1024)
-    content += b'\x00' * (target_size - len(content))
+    content = TEST_MP4_HEADER + b'\x00' * (target_size - len(TEST_MP4_HEADER))
     return filename, io.BytesIO(content)
 
 
