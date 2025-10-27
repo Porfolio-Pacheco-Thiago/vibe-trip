@@ -36,7 +36,7 @@ async def test_update_establishment_name_success(
     # Update the name
     new_name = "Updated Restaurant Name"
     response = await client.put(
-        f"/api/v1/establishments/{establishment.id}",
+        "/api/v1/auth/me",
         json={"name": new_name},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -54,7 +54,7 @@ async def test_update_establishment_name_success(
 async def test_update_establishment_not_found(
     client: AsyncClient, db_session: AsyncSession
 ):
-    """Test that updating a non-existent establishment returns 404.
+    """Test that updating when the authenticated establishment no longer exists returns 404.
 
     Acceptance criteria:
     - Si el establecimiento no existe, debe devolver error 404
@@ -72,28 +72,25 @@ async def test_update_establishment_not_found(
     # Create access token
     token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
 
-    # Try to update a non-existent establishment
-    non_existent_id = 99999
+    # Simulate the establishment being deleted before the update
+    await db_session.delete(establishment)
+    await db_session.commit()
+
     response = await client.put(
-        f"/api/v1/establishments/{non_existent_id}",
+        "/api/v1/auth/me",
         json={"name": "New Name"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 403  # Current implementation returns 403 first
-    assert "No tienes permiso" in response.json()["detail"]
+    assert response.status_code == 404
+    assert "Establecimiento no encontrado" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
-async def test_update_another_establishment_forbidden(
+async def test_update_only_own_establishment(
     client: AsyncClient, db_session: AsyncSession
 ):
-    """Test that an establishment cannot update another establishment's name.
-
-    Acceptance criteria:
-    - Un establecimiento no puede editar el nombre de otro establecimiento
-    - Debe devolver error 403 Forbidden
-    """
+    """Test that an establishment can only update its own data and not affect others."""
     # Create two establishments
     establishment1 = Establishment(
         email="restaurant1@example.com",
@@ -114,18 +111,17 @@ async def test_update_another_establishment_forbidden(
     # Create token for establishment1
     token = create_access_token(sub=str(establishment1.id), role=ROLES.ESTABLISHMENT)
 
-    # Try to update establishment2's name using establishment1's token
+    # Update using /me should only change establishment1
     response = await client.put(
-        f"/api/v1/establishments/{establishment2.id}",
-        json={"name": "Hacked Name"},
+        "/api/v1/auth/me",
+        json={"name": "My Own New Name"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 403
-    assert "No tienes permiso" in response.json()["detail"]
-
-    # Verify establishment2's name wasn't changed
+    assert response.status_code == 200
+    await db_session.refresh(establishment1)
     await db_session.refresh(establishment2)
+    assert establishment1.name == "My Own New Name"
     assert establishment2.name == "Restaurant Two"
 
 
@@ -153,7 +149,7 @@ async def test_update_establishment_empty_name_rejected(
 
     # Try to update with empty name
     response = await client.put(
-        f"/api/v1/establishments/{establishment.id}",
+        "/api/v1/auth/me",
         json={"name": ""},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -190,7 +186,7 @@ async def test_update_establishment_name_max_length(
     # Test with exactly 150 characters (should succeed)
     valid_name = "A" * 150
     response = await client.put(
-        f"/api/v1/establishments/{establishment.id}",
+        "/api/v1/auth/me",
         json={"name": valid_name},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -201,7 +197,7 @@ async def test_update_establishment_name_max_length(
     # Test with 151 characters (should fail)
     invalid_name = "B" * 151
     response = await client.put(
-        f"/api/v1/establishments/{establishment.id}",
+        "/api/v1/auth/me",
         json={"name": invalid_name},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -237,7 +233,7 @@ async def test_update_establishment_with_null_name_untouched(
 
     # Try to update without providing a name field
     response = await client.put(
-        f"/api/v1/establishments/{establishment.id}",
+        "/api/v1/auth/me",
         json={},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -267,7 +263,7 @@ async def test_update_establishment_without_authentication(
 
     # Try to update without token
     response = await client.put(
-        f"/api/v1/establishments/{establishment.id}",
+        "/api/v1/auth/me",
         json={"name": "Hacked Name"},
     )
 
@@ -294,7 +290,7 @@ async def test_update_establishment_whitespace_name_rejected(
     token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
 
     response = await client.put(
-        f"/api/v1/establishments/{establishment.id}",
+        "/api/v1/auth/me",
         json={"name": "   "},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -318,7 +314,7 @@ async def test_update_establishment_with_explicit_null_name_untouched(
     token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
 
     response = await client.put(
-        f"/api/v1/establishments/{establishment.id}",
+        "/api/v1/auth/me",
         json={"name": None},
         headers={"Authorization": f"Bearer {token}"},
     )
@@ -351,7 +347,7 @@ async def test_update_establishment_by_tourist_forbidden(
     token = create_access_token(sub=str(tourist.id), role=ROLES.TOURIST)
 
     response = await client.put(
-        f"/api/v1/establishments/{establishment.id}",
+        "/api/v1/auth/me",
         json={"name": "Tourist Hack"},
         headers={"Authorization": f"Bearer {token}"},
     )

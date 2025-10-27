@@ -1,11 +1,16 @@
-from typing import Union
+from typing import Union, Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm, HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from vibetrip_backend.core.security import get_current_user, get_subject_and_role, bearer_scheme
+from vibetrip_backend.core.security import (
+    get_current_user,
+    get_subject_and_role,
+    bearer_scheme,
+    get_current_establishment,
+)
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, verify_password
 from vibetrip_backend.db.session import get_session
@@ -16,6 +21,8 @@ from vibetrip_backend.schemas.auth import (
     TokenResponse,
     TouristWithRoleOut,
 )
+from vibetrip_backend.schemas.establishment import EstablishmentAttributes, EstablishmentOut
+from pydantic import ValidationError
 
 router = APIRouter()
 
@@ -75,3 +82,43 @@ async def read_users_me(
     else:  # Establishment
         data = {**current_user.__dict__, "role": role}
         return EstablishmentWithRoleOut(**data)
+
+@router.put(
+    "/me",
+    response_model=EstablishmentOut,
+)
+async def update_me(
+    payload: Dict[str, Any],
+    current_establishment: Establishment = Depends(get_current_establishment),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Update the authenticated establishment's data.
+    """
+    try:
+        valid = EstablishmentAttributes(**payload)
+    except ValidationError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Datos inválidos",
+        )
+
+    result = await db.execute(
+        select(Establishment).where(Establishment.id == current_establishment.id)
+    )
+    establishment = result.scalar_one_or_none()
+
+    if not establishment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Establecimiento no encontrado",
+        )
+
+    update_data = valid.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        if value is not None:
+            setattr(establishment, field, value)
+
+    await db.commit()
+    await db.refresh(establishment)
+    return establishment
