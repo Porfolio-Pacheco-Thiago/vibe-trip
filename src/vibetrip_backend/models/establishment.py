@@ -15,7 +15,6 @@ class Establishment(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     hashed_password: Mapped[str] = mapped_column(String(255))
-    name: Mapped[str] = mapped_column(String(150), index=True)
     country: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     locality: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     place_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -26,6 +25,7 @@ class Establishment(Base):
     longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
     # Contact and profile fields
+    name: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
     contact_phone: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
     contact_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     social_networks: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)

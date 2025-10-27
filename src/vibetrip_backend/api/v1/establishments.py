@@ -9,6 +9,7 @@ from vibetrip_backend.core.security import get_current_establishment, hash_passw
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.schemas.establishment import (
+    EstablishmentAttributes,
     EstablishmentCreate,
     EstablishmentOut,
     LocationUpdate,

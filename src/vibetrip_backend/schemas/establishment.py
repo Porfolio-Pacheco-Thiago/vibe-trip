@@ -111,9 +111,6 @@ class EstablishmentOut(BaseModel):
     additional_info: Optional[str] = None
     type: Optional[EstablishmentType] = None
 
-    class Config:
-        from_attributes = True
-
 
 class LocationUpdate(BaseModel):
     """Schema for updating establishment location from Google Places API data.
@@ -160,6 +157,3 @@ class LocationUpdate(BaseModel):
         max_length=500,
         description="User-provided details: floor, apartment, landmarks, etc.",
     )
-
-    class Config:
-        from_attributes = True
