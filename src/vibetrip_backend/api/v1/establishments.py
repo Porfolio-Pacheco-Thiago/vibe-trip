@@ -1,14 +1,18 @@
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-import re
 
+import vibetrip_backend.core.security as security
 from vibetrip_backend.core.security import get_current_establishment, hash_password
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.schemas.establishment import (
+    EstablishmentAttributes,
     EstablishmentCreate,
     EstablishmentOut,
+    LocationUpdate,
 )
 
 router = APIRouter()
@@ -33,13 +37,22 @@ async def create_establishment(
 
     # Check password constraints
     if len(data.password) < 8:
-        raise HTTPException(status_code=422, detail="La contraseña debe tener al menos 8 caracteres")
+        raise HTTPException(
+            status_code=422, detail="La contraseña debe tener al menos 8 caracteres"
+        )
     if len(data.password) > 255:
-        raise HTTPException(status_code=422, detail="La contraseña no debe exceder los 255 caracteres")
-    if not re.search(r'[0-9]', data.password):
-        raise HTTPException(status_code=422, detail="La contraseña debe contener al menos un número")
+        raise HTTPException(
+            status_code=422, detail="La contraseña no debe exceder los 255 caracteres"
+        )
+    if not re.search(r"[0-9]", data.password):
+        raise HTTPException(
+            status_code=422, detail="La contraseña debe contener al menos un número"
+        )
     if not re.search(r'[!@#$%^&*()_+\-=\[\]{};:\'",.<>?/\\|`~]', data.password):
-        raise HTTPException(status_code=422, detail="La contraseña debe contener al menos un carácter especial")
+        raise HTTPException(
+            status_code=422,
+            detail="La contraseña debe contener al menos un carácter especial",
+        )
 
     obj = Establishment(
         email=data.email, hashed_password=hash_password(data.password), name=data.name
@@ -48,3 +61,78 @@ async def create_establishment(
     await db.commit()
     await db.refresh(obj)
     return obj
+
+
+@router.put("/{establishment_id}", response_model=EstablishmentAttributes)
+async def update_establishment(
+    establishment_id: int,
+    payload: EstablishmentAttributes,
+    current_establishment: Establishment = Depends(security.get_current_establishment),
+    db: AsyncSession = Depends(get_session),
+):
+    if current_establishment.id != establishment_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para actualizar este establecimiento",
+        )
+
+    result = await db.execute(
+        select(Establishment).where(Establishment.id == establishment_id)
+    )
+    establishment = result.scalar_one_or_none()
+
+    if not establishment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Establecimiento no encontrado",
+        )
+
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        # Only update if the value is not None
+        if value is not None:
+            setattr(establishment, field, value)
+
+    await db.commit()
+    await db.refresh(establishment)
+    return establishment
+
+
+@router.put("/{establishment_id}/location", response_model=LocationUpdate)
+async def update_establishment_location(
+    establishment_id: int,
+    payload: LocationUpdate,
+    current_establishment: Establishment = Depends(security.get_current_establishment),
+    db: AsyncSession = Depends(get_session),
+):
+    """Update establishment location from Google Places API data.
+
+    Allows the establishment owner to define or update the location of their establishment
+    including country, locality, place_id, postal_code, and additional information
+    like floor, apartment, or geographic references.
+    """
+    if current_establishment.id != establishment_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para actualizar este establecimiento",
+        )
+
+    # Get the establishment in the current session context
+    result = await db.execute(
+        select(Establishment).where(Establishment.id == establishment_id)
+    )
+    establishment = result.scalar_one_or_none()
+
+    if not establishment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Establecimiento no encontrado",
+        )
+
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(establishment, field, value)
+
+    await db.commit()
+    await db.refresh(establishment)
+    return establishment

@@ -1,7 +1,7 @@
 import re
-from typing import Optional, List, Union
+from typing import List, Optional, Union
 
-from pydantic import BaseModel, EmailStr, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from vibetrip_backend.core.establishment_types import EstablishmentType
 
@@ -14,7 +14,7 @@ class EstablishmentCreate(BaseModel):
 
 class EstablishmentAttributes(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    
+
     contact_phone: Optional[str] = None
     contact_email: Optional[EmailStr] = None
     name: Optional[str] = Field(None, min_length=1, max_length=150)
@@ -25,23 +25,29 @@ class EstablishmentAttributes(BaseModel):
 
     @field_validator("social_networks", "website")
     @classmethod
-    def validate_url_fields(cls, v: Optional[Union[List[str], str]]) -> Optional[Union[List[str], str]]:
+    def validate_url_fields(
+        cls, v: Optional[Union[List[str], str]]
+    ) -> Optional[Union[List[str], str]]:
         """Validate that URLs are in valid format."""
         if v is None:
             return v
-        
-        url_pattern = r'^https?://.+\..+'
-        
+
+        url_pattern = r"^https?://.+\..+"
+
         # Handle list of URLs (social_networks)
         if isinstance(v, list):
             for url in v:
                 if not re.match(url_pattern, url):
-                    raise ValueError(f"'{url}' no es una URL válida. Debe comenzar con http:// o https://")
+                    raise ValueError(
+                        f"'{url}' no es una URL válida. Debe comenzar con http:// o https://"
+                    )
             return v
-        
+
         # Handle single URL (website)
         if not re.match(url_pattern, v):
-            raise ValueError("El sitio web debe ser una URL válida (comenzar con http:// o https://)")
+            raise ValueError(
+                "El sitio web debe ser una URL válida (comenzar con http:// o https://)"
+            )
         return v
 
     @field_validator("contact_phone")
@@ -83,13 +89,71 @@ class EstablishmentAttributes(BaseModel):
 
 class EstablishmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-    
+
     id: int
     email: EmailStr
+
+    # Profile fields
+    name: Optional[str] = None
     contact_phone: Optional[str] = None
     contact_email: Optional[str] = None
-    name: Optional[str] = None
     social_networks: Optional[List[str]] = None
     website: Optional[str] = None
     description: Optional[str] = None
+    # Location fields - Google Places integration
+    place_id: Optional[str] = None
+    formatted_address: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    country: Optional[str] = None
+    locality: Optional[str] = None
+    postal_code: Optional[str] = None
+    additional_info: Optional[str] = None
     type: Optional[EstablishmentType] = None
+
+
+class LocationUpdate(BaseModel):
+    """Schema for updating establishment location from Google Places API data.
+
+    Designed to work with Google Places Autocomplete widget:
+    - Frontend gets place data from Google Places API
+    - Extracts place_id, coordinates, formatted_address, and components
+    - Sends complete payload to this endpoint
+    - User can add additional_info manually (floor, apartment, etc.)
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    # Google Places core fields
+    place_id: Optional[str] = Field(
+        None, max_length=255, description="Google Places ID for the location"
+    )
+    formatted_address: Optional[str] = Field(
+        None,
+        max_length=500,
+        description="Complete formatted address from Google Places API",
+    )
+    latitude: Optional[float] = Field(
+        None,
+        ge=-90.0,
+        le=90.0,
+        description="Latitude coordinate for map pin placement",
+    )
+    longitude: Optional[float] = Field(
+        None,
+        ge=-180.0,
+        le=180.0,
+        description="Longitude coordinate for map pin placement",
+    )
+
+    # Address component fields
+    country: Optional[str] = Field(None, max_length=100)
+    locality: Optional[str] = Field(None, max_length=100)
+    postal_code: Optional[str] = Field(None, max_length=20)
+
+    # User-provided additional information
+    additional_info: Optional[str] = Field(
+        None,
+        max_length=500,
+        description="User-provided details: floor, apartment, landmarks, etc.",
+    )
