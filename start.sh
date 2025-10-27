@@ -60,4 +60,4 @@ echo "✅ Database setup completed"
 echo "🌐 Starting FastAPI server..."
 # Ensure DATABASE_URL is set for the main application
 export DATABASE_URL="$DATABASE_URL"
-exec uvicorn vibetrip_backend.main:app --host 0.0.0.0 --port 8000 --reload
+exec python -m uvicorn vibetrip_backend.main:app --host 0.0.0.0 --port 8000 --reload
