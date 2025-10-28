@@ -2,7 +2,8 @@ from typing import List, Optional
 
 from sqlalchemy import JSON
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy import Float, String, Text
+from sqlalchemy import Boolean, DateTime, Float, String, Text, JSON
+from datetime import datetime
 from sqlalchemy.orm import Mapped, mapped_column
 
 from vibetrip_backend.core.establishment_types import EstablishmentType
@@ -34,3 +35,6 @@ class Establishment(Base):
     type: Mapped[Optional[EstablishmentType]] = mapped_column(
         SQLEnum(EstablishmentType), nullable=True
     )
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="0")
+    verification_code: Mapped[Optional[str]] = mapped_column(nullable=True)
+    code_expiration: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
