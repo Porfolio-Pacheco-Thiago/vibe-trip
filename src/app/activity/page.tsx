@@ -11,13 +11,7 @@ import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
 import { Button } from '@/components/ui/button';
-import {
-  SlidersHorizontal,
-  X,
-  MapPin,
-  Star,
-  TrendingUp,
-} from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp } from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function ActivitiesPage() {
@@ -42,16 +36,19 @@ export default function ActivitiesPage() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
+    console.log('📍 Fetching activities from:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/activities`);
+    
     activityService
       .fetchAppActivities()
       .then((data: AppActivity[]) => {
+        console.log('✅ Activities loaded:', data.length, 'activities');
         if (mounted) {
           setActivities(data);
           setError(null);
         }
       })
       .catch((err: unknown) => {
-        console.error('Error al cargar actividades:', err);
+        console.error('❌ Error al cargar actividades:', err);
         if (mounted) {
           setError(err instanceof Error ? err.message : 'Error desconocido');
         }

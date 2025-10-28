@@ -1,12 +1,28 @@
 'use client';
 
 import { RouteGuard } from '@/components/auth/route-guard';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Store, Mail, Phone, MapPin, Globe, Edit2, Save, Users, TrendingUp } from 'lucide-react';
+import {
+  Store,
+  Mail,
+  Phone,
+  MapPin,
+  Globe,
+  Edit2,
+  Save,
+  Users,
+  TrendingUp,
+} from 'lucide-react';
 import { useState } from 'react';
 
 interface EstablishmentProfile {
@@ -28,7 +44,8 @@ const mockProfile: EstablishmentProfile = {
   phone: '+34 91 234 5678',
   address: 'Calle Mayor, 100 - 28001 Madrid',
   website: 'www.touraventura.com',
-  description: 'Especialistas en tours guiados por Madrid con más de 10 años de experiencia',
+  description:
+    'Especialistas en tours guiados por Madrid con más de 10 años de experiencia',
   since: '2014-03-15',
   totalActivities: 8,
   totalReviews: 156,
@@ -38,7 +55,8 @@ const mockProfile: EstablishmentProfile = {
 export default function EstablishmentProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState<EstablishmentProfile>(mockProfile);
-  const [formData, setFormData] = useState<Partial<EstablishmentProfile>>(mockProfile);
+  const [formData, setFormData] =
+    useState<Partial<EstablishmentProfile>>(mockProfile);
 
   const handleEdit = () => {
     setIsEditing(true);
@@ -55,7 +73,10 @@ export default function EstablishmentProfilePage() {
     setFormData(profile);
   };
 
-  const handleInputChange = (field: keyof EstablishmentProfile, value: string) => {
+  const handleInputChange = (
+    field: keyof EstablishmentProfile,
+    value: string
+  ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
@@ -63,7 +84,9 @@ export default function EstablishmentProfilePage() {
     <RouteGuard requiredRole="establishment">
       <div className="container mx-auto py-8 px-4">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight mb-2">Mi Establecimiento</h1>
+          <h1 className="text-3xl font-bold tracking-tight mb-2">
+            Mi Establecimiento
+          </h1>
           <p className="text-muted-foreground">
             Gestiona la información de tu establecimiento y tus actividades
           </p>
@@ -173,10 +196,7 @@ export default function EstablishmentProfilePage() {
                         <Save className="h-4 w-4" />
                         Guardar Cambios
                       </Button>
-                      <Button
-                        onClick={handleCancel}
-                        variant="outline"
-                      >
+                      <Button onClick={handleCancel} variant="outline">
                         Cancelar
                       </Button>
                     </div>
@@ -186,21 +206,15 @@ export default function EstablishmentProfilePage() {
                     <div className="flex items-start gap-3">
                       <Store className="h-5 w-5 text-primary mt-1" />
                       <div className="flex-1">
-                        <p className="text-sm text-muted-foreground">
-                          Nombre
-                        </p>
-                        <p className="text-lg font-semibold">
-                          {profile.name}
-                        </p>
+                        <p className="text-sm text-muted-foreground">Nombre</p>
+                        <p className="text-lg font-semibold">{profile.name}</p>
                       </div>
                     </div>
 
                     <div className="flex items-start gap-3">
                       <Mail className="h-5 w-5 text-primary mt-1" />
                       <div className="flex-1">
-                        <p className="text-sm text-muted-foreground">
-                          Email
-                        </p>
+                        <p className="text-sm text-muted-foreground">Email</p>
                         <p className="font-medium">{profile.email}</p>
                       </div>
                     </div>
@@ -306,9 +320,7 @@ export default function EstablishmentProfilePage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <p className="text-2xl font-bold">
-                    {profile.totalReviews}
-                  </p>
+                  <p className="text-2xl font-bold">{profile.totalReviews}</p>
                   <p className="text-xs text-muted-foreground mt-1">
                     Promedio: {profile.averageRating} ★
                   </p>

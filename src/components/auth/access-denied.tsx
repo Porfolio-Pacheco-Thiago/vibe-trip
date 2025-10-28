@@ -1,20 +1,30 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
 import Link from 'next/link';
-import { Lock, LogIn, Home } from 'lucide-react';
+import { Lock, LogIn } from 'lucide-react';
 
 interface AccessDeniedProps {
   title?: string;
   description?: string;
-  reason: 'not-authenticated' | 'tourist-only' | 'establishment-only' | 'forbidden';
+  reason:
+    | 'not-authenticated'
+    | 'tourist-only'
+    | 'establishment-only'
+    | 'forbidden';
 }
 
-export function AccessDenied({ 
+export function AccessDenied({
   title,
   description,
-  reason 
+  reason,
 }: AccessDeniedProps) {
   const errorConfig = {
     'not-authenticated': {
@@ -26,19 +36,21 @@ export function AccessDenied({
     },
     'tourist-only': {
       title: 'Página Solo para Turistas',
-      description: 'Esta página está reservada para usuarios con rol de turista. Necesitas una cuenta de turista para acceder.',
+      description:
+        'Esta página está reservada para usuarios con rol de turista. Necesitas una cuenta de turista para acceder.',
       icon: LogIn,
       mainAction: { label: 'Cerrar Sesión', href: '/auth/login' },
       secondaryAction: { label: 'Ir al Inicio', href: '/' },
     },
     'establishment-only': {
       title: 'Página Solo para Establecimientos',
-      description: 'Esta página está reservada para usuarios con rol de establecimiento. Necesitas una cuenta de establecimiento para acceder.',
+      description:
+        'Esta página está reservada para usuarios con rol de establecimiento. Necesitas una cuenta de establecimiento para acceder.',
       icon: LogIn,
       mainAction: { label: 'Cerrar Sesión', href: '/auth/login' },
       secondaryAction: { label: 'Ir al Inicio', href: '/' },
     },
-    'forbidden': {
+    forbidden: {
       title: 'Acceso Denegado',
       description: 'No tienes permiso para acceder a esta página',
       icon: Lock,
@@ -59,18 +71,14 @@ export function AccessDenied({
               <Icon className="h-8 w-8 text-destructive" />
             </div>
           </div>
-          <CardTitle className="text-2xl">
-            {title || config.title}
-          </CardTitle>
+          <CardTitle className="text-2xl">{title || config.title}</CardTitle>
           <CardDescription className="mt-2 text-base">
             {description || config.description}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <Button asChild className="w-full" size="lg">
-            <Link href={config.mainAction.href}>
-              {config.mainAction.label}
-            </Link>
+            <Link href={config.mainAction.href}>{config.mainAction.label}</Link>
           </Button>
           <Button asChild variant="outline" className="w-full" size="lg">
             <Link href={config.secondaryAction.href}>

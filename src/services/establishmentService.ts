@@ -6,12 +6,12 @@ const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
   try {
     return await fetch(input, init);
-  } catch (err) {
+  } catch {
     throw new Error('El servidor no responde. Intente más tarde.');
   }
 }
 
-// Tipos para Establishement
+// Tipos para Establishement - Actualizados según documentación backend
 export interface EstablishmentAttributes {
   email?: string;
   name?: string;
@@ -31,53 +31,69 @@ export interface EstablishmentAttributes {
 export interface EstablishmentOut {
   id: number;
   email: string;
+  contact_phone?: string;
+  contact_email?: string;
   name?: string;
-  description?: string;
-  phone?: string;
-  address?: string;
-  city?: string;
-  country?: string;
+  social_networks?: string[];
   website?: string;
+  description?: string;
+  type?: string;
 }
 
-// Tipos para Opening Hours
-export interface OpeningHoursDay {
-  open: string; // formato HH:MM
-  close: string; // formato HH:MM
-  is_closed: boolean;
-}
-
+// Tipos para Opening Hours - Actualizados según documentación backend
+// El backend espera campos planos (monday_open_hour, monday_close_hour), NO objetos anidados
 export interface OpeningHoursCreate {
   establishment_id: number;
-  monday?: OpeningHoursDay;
-  tuesday?: OpeningHoursDay;
-  wednesday?: OpeningHoursDay;
-  thursday?: OpeningHoursDay;
-  friday?: OpeningHoursDay;
-  saturday?: OpeningHoursDay;
-  sunday?: OpeningHoursDay;
+  monday_open_hour?: string;    // Formato: "HH:MM" (ej: "09:00")
+  monday_close_hour?: string;   // Formato: "HH:MM" (ej: "18:00")
+  tuesday_open_hour?: string;
+  tuesday_close_hour?: string;
+  wednesday_open_hour?: string;
+  wednesday_close_hour?: string;
+  thursday_open_hour?: string;
+  thursday_close_hour?: string;
+  friday_open_hour?: string;
+  friday_close_hour?: string;
+  saturday_open_hour?: string;
+  saturday_close_hour?: string;
+  sunday_open_hour?: string;    // null o ausente = cerrado ese día
+  sunday_close_hour?: string;
 }
 
 export interface OpeningHoursUpdate {
-  monday?: OpeningHoursDay;
-  tuesday?: OpeningHoursDay;
-  wednesday?: OpeningHoursDay;
-  thursday?: OpeningHoursDay;
-  friday?: OpeningHoursDay;
-  saturday?: OpeningHoursDay;
-  sunday?: OpeningHoursDay;
+  monday_open_hour?: string;
+  monday_close_hour?: string;
+  tuesday_open_hour?: string;
+  tuesday_close_hour?: string;
+  wednesday_open_hour?: string;
+  wednesday_close_hour?: string;
+  thursday_open_hour?: string;
+  thursday_close_hour?: string;
+  friday_open_hour?: string;
+  friday_close_hour?: string;
+  saturday_open_hour?: string;
+  saturday_close_hour?: string;
+  sunday_open_hour?: string;
+  sunday_close_hour?: string;
 }
 
 export interface OpeningHoursOut {
   id: number;
   establishment_id: number;
-  monday?: OpeningHoursDay;
-  tuesday?: OpeningHoursDay;
-  wednesday?: OpeningHoursDay;
-  thursday?: OpeningHoursDay;
-  friday?: OpeningHoursDay;
-  saturday?: OpeningHoursDay;
-  sunday?: OpeningHoursDay;
+  monday_open_hour?: string;
+  monday_close_hour?: string;
+  tuesday_open_hour?: string;
+  tuesday_close_hour?: string;
+  wednesday_open_hour?: string;
+  wednesday_close_hour?: string;
+  thursday_open_hour?: string;
+  thursday_close_hour?: string;
+  friday_open_hour?: string;
+  friday_close_hour?: string;
+  saturday_open_hour?: string;
+  saturday_close_hour?: string;
+  sunday_open_hour?: string;
+  sunday_close_hour?: string;
 }
 
 // Tipos para Imágenes
@@ -181,16 +197,13 @@ export const establishmentService = {
   createOpeningHours: async (
     data: OpeningHoursCreate
   ): Promise<OpeningHoursOut> => {
-    const res = await safeFetch(
-      `${BASE_URL}/establishment-opening-hours`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(data),
-      }
-    );
+    const res = await safeFetch(`${BASE_URL}/establishment-opening-hours/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(data),
+    });
 
     let responseData: unknown = null;
     try {

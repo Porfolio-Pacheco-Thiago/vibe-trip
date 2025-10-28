@@ -44,15 +44,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const loadAuth = async () => {
       const savedToken = localStorage.getItem('access_token');
       const savedUser = localStorage.getItem('vibetrip_user');
-      console.log('AuthContext - loadAuth:', { savedToken: !!savedToken, savedUser });
+
+      console.log('AuthContext - loadAuth from localStorage:', {
+        savedToken: !!savedToken,
+        savedUser,
+      });
+
       if (savedToken && savedUser) {
         try {
           const parsedUser = JSON.parse(savedUser);
+          console.log(
+            '✅ Loaded from localStorage:',
+            parsedUser,
+            'role:',
+            parsedUser.role
+          );
           setToken(savedToken);
           setUser(parsedUser);
         } catch (e) {
-          console.error('Error parsing saved user data:', e);
-          localStorage.removeItem('access_token');
+          console.error('❌ Error parsing saved user data:', e);
+          localStorage.removeItem('vibetrip_token');
           localStorage.removeItem('vibetrip_user');
         }
       } else if (savedToken && !savedUser) {
@@ -78,32 +89,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           localStorage.removeItem('access_token');
         }
       } else {
-        // Si no está en localStorage, verificar cookie de sesión
-        const match = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
+        // Si no está en localStorage, verificar cookie de sesión + sessionStorage
+        const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
+        console.log(
+          'AuthContext - Checking sessionStorage, cookie found:',
+          !!match
+        );
+
         if (match) {
-          setToken(match[1]);
+          const cookieToken = match[1];
+          setToken(cookieToken);
+
           // Intentar cargar usuario desde sessionStorage
           const sessionUser = sessionStorage.getItem('vibetrip_user');
+          console.log(
+            'AuthContext - sessionStorage user found:',
+            !!sessionUser
+          );
+
           if (sessionUser) {
             try {
               const parsedUser = JSON.parse(sessionUser);
+              console.log(
+                '✅ Loaded from sessionStorage:',
+                parsedUser,
+                'role:',
+                parsedUser.role
+              );
               setUser(parsedUser);
             } catch (e) {
-              console.error('Error parsing session user data:', e);
+              console.error('❌ Error parsing session user data:', e);
             }
           } else {
-            // Si hay cookie pero no usuario, también intentar fetch
-            try {
-              const res = await fetch('/api/v1/auth/me', {
-                headers: { Authorization: `Bearer ${match[1]}` },
-              });
-              if (res.ok) {
-                const userData = await res.json();
-                setUser(userData);
-                localStorage.setItem('vibetrip_user', JSON.stringify(userData));
-              }
-            } catch {}
+            console.warn('⚠️ Cookie exists but no user in sessionStorage');
           }
+        } else {
+          console.log('⚠️ No authentication data found in storage');
         }
       }
       setLoading(false);
@@ -142,7 +163,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     newToken: string,
     remember: boolean = false
   ) => {
-    console.log('Auth context login called with:', userData);
+    console.log('🔐 Auth context login called');
+    console.log('  userData:', userData);
+    console.log('  userData.role:', userData.role);
+    console.log('  remember:', remember);
+
     setUser(userData);
     setToken(newToken);
 
@@ -150,16 +175,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Guardar en localStorage (persistente)
       localStorage.setItem('access_token', newToken);
       localStorage.setItem('vibetrip_user', JSON.stringify(userData));
-      console.log('Saved to localStorage:', userData);
+      console.log('✅ Saved to localStorage:');
+      console.log('   - vibetrip_user:', JSON.stringify(userData));
+      console.log(
+        '   - role in storage:',
+        JSON.parse(localStorage.getItem('vibetrip_user') || '{}').role
+      );
     } else {
       // Guardar solo en sessionStorage (se borra al cerrar navegador)
       sessionStorage.setItem('vibetrip_user', JSON.stringify(userData));
-      console.log('Saved to sessionStorage:', userData);
+      console.log('✅ Saved to sessionStorage:');
+      console.log('   - vibetrip_user:', JSON.stringify(userData));
+      console.log(
+        '   - role in storage:',
+        JSON.parse(sessionStorage.getItem('vibetrip_user') || '{}').role
+      );
     }
 
     // Siempre guardar cookie de sesión
     const maxAge = remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24; // 30 días o 1 día
-    document.cookie = `access_token=${newToken}; path=/; max-age=${maxAge}`;
+    document.cookie = `vibetrip_token=${newToken}; path=/; max-age=${maxAge}`;
+    console.log('✅ Cookie set with max-age:', maxAge);
   };
 
   const logout = () => {

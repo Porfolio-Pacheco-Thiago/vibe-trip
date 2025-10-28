@@ -1,5 +1,6 @@
 // Servicio de actividades para VibeTripFront
 
+// Nota: Sin trailing slash para evitar doble barra al concatenar /{id}
 const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/activities`;
 
 export interface ActivityIn {
@@ -77,19 +78,27 @@ export const activityService = {
   // GET /api/v1/activities/ - Lista todas las actividades
   getActivities: async (): Promise<ActivityOut[]> => {
     try {
-      const res = await fetch(BASE_URL, {
+      // Agregar trailing slash para endpoint de listado
+      const listUrl = `${BASE_URL}/`;
+      console.log('🔍 Fetching activities from:', listUrl);
+      
+      const res = await fetch(listUrl, {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
       });
 
+      console.log('📊 Response status:', res.status);
+
       let responseData: unknown = null;
       try {
         responseData = await res.json();
+        console.log('📄 Response data:', responseData);
       } catch (e) {
-        console.error('Error parsing JSON:', e);
+        console.error('❌ Error parsing JSON:', e);
       }
 
       if (!res.ok) {
+        console.error('❌ HTTP error:', res.status, res.statusText);
         if (res.status === 404) {
           throw new Error('No se encontraron actividades');
         }
@@ -105,12 +114,18 @@ export const activityService = {
         throw new Error(msg);
       }
 
-      return responseData as ActivityOut[];
+      const result = responseData as ActivityOut[];
+      console.log('✅ Activities retrieved:', result.length);
+      return result;
     } catch (error) {
-      console.error('Error fetching activities:', error);
+      console.error('❌ Error fetching activities:', error);
+      console.error('❌ Error type:', error instanceof TypeError ? 'TypeError' : error instanceof Error ? 'Error' : 'Unknown');
+      console.error('❌ Error message:', error instanceof Error ? error.message : String(error));
+      
       // Distinguir entre errores de red y errores del servidor
-      if (error instanceof TypeError && error.message.includes('fetch')) {
-        throw new Error('Error de conexión. Verifica tu conexión a internet.');
+      if (error instanceof TypeError) {
+        console.error('❌ TypeError - Possible network issue. URL was:', BASE_URL);
+        throw new Error(`No se pudo conectar al servidor (${BASE_URL}). Verifica que el backend está corriendo.`);
       } else if (error instanceof Error && error.message.includes('500')) {
         throw new Error(
           'Error del servidor. Nuestro equipo está trabajando para solucionarlo.'
@@ -163,7 +178,8 @@ export const activityService = {
     activity: ActivityIn,
     token: string
   ): Promise<ActivityOut> => {
-    const res = await fetch(BASE_URL, {
+    // Agregar trailing slash para endpoint de creación
+    const res = await fetch(`${BASE_URL}/`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -250,8 +266,17 @@ export const activityService = {
 
   // Helper: obtiene actividades y las mapea al formato de la app
   fetchAppActivities: async (): Promise<AppActivity[]> => {
-    const activities = await activityService.getActivities();
-    return activities.map(mapActivityOutToApp);
+    console.log('🎬 fetchAppActivities started');
+    try {
+      const activities = await activityService.getActivities();
+      console.log('🔄 Mapping activities:', activities.length);
+      const mapped = activities.map(mapActivityOutToApp);
+      console.log('✅ fetchAppActivities completed:', mapped.length);
+      return mapped;
+    } catch (error) {
+      console.error('❌ fetchAppActivities failed:', error);
+      throw error;
+    }
   },
 
   // Helper: obtiene una actividad por ID y la mapea al formato de la app

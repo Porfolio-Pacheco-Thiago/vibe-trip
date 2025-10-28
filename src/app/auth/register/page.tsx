@@ -94,9 +94,11 @@ export default function RegisterPage() {
     } else {
       // Para establecimiento, el nombre es obligatorio
       if (!formData.establishmentName)
-        newErrors.establishmentName = 'El nombre del establecimiento es obligatorio';
+        newErrors.establishmentName =
+          'El nombre del establecimiento es obligatorio';
       else if (formData.establishmentName.length < 2)
-        newErrors.establishmentName = 'El nombre del establecimiento es muy corto';
+        newErrors.establishmentName =
+          'El nombre del establecimiento es muy corto';
     }
 
     if (Object.keys(newErrors).length > 0) {

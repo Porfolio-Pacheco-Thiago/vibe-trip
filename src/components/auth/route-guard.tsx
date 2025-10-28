@@ -12,21 +12,21 @@ interface RouteGuardProps {
 
 /**
  * Componente para proteger rutas según autenticación y rol del usuario
- * 
+ *
  * @param children - Contenido a mostrar si el usuario tiene acceso
  * @param requiredRole - Rol requerido para acceder (opcional)
  * @param requireAuth - Si se requiere autenticación (por defecto true)
  * @param fallback - Qué mostrar en caso de acceso denegado (por defecto 'error')
  *                   'error' muestra página de error, 'redirect' redirige automáticamente
- * 
+ *
  * Ejemplos:
  * - <RouteGuard> solo requiere autenticación
  * - <RouteGuard requiredRole="tourist"> requiere ser turista
  * - <RouteGuard requiredRole="establishment"> requiere ser establecimiento
  * - <RouteGuard fallback="redirect"> redirige automáticamente
  */
-export function RouteGuard({ 
-  children, 
+export function RouteGuard({
+  children,
   requiredRole,
   requireAuth = true,
   fallback = 'error',
