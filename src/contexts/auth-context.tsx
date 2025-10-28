@@ -41,27 +41,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Cargar datos de autenticación al montar
   useEffect(() => {
-    const loadAuth = () => {
-      // Primero intentar cargar desde localStorage (si marcó "Recordarme")
-      const savedToken = localStorage.getItem('vibetrip_token');
+    const loadAuth = async () => {
+      const savedToken = localStorage.getItem('access_token');
       const savedUser = localStorage.getItem('vibetrip_user');
-
       console.log('AuthContext - loadAuth:', { savedToken: !!savedToken, savedUser });
-
       if (savedToken && savedUser) {
         try {
           const parsedUser = JSON.parse(savedUser);
-          console.log('Loaded from localStorage:', parsedUser);
           setToken(savedToken);
           setUser(parsedUser);
         } catch (e) {
           console.error('Error parsing saved user data:', e);
-          localStorage.removeItem('vibetrip_token');
+          localStorage.removeItem('access_token');
           localStorage.removeItem('vibetrip_user');
+        }
+      } else if (savedToken && !savedUser) {
+        // Si hay token pero no usuario, obtener datos del usuario desde el backend
+        try {
+          const res = await fetch('/api/v1/auth/me', {
+            headers: { Authorization: `Bearer ${savedToken}` },
+          });
+          if (res.ok) {
+            const userData = await res.json();
+            setToken(savedToken);
+            setUser(userData);
+            // Guardar en localStorage para futuras recargas
+            localStorage.setItem('vibetrip_user', JSON.stringify(userData));
+          } else {
+            setToken(null);
+            setUser(null);
+            localStorage.removeItem('access_token');
+          }
+        } catch (e) {
+          setToken(null);
+          setUser(null);
+          localStorage.removeItem('access_token');
         }
       } else {
         // Si no está en localStorage, verificar cookie de sesión
-        const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
+        const match = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
         if (match) {
           setToken(match[1]);
           // Intentar cargar usuario desde sessionStorage
@@ -69,17 +87,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (sessionUser) {
             try {
               const parsedUser = JSON.parse(sessionUser);
-              console.log('Loaded from sessionStorage:', parsedUser);
               setUser(parsedUser);
             } catch (e) {
               console.error('Error parsing session user data:', e);
             }
+          } else {
+            // Si hay cookie pero no usuario, también intentar fetch
+            try {
+              const res = await fetch('/api/v1/auth/me', {
+                headers: { Authorization: `Bearer ${match[1]}` },
+              });
+              if (res.ok) {
+                const userData = await res.json();
+                setUser(userData);
+                localStorage.setItem('vibetrip_user', JSON.stringify(userData));
+              }
+            } catch {}
           }
         }
       }
       setLoading(false);
     };
-
     loadAuth();
   }, []);
 
@@ -120,7 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (remember) {
       // Guardar en localStorage (persistente)
-      localStorage.setItem('vibetrip_token', newToken);
+      localStorage.setItem('access_token', newToken);
       localStorage.setItem('vibetrip_user', JSON.stringify(userData));
       console.log('Saved to localStorage:', userData);
     } else {
@@ -131,7 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     // Siempre guardar cookie de sesión
     const maxAge = remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24; // 30 días o 1 día
-    document.cookie = `vibetrip_token=${newToken}; path=/; max-age=${maxAge}`;
+    document.cookie = `access_token=${newToken}; path=/; max-age=${maxAge}`;
   };
 
   const logout = () => {
@@ -139,14 +167,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
 
     // Limpiar todo
-    localStorage.removeItem('vibetrip_token');
+    localStorage.removeItem('access_token');
     localStorage.removeItem('vibetrip_user');
-    localStorage.removeItem('access_token'); // Para compatibilidad
     sessionStorage.removeItem('vibetrip_user');
 
     // Borrar cookie
     document.cookie =
-      'vibetrip_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
+      'access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
   };
 
   return (

@@ -123,6 +123,21 @@ export default function RegisterPage() {
           password: formData.password,
           name: formData.establishmentName || '',
         });
+        // Login automático tras registro
+        const loginResp = await authService.login({
+          email: formData.email,
+          password: formData.password,
+        });
+        if (loginResp?.access_token) {
+          localStorage.setItem('access_token', loginResp.access_token);
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          // Forzar recarga completa para que el contexto global lea el token
+          window.location.href = '/establishment/profile/edit';
+          return;
+        } else {
+          setErrors({ general: 'No se pudo iniciar sesión automáticamente. Intenta iniciar sesión manualmente.' });
+          return;
+        }
       }
       setSuccess(true);
       setFormData({
@@ -135,7 +150,11 @@ export default function RegisterPage() {
       });
       setTimeout(() => {
         setSuccess(false);
-        router.push('/auth/login');
+        if (formData.accountType === 'establishment') {
+          router.push('/establishment/profile/edit');
+        } else {
+          router.push('/auth/login');
+        }
       }, 2000);
     } catch (err) {
       const errorMsg =

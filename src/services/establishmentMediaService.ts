@@ -1,0 +1,257 @@
+// Servicio para imágenes y videos de establecimientos en VibeTripFront
+
+const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1`;
+
+// Helper para normalizar errores de red
+async function safeFetch(input: RequestInfo, init?: RequestInit) {
+  try {
+    return await fetch(input, init);
+  } catch (err) {
+    throw new Error('El servidor no responde. Intente más tarde.');
+  }
+}
+
+// Tipos para Imágenes
+export interface EstablishmentImage {
+  id: number;
+  establishment_id: number;
+  image_url: string;
+  original_filename: string;
+  file_size: number;
+  mime_type: string;
+  created_at?: string;
+}
+
+export interface EstablishmentImageUploadResponse extends EstablishmentImage {}
+
+// Tipos para Videos
+export interface EstablishmentVideo {
+  id: number;
+  establishment_id: number;
+  video_url: string;
+  original_filename: string;
+  file_size: number;
+  mime_type: string;
+  duration: number;
+  created_at?: string;
+}
+
+export interface EstablishmentVideoUploadResponse extends EstablishmentVideo {}
+
+export const establishmentMediaService = {
+  // IMÁGENES
+  // POST /api/v1/establishments/{establishment_id}/images
+  uploadImage: async (
+    establishmentId: number,
+    file: File,
+    token: string
+  ): Promise<EstablishmentImageUploadResponse> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await safeFetch(
+      `${BASE_URL}/establishments/${establishmentId}/images`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      }
+    );
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al subir imagen';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+    return responseData as EstablishmentImageUploadResponse;
+  },
+
+  // GET /{establishment_id}/images
+  getImages: async (
+    establishmentId: number
+  ): Promise<EstablishmentImage[]> => {
+    const res = await safeFetch(
+      `${BASE_URL}/${establishmentId}/images`,
+      {
+        method: 'GET',
+      }
+    );
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al obtener imágenes';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+    return responseData as EstablishmentImage[];
+  },
+
+  // DELETE /api/v1/establishments/{establishment_id}/images/{image_id}
+  deleteImage: async (
+    establishmentId: number,
+    imageId: number,
+    token: string
+  ): Promise<void> => {
+    const res = await safeFetch(
+      `${BASE_URL}/establishments/${establishmentId}/images/${imageId}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+    if (!res.ok) {
+      let responseData: unknown = null;
+      try {
+        responseData = await res.json();
+      } catch {}
+      let msg = res.statusText || 'Error al eliminar imagen';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+  },
+
+  // GET /{establishment_id}/images/{image_id}/file
+  getImageFileUrl: (
+    establishmentId: number,
+    imageId: number
+  ): string => {
+    return `${BASE_URL}/${establishmentId}/images/${imageId}/file`;
+  },
+
+  // VIDEOS
+  // POST /api/v1/establishments/{establishment_id}/videos
+  uploadVideo: async (
+    establishmentId: number,
+    file: File,
+    token: string
+  ): Promise<EstablishmentVideoUploadResponse> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await safeFetch(
+      `${BASE_URL}/establishments/${establishmentId}/videos`,
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      }
+    );
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al subir video';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+    return responseData as EstablishmentVideoUploadResponse;
+  },
+
+  // GET /{establishment_id}/videos
+  getVideos: async (
+    establishmentId: number
+  ): Promise<EstablishmentVideo[]> => {
+    const res = await safeFetch(
+      `${BASE_URL}/${establishmentId}/videos`,
+      {
+        method: 'GET',
+      }
+    );
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al obtener videos';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+    return responseData as EstablishmentVideo[];
+  },
+
+  // DELETE /api/v1/establishments/{establishment_id}/videos/{video_id}
+  deleteVideo: async (
+    establishmentId: number,
+    videoId: number,
+    token: string
+  ): Promise<void> => {
+    const res = await safeFetch(
+      `${BASE_URL}/establishments/${establishmentId}/videos/${videoId}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+    if (!res.ok) {
+      let responseData: unknown = null;
+      try {
+        responseData = await res.json();
+      } catch {}
+      let msg = res.statusText || 'Error al eliminar video';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+  },
+
+  // GET /{establishment_id}/videos/{video_id}/file
+  getVideoFileUrl: (
+    establishmentId: number,
+    videoId: number
+  ): string => {
+    return `${BASE_URL}/${establishmentId}/videos/${videoId}/file`;
+  },
+};

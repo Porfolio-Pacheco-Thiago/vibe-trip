@@ -15,12 +15,16 @@ async function safeFetch(input: RequestInfo, init?: RequestInit) {
 export interface EstablishmentAttributes {
   email?: string;
   name?: string;
+  type?: string; // Agregado para coincidir con el backend
   description?: string;
+  contact_phone?: string;
+  contact_email?: string;
   phone?: string;
   address?: string;
   city?: string;
   country?: string;
   website?: string;
+  social_networks?: string[]; // Ahora es un array de strings
   // Otros campos actualizables según backend
 }
 
@@ -76,6 +80,31 @@ export interface OpeningHoursOut {
   sunday?: OpeningHoursDay;
 }
 
+// Tipos para Imágenes
+export interface EstablishmentImageOut {
+  id: number;
+  establishment_id: number;
+  image_url: string;
+  original_filename: string;
+  file_size: number;
+  mime_type: string;
+  created_at?: string;
+}
+export interface EstablishmentImageUploadResponse extends EstablishmentImageOut {}
+
+// Tipos para Videos
+export interface EstablishmentVideoOut {
+  id: number;
+  establishment_id: number;
+  video_url: string;
+  original_filename: string;
+  file_size: number;
+  mime_type: string;
+  duration?: number;
+  created_at?: string;
+}
+export interface EstablishmentVideoUploadResponse extends EstablishmentVideoOut {}
+
 export const establishmentService = {
   // PUT /api/v1/establishments/{establishment_id} - Actualizar datos del establecimiento
   updateEstablishment: async (
@@ -101,17 +130,6 @@ export const establishmentService = {
     } catch {}
 
     if (!res.ok) {
-      if (res.status === 400) {
-        throw new Error('Error de validación. Verifica los datos enviados.');
-      }
-      if (res.status === 401 || res.status === 403) {
-        throw new Error(
-          'No autorizado. Solo puedes actualizar tu propio establecimiento.'
-        );
-      }
-      if (res.status === 404) {
-        throw new Error('Establecimiento no encontrado');
-      }
       let msg = res.statusText || 'Error al actualizar establecimiento';
       if (responseData && typeof responseData === 'object') {
         const data = responseData as Record<string, unknown>;
@@ -125,6 +143,38 @@ export const establishmentService = {
     }
 
     return responseData as EstablishmentAttributes;
+  },
+
+  // PUT /api/v1/establishments/{establishment_id}/location - Actualizar ubicación del establecimiento
+  updateEstablishmentLocation: async (
+    establishmentId: number,
+    location: { address: string; coordinates: { lat: number; lng: number } },
+    token: string
+  ): Promise<any> => {
+    const res = await safeFetch(
+      `${BASE_URL}/establishments/${establishmentId}/location`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(location),
+      }
+    );
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al actualizar ubicación';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg = (data.detail as string) || (data.error as string) || (data.message as string) || msg;
+      }
+      throw new Error(msg);
+    }
+    return responseData;
   },
 
   // POST /api/v1/establishment-opening-hours - Crear horarios de apertura
@@ -257,5 +307,201 @@ export const establishmentService = {
     }
 
     return responseData as OpeningHoursOut;
+  },
+
+  // ===================== IMÁGENES =====================
+  // GET /{establishment_id}/images
+  getImages: async (establishmentId: number): Promise<EstablishmentImageOut[]> => {
+    const res = await safeFetch(`${BASE_URL}/${establishmentId}/images`);
+    let data: unknown = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al obtener imágenes';
+      if (data && typeof data === 'object') {
+        const d = data as Record<string, unknown>;
+        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
+      }
+      throw new Error(msg);
+    }
+    return data as EstablishmentImageOut[];
+  },
+
+  // POST /{establishment_id}/images
+  uploadImage: async (
+    establishmentId: number,
+    file: File,
+    token: string
+  ): Promise<EstablishmentImageUploadResponse> => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await safeFetch(`${BASE_URL}/${establishmentId}/images`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    let data: unknown = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al subir imagen';
+      if (data && typeof data === 'object') {
+        const d = data as Record<string, unknown>;
+        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
+      }
+      throw new Error(msg);
+    }
+    return data as EstablishmentImageUploadResponse;
+  },
+
+  // DELETE /{establishment_id}/images/{image_id}
+  deleteImage: async (
+    establishmentId: number,
+    imageId: number,
+    token: string
+  ): Promise<void> => {
+    const res = await safeFetch(`${BASE_URL}/${establishmentId}/images/${imageId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al eliminar imagen';
+      let data: unknown = null;
+      try { data = await res.json(); } catch {}
+      if (data && typeof data === 'object') {
+        const d = data as Record<string, unknown>;
+        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
+      }
+      throw new Error(msg);
+    }
+  },
+
+  // GET /{establishment_id}/images/{image_id}/file
+  getImageFileUrl: (
+    establishmentId: number,
+    imageId: number
+  ): string => `${BASE_URL}/${establishmentId}/images/${imageId}/file`,
+
+  // ===================== VIDEOS =====================
+  // GET /{establishment_id}/videos
+  getVideos: async (establishmentId: number): Promise<EstablishmentVideoOut[]> => {
+    const res = await safeFetch(`${BASE_URL}/${establishmentId}/videos`);
+    let data: unknown = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al obtener videos';
+      if (data && typeof data === 'object') {
+        const d = data as Record<string, unknown>;
+        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
+      }
+      throw new Error(msg);
+    }
+    return data as EstablishmentVideoOut[];
+  },
+
+  // POST /{establishment_id}/videos
+  uploadVideo: async (
+    establishmentId: number,
+    file: File,
+    token: string
+  ): Promise<EstablishmentVideoUploadResponse> => {
+    const form = new FormData();
+    form.append('file', file);
+    const res = await safeFetch(`${BASE_URL}/${establishmentId}/videos`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    let data: unknown = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al subir video';
+      if (data && typeof data === 'object') {
+        const d = data as Record<string, unknown>;
+        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
+      }
+      throw new Error(msg);
+    }
+    return data as EstablishmentVideoUploadResponse;
+  },
+
+  // DELETE /{establishment_id}/videos/{video_id}
+  deleteVideo: async (
+    establishmentId: number,
+    videoId: number,
+    token: string
+  ): Promise<void> => {
+    const res = await safeFetch(`${BASE_URL}/${establishmentId}/videos/${videoId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al eliminar video';
+      let data: unknown = null;
+      try { data = await res.json(); } catch {}
+      if (data && typeof data === 'object') {
+        const d = data as Record<string, unknown>;
+        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
+      }
+      throw new Error(msg);
+    }
+  },
+
+  // GET /{establishment_id}/videos/{video_id}/file
+  getVideoFileUrl: (
+    establishmentId: number,
+    videoId: number
+  ): string => `${BASE_URL}/${establishmentId}/videos/${videoId}/file`,
+
+  // 1. Agrega el método getEstablishment al service (ahora real)
+  getEstablishment: async (establishmentId: number, token?: string): Promise<EstablishmentOut> => {
+    // Llama al endpoint real del backend para obtener los datos del establecimiento
+    const res = await safeFetch(
+      `${BASE_URL}/establishments/${establishmentId}`,
+      token
+        ? { headers: { Authorization: `Bearer ${token}` } }
+        : undefined
+    );
+    let data: unknown = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok) {
+      throw new Error('No se pudo obtener los datos del establecimiento');
+    }
+    return data as EstablishmentOut;
+  },
+
+  // ===================== USUARIO ACTUAL =====================
+  getCurrentUser: async (token: string): Promise<{
+    id: number;
+    email: string;
+    name?: string;
+    description?: string;
+    contact_phone?: string;
+    contact_email?: string;
+    website?: string;
+    address?: string;
+    role: string;
+    [key: string]: any;
+  }> => {
+    // Llama al endpoint /auth/me que retorna el usuario actual (turista o establecimiento)
+    const res = await safeFetch(`${BASE_URL}/auth/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    let data: unknown = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok) {
+      throw new Error('No se pudo obtener el usuario actual');
+    }
+    // El backend devuelve { id, email, ..., role, ... }
+    return data as {
+      id: number;
+      email: string;
+      name?: string;
+      description?: string;
+      contact_phone?: string;
+      contact_email?: string;
+      website?: string;
+      address?: string;
+      role: string;
+      [key: string]: any;
+    };
   },
 };

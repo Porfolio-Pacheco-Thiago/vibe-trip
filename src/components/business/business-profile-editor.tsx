@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -55,6 +55,7 @@ export default function BusinessProfileEditor() {
   const [showPreview, setShowPreview] = useState(false)
   const [hasChanges, setHasChanges] = useState(false)
   const [addressInputActive, setAddressInputActive] = useState(false)
+  const [isClient, setIsClient] = useState(false);
   const [profile, setProfile] = useState<BusinessProfile>({
     name: "",
     type: "",
@@ -75,6 +76,155 @@ export default function BusinessProfileEditor() {
     },
     horarios: [],
   })
+
+  useEffect(() => {
+    setIsClient(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isClient) return;
+    let jwt = null;
+    try {
+      jwt = localStorage.getItem("access_token");
+      console.log("[useEffect] JWT antes de precargar:", jwt);
+    } catch {}
+    if (!jwt) return;
+    const fetchProfile = async () => {
+      try {
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`, {
+          headers: { Authorization: `Bearer ${jwt}` },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        setProfile((prev) => ({
+          ...prev,
+          name: data.name || "",
+          email: data.email || "",
+          phone: data.contact_phone || "",
+          description: data.description || "",
+          website: data.website || "",
+          // Precargar dirección y coordenadas para el mapa
+          address: data.formatted_address || data.address || "",
+          coordinates: (typeof data.latitude === "number" && typeof data.longitude === "number")
+            ? { lat: data.latitude, lng: data.longitude }
+            : { lat: -34.6037, lng: -58.3816 }, // Coordenadas del Obelisco de Buenos Aires
+          type: data.type || "",
+          socialMedia: {
+            facebook: data.social_networks?.facebook || "",
+            instagram: data.social_networks?.instagram || "",
+            twitter: data.social_networks?.twitter || "",
+          },
+        }));
+        // --- Precargar horarios ---
+        if (data.id) {
+          const horariosRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishment-opening-hours/${data.id}`, {
+            headers: { Authorization: `Bearer ${jwt}` },
+          });
+          if (horariosRes.ok) {
+            const horariosData = await horariosRes.json();
+            // Mapear respuesta a estructura de profile.horarios
+            const diasSemana = [
+              "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
+            ];
+            const diasMap = [
+              "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+            ];
+            const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
+            diasMap.forEach((dia, idx) => {
+              const open = horariosData[`${dia}_open_hour`];
+              const close = horariosData[`${dia}_close_hour`];
+              if (open && close) {
+                // Normalizar a HH:mm (puede venir con segundos y Z)
+                const inicio = open.length >= 5 ? open.slice(0,5) : "";
+                const fin = close.length >= 5 ? close.slice(0,5) : "";
+                // Agrupar bloques con mismo horario
+                const key = `${inicio}-${fin}`;
+                if (!bloques[key]) {
+                  bloques[key] = { dias: [diasSemana[idx]], inicio, fin };
+                } else {
+                  bloques[key].dias.push(diasSemana[idx]);
+                }
+              }
+            });
+            setProfile((prev) => ({
+              ...prev,
+              horarios: Object.values(bloques),
+            }));
+          }
+          // --- Precargar imágenes ---
+          try {
+            const imagesRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${data.id}/images`, {
+              headers: { Authorization: `Bearer ${jwt}` },
+            });
+            if (imagesRes.ok) {
+              const imagesList = await imagesRes.json();
+              const photoFiles: File[] = [];
+              for (const img of imagesList) {
+                try {
+                  const fileRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${data.id}/images/${img.id}/file`, {
+                    headers: { Authorization: `Bearer ${jwt}` },
+                  });
+                  if (fileRes.ok) {
+                    const blob = await fileRes.blob();
+                    // Simular File para previews
+                    const file = new File([blob], img.original_filename || `foto-${img.id}.jpg`, { type: img.mime_type || blob.type });
+                    photoFiles.push(file);
+                  }
+                } catch (e) {
+                  // Error al descargar una imagen, continuar con las demás
+                }
+              }
+              setProfile((prev) => ({
+                ...prev,
+                media: { ...prev.media, photos: photoFiles },
+              }));
+            }
+          } catch (e) {
+            // Error al precargar imágenes, continuar
+          }
+          // --- Precargar videos ---
+          try {
+            const videosRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${data.id}/videos`, {
+              headers: { Authorization: `Bearer ${jwt}` },
+            });
+            if (videosRes.ok) {
+              const videosList = await videosRes.json();
+              const videoFiles: File[] = [];
+              for (const vid of videosList) {
+                try {
+                  const fileRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${data.id}/videos/${vid.id}/file`, {
+                    headers: { Authorization: `Bearer ${jwt}` },
+                  });
+                  if (fileRes.ok) {
+                    const blob = await fileRes.blob();
+                    // Simular File para previews
+                    const file = new File([blob], vid.original_filename || `video-${vid.id}.mp4`, { type: vid.mime_type || blob.type });
+                    videoFiles.push(file);
+                  }
+                } catch (e) {
+                  // Error al descargar un video, continuar con los demás
+                }
+              }
+              setProfile((prev) => ({
+                ...prev,
+                media: { ...prev.media, videos: videoFiles },
+              }));
+            }
+          } catch (e) {
+            // Error al precargar videos, continuar
+          }
+        }
+        // Log después de precargar datos
+        try {
+          const jwtAfter = localStorage.getItem("access_token");
+          console.log("[useEffect] JWT después de precargar:", jwtAfter);
+        } catch {}
+      } catch (e) {
+        // Silenciar error
+      }
+    };
+    fetchProfile();
+  }, [isClient]);
 
   // Validación para habilitar el botón de guardar cambios
   const isProfileValid =
@@ -149,11 +299,82 @@ export default function BusinessProfileEditor() {
     setHasChanges(true)
   }
 
-  const handleSave = () => {
-    console.log("[v0] Saving profile:", profile)
-    setHasChanges(false)
-    // Simulate save
-    alert("Perfil guardado exitosamente!")
+  const handleSave = async () => {
+    if (!isClient) {
+      alert("La aplicación aún se está inicializando. Intenta de nuevo en un momento.");
+      return;
+    }
+    setHasChanges(false);
+    let jwt = null;
+    try {
+      jwt = localStorage.getItem("access_token");
+      console.log("[handleSave] JWT al presionar guardar:", jwt);
+    } catch (e) {
+      console.error("[handleSave] Error accediendo a localStorage:", e);
+    }
+    if (!jwt) {
+      alert("No hay sesión activa");
+      return;
+    }
+    // Obtener el id del establecimiento
+    let establishmentId = null;
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`, {
+        headers: { Authorization: `Bearer ${jwt}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        establishmentId = data.id;
+        console.log("[handleSave] ID del establecimiento:", establishmentId);
+      } else {
+        console.warn("[handleSave] /api/v1/auth/me status:", res.status);
+      }
+    } catch (e) {
+      console.error("[handleSave] Error obteniendo /api/v1/auth/me:", e);
+    }
+    if (!establishmentId) {
+      alert("No se pudo obtener el ID del establecimiento");
+      return;
+    }
+    // Construir payload EXACTO
+    const social_networks: string[] = [];
+    if (profile.socialMedia.facebook) social_networks.push(profile.socialMedia.facebook);
+    if (profile.socialMedia.instagram) social_networks.push(profile.socialMedia.instagram);
+    if (profile.socialMedia.twitter) social_networks.push(profile.socialMedia.twitter);
+    const payload = {
+      contact_phone: profile.phone,
+      contact_email: profile.email,
+      name: profile.name,
+      social_networks,
+      website: profile.website,
+      description: profile.description,
+      type: profile.type,
+    };
+    console.log("[handleSave] Payload a enviar:", payload);
+    try {
+      const putRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${establishmentId}`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${jwt}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      console.log("[handleSave] PUT /establishments status:", putRes.status);
+      if (putRes.ok) {
+        alert("Perfil guardado exitosamente!");
+      } else {
+        alert("Error al guardar el perfil");
+      }
+    } catch (e) {
+      console.error("[handleSave] Error en PUT /establishments:", e);
+      alert("Error de red al guardar el perfil");
+    }
+    // Log al final del flujo de guardado
+    try {
+      const jwtAfterSave = localStorage.getItem("access_token");
+      console.log("[handleSave] JWT al final del flujo de guardado:", jwtAfterSave);
+    } catch {}
   }
 
   const handleDiscard = () => {
@@ -306,7 +527,7 @@ export default function BusinessProfileEditor() {
                   Horarios de atención
                 </Label>
                 <div className="flex flex-col gap-4">
-                  {profile.horarios.map((horario, idx) => (
+                  {profile.horarios.map((horario: { dias: string[], inicio: string, fin: string }, idx: number) => (
                     <div key={idx} className="flex flex-col gap-2 border rounded p-3 bg-muted/30">
                       <div className="flex flex-wrap gap-2 mb-2">
                         {diasSemana.map((dia) => {
@@ -533,5 +754,5 @@ export default function BusinessProfileEditor() {
         </div>
       </div>
     </div>
-  )
+  );
 }

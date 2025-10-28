@@ -32,7 +32,7 @@ export default function UserMenu() {
               <button
                 className="flex w-full items-center gap-2 px-4 py-2 text-sm text-black hover:bg-primary/10 text-left"
                 onClick={() => {
-                  document.cookie = 'vibetrip_token=; path=/; max-age=0';
+                  document.cookie = 'access_token=; path=/; max-age=0';
                   window.location.reload();
                 }}
               >

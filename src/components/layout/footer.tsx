@@ -16,7 +16,7 @@ export function Footer() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
+      const match = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
       setIsAuthenticated(!!match);
     }
   }, []);
