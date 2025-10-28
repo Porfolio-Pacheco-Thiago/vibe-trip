@@ -1,15 +1,16 @@
 """Tests for activity price management functionality (US-30)."""
 
+from decimal import Decimal
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from decimal import Decimal
 
+from vibetrip_backend.core.activity_types import ActivityType
+from vibetrip_backend.core.roles import ROLES
+from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.activity import Activity
 from vibetrip_backend.models.establishment import Establishment
-from vibetrip_backend.core.activity_types import ActivityType
-from vibetrip_backend.core.security import hash_password, create_access_token
-from vibetrip_backend.core.roles import ROLES
 
 
 @pytest.mark.asyncio
@@ -43,7 +44,6 @@ async def test_create_activity_with_valid_price(
             "titulo": "Degustación de Vinos Premium",
             "descripcion": "Experiencia de degustación de vinos premium",
             "tipo": "experiencia",
-            "ubicacion": "Mendoza, Argentina",
             "precio": "2500.50",
             "telefono": "+54 261 123-4567",
             "email": "info@bodega.com",
@@ -86,7 +86,6 @@ async def test_create_activity_with_negative_price_rejected(
             "titulo": "Actividad con Precio Negativo",
             "descripcion": "Esta actividad no debería crearse",
             "tipo": "experiencia",
-            "ubicacion": "Buenos Aires, Argentina",
             "precio": "-100.00",
             "telefono": "+54 11 1234-5678",
             "email": "info@actividad.com",
@@ -127,7 +126,6 @@ async def test_create_activity_with_zero_price(
             "titulo": "Tour Gratuito del Centro Histórico",
             "descripcion": "Visita guiada gratuita por el centro",
             "tipo": "experiencia",
-            "ubicacion": "Córdoba, Argentina",
             "precio": "0.00",
             "telefono": "+54 351 987-6543",
             "email": "info@centro.com",
@@ -141,9 +139,7 @@ async def test_create_activity_with_zero_price(
 
 
 @pytest.mark.asyncio
-async def test_update_activity_price(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_update_activity_price(client: AsyncClient, db_session: AsyncSession):
     """Test that establishments can update activity prices.
 
     Acceptance criteria:
@@ -166,7 +162,6 @@ async def test_update_activity_price(
         titulo="Cena Especial",
         descripcion="Cena con menú especial",
         tipo=ActivityType.CULINARIO,
-        ubicacion="Buenos Aires",
         precio=Decimal("1500.00"),
         establishment_id=establishment.id,
     )
@@ -218,7 +213,6 @@ async def test_update_activity_with_negative_price_rejected(
         titulo="Actividad Original",
         descripcion="Descripción original",
         tipo=ActivityType.EXPERIENCIA,
-        ubicacion="Buenos Aires",
         precio=Decimal("1500.00"),
         establishment_id=establishment.id,
     )
@@ -237,7 +231,7 @@ async def test_update_activity_with_negative_price_rejected(
     )
 
     assert response.status_code == 422
-    
+
     # Verify the price wasn't changed
     await db_session.refresh(activity)
     assert activity.precio == Decimal("1500.00")
@@ -274,7 +268,6 @@ async def test_update_another_establishment_activity_forbidden(
         titulo="Actividad de Establishment 2",
         descripcion="Esta actividad pertenece a establishment 2",
         tipo=ActivityType.EXPERIENCIA,
-        ubicacion="Buenos Aires",
         precio=Decimal("1000.00"),
         establishment_id=establishment2.id,
     )
@@ -301,9 +294,7 @@ async def test_update_another_establishment_activity_forbidden(
 
 
 @pytest.mark.asyncio
-async def test_update_activity_not_found(
-    client: AsyncClient, db_session: AsyncSession
-):
+async def test_update_activity_not_found(client: AsyncClient, db_session: AsyncSession):
     """Test that updating a non-existent activity returns 404."""
     # Create an establishment
     establishment = Establishment(
@@ -354,7 +345,6 @@ async def test_update_activity_generalistic(
         titulo="Actividad Original",
         descripcion="Descripción original",
         tipo=ActivityType.EXPERIENCIA,
-        ubicacion="Buenos Aires",
         precio=Decimal("1500.00"),
         telefono="+54 11 1234-5678",
         email="old@example.com",
@@ -413,7 +403,6 @@ async def test_activity_price_displayed_in_public_info(
         titulo="Tour con Precio",
         descripcion="Tour turístico con precio definido",
         tipo=ActivityType.EXPERIENCIA,
-        ubicacion="Buenos Aires",
         precio=Decimal("3500.00"),
         establishment_id=establishment.id,
     )
@@ -455,7 +444,6 @@ async def test_create_activity_with_invalid_price_format_rejected(
             "titulo": "Invalid Price Activity",
             "descripcion": "This should not be created",
             "tipo": "experiencia",
-            "ubicacion": "Nowhere",
             "precio": "not-a-valid-price",
             "telefono": "1234567890",
             "email": "test@test.com",
@@ -492,7 +480,6 @@ async def test_create_activity_without_price_rejected(
             "titulo": "No Price Activity",
             "descripcion": "This should not be created",
             "tipo": "experiencia",
-            "ubicacion": "Nowhere",
             "telefono": "1234567890",
             "email": "test@test.com",
         },
@@ -521,7 +508,6 @@ async def test_update_activity_with_invalid_price_format_rejected(
         titulo="Original Activity",
         descripcion="Original description",
         tipo=ActivityType.EXPERIENCIA,
-        ubicacion="Buenos Aires",
         precio=Decimal("1500.00"),
         establishment_id=establishment.id,
     )
