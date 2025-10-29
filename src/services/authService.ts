@@ -49,13 +49,19 @@ export const authService = {
   registerEstablishment: async (data: {
     email: string;
     password: string;
-    name: string;
+    name?: string;
   }) => {
-    // POST /api/v1/establishments
+    // POST /api/v1/establishments - construir payload omitiendo campos vacíos
+    const payload: Record<string, unknown> = {
+      email: data.email,
+      password: data.password,
+    };
+    if (data.name) payload['name'] = data.name;
+
     const res = await safeFetch(buildApiUrl('/establishments'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data),
+      body: JSON.stringify(payload),
     });
     let responseData: unknown = null;
     try {

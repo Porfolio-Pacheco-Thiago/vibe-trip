@@ -92,11 +92,11 @@ export default function RegisterPage() {
       if (formData.lastName && formData.lastName.length < 2)
         newErrors.lastName = 'El apellido es muy corto';
     } else {
-      // Para establecimiento, el nombre es obligatorio
-      if (!formData.establishmentName)
-        newErrors.establishmentName =
-          'El nombre del establecimiento es obligatorio';
-      else if (formData.establishmentName.length < 2)
+      // Para establecimiento, el nombre es opcional — validar solo si se completó
+      if (
+        formData.establishmentName &&
+        formData.establishmentName.length < 2
+      )
         newErrors.establishmentName =
           'El nombre del establecimiento es muy corto';
     }
@@ -118,11 +118,12 @@ export default function RegisterPage() {
           lastName: formData.lastName,
         });
       } else {
-        await authService.registerEstablishment({
+        const payload: { email: string; password: string; name?: string } = {
           email: formData.email,
           password: formData.password,
-          name: formData.establishmentName || '',
-        });
+        };
+        if (formData.establishmentName) payload.name = formData.establishmentName;
+        await authService.registerEstablishment(payload);
       }
       setSuccess(true);
       setFormData({
@@ -317,8 +318,7 @@ export default function RegisterPage() {
                 // Nombre del Establecimiento para establecimientos
                 <div className="space-y-2">
                   <label className="text-gray-700 dark:text-gray-300 font-semibold text-sm">
-                    Nombre del Establecimiento{' '}
-                    <span className="text-red-500">*</span>
+                    Nombre del Establecimiento <span className="text-sm text-muted-foreground">(opcional)</span>
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
