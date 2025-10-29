@@ -183,7 +183,7 @@ export default function EstablishmentDashboard() {
                 <CardTitle>Acciones Rápidas</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Link href="/establishment/activities" className="block">
+                <Link href="/activity/create" className="block">
                   <Button className="w-full justify-start gap-2 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600">
                     <Plus className="w-4 h-4" />
                     Crear Actividad

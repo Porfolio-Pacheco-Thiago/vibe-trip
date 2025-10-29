@@ -20,7 +20,7 @@ import {
   DollarSign,
   Star,
 } from 'lucide-react';
-import Image from 'next/image';
+import Link from 'next/link';
 
 interface Activity {
   id: string;
@@ -85,10 +85,12 @@ export default function EstablishmentActivitiesPage() {
               </Button>
             </div>
           ) : (
-            <Button className="gap-2">
-              <Plus className="h-4 w-4" />
-              Crear actividad
-            </Button>
+            <Link href="/activity/create">
+              <Button className="gap-2">
+                <Plus className="h-4 w-4" />
+                Crear actividad
+              </Button>
+            </Link>
           )}
         </div>
 
@@ -172,10 +174,12 @@ export default function EstablishmentActivitiesPage() {
                 Crea la actividad de tu establecimiento para comenzar a recibir
                 reservas.
               </p>
-              <Button className="gap-2">
-                <Plus className="h-4 w-4" />
-                Crear actividad
-              </Button>
+              <Link href="/activity/create">
+                <Button className="gap-2">
+                  <Plus className="h-4 w-4" />
+                  Crear actividad
+                </Button>
+              </Link>
             </CardContent>
           </Card>
         )}
