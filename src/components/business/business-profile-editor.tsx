@@ -116,7 +116,6 @@ export default function BusinessProfileEditor() {
           },
         }));
         // --- Precarga debug id ---
-        console.debug('[precarga-fotos] Valor de data.id:', data.id, typeof data.id);
         const estId = Number(data.id);
         if (estId && !isNaN(estId) && estId > 0) {
           // --- Precargar horarios ---
@@ -156,12 +155,10 @@ export default function BusinessProfileEditor() {
           // --- Precargar imágenes del service (usando endpoints correctos) ---
           try {
             const imagesList = await establishmentMediaService.getImages(estId);
-            console.debug('[precarga-fotos] imagesList:', imagesList);
             const photoFiles: File[] = [];
             for (const img of imagesList) {
               try {
                 const url = establishmentMediaService.getImageFileUrl(estId, img.id);
-                console.debug(`[precarga-fotos] Descargando imagen: ${url}`);
                 const fileRes = await fetch(url, {
                   headers: { Authorization: `Bearer ${jwt}` },
                 });
@@ -169,7 +166,6 @@ export default function BusinessProfileEditor() {
                   const blob = await fileRes.blob();
                   const file = new File([blob], img.original_filename || `foto-${img.id}.jpg`, { type: img.mime_type || blob.type });
                   photoFiles.push(file);
-                  console.debug(`[precarga-fotos] Imagen convertida a File:`, file);
                 } else {
                   console.warn(`[precarga-fotos] Error HTTP al descargar imagen`, fileRes.status, fileRes.statusText);
                 }
@@ -181,19 +177,16 @@ export default function BusinessProfileEditor() {
               ...prev,
               media: { ...prev.media, photos: photoFiles },
             }));
-            console.debug('[precarga-fotos] photoFiles final:', photoFiles);
           } catch (e) {
             console.error('[precarga-fotos] Error al precargar imágenes (mediaService):', e);
           }
           // --- Precargar videos del service (usando endpoints correctos) ---
           try {
             const videosList = await establishmentMediaService.getVideos(estId);
-            console.debug('[precarga-videos] videosList:', videosList);
             const videoFiles: File[] = [];
             for (const vid of videosList) {
               try {
                 const url = establishmentMediaService.getVideoFileUrl(estId, vid.id);
-                console.debug(`[precarga-videos] Descargando video: ${url}`);
                 const fileRes = await fetch(url, {
                   headers: { Authorization: `Bearer ${jwt}` },
                 });
@@ -201,7 +194,6 @@ export default function BusinessProfileEditor() {
                   const blob = await fileRes.blob();
                   const file = new File([blob], vid.original_filename || `video-${vid.id}.mp4`, { type: vid.mime_type || blob.type });
                   videoFiles.push(file);
-                  console.debug(`[precarga-videos] Video convertido a File:`, file);
                 } else {
                   console.warn(`[precarga-videos] Error HTTP al descargar video`, fileRes.status, fileRes.statusText);
                 }
@@ -213,7 +205,6 @@ export default function BusinessProfileEditor() {
               ...prev,
               media: { ...prev.media, videos: videoFiles },
             }));
-            console.debug('[precarga-videos] videoFiles final:', videoFiles);
           } catch (e) {
             console.error('[precarga-videos] Error al precargar videos (mediaService):', e);
           }
@@ -221,7 +212,6 @@ export default function BusinessProfileEditor() {
         // Log después de precargar datos
         try {
           const jwtAfter = localStorage.getItem("access_token");
-          console.log("[useEffect] JWT después de precargar:", jwtAfter);
         } catch {}
       } catch (e) {
         console.error("[fetchProfile] Error general en precarga:", e);
@@ -312,7 +302,6 @@ export default function BusinessProfileEditor() {
     let jwt = null;
     try {
       jwt = localStorage.getItem("access_token");
-      console.log("[handleSave] JWT al presionar guardar:", jwt);
     } catch (e) {
       console.error("[handleSave] Error accediendo a localStorage:", e);
     }
@@ -326,7 +315,6 @@ export default function BusinessProfileEditor() {
       // Usar el servicio centralizado para obtener el usuario actual
       const user = await authService.getCurrentProfile(jwt) as { id: number };
       establishmentId = Number(user.id);
-      console.log("[handleSave] ID del establecimiento:", establishmentId);
     } catch (e) {
       console.error("[handleSave] Error obteniendo perfil actual:", e);
     }
@@ -350,10 +338,8 @@ export default function BusinessProfileEditor() {
     if (profile.socialMedia.instagram) social_networks.push(profile.socialMedia.instagram);
     if (profile.socialMedia.twitter) social_networks.push(profile.socialMedia.twitter);
     if (social_networks.length > 0) payload.social_networks = social_networks;
-    console.log("[handleSave] Payload a enviar:", payload);
     try {
       await establishmentService.updateEstablishment(establishmentId, payload, jwt);
-      alert("Perfil guardado exitosamente!");
     } catch (e) {
       console.error("[handleSave] Error en updateEstablishment:", e);
       alert("Error al guardar el perfil");
@@ -365,7 +351,6 @@ export default function BusinessProfileEditor() {
     if (profile.coordinates && typeof profile.coordinates.lng === 'number') locationPayload.longitude = profile.coordinates.lng;
     try {
       await establishmentService.updateEstablishmentLocation(establishmentId, locationPayload, jwt);
-      console.log("Ubicación actualizada correctamente", locationPayload);
     } catch (e) {
       console.error("[handleSave] Error al actualizar ubicación:", e);
       alert("Error al guardar la ubicación del establecimiento");
@@ -376,7 +361,6 @@ export default function BusinessProfileEditor() {
       if (profile.media.photos.length > 0) {
         await establishmentMediaService.uploadImages(establishmentId, profile.media.photos, jwt);
       }
-      console.log("Imágenes actualizadas correctamente");
     } catch (e) {
       console.error("[handleSave] Error al actualizar imágenes:", e);
       alert("Error al guardar las imágenes del establecimiento");
@@ -387,16 +371,96 @@ export default function BusinessProfileEditor() {
       if (profile.media.videos.length > 0) {
         await establishmentMediaService.uploadVideos(establishmentId, profile.media.videos, jwt);
       }
-      console.log("Videos actualizados correctamente");
     } catch (e) {
       console.error("[handleSave] Error al actualizar videos:", e);
       alert("Error al guardar los videos del establecimiento");
     }
-    // Log al final del flujo de guardado
+    // Guardar horarios de apertura
+    if (!establishmentId || isNaN(establishmentId) || establishmentId <= 0) {
+      alert("No se pudo obtener el ID del establecimiento para guardar los horarios de apertura.");
+      return;
+    }
     try {
-      const jwtAfterSave = localStorage.getItem("access_token");
-      console.log("[handleSave] JWT al final del flujo de guardado:", jwtAfterSave);
-    } catch {}
+      const diasMap = [
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+      ];
+      const nombreDias = [
+        "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
+      ];
+      const horariosPayload: Record<string, string | null> = {};
+      diasMap.forEach((dia) => {
+        horariosPayload[`${dia}_open_hour`] = null;
+        horariosPayload[`${dia}_close_hour`] = null;
+      });
+      // Función para formatear a HH:mm:ss.SSSZ o null
+      function toBackendTime(val: string): string | null {
+        if (!val) return null;
+        if (/^\d{2}:\d{2}$/.test(val)) return `${val}:00.000Z`;
+        if (/^\d{2}:\d{2}:\d{2}$/.test(val)) return `${val}.000Z`;
+        if (/^\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(val)) return val;
+        return val; // fallback
+      }
+      profile.horarios.forEach((bloque) => {
+        bloque.dias.forEach((diaNombre) => {
+          const idx = nombreDias.indexOf(diaNombre);
+          if (idx !== -1) {
+            const diaKey = diasMap[idx];
+            const inicio = toBackendTime(bloque.inicio);
+            const fin = toBackendTime(bloque.fin);
+            horariosPayload[`${diaKey}_open_hour`] = inicio;
+            horariosPayload[`${diaKey}_close_hour`] = fin;
+          }
+        });
+      });
+      const fullPayload = { establishment_id: establishmentId, ...horariosPayload };
+      try {
+        await establishmentService.updateOpeningHours(establishmentId, horariosPayload);
+      } catch (err: any) {
+        // Si es 404 o el mensaje indica que no existen horarios, intentar crear
+        const msg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || "";
+        const notFound = (err && (err.status === 404 || err.response?.status === 404)) ||
+          (typeof msg === "string" && (
+            msg.toLowerCase().includes("no se encontraron horarios") ||
+            msg.toLowerCase().includes("horarios no encontrados")
+          ));
+        if (notFound) {
+          try {
+            await establishmentService.createOpeningHours(fullPayload);
+          } catch (e2: any) {
+            let msg2 = e2?.response?.data?.detail || e2?.response?.data?.message || e2?.message;
+            if (!msg2 && e2?.response?.data) msg2 = JSON.stringify(e2.response.data);
+            alert("Error al crear los horarios de apertura: " + (msg2 || "Error desconocido"));
+          }
+        } else {
+          alert("Error al guardar los horarios de apertura: " + (msg || ""));
+        }
+      }
+    } catch (e: any) {
+      alert("Error al guardar los horarios de apertura: " + (e?.response?.data?.detail || e?.message || ""));
+    }
+    // Mostrar toast de éxito estilizado
+    if (typeof window !== 'undefined') {
+      const toast = document.createElement('div');
+      toast.innerText = '¡Perfil guardado exitosamente!';
+      toast.style.position = 'fixed';
+      toast.style.top = '32px';
+      toast.style.right = '32px';
+      toast.style.zIndex = '9999';
+      toast.style.background = 'linear-gradient(90deg, #06b6d4 0%, #818cf8 100%)'; // cyan to violet
+      toast.style.color = '#fff';
+      toast.style.fontWeight = 'bold';
+      toast.style.fontSize = '1.1rem';
+      toast.style.padding = '16px 32px';
+      toast.style.borderRadius = '12px';
+      toast.style.boxShadow = '0 4px 24px 0 rgba(0,0,0,0.10)';
+      toast.style.transition = 'opacity 0.3s';
+      toast.style.opacity = '1';
+      document.body.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => document.body.removeChild(toast), 400);
+      }, 2200);
+    }
   }
 
   const handleDiscard = () => {
