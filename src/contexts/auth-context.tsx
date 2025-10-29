@@ -41,9 +41,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Cargar datos de autenticación al montar
   useEffect(() => {
-    const loadAuth = () => {
-      // Primero intentar cargar desde localStorage (si marcó "Recordarme")
-      const savedToken = localStorage.getItem('vibetrip_token');
+    const loadAuth = async () => {
+      const savedToken = localStorage.getItem('access_token');
       const savedUser = localStorage.getItem('vibetrip_user');
 
       console.log('AuthContext - loadAuth from localStorage:', {
@@ -66,6 +65,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           console.error('❌ Error parsing saved user data:', e);
           localStorage.removeItem('vibetrip_token');
           localStorage.removeItem('vibetrip_user');
+        }
+      } else if (savedToken && !savedUser) {
+        // Si hay token pero no usuario, obtener datos del usuario desde el backend
+        try {
+          const res = await fetch('/api/v1/auth/me', {
+            headers: { Authorization: `Bearer ${savedToken}` },
+          });
+          if (res.ok) {
+            const userData = await res.json();
+            setToken(savedToken);
+            setUser(userData);
+            // Guardar en localStorage para futuras recargas
+            localStorage.setItem('vibetrip_user', JSON.stringify(userData));
+          } else {
+            setToken(null);
+            setUser(null);
+            localStorage.removeItem('access_token');
+          }
+        } catch (e) {
+          setToken(null);
+          setUser(null);
+          localStorage.removeItem('access_token');
         }
       } else {
         // Si no está en localStorage, verificar cookie de sesión + sessionStorage
@@ -108,7 +129,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setLoading(false);
     };
-
     loadAuth();
   }, []);
 
@@ -153,7 +173,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (remember) {
       // Guardar en localStorage (persistente)
-      localStorage.setItem('vibetrip_token', newToken);
+      localStorage.setItem('access_token', newToken);
       localStorage.setItem('vibetrip_user', JSON.stringify(userData));
       console.log('✅ Saved to localStorage:');
       console.log('   - vibetrip_user:', JSON.stringify(userData));
@@ -183,14 +203,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
 
     // Limpiar todo
-    localStorage.removeItem('vibetrip_token');
+    localStorage.removeItem('access_token');
     localStorage.removeItem('vibetrip_user');
-    localStorage.removeItem('access_token'); // Para compatibilidad
     sessionStorage.removeItem('vibetrip_user');
 
     // Borrar cookie
     document.cookie =
-      'vibetrip_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
+      'access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
   };
 
   return (

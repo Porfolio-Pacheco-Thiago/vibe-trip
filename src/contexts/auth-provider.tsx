@@ -36,7 +36,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const loadAuth = () => {
       // Primero intentar cargar desde localStorage (si marcó "Recordarme")
-      const savedToken = localStorage.getItem('vibetrip_token');
+      const savedToken = localStorage.getItem('access_token');
       const savedUser = localStorage.getItem('vibetrip_user');
 
       if (savedToken && savedUser) {
@@ -45,12 +45,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setUser(JSON.parse(savedUser));
         } catch (e) {
           console.error('Error parsing saved user data:', e);
-          localStorage.removeItem('vibetrip_token');
+          localStorage.removeItem('access_token');
           localStorage.removeItem('vibetrip_user');
         }
       } else {
         // Si no está en localStorage, verificar cookie de sesión
-        const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
+        const match = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
         if (match) {
           setToken(match[1]);
           // Intentar cargar usuario desde sessionStorage
@@ -76,7 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (remember) {
       // Guardar en localStorage (persistente)
-      localStorage.setItem('vibetrip_token', newToken);
+      localStorage.setItem('access_token', newToken);
       localStorage.setItem('vibetrip_user', JSON.stringify(userData));
     } else {
       // Guardar solo en sessionStorage (se borra al cerrar navegador)
@@ -84,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
 
     // Siempre guardar cookie de sesión
-    document.cookie = `vibetrip_token=${newToken}; path=/; max-age=${remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24}`;
+    document.cookie = `access_token=${newToken}; path=/; max-age=${remember ? 60 * 60 * 24 * 30 : 60 * 60 * 24}`;
   };
 
   const logout = () => {
@@ -92,14 +92,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
 
     // Limpiar todo
-    localStorage.removeItem('vibetrip_token');
+    localStorage.removeItem('access_token');
     localStorage.removeItem('vibetrip_user');
-    localStorage.removeItem('access_token'); // Para compatibilidad
     sessionStorage.removeItem('vibetrip_user');
 
     // Borrar cookie
     document.cookie =
-      'vibetrip_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
+      'access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT';
   };
 
   return (
