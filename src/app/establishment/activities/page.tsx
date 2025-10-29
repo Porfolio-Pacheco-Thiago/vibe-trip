@@ -29,6 +29,15 @@ import { authService } from '@/services/authService';
 import { establishmentService } from '@/services/establishmentService';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { Badge } from '@/components/ui/badge';
+
+// Componente helper para badge de maquetado
+const renderMockBadge = (label = 'Maquetado') => (
+  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+    {label}
+  </Badge>
+);
+
 export default function EstablishmentActivitiesPage() {
   const { user, isLoggedIn, token } = useAuth();
   const [activities, setActivities] = useState<AppActivity[]>([]);
@@ -183,6 +192,9 @@ export default function EstablishmentActivitiesPage() {
           <div className="space-y-4">
             {activities.map((activity) => (
               <Card key={activity.id} className="overflow-hidden shadow-sm">
+                <div className="absolute top-4 right-4 z-10">
+                  {renderMockBadge()}
+                </div>
                 <div className="md:flex">
                   <div className="md:w-48 h-48 relative bg-muted">
                     <Image

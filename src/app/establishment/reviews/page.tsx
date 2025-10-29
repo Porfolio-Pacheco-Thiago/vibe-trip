@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Star, ThumbsUp, ThumbsDown, Filter, ArrowUpDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,6 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+
+// Componente helper para badge de maquetado
+const renderMockBadge = (label = 'Maquetado') => (
+  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+    {label}
+  </Badge>
+);
 
 interface Review {
   id: number;
@@ -157,6 +165,10 @@ export default function ReviewsPage() {
   return (
     <main className="min-h-screen bg-background py-8">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="mb-4 text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">Nota:</span> las secciones etiquetadas como{' '}
+          <span className="uppercase tracking-wider">maquetado</span> todavía muestran datos de ejemplo hasta conectar la API.
+        </div>
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">
@@ -169,7 +181,10 @@ export default function ReviewsPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
           {/* Rating Summary */}
-          <Card>
+          <Card className="relative">
+            <div className="absolute top-3 right-3 z-10">
+              {renderMockBadge()}
+            </div>
             <CardHeader>
               <CardTitle>Resumen de Calificaciones</CardTitle>
             </CardHeader>
@@ -303,7 +318,10 @@ export default function ReviewsPage() {
         </div>
 
         {/* Reviews List */}
-        <Card>
+        <Card className="relative">
+          <div className="absolute top-4 right-4 z-10">
+            {renderMockBadge()}
+          </div>
           <CardHeader>
             <CardTitle>Reseñas ({filteredReviews.length})</CardTitle>
             <CardDescription>

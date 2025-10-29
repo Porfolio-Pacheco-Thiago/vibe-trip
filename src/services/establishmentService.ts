@@ -37,6 +37,19 @@ export interface EstablishmentOut {
   website?: string;
   description?: string;
   type?: string;
+  address?: string;
+  city?: string;
+  country?: string;
+  phone?: string;
+  // Campos de ubicación desde Google Places API
+  place_id?: string;
+  formatted_address?: string;
+  latitude?: number;
+  longitude?: number;
+  locality?: string;
+  postal_code?: string;
+  additional_info?: string;
+  [key: string]: any; // Para campos adicionales del backend
 }
 
 // Tipos para Opening Hours - Actualizados según documentación backend
@@ -464,19 +477,35 @@ export const establishmentService = {
   ): string => buildApiUrl(`/establishments/${establishmentId}/videos/${videoId}/file`),
 
   // GET /api/v1/establishments/{establishment_id}
+  // Nota: No existe endpoint GET específico para establecimiento en el API.
+  // Usamos getCurrentUser() que devuelve los datos del establecimiento autenticado.
+  // Este método mantiene la interfaz pero delega a getCurrentUser
   getEstablishment: async (establishmentId: number, token?: string): Promise<EstablishmentOut> => {
-    const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}`),
-      token
-        ? { headers: { Authorization: `Bearer ${token}` } }
-        : undefined
-    );
-    let data: unknown = null;
-    try { data = await res.json(); } catch {}
-    if (!res.ok) {
-      throw new Error('No se pudo obtener los datos del establecimiento');
+    if (!token) {
+      throw new Error('Token requerido para obtener datos del establecimiento');
     }
-    return data as EstablishmentOut;
+    // El API no proporciona GET /establishments/{id}, usamos /auth/me
+    const currentUser = await establishmentService.getCurrentUser(token);
+    
+    // Mapear datos del usuario a EstablishmentOut
+    return {
+      id: currentUser.id,
+      email: currentUser.email,
+      name: currentUser.name,
+      contact_phone: currentUser.contact_phone,
+      contact_email: currentUser.contact_email,
+      website: currentUser.website,
+      description: currentUser.description,
+      social_networks: currentUser.social_networks,
+      type: currentUser.type,
+      address: currentUser.address,
+      city: currentUser.city,
+      country: currentUser.country,
+      phone: currentUser.phone,
+      formatted_address: currentUser.formatted_address,
+      latitude: currentUser.latitude,
+      longitude: currentUser.longitude,
+    } as EstablishmentOut;
   },
 
   // ===================== USUARIO ACTUAL =====================
@@ -491,6 +520,18 @@ export const establishmentService = {
     website?: string;
     address?: string;
     role: string;
+    type?: string;
+    city?: string;
+    country?: string;
+    phone?: string;
+    place_id?: string;
+    formatted_address?: string;
+    latitude?: number;
+    longitude?: number;
+    locality?: string;
+    postal_code?: string;
+    additional_info?: string;
+    social_networks?: string[];
     [key: string]: any;
   }> => {
     const res = await safeFetch(buildApiUrl('/auth/me'), {
@@ -512,6 +553,18 @@ export const establishmentService = {
       website?: string;
       address?: string;
       role: string;
+      type?: string;
+      city?: string;
+      country?: string;
+      phone?: string;
+      place_id?: string;
+      formatted_address?: string;
+      latitude?: number;
+      longitude?: number;
+      locality?: string;
+      postal_code?: string;
+      additional_info?: string;
+      social_networks?: string[];
       [key: string]: any;
     };
   },

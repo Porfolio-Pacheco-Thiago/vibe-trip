@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Users,
@@ -17,6 +18,13 @@ import {
   ArrowUpRight,
   ArrowDownRight,
 } from 'lucide-react';
+
+// Componente helper para badge de maquetado
+const renderMockBadge = (label = 'Maquetado') => (
+  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+    {label}
+  </Badge>
+);
 
 // Datos de ejemplo - reemplazar con llamada a API
 const stats = {
@@ -69,7 +77,10 @@ function StatCard({
   const isPositive = change >= 0;
 
   return (
-    <Card>
+    <Card className="relative">
+      <div className="absolute top-3 right-3">
+        {renderMockBadge()}
+      </div>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
         <Icon className="h-4 w-4 text-muted-foreground" />
@@ -100,6 +111,10 @@ export default function EstablishmentStatisticsPage() {
   return (
     <RouteGuard requiredRole="establishment">
       <div className="container mx-auto py-8 px-4">
+        <div className="mb-4 text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">Nota:</span> las secciones etiquetadas como{' '}
+          <span className="uppercase tracking-wider">maquetado</span> todavía muestran datos de ejemplo hasta conectar la API.
+        </div>
         <div className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight mb-2">
             Estadísticas
@@ -147,7 +162,10 @@ export default function EstablishmentStatisticsPage() {
             </div>
 
             {/* Revenue Chart */}
-            <Card>
+            <Card className="relative">
+              <div className="absolute top-4 right-4 z-10">
+                {renderMockBadge()}
+              </div>
               <CardHeader>
                 <CardTitle>Ingresos Mensuales</CardTitle>
                 <CardDescription>Últimos 6 meses</CardDescription>
@@ -184,7 +202,10 @@ export default function EstablishmentStatisticsPage() {
           </TabsContent>
 
           <TabsContent value="activities" className="space-y-6">
-            <Card>
+            <Card className="relative">
+              <div className="absolute top-4 right-4 z-10">
+                {renderMockBadge()}
+              </div>
               <CardHeader>
                 <CardTitle>Actividades Más Populares</CardTitle>
                 <CardDescription>
@@ -226,7 +247,10 @@ export default function EstablishmentStatisticsPage() {
 
           <TabsContent value="revenue" className="space-y-6">
             <div className="grid gap-6 md:grid-cols-2">
-              <Card>
+              <Card className="relative">
+                <div className="absolute top-4 right-4 z-10">
+                  {renderMockBadge()}
+                </div>
                 <CardHeader>
                   <CardTitle>Ingresos por Actividad</CardTitle>
                   <CardDescription>Distribución del mes actual</CardDescription>
@@ -262,7 +286,10 @@ export default function EstablishmentStatisticsPage() {
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="relative">
+                <div className="absolute top-4 right-4 z-10">
+                  {renderMockBadge()}
+                </div>
                 <CardHeader>
                   <CardTitle>Resumen Financiero</CardTitle>
                   <CardDescription>Mes actual</CardDescription>

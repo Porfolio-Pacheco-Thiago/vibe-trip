@@ -6,6 +6,7 @@ import Image from 'next/image';
 
 interface ActivityListProps {
   activities: Activity[];
+  viewMode?: 'grid' | 'list';
 }
 
 import { useState } from 'react';
@@ -18,7 +19,7 @@ import {
   CarouselPrevious,
 } from '@/components/ui/carousel';
 
-export default function ActivityList({ activities }: ActivityListProps) {
+export default function ActivityList({ activities, viewMode = 'grid' }: ActivityListProps) {
   const PAGE_SIZE = 9; // 3 filas de 3 columnas
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
@@ -32,11 +33,65 @@ export default function ActivityList({ activities }: ActivityListProps) {
 
   return (
     <>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className={viewMode === 'list' ? 'space-y-4' : 'grid gap-6 md:grid-cols-2 lg:grid-cols-3'}>
         {activities.slice(0, visibleCount).map((activity) => {
           const images = activity.media?.photos?.length
             ? activity.media.photos
             : [activity.image || '/placeholder.svg'];
+          
+          if (viewMode === 'list') {
+            return (
+              <div
+                key={activity.id}
+                className="flex gap-4 rounded-xl border border-border bg-card p-5 shadow-md transition-shadow hover:shadow-lg"
+              >
+                <div className="flex-shrink-0 w-40 h-32">
+                  <div className="relative w-full h-full overflow-hidden rounded-lg">
+                    <Image
+                      src={images[0]}
+                      alt={activity.name}
+                      fill
+                      className="object-cover"
+                      sizes="160px"
+                    />
+                  </div>
+                </div>
+                <div className="flex-1 flex flex-col justify-between">
+                  <div>
+                    <h3 className="mb-2 font-semibold text-lg text-foreground">
+                      {activity.name}
+                    </h3>
+                    <p className="text-sm text-muted-foreground mb-2">
+                      {activity.type} • {activity.location.city}
+                    </p>
+                    <p className="text-sm text-muted-foreground line-clamp-2">
+                      {activity.description || 'Sin descripción disponible'}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between mt-4">
+                    <div className="flex items-center gap-4">
+                      <div className="flex items-center gap-1">
+                        <span className="font-semibold text-foreground">
+                          {activity.rating}
+                        </span>
+                        <span className="text-secondary">★</span>
+                      </div>
+                      <div className="font-bold text-primary">
+                        ${activity.price.toLocaleString()}
+                      </div>
+                    </div>
+                    <Link
+                      href={`/activity/${activity.id}`}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white"
+                    >
+                      Ver detalles
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
           return (
             <div
               key={activity.id}

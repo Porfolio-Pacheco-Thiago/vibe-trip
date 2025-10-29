@@ -14,6 +14,13 @@ import { Calendar, MapPin, Clock, Users } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 
+// Componente helper para badge de maquetado
+const renderMockBadge = (label = 'Maquetado') => (
+  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+    {label}
+  </Badge>
+);
+
 // Datos de ejemplo - reemplazar con llamada a API
 const mockBookings = [
   {
@@ -57,9 +64,12 @@ export default function TouristBookingsPage() {
     <RouteGuard requiredRole="tourist">
       <div className="container mx-auto py-8 px-4">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight mb-2">
-            Mis Reservas
-          </h1>
+          <div className="flex items-center justify-between gap-4 mb-2">
+            <h1 className="text-3xl font-bold tracking-tight">
+              Mis Reservas
+            </h1>
+            {renderMockBadge()}
+          </div>
           <p className="text-muted-foreground">
             Gestiona y visualiza todas tus reservas de actividades
           </p>

@@ -9,6 +9,13 @@ import { Badge } from '@/components/ui/badge';
 import { Mail, User, Calendar, MapPin, Phone, Save, Edit2 } from 'lucide-react';
 import { useState } from 'react';
 
+// Componente helper para badge de maquetado
+const renderMockBadge = (label = 'Maquetado') => (
+  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+    {label}
+  </Badge>
+);
+
 interface TouristProfile {
   email: string;
   firstName: string;
@@ -66,7 +73,10 @@ export default function TouristProfilePage() {
     <RouteGuard requiredRole="tourist">
       <div className="container mx-auto py-8 px-4">
         <div className="mb-8">
-          <h1 className="text-3xl font-bold tracking-tight mb-2">Mis Datos</h1>
+          <div className="flex items-center justify-between gap-4 mb-2">
+            <h1 className="text-3xl font-bold tracking-tight">Mis Datos</h1>
+            {renderMockBadge()}
+          </div>
           <p className="text-muted-foreground">
             Gestiona tu información personal y preferencias
           </p>

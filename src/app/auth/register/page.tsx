@@ -46,9 +46,10 @@ export default function RegisterPage() {
   const validateEmail = (email: string) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
   const validatePassword = (password: string) => {
-    // Al menos 8 caracteres, un número y un caracter especial
+    // Debe tener 8-255 caracteres, al menos un número y un caracter especial
     return (
       password.length >= 8 &&
+      password.length <= 255 &&
       /[0-9]/.test(password) &&
       /[^A-Za-z0-9]/.test(password)
     );
@@ -80,6 +81,8 @@ export default function RegisterPage() {
     if (!formData.password) newErrors.password = 'La contraseña es obligatoria';
     else if (formData.password.length < 8)
       newErrors.password = 'Debe tener al menos 8 caracteres';
+    else if (formData.password.length > 255)
+      newErrors.password = 'Debe tener como máximo 255 caracteres';
     else if (!/[0-9]/.test(formData.password))
       newErrors.password = 'Debe tener al menos un número';
     else if (!/[^A-Za-z0-9]/.test(formData.password))
