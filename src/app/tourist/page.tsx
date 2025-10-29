@@ -25,6 +25,14 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+
+// Componente helper para badge de maquetado
+const renderMockBadge = (label = 'Maquetado') => (
+  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+    {label}
+  </Badge>
+);
 
 export default function TouristDashboard() {
   const { user, isLoggedIn, loading, logout } = useAuth();
@@ -80,9 +88,12 @@ export default function TouristDashboard() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                Mi Dashboard
-              </h1>
+              <div className="flex items-center gap-3 mb-2">
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                  Mi Dashboard
+                </h1>
+                {renderMockBadge()}
+              </div>
               <p className="text-gray-600 dark:text-gray-400 mt-1">
                 Bienvenido,{' '}
                 <span className="font-semibold">{user?.name || 'Viajero'}</span>
