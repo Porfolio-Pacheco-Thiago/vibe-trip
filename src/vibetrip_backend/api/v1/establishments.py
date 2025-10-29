@@ -176,17 +176,4 @@ async def list_establishment_activities(
     )
     activities = q.scalars().all()
     
-    return [
-        {
-            "id": a.id,
-            "titulo": a.titulo,
-            "descripcion": a.descripcion,
-            "tipo": a.tipo,
-            "precio": a.precio,
-            "ubicacion": a.ubicacion,
-            "telefono": a.telefono,
-            "email": a.email,
-            "establishment_id": a.establishment_id,
-        }
-        for a in activities
-    ]
+    return activities
