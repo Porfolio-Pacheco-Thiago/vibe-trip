@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import Link from 'next/link';
 import Image from 'next/image';
@@ -43,8 +43,8 @@ const roleNavItems: Record<UserRole, Array<{ href: string; label: string }>> = {
   establishment: [
     { href: '/establishment', label: 'Inicio' },
     { href: '/establishment/reservations', label: 'Reservas' },
-    { href: '/establishment/reviews', label: 'Reseñas' },
-    { href: '/establishment/statistics', label: 'Estadísticas' },
+    { href: '/establishment/reviews', label: 'Rese\u00f1as' },
+    { href: '/establishment/statistics', label: 'Estad\u00edsticas' },
   ],
 };
 
@@ -115,7 +115,7 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
           <DropdownMenuItem asChild>
             <Link href="/establishment/activities" className="cursor-pointer">
               <Settings className="mr-2 h-4 w-4" />
-              Mis Actividades
+              Mi Actividad
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -143,25 +143,19 @@ export function Navbar() {
 
   // Calcular enlaces de navegación según el rol del usuario
   const navItems = useMemo(() => {
-    console.log('🔄 Navbar - recalculating navItems');
-    console.log('  isLoggedIn:', isLoggedIn);
-    console.log('  user:', user);
-    console.log('  user?.role:', user?.role);
-
-    if (!isLoggedIn || !user || !user.role) {
-      console.log('⚠️ Not logged in or no user role, using baseNavItems');
+    if (!isLoggedIn || !user?.role) {
       return baseNavItems;
     }
 
-    const items = [...baseNavItems, ...roleNavItems[user.role]];
-    console.log('✅ Using roleNavItems for role:', user.role);
-    console.log(
-      '  Total items:',
-      items.length,
-      items.map((i) => i.label)
-    );
-    return items;
-  }, [isLoggedIn, user]);
+    if (user.role === 'establishment') {
+      return roleNavItems.establishment;
+    }
+
+    const roleItems = roleNavItems[user.role] ?? [];
+    return [...baseNavItems, ...roleItems];
+  }, [isLoggedIn, user?.role]);
+
+  const homeHref = user?.role === 'establishment' ? '/establishment' : '/';
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -187,7 +181,7 @@ export function Navbar() {
         >
           <div className="flex h-16 w-full items-center justify-between gap-4">
             <div className="relative flex items-center gap-3">
-              <Link href="/" className="group flex items-center gap-2">
+              <Link href={homeHref} className="group flex items-center gap-2">
                 <Image
                   src="/images/logo_sin_texto_celeste.png"
                   alt="VibeTrip"
@@ -258,7 +252,7 @@ export function Navbar() {
             <div className="flex items-center gap-2 md:hidden">
               <Sheet open={open} onOpenChange={setOpen}>
                 <SheetTrigger asChild>
-                  <Button variant="outline" size="icon" aria-label="Abrir menú">
+                  <Button variant="outline" size="icon" aria-label="Abrir menu">
                     {open ? (
                       <XIcon className="h-5 w-5" />
                     ) : (
@@ -333,7 +327,7 @@ export function Navbar() {
                                   className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent"
                                 >
                                   <Settings className="h-4 w-4" />
-                                  Mis Actividades
+                                  Mi Actividad
                                 </Link>
                               </>
                             )}
@@ -346,7 +340,7 @@ export function Navbar() {
                               className="w-full gap-2"
                             >
                               <LogOut className="h-4 w-4" />
-                              Cerrar sesión
+                              Cerrar Sesión
                             </Button>
                           </div>
                         ) : (
@@ -379,3 +373,4 @@ export function Navbar() {
     </>
   );
 }
+
