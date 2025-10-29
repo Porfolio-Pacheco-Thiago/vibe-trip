@@ -1,6 +1,6 @@
 "use client";
 import type React from "react";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Upload, X, ImageIcon, Video } from "lucide-react";
 
@@ -72,6 +72,25 @@ export default function MediaGallery({ photos, videos, onPhotosChange, onVideosC
     onVideosChange(newVideos);
     setVideoPreviews(newPreviews);
   };
+
+  // Sincronizar previews con photos del prop
+  useEffect(() => {
+    if (!photos || photos.length === 0) {
+      setPhotoPreviews([]);
+      return;
+    }
+    // Generar previews para todos los archivos
+    Promise.all(
+      photos.map(
+        (file) =>
+          new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(file);
+          })
+      )
+    ).then((previews) => setPhotoPreviews(previews));
+  }, [photos]);
 
   return (
     <div className="space-y-6">

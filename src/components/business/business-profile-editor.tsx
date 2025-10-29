@@ -27,36 +27,31 @@ import LocationMap from "./location-map"
 import ProfilePreview from "./profile-preview"
 import { authService } from '@/services/authService';
 import { establishmentService } from "@/services/establishmentService";
+import { establishmentMediaService } from "@/services/establishmentMediaService";
 
 interface BusinessProfile {
-  name: string
-  type: string
-  description: string
-  phone: string
-  email: string
-  website: string
-  address: string
-  coordinates: { lat: number; lng: number }
+  name: string;
+  type: string;
+  description: string;
+  phone: string;
+  email: string;
+  website: string;
+  address: string;
+  coordinates: { lat: number; lng: number };
   socialMedia: {
-    facebook: string
-    instagram: string
-    twitter: string
-  }
+    facebook: string;
+    instagram: string;
+    twitter: string;
+  };
   media: {
-    photos: File[]
-    videos: File[]
-  }
+    photos: File[];
+    videos: File[];
+  };
   horarios: Array<{
-    dias: string[] // Ej: ["Lunes", "Martes"]
-    inicio: string // "08:00"
-    fin: string // "16:00"
-  }>
-  // Campos extra para ubicación
-  place_id?: string
-  country?: string
-  locality?: string
-  postal_code?: string
-  additional_info?: string
+    dias: string[];
+    inicio: string;
+    fin: string;
+  }>;
 }
 
 export default function BusinessProfileEditor() {
@@ -94,7 +89,6 @@ export default function BusinessProfileEditor() {
     let jwt = null;
     try {
       jwt = localStorage.getItem("access_token");
-      console.log("[useEffect] JWT antes de precargar:", jwt);
     } catch {}
     if (!jwt) return;
     const fetchProfile = async () => {
@@ -102,7 +96,6 @@ export default function BusinessProfileEditor() {
         // Usar el authService para obtener el perfil
         const dataRaw = await authService.getCurrentProfile(jwt);
         const data = dataRaw as Record<string, any>;
-        console.log("[fetchProfile] Datos recibidos de getCurrentProfile:", data);
         setProfile((prev) => ({
           ...prev,
           name: data.name || "",
@@ -122,11 +115,13 @@ export default function BusinessProfileEditor() {
             twitter: data.social_networks?.twitter || "",
           },
         }));
-        // --- Precargar horarios ---
-        if (data.id) {
+        // --- Precarga debug id ---
+        console.debug('[precarga-fotos] Valor de data.id:', data.id, typeof data.id);
+        const estId = Number(data.id);
+        if (estId && !isNaN(estId) && estId > 0) {
+          // --- Precargar horarios ---
           try {
             const horariosData: Record<string, any> = await establishmentService.getOpeningHours(data.id);
-            console.log("[fetchProfile] Datos recibidos de horarios (service):", horariosData);
             // Mapear respuesta a estructura de profile.horarios
             const diasSemana = [
               "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
@@ -158,32 +153,37 @@ export default function BusinessProfileEditor() {
           } catch (e) {
             console.error("[fetchProfile] Error al obtener horarios:", e);
           }
-          // --- Precargar imágenes ---
+          // --- Precargar imágenes del service (usando endpoints correctos) ---
           try {
-            const imagesList = await establishmentService.getImages(data.id);
-            console.log("[fetchProfile] Lista de imágenes (service):", imagesList);
+            const imagesList = await establishmentMediaService.getImages(estId);
+            console.debug('[precarga-fotos] imagesList:', imagesList);
             const photoFiles: File[] = [];
             for (const img of imagesList) {
               try {
-                const fileRes = await fetch(establishmentService.getImageFileUrl(data.id, img.id), {
+                const url = establishmentMediaService.getImageFileUrl(estId, img.id);
+                console.debug(`[precarga-fotos] Descargando imagen: ${url}`);
+                const fileRes = await fetch(url, {
                   headers: { Authorization: `Bearer ${jwt}` },
                 });
                 if (fileRes.ok) {
                   const blob = await fileRes.blob();
-                  // Simular File para previews
                   const file = new File([blob], img.original_filename || `foto-${img.id}.jpg`, { type: img.mime_type || blob.type });
                   photoFiles.push(file);
+                  console.debug(`[precarga-fotos] Imagen convertida a File:`, file);
+                } else {
+                  console.warn(`[precarga-fotos] Error HTTP al descargar imagen`, fileRes.status, fileRes.statusText);
                 }
               } catch (e) {
-                console.error("[fetchProfile] Error al descargar una imagen:", e);
+                console.error('[precarga-fotos] Error al descargar una imagen:', e);
               }
             }
             setProfile((prev) => ({
               ...prev,
               media: { ...prev.media, photos: photoFiles },
             }));
+            console.debug('[precarga-fotos] photoFiles final:', photoFiles);
           } catch (e) {
-            console.error("[fetchProfile] Error al precargar imágenes (service):", e);
+            console.error('[precarga-fotos] Error al precargar imágenes (mediaService):', e);
           }
           // --- Precargar videos ---
           try {
@@ -364,6 +364,17 @@ export default function BusinessProfileEditor() {
     } catch (e) {
       console.error("[handleSave] Error al actualizar ubicación:", e);
       alert("Error al guardar la ubicación del establecimiento");
+    }
+    // Guardar imágenes: borrar todas y subir las nuevas
+    try {
+      await establishmentMediaService.deleteAllImages(establishmentId, jwt);
+      if (profile.media.photos.length > 0) {
+        await establishmentMediaService.uploadImages(establishmentId, profile.media.photos, jwt);
+      }
+      console.log("Imágenes actualizadas correctamente");
+    } catch (e) {
+      console.error("[handleSave] Error al actualizar imágenes:", e);
+      alert("Error al guardar las imágenes del establecimiento");
     }
     // Log al final del flujo de guardado
     try {

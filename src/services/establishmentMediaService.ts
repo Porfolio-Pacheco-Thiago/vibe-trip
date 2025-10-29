@@ -146,6 +146,32 @@ export const establishmentMediaService = {
     return buildApiUrl(`/establishments/${establishmentId}/images/${imageId}/file`);
   },
 
+  // Borra todas las imágenes de un establecimiento
+  deleteAllImages: async (
+    establishmentId: number,
+    token: string
+  ): Promise<void> => {
+    // Obtener todas las imágenes primero
+    const images = await establishmentMediaService.getImages(establishmentId);
+    for (const img of images) {
+      await establishmentMediaService.deleteImage(establishmentId, img.id, token);
+    }
+  },
+
+  // Sube múltiples imágenes al establecimiento
+  uploadImages: async (
+    establishmentId: number,
+    files: File[],
+    token: string
+  ): Promise<EstablishmentImageUploadResponse[]> => {
+    const results: EstablishmentImageUploadResponse[] = [];
+    for (const file of files) {
+      const res = await establishmentMediaService.uploadImage(establishmentId, file, token);
+      results.push(res);
+    }
+    return results;
+  },
+
   // VIDEOS
   // POST /api/v1/establishments/{establishment_id}/videos
   uploadVideo: async (
