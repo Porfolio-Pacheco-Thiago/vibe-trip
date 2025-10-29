@@ -339,23 +339,26 @@ export default function EstablishmentDashboard() {
                 ) : (
                   <div className="space-y-4">
                     {activities.slice(0, 3).map((activity) => (
-                      <div
+                      <Link
                         key={activity.id}
-                        className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg"
+                        href={`/activity/${activity.id}`}
+                        className="block"
                       >
-                        <div>
-                          <p className="font-medium text-gray-900 dark:text-white">
-                            {activity.name}
-                          </p>
-                          <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {activity.reviews} reseñas • ${activity.price.toLocaleString()} USD
-                          </p>
+                        <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer">
+                          <div>
+                            <p className="font-medium text-gray-900 dark:text-white">
+                              {activity.name}
+                            </p>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                              {activity.reviews} reseñas • ${activity.price.toLocaleString()} USD
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 text-yellow-500">
+                            <Star className="w-4 h-4 fill-current" />
+                            <span className="font-semibold">{activity.rating}</span>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1 text-yellow-500">
-                          <Star className="w-4 h-4 fill-current" />
-                          <span className="font-semibold">{activity.rating}</span>
-                        </div>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 )}
