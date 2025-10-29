@@ -21,6 +21,7 @@ import {
   Star,
 } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 
 interface Activity {
   id: string;
@@ -127,7 +128,7 @@ export default function EstablishmentActivitiesPage() {
                   <div className="flex items-center gap-4 flex-wrap text-sm">
                     <div className="flex items-center gap-1">
                       <DollarSign className="h-4 w-4 text-muted-foreground" />
-                      <span>${activity.price.toFixed(2)}</span>
+                      <span>${activity.price.toFixed(2)} USD</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <Users className="h-4 w-4 text-muted-foreground" />

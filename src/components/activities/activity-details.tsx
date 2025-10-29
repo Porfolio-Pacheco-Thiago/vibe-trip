@@ -312,7 +312,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   Precio
                 </h2>
                 <p className="text-3xl font-bold text-[#30CFCF]">
-                  ${activity.price.toLocaleString()}
+                  ${activity.price.toLocaleString()} USD
                 </p>
                 <p className="text-[#666666]">por persona</p>
               </div>

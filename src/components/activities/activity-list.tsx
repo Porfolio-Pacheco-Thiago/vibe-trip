@@ -95,7 +95,7 @@ export default function ActivityList({ activities }: ActivityListProps) {
                     <span className="text-secondary">★</span>
                   </div>
                   <div className="font-bold text-primary text-lg">
-                    ${activity.price.toLocaleString()}
+                    ${activity.price.toLocaleString()} USD
                   </div>
                 </div>
                 <Link

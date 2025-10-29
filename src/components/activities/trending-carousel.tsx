@@ -49,7 +49,7 @@ export default function TrendingCarousel({
                     </span>
                   </div>
                   <div className="text-lg font-bold">
-                    ${activity.price.toLocaleString()}
+                    ${activity.price.toLocaleString()} USD
                   </div>
                 </div>
               </div>

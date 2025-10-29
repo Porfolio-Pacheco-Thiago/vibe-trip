@@ -172,7 +172,7 @@ export default function ActivityForm({ token }: ActivityFormProps) {
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="precio">Precio (ARS)</Label>
+        <Label htmlFor="precio">Precio (USD)</Label>
         <Input
           id="precio"
           type="number"
