@@ -27,9 +27,12 @@ async def list_activities(
     
     # Apply search filter if provided
     if search:
-        # Use case-insensitive partial match
-        search_pattern = f"%{search}%"
-        query = query.where(Activity.titulo.ilike(search_pattern))
+        # Escape special SQL wildcard characters to prevent unintended pattern matching
+        # Replace '%' and '_' with escaped versions
+        escaped_search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        # Use case-insensitive partial match with escape character
+        search_pattern = f"%{escaped_search}%"
+        query = query.where(Activity.titulo.ilike(search_pattern, escape="\\"))
     
     q = await db.execute(query)
     activities = q.scalars().all()

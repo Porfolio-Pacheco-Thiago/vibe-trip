@@ -354,3 +354,55 @@ async def test_search_activities_returns_complete_information(
     assert Decimal(str(activity_data["precio"])) == Decimal("5000.00")
     assert activity_data["telefono"] == "+54 2962 111-2222"
     assert activity_data["email"] == "info@cabalgatasmontana.com"
+
+
+@pytest.mark.asyncio
+async def test_search_activities_escapes_sql_wildcards(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that SQL wildcard characters are properly escaped.
+
+    This ensures that special characters like % and _ are treated as
+    literal characters in the search, not as SQL wildcards.
+    """
+    # Create test activities with special characters
+    activities = [
+        Activity(
+            titulo="100% Natural Tour",
+            descripcion="Tour completamente natural",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("2000.00"),
+        ),
+        Activity(
+            titulo="Tour_Premium",
+            descripcion="Tour premium exclusivo",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("5000.00"),
+        ),
+        Activity(
+            titulo="Natural Adventure",
+            descripcion="Aventura en la naturaleza",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("3000.00"),
+        ),
+    ]
+
+    db_session.add_all(activities)
+    await db_session.commit()
+
+    # Search for "100%" should only match "100% Natural Tour"
+    # The % should be treated as a literal character, not a wildcard
+    response = await client.get("/api/v1/activities/", params={"search": "100%"})
+    assert response.status_code == 200
+    activities_result = response.json()
+    assert len(activities_result) == 1
+    assert activities_result[0]["titulo"] == "100% Natural Tour"
+
+    # Search for "Tour_" should only match "Tour_Premium"
+    # The _ should be treated as a literal character, not a single-character wildcard
+    response = await client.get("/api/v1/activities/", params={"search": "Tour_"})
+    assert response.status_code == 200
+    activities_result = response.json()
+    assert len(activities_result) == 1
+    assert activities_result[0]["titulo"] == "Tour_Premium"
+
