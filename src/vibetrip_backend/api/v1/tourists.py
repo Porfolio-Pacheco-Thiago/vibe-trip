@@ -83,4 +83,5 @@ async def create_tourist(
         subject="Verifica tu cuenta",
         body=f"Tu código de verificación es: {code}"
     )
+
     return obj

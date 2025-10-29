@@ -55,13 +55,13 @@ async def login_for_access_token(
         user = result.scalar_one_or_none()
         role = ROLES.ESTABLISHMENT if user else None
 
-    if not user.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="El mail no se ha verificado"
-        )
     if not user or not verify_password(password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas"
+        )
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="El mail no se ha verificado"
         )
 
     token = create_access_token(sub=str(user.id), role=role)
