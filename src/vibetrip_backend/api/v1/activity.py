@@ -1,6 +1,6 @@
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,8 +21,17 @@ router = APIRouter()
 @router.get("/", response_model=List[ActivityOut])
 async def list_activities(
     db: AsyncSession = Depends(get_session),
+    search: Optional[str] = Query(None, description="Buscar actividades por nombre (búsqueda parcial)"),
 ):
-    q = await db.execute(select(Activity))
+    query = select(Activity)
+    
+    # Apply search filter if provided
+    if search:
+        # Use case-insensitive partial match
+        search_pattern = f"%{search}%"
+        query = query.where(Activity.titulo.ilike(search_pattern))
+    
+    q = await db.execute(query)
     activities = q.scalars().all()
     return [
         {
