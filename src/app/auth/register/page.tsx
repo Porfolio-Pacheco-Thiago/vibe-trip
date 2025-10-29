@@ -111,7 +111,6 @@ export default function RegisterPage() {
     setSuccess(false);
     try {
       if (formData.accountType === 'tourist') {
-        console.log('Llamando a registerTourist');
         await authService.registerTourist({
           email: formData.email,
           password: formData.password,
@@ -119,27 +118,11 @@ export default function RegisterPage() {
           lastName: formData.lastName,
         });
       } else {
-        console.log('Llamando a registerEstablishment');
         await authService.registerEstablishment({
           email: formData.email,
           password: formData.password,
           name: formData.establishmentName || '',
         });
-        // Login automático tras registro
-        const loginResp = await authService.login({
-          email: formData.email,
-          password: formData.password,
-        });
-        if (loginResp?.access_token) {
-          localStorage.setItem('access_token', loginResp.access_token);
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          // Forzar recarga completa para que el contexto global lea el token
-          window.location.href = '/establishment/profile/edit';
-          return;
-        } else {
-          setErrors({ general: 'No se pudo iniciar sesión automáticamente. Intenta iniciar sesión manualmente.' });
-          return;
-        }
       }
       setSuccess(true);
       setFormData({
@@ -152,18 +135,13 @@ export default function RegisterPage() {
       });
       setTimeout(() => {
         setSuccess(false);
-        if (formData.accountType === 'establishment') {
-          router.push('/establishment/profile/edit');
-        } else {
-          router.push('/auth/login');
-        }
+        router.push('/auth/login');
       }, 2000);
     } catch (err) {
       const errorMsg =
         typeof err === 'object' && err !== null && 'message' in err
           ? (err as { message: string }).message
           : 'An unexpected error occurred during registration. Please try again later.';
-      // Mostrar el error general en la UI (usar la clave 'general' que ya se renderiza)
       setErrors({ general: errorMsg });
     } finally {
       setIsLoading(false);
