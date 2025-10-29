@@ -1,10 +1,22 @@
 # 📚 Documentación Completa de Endpoints - VibeTrip Backend
 
+# 📚 Documentación Completa de Endpoints - VibeTrip Backend
+
 ## ⚙️ Configuración Base
 
-### Base URL
+### API Deployada (Producción)
 ```
-http://localhost:8000
+https://rpletec.fun
+```
+
+### Base URL de la API
+```
+https://rpletec.fun/api/v1
+```
+
+### Documentación Interactiva (Swagger)
+```
+https://rpletec.fun/docs
 ```
 
 ### API Prefix
@@ -14,12 +26,31 @@ http://localhost:8000
 
 ### URLs Completas de los Endpoints
 ```
-http://localhost:8000/api/v1/[endpoint]
+https://rpletec.fun/api/v1/[endpoint]
+```
+
+### Health Check
+```
+GET https://rpletec.fun/api/v1/health
+```
+Respuesta:
+```json
+{
+  "status": "healthy",
+  "message": "API and database are working correctly",
+  "database": "connected"
+}
 ```
 
 ### CORS
-- ✅ CORS habilitado para todos los orígenes (`allow_origins=["*"]`)
-- Puedes cambiar esto en `main.py` si quieres restringir a un dominio específico
+- ✅ CORS habilitado para todos los orígenes
+- Puedes cambiar esto en el backend si quieres restringir a un dominio específico
+
+### Desarrollo Local (Opcional)
+```
+http://localhost:8000/api/v1
+```
+Para usar desarrollo local, cambia `NEXT_PUBLIC_API_URL` en `.env.local`
 
 ---
 

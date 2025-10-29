@@ -1,4 +1,6 @@
 // Servicio de autenticación para VibeTripFront
+import { buildApiUrl } from '@/lib/api-config';
+
 // Helper to wrap fetch and normalize network errors to user-friendly messages
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
   try {
@@ -16,18 +18,15 @@ export const authService = {
     firstName?: string;
     lastName?: string;
   }) => {
-    // El API solo espera email y password (firstName/lastName son ignorados)
-    const res = await safeFetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/tourists/`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: data.email,
-          password: data.password,
-        }),
-      }
-    );
+    // POST /api/v1/tourists - El API solo espera email y password
+    const res = await safeFetch(buildApiUrl('/tourists'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: data.email,
+        password: data.password,
+      }),
+    });
     let responseData: unknown = null;
     try {
       responseData = await res.json();
@@ -52,14 +51,12 @@ export const authService = {
     password: string;
     name: string;
   }) => {
-    const res = await safeFetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      }
-    );
+    // POST /api/v1/establishments
+    const res = await safeFetch(buildApiUrl('/establishments'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
     let responseData: unknown = null;
     try {
       responseData = await res.json();
@@ -80,19 +77,16 @@ export const authService = {
   },
 
   login: async (data: { email: string; password: string }) => {
-    // Enviar los datos como application/x-www-form-urlencoded
+    // POST /api/v1/auth/token - Enviar como application/x-www-form-urlencoded
     const params = new URLSearchParams({
       username: data.email,
       password: data.password,
     });
-    const res = await safeFetch(
-      `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/token`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: params.toString(),
-      }
-    );
+    const res = await safeFetch(buildApiUrl('/auth/token'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+    });
     let responseData: unknown = null;
     try {
       responseData = await res.json();
@@ -121,15 +115,11 @@ export const authService = {
     };
   },
 
-  // Método para obtener el usuario actual (obtener perfil)
-  // Método para obtener el perfil del usuario actual
-  // Usa el endpoint unificado /api/v1/auth/me que funciona para ambos tipos
+  // GET /api/v1/auth/me - Obtener perfil del usuario actual
   getCurrentProfile: async (token: string) => {
     console.log('📋 getCurrentProfile - fetching from /api/v1/auth/me');
 
-    const url = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`;
-
-    const res = await safeFetch(url, {
+    const res = await safeFetch(buildApiUrl('/auth/me'), {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -160,18 +150,14 @@ export const authService = {
     return responseData;
   },
 
-  // Método para detectar el tipo de usuario (establishment o tourist)
-  // Usa el endpoint /api/v1/auth/me que devuelve el role automáticamente
+  // GET /api/v1/auth/me - Detectar tipo de usuario (role)
   detectUserType: async (
     token: string
   ): Promise<'establishment' | 'tourist'> => {
     console.log('🔍 detectUserType - fetching from /api/v1/auth/me');
 
     try {
-      const meUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`;
-      console.log('  URL:', meUrl);
-
-      const res = await safeFetch(meUrl, {
+      const res = await safeFetch(buildApiUrl('/auth/me'), {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',

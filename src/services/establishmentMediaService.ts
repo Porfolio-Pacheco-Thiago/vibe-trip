@@ -1,6 +1,5 @@
 // Servicio para imágenes y videos de establecimientos en VibeTripFront
-
-const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1`;
+import { buildApiUrl } from '@/lib/api-config';
 
 // Helper para normalizar errores de red
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -49,7 +48,7 @@ export const establishmentMediaService = {
     const formData = new FormData();
     formData.append('file', file);
     const res = await safeFetch(
-      `${BASE_URL}/establishments/${establishmentId}/images`,
+      buildApiUrl(`/establishments/${establishmentId}/images`),
       {
         method: 'POST',
         headers: {
@@ -77,12 +76,12 @@ export const establishmentMediaService = {
     return responseData as EstablishmentImageUploadResponse;
   },
 
-  // GET /{establishment_id}/images
+  // GET /api/v1/establishments/{establishment_id}/images
   getImages: async (
     establishmentId: number
   ): Promise<EstablishmentImage[]> => {
     const res = await safeFetch(
-      `${BASE_URL}/${establishmentId}/images`,
+      buildApiUrl(`/establishments/${establishmentId}/images`),
       {
         method: 'GET',
       }
@@ -113,7 +112,7 @@ export const establishmentMediaService = {
     token: string
   ): Promise<void> => {
     const res = await safeFetch(
-      `${BASE_URL}/establishments/${establishmentId}/images/${imageId}`,
+      buildApiUrl(`/establishments/${establishmentId}/images/${imageId}`),
       {
         method: 'DELETE',
         headers: {
@@ -139,12 +138,12 @@ export const establishmentMediaService = {
     }
   },
 
-  // GET /{establishment_id}/images/{image_id}/file
+  // GET /api/v1/establishments/{establishment_id}/images/{image_id}/file
   getImageFileUrl: (
     establishmentId: number,
     imageId: number
   ): string => {
-    return `${BASE_URL}/${establishmentId}/images/${imageId}/file`;
+    return buildApiUrl(`/establishments/${establishmentId}/images/${imageId}/file`);
   },
 
   // VIDEOS
@@ -157,7 +156,7 @@ export const establishmentMediaService = {
     const formData = new FormData();
     formData.append('file', file);
     const res = await safeFetch(
-      `${BASE_URL}/establishments/${establishmentId}/videos`,
+      buildApiUrl(`/establishments/${establishmentId}/videos`),
       {
         method: 'POST',
         headers: {
@@ -185,12 +184,12 @@ export const establishmentMediaService = {
     return responseData as EstablishmentVideoUploadResponse;
   },
 
-  // GET /{establishment_id}/videos
+  // GET /api/v1/establishments/{establishment_id}/videos
   getVideos: async (
     establishmentId: number
   ): Promise<EstablishmentVideo[]> => {
     const res = await safeFetch(
-      `${BASE_URL}/${establishmentId}/videos`,
+      buildApiUrl(`/establishments/${establishmentId}/videos`),
       {
         method: 'GET',
       }
@@ -221,7 +220,7 @@ export const establishmentMediaService = {
     token: string
   ): Promise<void> => {
     const res = await safeFetch(
-      `${BASE_URL}/establishments/${establishmentId}/videos/${videoId}`,
+      buildApiUrl(`/establishments/${establishmentId}/videos/${videoId}`),
       {
         method: 'DELETE',
         headers: {
@@ -247,11 +246,11 @@ export const establishmentMediaService = {
     }
   },
 
-  // GET /{establishment_id}/videos/{video_id}/file
+  // GET /api/v1/establishments/{establishment_id}/videos/{video_id}/file
   getVideoFileUrl: (
     establishmentId: number,
     videoId: number
   ): string => {
-    return `${BASE_URL}/${establishmentId}/videos/${videoId}/file`;
+    return buildApiUrl(`/establishments/${establishmentId}/videos/${videoId}/file`);
   },
 };

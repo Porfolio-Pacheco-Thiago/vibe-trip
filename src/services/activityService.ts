@@ -1,7 +1,5 @@
 // Servicio de actividades para VibeTripFront
-
-// Nota: Sin trailing slash para evitar doble barra al concatenar /{id}
-const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/activities`;
+import { buildApiUrl } from '@/lib/api-config';
 
 export interface ActivityIn {
   titulo: string;
@@ -78,8 +76,7 @@ export const activityService = {
   // GET /api/v1/activities/ - Lista todas las actividades
   getActivities: async (): Promise<ActivityOut[]> => {
     try {
-      // Agregar trailing slash para endpoint de listado
-      const listUrl = `${BASE_URL}/`;
+      const listUrl = buildApiUrl('/activities/');
       console.log('🔍 Fetching activities from:', listUrl);
       
       const res = await fetch(listUrl, {
@@ -124,8 +121,8 @@ export const activityService = {
       
       // Distinguir entre errores de red y errores del servidor
       if (error instanceof TypeError) {
-        console.error('❌ TypeError - Possible network issue. URL was:', BASE_URL);
-        throw new Error(`No se pudo conectar al servidor (${BASE_URL}). Verifica que el backend está corriendo.`);
+        console.error('❌ TypeError - Possible network issue.');
+        throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
       } else if (error instanceof Error && error.message.includes('500')) {
         throw new Error(
           'Error del servidor. Nuestro equipo está trabajando para solucionarlo.'
@@ -144,7 +141,7 @@ export const activityService = {
 
   // GET /api/v1/activities/{id} - Obtiene una actividad por ID
   getActivityById: async (id: number): Promise<ActivityOut> => {
-    const res = await fetch(`${BASE_URL}/${id}`, {
+    const res = await fetch(buildApiUrl(`/activities/${id}`), {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
     });
@@ -178,8 +175,7 @@ export const activityService = {
     activity: ActivityIn,
     token: string
   ): Promise<ActivityOut> => {
-    // Agregar trailing slash para endpoint de creación
-    const res = await fetch(`${BASE_URL}/`, {
+    const res = await fetch(buildApiUrl('/activities/'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -223,7 +219,7 @@ export const activityService = {
     activity: Partial<ActivityIn>,
     token: string
   ): Promise<ActivityOut> => {
-    const res = await fetch(`${BASE_URL}/${id}`, {
+    const res = await fetch(buildApiUrl(`/activities/${id}`), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',

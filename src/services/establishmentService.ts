@@ -1,6 +1,5 @@
 // Servicio para establecimientos y gestión de horarios en VibeTripFront
-
-const BASE_URL = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1`;
+import { buildApiUrl } from '@/lib/api-config';
 
 // Helper para normalizar errores de red
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -129,7 +128,7 @@ export const establishmentService = {
     token: string
   ): Promise<EstablishmentAttributes> => {
     const res = await safeFetch(
-      `${BASE_URL}/establishments/${establishmentId}`,
+      buildApiUrl(`/establishments/${establishmentId}`),
       {
         method: 'PUT',
         headers: {
@@ -168,7 +167,7 @@ export const establishmentService = {
     token: string
   ): Promise<any> => {
     const res = await safeFetch(
-      `${BASE_URL}/establishments/${establishmentId}/location`,
+      buildApiUrl(`/establishments/${establishmentId}/location`),
       {
         method: 'PUT',
         headers: {
@@ -197,7 +196,7 @@ export const establishmentService = {
   createOpeningHours: async (
     data: OpeningHoursCreate
   ): Promise<OpeningHoursOut> => {
-    const res = await safeFetch(`${BASE_URL}/establishment-opening-hours/`, {
+    const res = await safeFetch(buildApiUrl('/establishment-opening-hours'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -243,7 +242,7 @@ export const establishmentService = {
     data: OpeningHoursUpdate
   ): Promise<OpeningHoursOut> => {
     const res = await safeFetch(
-      `${BASE_URL}/establishment-opening-hours/${establishmentId}`,
+      buildApiUrl(`/establishment-opening-hours/${establishmentId}`),
       {
         method: 'PUT',
         headers: {
@@ -287,7 +286,7 @@ export const establishmentService = {
     establishmentId: number
   ): Promise<OpeningHoursOut> => {
     const res = await safeFetch(
-      `${BASE_URL}/establishment-opening-hours/${establishmentId}`,
+      buildApiUrl(`/establishment-opening-hours/${establishmentId}`),
       {
         method: 'GET',
         headers: {
@@ -323,9 +322,9 @@ export const establishmentService = {
   },
 
   // ===================== IMÁGENES =====================
-  // GET /{establishment_id}/images
+  // GET /api/v1/establishments/{establishment_id}/images
   getImages: async (establishmentId: number): Promise<EstablishmentImageOut[]> => {
-    const res = await safeFetch(`${BASE_URL}/${establishmentId}/images`);
+    const res = await safeFetch(buildApiUrl(`/establishments/${establishmentId}/images`));
     let data: unknown = null;
     try { data = await res.json(); } catch {}
     if (!res.ok) {
@@ -339,7 +338,7 @@ export const establishmentService = {
     return data as EstablishmentImageOut[];
   },
 
-  // POST /{establishment_id}/images
+  // POST /api/v1/establishments/{establishment_id}/images
   uploadImage: async (
     establishmentId: number,
     file: File,
@@ -347,7 +346,7 @@ export const establishmentService = {
   ): Promise<EstablishmentImageUploadResponse> => {
     const form = new FormData();
     form.append('file', file);
-    const res = await safeFetch(`${BASE_URL}/${establishmentId}/images`, {
+    const res = await safeFetch(buildApiUrl(`/establishments/${establishmentId}/images`), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: form,
@@ -365,13 +364,13 @@ export const establishmentService = {
     return data as EstablishmentImageUploadResponse;
   },
 
-  // DELETE /{establishment_id}/images/{image_id}
+  // DELETE /api/v1/establishments/{establishment_id}/images/{image_id}
   deleteImage: async (
     establishmentId: number,
     imageId: number,
     token: string
   ): Promise<void> => {
-    const res = await safeFetch(`${BASE_URL}/${establishmentId}/images/${imageId}`, {
+    const res = await safeFetch(buildApiUrl(`/establishments/${establishmentId}/images/${imageId}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -387,16 +386,16 @@ export const establishmentService = {
     }
   },
 
-  // GET /{establishment_id}/images/{image_id}/file
+  // GET /api/v1/establishments/{establishment_id}/images/{image_id}/file
   getImageFileUrl: (
     establishmentId: number,
     imageId: number
-  ): string => `${BASE_URL}/${establishmentId}/images/${imageId}/file`,
+  ): string => buildApiUrl(`/establishments/${establishmentId}/images/${imageId}/file`),
 
   // ===================== VIDEOS =====================
-  // GET /{establishment_id}/videos
+  // GET /api/v1/establishments/{establishment_id}/videos
   getVideos: async (establishmentId: number): Promise<EstablishmentVideoOut[]> => {
-    const res = await safeFetch(`${BASE_URL}/${establishmentId}/videos`);
+    const res = await safeFetch(buildApiUrl(`/establishments/${establishmentId}/videos`));
     let data: unknown = null;
     try { data = await res.json(); } catch {}
     if (!res.ok) {
@@ -410,7 +409,7 @@ export const establishmentService = {
     return data as EstablishmentVideoOut[];
   },
 
-  // POST /{establishment_id}/videos
+  // POST /api/v1/establishments/{establishment_id}/videos
   uploadVideo: async (
     establishmentId: number,
     file: File,
@@ -418,7 +417,7 @@ export const establishmentService = {
   ): Promise<EstablishmentVideoUploadResponse> => {
     const form = new FormData();
     form.append('file', file);
-    const res = await safeFetch(`${BASE_URL}/${establishmentId}/videos`, {
+    const res = await safeFetch(buildApiUrl(`/establishments/${establishmentId}/videos`), {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       body: form,
@@ -436,13 +435,13 @@ export const establishmentService = {
     return data as EstablishmentVideoUploadResponse;
   },
 
-  // DELETE /{establishment_id}/videos/{video_id}
+  // DELETE /api/v1/establishments/{establishment_id}/videos/{video_id}
   deleteVideo: async (
     establishmentId: number,
     videoId: number,
     token: string
   ): Promise<void> => {
-    const res = await safeFetch(`${BASE_URL}/${establishmentId}/videos/${videoId}`, {
+    const res = await safeFetch(buildApiUrl(`/establishments/${establishmentId}/videos/${videoId}`), {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -458,17 +457,16 @@ export const establishmentService = {
     }
   },
 
-  // GET /{establishment_id}/videos/{video_id}/file
+  // GET /api/v1/establishments/{establishment_id}/videos/{video_id}/file
   getVideoFileUrl: (
     establishmentId: number,
     videoId: number
-  ): string => `${BASE_URL}/${establishmentId}/videos/${videoId}/file`,
+  ): string => buildApiUrl(`/establishments/${establishmentId}/videos/${videoId}/file`),
 
-  // 1. Agrega el método getEstablishment al service (ahora real)
+  // GET /api/v1/establishments/{establishment_id}
   getEstablishment: async (establishmentId: number, token?: string): Promise<EstablishmentOut> => {
-    // Llama al endpoint real del backend para obtener los datos del establecimiento
     const res = await safeFetch(
-      `${BASE_URL}/establishments/${establishmentId}`,
+      buildApiUrl(`/establishments/${establishmentId}`),
       token
         ? { headers: { Authorization: `Bearer ${token}` } }
         : undefined
@@ -482,6 +480,7 @@ export const establishmentService = {
   },
 
   // ===================== USUARIO ACTUAL =====================
+  // GET /api/v1/auth/me
   getCurrentUser: async (token: string): Promise<{
     id: number;
     email: string;
@@ -494,8 +493,7 @@ export const establishmentService = {
     role: string;
     [key: string]: any;
   }> => {
-    // Llama al endpoint /auth/me que retorna el usuario actual (turista o establecimiento)
-    const res = await safeFetch(`${BASE_URL}/auth/me`, {
+    const res = await safeFetch(buildApiUrl('/auth/me'), {
       headers: { Authorization: `Bearer ${token}` },
     });
     let data: unknown = null;
