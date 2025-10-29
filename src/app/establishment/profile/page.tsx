@@ -23,6 +23,8 @@ import {
   Save,
   Users,
   TrendingUp,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -40,6 +42,7 @@ interface EstablishmentProfile {
   address?: string;
   website?: string;
   description?: string;
+  socialLinks?: string[];
   since: string;
   totalActivities: number;
   totalReviews: number;
@@ -53,7 +56,8 @@ const mockProfile: EstablishmentProfile = {
   address: 'Calle Mayor, 100 - 28001 Madrid',
   website: 'www.touraventura.com',
   description:
-    'Especialistas en tours guiados por Madrid con más de 10 años de experiencia',
+    'Especialistas en tours guiados por Madrid con mas de 10 anos de experiencia',
+  socialLinks: ['instagram.com/touraventura', 'facebook.com/touraventura'],
   since: '2014-03-15',
   totalActivities: 8,
   totalReviews: 156,
@@ -64,21 +68,50 @@ export default function EstablishmentProfilePage() {
   const [isEditing, setIsEditing] = useState(false);
   const [profile, setProfile] = useState<EstablishmentProfile>(mockProfile);
   const [formData, setFormData] =
-    useState<Partial<EstablishmentProfile>>(mockProfile);
+    useState<Partial<EstablishmentProfile>>({
+      ...mockProfile,
+      socialLinks:
+        mockProfile.socialLinks && mockProfile.socialLinks.length > 0
+          ? [...mockProfile.socialLinks]
+          : [''],
+    });
+
+  const ensureSocialArray = (links?: string[]) =>
+    links && links.length > 0 ? [...links] : [''];
 
   const handleEdit = () => {
     setIsEditing(true);
-    setFormData(profile);
+    setFormData({
+      ...profile,
+      socialLinks: ensureSocialArray(profile.socialLinks),
+    });
   };
 
   const handleSave = () => {
-    setProfile({ ...profile, ...formData });
+    const sanitizedLinks = (formData.socialLinks ?? [])
+      .map((link) => link.trim())
+      .filter(Boolean);
+
+    const updatedProfile: EstablishmentProfile = {
+      ...profile,
+      ...formData,
+      socialLinks: sanitizedLinks.length > 0 ? sanitizedLinks : undefined,
+    };
+
+    setProfile(updatedProfile);
+    setFormData({
+      ...updatedProfile,
+      socialLinks: ensureSocialArray(updatedProfile.socialLinks),
+    });
     setIsEditing(false);
   };
 
   const handleCancel = () => {
     setIsEditing(false);
-    setFormData(profile);
+    setFormData({
+      ...profile,
+      socialLinks: ensureSocialArray(profile.socialLinks),
+    });
   };
 
   const handleInputChange = (
@@ -87,6 +120,40 @@ export default function EstablishmentProfilePage() {
   ) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
+
+  const handleSocialLinkChange = (index: number, value: string) => {
+    setFormData((prev) => {
+      const current = [...ensureSocialArray(prev.socialLinks)];
+      while (current.length <= index) {
+        current.push('');
+      }
+      current[index] = value;
+      return { ...prev, socialLinks: current };
+    });
+  };
+
+  const handleAddSocialLink = () => {
+    setFormData((prev) => {
+      const current = [...ensureSocialArray(prev.socialLinks)];
+      return { ...prev, socialLinks: [...current, ''] };
+    });
+  };
+
+  const handleRemoveSocialLink = (index: number) => {
+    setFormData((prev) => {
+      const current = [...(prev.socialLinks ?? [])];
+      current.splice(index, 1);
+      return {
+        ...prev,
+        socialLinks: current.length > 0 ? current : [''],
+      };
+    });
+  };
+
+  const socialLinks =
+    formData.socialLinks && formData.socialLinks.length > 0
+      ? formData.socialLinks
+      : [''];
 
   return (
     <RouteGuard requiredRole="establishment">
@@ -135,7 +202,7 @@ export default function EstablishmentProfilePage() {
                 {isEditing ? (
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <Label htmlFor="name">Nombre del Establecimiento</Label>
+                      <Label htmlFor="name">Nombre del establecimiento</Label>
                       <Input
                         id="name"
                         value={formData.name || ''}
@@ -158,7 +225,7 @@ export default function EstablishmentProfilePage() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label htmlFor="phone">Teléfono</Label>
+                        <Label htmlFor="phone">Telefono</Label>
                         <Input
                           id="phone"
                           type="tel"
@@ -171,7 +238,7 @@ export default function EstablishmentProfilePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="address">Dirección</Label>
+                      <Label htmlFor="address">Direccion</Label>
                       <Input
                         id="address"
                         value={formData.address || ''}
@@ -182,7 +249,7 @@ export default function EstablishmentProfilePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="website">Sitio Web</Label>
+                      <Label htmlFor="website">Sitio web</Label>
                       <Input
                         id="website"
                         type="url"
@@ -194,7 +261,53 @@ export default function EstablishmentProfilePage() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="description">Descripción</Label>
+                      <div className="flex items-center justify-between">
+                        <Label htmlFor="social-link-0">Redes sociales</Label>
+                        <span className="text-xs text-muted-foreground">
+                          Opcional
+                        </span>
+                      </div>
+                      <div className="space-y-2">
+                        {socialLinks.map((link, index) => (
+                          <div
+                            key={`social-${index}`}
+                            className="flex items-center gap-2"
+                          >
+                            <Input
+                              id={`social-link-${index}`}
+                              placeholder="instagram.com/miestablecimiento"
+                              value={link}
+                              onChange={(e) =>
+                                handleSocialLinkChange(index, e.target.value)
+                              }
+                            />
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveSocialLink(index)}
+                              disabled={socialLinks.length === 1}
+                              aria-label="Eliminar red social"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                        onClick={handleAddSocialLink}
+                      >
+                        <Plus className="h-4 w-4" />
+                        Agregar red social
+                      </Button>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="description">Descripcion</Label>
                       <textarea
                         id="description"
                         className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -209,7 +322,7 @@ export default function EstablishmentProfilePage() {
                     <div className="flex gap-3 pt-2">
                       <Button onClick={handleSave} className="gap-2">
                         <Save className="h-4 w-4" />
-                        Guardar Cambios
+                        Guardar cambios
                       </Button>
                       <Button onClick={handleCancel} variant="outline">
                         Cancelar
@@ -239,7 +352,7 @@ export default function EstablishmentProfilePage() {
                         <Phone className="h-5 w-5 text-primary mt-1" />
                         <div className="flex-1">
                           <p className="text-sm text-muted-foreground">
-                            Teléfono
+                            Telefono
                           </p>
                           <p className="font-medium">{profile.phone}</p>
                         </div>
@@ -251,7 +364,7 @@ export default function EstablishmentProfilePage() {
                         <MapPin className="h-5 w-5 text-primary mt-1" />
                         <div className="flex-1">
                           <p className="text-sm text-muted-foreground">
-                            Dirección
+                            Direccion
                           </p>
                           <p className="font-medium">{profile.address}</p>
                         </div>
@@ -263,7 +376,7 @@ export default function EstablishmentProfilePage() {
                         <Globe className="h-5 w-5 text-primary mt-1" />
                         <div className="flex-1">
                           <p className="text-sm text-muted-foreground">
-                            Sitio Web
+                            Sitio web
                           </p>
                           <a
                             href={`https://${profile.website}`}
@@ -277,10 +390,39 @@ export default function EstablishmentProfilePage() {
                       </div>
                     )}
 
+                    {profile.socialLinks?.length ? (
+                      <div className="flex items-start gap-3">
+                        <Globe className="h-5 w-5 text-primary mt-1" />
+                        <div className="flex-1">
+                          <p className="text-sm text-muted-foreground">
+                            Redes sociales
+                          </p>
+                          <div className="flex flex-col gap-1">
+                            {profile.socialLinks.map((link, index) => {
+                              const href = link.startsWith('http')
+                                ? link
+                                : `https://${link}`;
+                              return (
+                                <a
+                                  key={`social-display-${index}`}
+                                  href={href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="font-medium text-primary hover:underline"
+                                >
+                                  {link}
+                                </a>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+
                     {profile.description && (
                       <div className="pt-2">
                         <p className="text-sm text-muted-foreground mb-2">
-                          Descripción
+                          Descripcion
                         </p>
                         <p className="text-sm">{profile.description}</p>
                       </div>
