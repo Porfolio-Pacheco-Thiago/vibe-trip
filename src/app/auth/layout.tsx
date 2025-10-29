@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { ThemeProvider } from '@/components/theme-provider';
 
 export const metadata: Metadata = {
   title: 'Autenticación - VibeTripFront',
@@ -10,5 +11,15 @@ export default function AuthLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return children;
+  return (
+    <ThemeProvider
+      attribute="class"
+      enableSystem
+      disableTransitionOnChange
+      storageKey="theme"
+      defaultTheme="system"
+    >
+      {children}
+    </ThemeProvider>
+  );
 }

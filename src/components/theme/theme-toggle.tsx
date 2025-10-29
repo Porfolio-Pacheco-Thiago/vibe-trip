@@ -35,7 +35,6 @@ export default function ThemeToggle({
         className
       )}
       aria-label="Cambiar tema"
-      aria-pressed={(theme ?? resolvedTheme) === 'dark'}
       title="Cambiar tema"
     >
       {mounted ? (

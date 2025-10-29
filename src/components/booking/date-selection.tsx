@@ -131,7 +131,7 @@ export default function DateSelection({ activity }: DateSelectionProps) {
                   {activity.type}
                 </span>
                 <p className="text-lg font-bold text-primary">
-                  ${activity.price.toLocaleString()}
+                  ${activity.price.toLocaleString()} USD
                 </p>
               </div>
             </div>

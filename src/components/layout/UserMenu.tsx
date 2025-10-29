@@ -1,7 +1,7 @@
 // Menú de usuario para Navbar/Footer
 'use client';
 import { useState } from 'react';
-import { User, LogOut, Pencil, Settings } from 'lucide-react';
+import { User, LogOut, Pencil } from 'lucide-react';
 import Link from 'next/link';
 
 export default function UserMenu() {
@@ -32,7 +32,7 @@ export default function UserMenu() {
               <button
                 className="flex w-full items-center gap-2 px-4 py-2 text-sm text-black hover:bg-primary/10 text-left"
                 onClick={() => {
-                  document.cookie = 'vibetrip_token=; path=/; max-age=0';
+                  document.cookie = 'access_token=; path=/; max-age=0';
                   window.location.reload();
                 }}
               >

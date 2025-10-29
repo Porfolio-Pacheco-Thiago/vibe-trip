@@ -22,7 +22,7 @@ export default function PriceFilter({
 
   return (
     <div className="space-y-3">
-      <h3 className="font-semibold text-foreground">Precio</h3>
+      <h3 className="font-semibold text-foreground">Precio (USD)</h3>
 
       <div className="space-y-2">
         <div>
@@ -36,7 +36,7 @@ export default function PriceFilter({
             value={min}
             onChange={(e) => onMinChange(Number(e.target.value))}
             className="w-full"
-            placeholder="$0"
+            placeholder="$0 USD"
           />
         </div>
 
@@ -51,12 +51,12 @@ export default function PriceFilter({
             value={max}
             onChange={(e) => onMaxChange(Number(e.target.value))}
             className="w-full"
-            placeholder="$10,000"
+            placeholder="$10,000 USD"
           />
         </div>
 
         <div className="text-sm text-muted-foreground">
-          ${min.toLocaleString()} - ${max.toLocaleString()}
+          ${min.toLocaleString()} USD - ${max.toLocaleString()} USD
         </div>
       </div>
 

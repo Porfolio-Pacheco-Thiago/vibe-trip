@@ -9,6 +9,7 @@ import { Navbar } from '@/components/layout/navbar';
 import Footer from '@/components/layout/footer';
 import { Suspense } from 'react';
 import { ThemeProvider } from '@/components/theme-provider';
+import { Toaster } from '@/components/ui/toaster';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
@@ -28,7 +29,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html
+      lang="es"
+      suppressHydrationWarning
+      className="bg-background text-foreground"
+    >
       <body className={`${inter.variable} font-sans antialiased`}>
         <Suspense fallback={null}>
           <AuthProvider>
@@ -43,6 +48,7 @@ export default function RootLayout({
                 <Navbar />
                 {children}
                 <Footer />
+                <Toaster />
               </ThemeProvider>
             </BookingProvider>
           </AuthProvider>

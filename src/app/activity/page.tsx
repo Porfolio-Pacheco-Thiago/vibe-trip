@@ -10,9 +10,8 @@ import TypeFilter from '@/components/filters/type-filter';
 import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
-import FilterSummary from '@/components/filters/filter-summary';
 import { Button } from '@/components/ui/button';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp } from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function ActivitiesPage() {
@@ -21,6 +20,10 @@ export default function ActivitiesPage() {
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<
+    'popular' | 'price-asc' | 'price-desc' | 'rating'
+  >('popular');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [filters, setFilters] = useState({
     location: { country: '', city: '', neighborhood: '' },
     types: [] as string[],
@@ -33,16 +36,19 @@ export default function ActivitiesPage() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
+    console.log('📍 Fetching activities from:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/activities`);
+    
     activityService
       .fetchAppActivities()
       .then((data: AppActivity[]) => {
+        console.log('✅ Activities loaded:', data.length, 'activities');
         if (mounted) {
           setActivities(data);
           setError(null);
         }
       })
       .catch((err: unknown) => {
-        console.error('Error al cargar actividades:', err);
+        console.error('❌ Error al cargar actividades:', err);
         if (mounted) {
           setError(err instanceof Error ? err.message : 'Error desconocido');
         }
@@ -58,11 +64,12 @@ export default function ActivitiesPage() {
   }, []);
 
   const filteredActivities = useMemo(() => {
-    const filtered = activities.filter((activity) => {
+    let filtered = activities.filter((activity) => {
       // Search
       if (
         searchQuery &&
-        !activity.name.toLowerCase().includes(searchQuery.toLowerCase())
+        !activity.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
+        !activity.description?.toLowerCase().includes(searchQuery.toLowerCase())
       ) {
         return false;
       }
@@ -112,15 +119,33 @@ export default function ActivitiesPage() {
       }
       return true;
     });
-    
+
+    // Ordenamiento
+    switch (sortBy) {
+      case 'popular':
+        filtered = filtered.sort((a, b) => {
+          if (b.rating !== a.rating) return b.rating - a.rating;
+          return b.reviews - a.reviews;
+        });
+        break;
+      case 'price-asc':
+        filtered = filtered.sort((a, b) => a.price - b.price);
+        break;
+      case 'price-desc':
+        filtered = filtered.sort((a, b) => b.price - a.price);
+        break;
+      case 'rating':
+        filtered = filtered.sort((a, b) => b.rating - a.rating);
+        break;
+    }
+
     return filtered;
-  }, [searchQuery, filters, activities]);
+  }, [searchQuery, filters, activities, sortBy]);
 
   // Top 10 más populares (basado en rating y reviews)
   const topPopular = useMemo(() => {
     return [...activities]
       .sort((a, b) => {
-        // Ordenar por rating primero, luego por reviews
         if (b.rating !== a.rating) return b.rating - a.rating;
         return b.reviews - a.reviews;
       })
@@ -154,55 +179,117 @@ export default function ActivitiesPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background">
-      <section className="border-b border-border bg-card px-4 py-10 md:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl flex flex-col items-center text-center gap-4">
-          <h1 className="text-3xl md:text-4xl font-extrabold text-primary drop-shadow-sm">
+    <main className="min-h-screen bg-gradient-to-b from-blue-50/30 via-white to-purple-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+      <style jsx global>{`
+        @keyframes slideDown {
+          from {
+            opacity: 0;
+            transform: translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+          }
+          to {
+            opacity: 1;
+          }
+        }
+        @keyframes pulse-subtle {
+          0%,
+          100% {
+            opacity: 1;
+          }
+          50% {
+            opacity: 0.8;
+          }
+        }
+        .animate-slideDown {
+          animation: slideDown 0.3s ease-out;
+        }
+        .animate-fadeIn {
+          animation: fadeIn 0.5s ease-out;
+        }
+      `}</style>
+
+      {/* HEADER SECTION - Simplificado */}
+      <section className="bg-background border-b border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {/* Título */}
+          <h1 className="text-3xl md:text-4xl font-bold text-center mb-6 text-gray-900 dark:text-white">
             Explorá actividades
           </h1>
-          <p className="text-lg md:text-xl text-muted-foreground mb-2">
-            Encontrá experiencias únicas y reservá tu próxima aventura
-          </p>
-          <div className="w-full flex flex-col md:flex-row gap-3 items-center justify-center mt-2">
-            <div className="flex-1 w-full max-w-xl">
-              <SearchBar value={searchQuery} onChange={setSearchQuery} />
+
+          {/* Buscador y filtros */}
+          <div className="max-w-4xl mx-auto">
+            <div className="flex flex-col md:flex-row gap-3">
+              <div className="flex-1">
+                <SearchBar value={searchQuery} onChange={setSearchQuery} />
+              </div>
+              <Button
+                onClick={() => setShowFilters(!showFilters)}
+                size="lg"
+                variant="default"
+                className="px-6 py-6"
+              >
+                <SlidersHorizontal className="w-5 h-5 mr-2" />
+                Filtros
+                {activeFiltersCount > 0 && (
+                  <span className="ml-2 px-2 py-0.5 bg-primary text-primary-foreground text-xs rounded-full font-bold">
+                    {activeFiltersCount}
+                  </span>
+                )}
+              </Button>
             </div>
-            <Button
-              variant="default"
-              size="lg"
-              className="flex items-center gap-2 px-6 py-3 font-semibold text-base shadow-md"
-              onClick={() => setShowFilters((v) => !v)}
-              aria-expanded={showFilters}
-              aria-controls="filters-panel"
-            >
-              <span>Filtros</span>
-              {activeFiltersCount > 0 && (
-                <span className="ml-1 text-xs bg-primary/10 text-primary rounded px-2 py-0.5">
-                  {activeFiltersCount}
-                </span>
-              )}
-              {showFilters ? (
-                <ChevronUp className="ml-2 size-5" />
-              ) : (
-                <ChevronDown className="ml-2 size-5" />
-              )}
-            </Button>
           </div>
-          {activeFiltersCount > 0 && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={clearAllFilters}
-              className="mt-2"
-            >
-              Limpiar filtros
-            </Button>
-          )}
-          {showFilters && (
-            <div
-              id="filters-panel"
-              className="mt-8 mx-auto max-w-5xl grid grid-cols-1 md:grid-cols-3 gap-6 bg-background/80 rounded-2xl p-6 border border-border shadow-lg"
-            >
+        </div>
+      </section>
+
+      {/* PANEL DE FILTROS - Mejorado */}
+      {showFilters && (
+        <section className="sticky top-16 z-40 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-xl animate-slideDown">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg">
+                  <SlidersHorizontal className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                    Filtros avanzados
+                  </h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    Personalizá tu búsqueda
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {activeFiltersCount > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={clearAllFilters}
+                    className="text-sm"
+                  >
+                    <X className="w-4 h-4 mr-1" />
+                    Limpiar todo
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowFilters(false)}
+                >
+                  <X className="w-5 h-5" />
+                </Button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
               <LocationFilter
                 country={filters.location.country}
                 city={filters.location.city}
@@ -282,65 +369,336 @@ export default function ActivitiesPage() {
                 }
               />
             </div>
-          )}
-          <FilterSummary
-            activeFiltersCount={activeFiltersCount}
-            onClearAll={clearAllFilters}
-          />
-        </div>
-      </section>
-      {/* TOP 10 MÁS POPULARES */}
-      {!loading && !error && topPopular.length > 0 && (
-        <section className="px-4 py-6 md:px-6 lg:px-8 bg-gradient-to-r from-primary/5 to-blue-50 dark:from-primary/10 dark:to-blue-950/20">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-2xl font-bold text-foreground md:text-3xl flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" className="text-yellow-500" viewBox="0 0 16 16">
-                  <path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/>
-                </svg>
-                Top 10 Más Populares
-              </h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                Las actividades mejor valoradas y más reservadas
-              </p>
-            </div>
           </div>
-          <TrendingCarousel activities={topPopular} />
         </section>
       )}
-      <section className="px-4 py-6 md:px-6 lg:px-8">
-        <h2 className="mb-4 text-xl font-bold text-foreground md:text-2xl">
-          Todas las Actividades
-        </h2>
-        {loading ? (
-          <div className="py-12 text-center">
-            <p className="text-lg text-muted-foreground">Cargando actividades...</p>
+
+      {/* FILTROS ACTIVOS - Chips visuales */}
+      {activeFiltersCount > 0 && (
+        <section className="bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                Filtros activos:
+              </span>
+              {filters.location.city && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm font-medium">
+                  <MapPin className="w-3 h-3" />
+                  {filters.location.city}
+                  <button
+                    onClick={() =>
+                      setFilters((f) => ({
+                        ...f,
+                        location: { ...f.location, city: '', neighborhood: '' },
+                      }))
+                    }
+                    className="ml-1 hover:text-blue-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {filters.types.map((type) => (
+                <span
+                  key={type}
+                  className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded-full text-sm font-medium"
+                >
+                  {type}
+                  <button
+                    onClick={() =>
+                      setFilters((f) => ({
+                        ...f,
+                        types: f.types.filter((t) => t !== type),
+                      }))
+                    }
+                    className="ml-1 hover:text-purple-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              ))}
+              {(filters.rating.min !== 1 || filters.rating.max !== 5) && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200 rounded-full text-sm font-medium">
+                  <Star className="w-3 h-3" />
+                  {filters.rating.min} - {filters.rating.max} ★
+                  <button
+                    onClick={() =>
+                      setFilters((f) => ({ ...f, rating: { min: 1, max: 5 } }))
+                    }
+                    className="ml-1 hover:text-yellow-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+            </div>
           </div>
-        ) : error ? (
-          <div className="py-12 text-center">
-            <p className="text-lg text-destructive mb-4">Error: {error}</p>
-            <Button
-              onClick={() => window.location.reload()}
-              className="bg-primary text-primary-foreground hover:bg-primary-hover"
-            >
-              Reintentar
-            </Button>
+        </section>
+      )}
+
+      {/* TOP 10 MÁS POPULARES */}
+      {!loading && !error && topPopular.length > 0 && (
+        <section className="py-12 bg-gradient-to-r from-orange-50/50 via-yellow-50/50 to-pink-50/50 dark:from-orange-950/20 dark:via-yellow-950/20 dark:to-pink-950/20">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="mb-8 text-center">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-yellow-400 to-orange-500 text-white rounded-full text-sm font-bold mb-4 shadow-lg">
+                <TrendingUp className="w-4 h-4" />
+                Top 10
+              </div>
+              <h2 className="text-3xl md:text-4xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-orange-600 to-pink-600 mb-2">
+                Las más populares ahora
+              </h2>
+              <p className="text-gray-600 dark:text-gray-400 text-lg">
+                Las actividades favoritas de nuestros viajeros
+              </p>
+            </div>
+            <TrendingCarousel activities={topPopular} />
           </div>
-        ) : filteredActivities.length > 0 ? (
-          <ActivityList activities={filteredActivities} />
-        ) : (
-          <div className="py-12 text-center">
-            <p className="text-lg text-muted-foreground">
-              No se encontraron resultados
-            </p>
-            <Button
-              onClick={clearAllFilters}
-              className="mt-4 bg-primary text-primary-foreground hover:bg-primary-hover"
-            >
-              Limpiar filtros
-            </Button>
+        </section>
+      )}
+
+      {/* RESULTADOS - Mejorado */}
+      <section className="py-12">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          {/* Barra de controles */}
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
+            <div>
+              <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">
+                {loading
+                  ? 'Cargando...'
+                  : `${filteredActivities.length} actividades`}
+              </h2>
+              {searchQuery && (
+                <p className="text-gray-600 dark:text-gray-400">
+                  Resultados para:{' '}
+                  <span className="font-semibold">
+                    &quot;{searchQuery}&quot;
+                  </span>
+                </p>
+              )}
+            </div>
+
+            <div className="flex items-center gap-3 w-full md:w-auto">
+              {/* Selector de ordenamiento */}
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                className="flex-1 md:flex-initial px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
+              >
+                <option value="popular">Más populares</option>
+                <option value="rating">Mejor valoradas</option>
+                <option value="price-asc">Precio: menor a mayor</option>
+                <option value="price-desc">Precio: mayor a menor</option>
+              </select>
+
+              {/* Vista grid/list */}
+              <div className="flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
+                <button
+                  onClick={() => setViewMode('grid')}
+                  className={`p-2 rounded transition-all ${
+                    viewMode === 'grid'
+                      ? 'bg-white dark:bg-gray-700 shadow-sm'
+                      : 'hover:bg-gray-200 dark:hover:bg-gray-700'
+                  }`}
+                  title="Vista cuadrícula"
+                >
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <rect
+                      x="3"
+                      y="3"
+                      width="7"
+                      height="7"
+                      strokeWidth="2"
+                      rx="1"
+                    />
+                    <rect
+                      x="14"
+                      y="3"
+                      width="7"
+                      height="7"
+                      strokeWidth="2"
+                      rx="1"
+                    />
+                    <rect
+                      x="3"
+                      y="14"
+                      width="7"
+                      height="7"
+                      strokeWidth="2"
+                      rx="1"
+                    />
+                    <rect
+                      x="14"
+                      y="14"
+                      width="7"
+                      height="7"
+                      strokeWidth="2"
+                      rx="1"
+                    />
+                  </svg>
+                </button>
+                <button
+                  onClick={() => setViewMode('list')}
+                  className={`p-2 rounded transition-all ${
+                    viewMode === 'list'
+                      ? 'bg-white dark:bg-gray-700 shadow-sm'
+                      : 'hover:bg-gray-200 dark:hover:bg-gray-700'
+                  }`}
+                  title="Vista lista"
+                >
+                  <svg
+                    className="w-5 h-5"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                  >
+                    <line
+                      x1="8"
+                      y1="6"
+                      x2="21"
+                      y2="6"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="8"
+                      y1="12"
+                      x2="21"
+                      y2="12"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="8"
+                      y1="18"
+                      x2="21"
+                      y2="18"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="3"
+                      y1="6"
+                      x2="3.01"
+                      y2="6"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="3"
+                      y1="12"
+                      x2="3.01"
+                      y2="12"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                    <line
+                      x1="3"
+                      y1="18"
+                      x2="3.01"
+                      y2="18"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </div>
           </div>
-        )}
+
+          {/* Contenido */}
+          {loading ? (
+            <div className="flex flex-col items-center justify-center py-20">
+              <div className="relative">
+                <div className="w-20 h-20 border-4 border-blue-200 dark:border-blue-900 rounded-full" />
+                <div className="absolute top-0 left-0 w-20 h-20 border-4 border-blue-600 rounded-full border-t-transparent animate-spin" />
+              </div>
+              <p className="mt-6 text-lg text-gray-600 dark:text-gray-400 font-medium">
+                Cargando experiencias increíbles...
+              </p>
+            </div>
+          ) : error ? (
+            <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
+              <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
+                <svg
+                  className="w-12 h-12 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                  />
+                </svg>
+              </div>
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 text-center">
+                Servidor temporalmente no disponible
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
+                Nuestro equipo está trabajando para solucionar el problema.
+                <br />
+                Podés intentar nuevamente en unos minutos.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                <Button
+                  onClick={() => window.location.reload()}
+                  className="bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white"
+                >
+                  Reintentar
+                </Button>
+                <Button
+                  onClick={() => window.history.back()}
+                  variant="outline"
+                  className="border-gray-300 text-gray-700 hover:bg-gray-50"
+                >
+                  Volver atrás
+                </Button>
+              </div>
+            </div>
+          ) : filteredActivities.length > 0 ? (
+            <ActivityList activities={filteredActivities} viewMode={viewMode} />
+          ) : (
+            <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
+              <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
+                <svg
+                  className="w-12 h-12 text-white"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <circle cx="11" cy="11" r="8" strokeWidth="2" />
+                  <path
+                    strokeLinecap="round"
+                    strokeWidth="2"
+                    d="m21 21-4.35-4.35"
+                  />
+                </svg>
+              </div>
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+                No encontramos resultados
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
+                Intentá con otros filtros o términos de búsqueda para descubrir
+                más experiencias
+              </p>
+              <Button
+                onClick={clearAllFilters}
+                className="bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white px-6 py-3 rounded-xl shadow-lg transition-all duration-300 hover:scale-105"
+              >
+                <X className="w-4 h-4 mr-2" />
+                Limpiar todos los filtros
+              </Button>
+            </div>
+          )}
+        </div>
       </section>
     </main>
   );

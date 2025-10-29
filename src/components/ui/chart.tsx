@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import * as RechartsPrimitive from 'recharts';
-import type { TooltipProps, LegendProps } from 'recharts';
+import type { LegendProps } from 'recharts';
 
 import { cn } from '@/lib/utils';
 
@@ -156,12 +156,16 @@ function ChartTooltipContent(props: CustomTooltipProps) {
   const { config } = useChart();
 
   // Type guard para los items de payload
-  const payloadArr: ChartPayloadItem[] = Array.isArray(payload)
-    ? payload.filter(
-        (item): item is ChartPayloadItem =>
-          typeof item === 'object' && item !== null
-      )
-    : [];
+  const payloadArr: ChartPayloadItem[] = React.useMemo(
+    () =>
+      Array.isArray(payload)
+        ? payload.filter(
+            (item): item is ChartPayloadItem =>
+              typeof item === 'object' && item !== null
+          )
+        : [],
+    [payload]
+  );
 
   const tooltipLabel = React.useMemo(() => {
     if (hideLabel || !payloadArr.length) {
