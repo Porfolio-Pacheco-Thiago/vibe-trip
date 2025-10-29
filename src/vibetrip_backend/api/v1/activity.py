@@ -31,8 +31,10 @@ async def list_activities(
             "descripcion": a.descripcion,
             "tipo": a.tipo,
             "precio": a.precio,
+            "ubicacion": a.ubicacion,
             "telefono": a.telefono,
             "email": a.email,
+            "establishment_id": a.establishment_id,
         }
         for a in activities
     ]
@@ -56,8 +58,10 @@ async def get_activity(
         "descripcion": activity.descripcion,
         "tipo": activity.tipo,
         "precio": activity.precio,
+        "ubicacion": activity.ubicacion,
         "telefono": activity.telefono,
         "email": activity.email,
+        "establishment_id": activity.establishment_id,
     }
 
 
@@ -74,6 +78,7 @@ async def create_activity(
         descripcion=payload.descripcion,
         tipo=payload.tipo,
         precio=payload.precio,
+        ubicacion=payload.ubicacion,
         telefono=payload.telefono,
         email=payload.email,
         establishment_id=current_user.id,

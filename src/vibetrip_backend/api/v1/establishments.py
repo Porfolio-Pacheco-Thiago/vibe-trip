@@ -1,4 +1,5 @@
 import re
+from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
@@ -7,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import vibetrip_backend.core.security as security
 from vibetrip_backend.core.security import get_current_establishment, hash_password
 from vibetrip_backend.db.session import get_session
+from vibetrip_backend.models.activity import Activity
 from vibetrip_backend.models.establishment import Establishment
+from vibetrip_backend.schemas.activity import ActivityOut
 from vibetrip_backend.schemas.establishment import (
     EstablishmentAttributes,
     EstablishmentCreate,
@@ -136,3 +139,54 @@ async def update_establishment_location(
     await db.commit()
     await db.refresh(establishment)
     return establishment
+
+
+@router.get("/{establishment_id}/activities", response_model=List[ActivityOut])
+async def list_establishment_activities(
+    establishment_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """List all activities created by a specific establishment.
+    
+    This endpoint is public and does not require authentication.
+    Returns basic information for each activity: nombre (titulo), tipo, ubicacion, precio.
+    
+    Args:
+        establishment_id: The ID of the establishment
+        db: Database session
+        
+    Returns:
+        List of activities created by the establishment
+    """
+    # Verify that the establishment exists
+    result = await db.execute(
+        select(Establishment).where(Establishment.id == establishment_id)
+    )
+    establishment = result.scalar_one_or_none()
+    
+    if not establishment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Establecimiento no encontrado",
+        )
+    
+    # Get all activities for this establishment
+    q = await db.execute(
+        select(Activity).where(Activity.establishment_id == establishment_id)
+    )
+    activities = q.scalars().all()
+    
+    return [
+        {
+            "id": a.id,
+            "titulo": a.titulo,
+            "descripcion": a.descripcion,
+            "tipo": a.tipo,
+            "precio": a.precio,
+            "ubicacion": a.ubicacion,
+            "telefono": a.telefono,
+            "email": a.email,
+            "establishment_id": a.establishment_id,
+        }
+        for a in activities
+    ]
