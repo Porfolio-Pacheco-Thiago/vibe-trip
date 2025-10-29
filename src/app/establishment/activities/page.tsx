@@ -29,8 +29,6 @@ import { authService } from '@/services/authService';
 import { establishmentService } from '@/services/establishmentService';
 import { Skeleton } from '@/components/ui/skeleton';
 
-import { Badge } from '@/components/ui/badge';
-
 // Componente helper para badge de maquetado
 const renderMockBadge = (label = 'Maquetado') => (
   <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
