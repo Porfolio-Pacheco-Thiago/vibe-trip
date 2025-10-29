@@ -26,6 +26,7 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { authService } from '@/services/authService';
+import { establishmentService } from '@/services/establishmentService';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function EstablishmentActivitiesPage() {
@@ -33,6 +34,7 @@ export default function EstablishmentActivitiesPage() {
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [establishmentImage, setEstablishmentImage] = useState<string | null>(null);
 
   // Fetch activities when component mounts
   useEffect(() => {
@@ -61,6 +63,20 @@ export default function EstablishmentActivitiesPage() {
         
         const activitiesData = await activityService.fetchEstablishmentAppActivities(establishmentId, token);
         setActivities(activitiesData);
+        
+        // Fetch establishment images to use as activity images
+        try {
+          const images = await establishmentService.getImages(establishmentId);
+          if (images && images.length > 0) {
+            // Use the first image as the establishment image
+            const firstImage = images[0];
+            const imageUrl = `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1'}/establishments/${establishmentId}/images/${firstImage.id}/file`;
+            setEstablishmentImage(imageUrl);
+          }
+        } catch (imageError) {
+          console.warn('Could not fetch establishment images:', imageError);
+          // Continue without images - will use placeholder
+        }
       } catch (error) {
         console.error('Error fetching activities:', error);
         setError(error instanceof Error ? error.message : 'Error al cargar actividades');
@@ -171,7 +187,7 @@ export default function EstablishmentActivitiesPage() {
                 <div className="md:flex">
                   <div className="md:w-48 h-48 relative bg-muted">
                     <Image
-                      src={activity.image || '/placeholder-400x600.svg'}
+                      src={establishmentImage || '/placeholder-400x600.svg'}
                       alt={activity.name}
                       fill
                       className="object-cover"
@@ -184,9 +200,9 @@ export default function EstablishmentActivitiesPage() {
                         <div className="flex-1">
                           <CardTitle>{activity.name}</CardTitle>
                           <CardDescription className="mt-1 break-words">
-                            {activity.description.length > 100 
+                            {activity.description && activity.description.length > 100 
                               ? `${activity.description.substring(0, 100)}...` 
-                              : activity.description
+                              : activity.description || 'Sin descripción'
                             }
                           </CardDescription>
                         </div>
