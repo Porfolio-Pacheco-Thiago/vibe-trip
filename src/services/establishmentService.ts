@@ -176,7 +176,7 @@ export const establishmentService = {
   // PUT /api/v1/establishments/{establishment_id}/location - Actualizar ubicación del establecimiento
   updateEstablishmentLocation: async (
     establishmentId: number,
-    location: { address: string; coordinates: { lat: number; lng: number } },
+    location: { formatted_address?: string; latitude?: number; longitude?: number },
     token: string
   ): Promise<any> => {
     const res = await safeFetch(
@@ -190,19 +190,8 @@ export const establishmentService = {
         body: JSON.stringify(location),
       }
     );
-    let responseData: unknown = null;
-    try {
-      responseData = await res.json();
-    } catch {}
-    if (!res.ok) {
-      let msg = res.statusText || 'Error al actualizar ubicación';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg = (data.detail as string) || (data.error as string) || (data.message as string) || msg;
-      }
-      throw new Error(msg);
-    }
-    return responseData;
+    if (!res.ok) throw new Error('Error actualizando ubicación');
+    return res.json();
   },
 
   // POST /api/v1/establishment-opening-hours - Crear horarios de apertura

@@ -51,6 +51,12 @@ interface BusinessProfile {
     inicio: string // "08:00"
     fin: string // "16:00"
   }>
+  // Campos extra para ubicación
+  place_id?: string
+  country?: string
+  locality?: string
+  postal_code?: string
+  additional_info?: string
 }
 
 export default function BusinessProfileEditor() {
@@ -346,6 +352,18 @@ export default function BusinessProfileEditor() {
     } catch (e) {
       console.error("[handleSave] Error en updateEstablishment:", e);
       alert("Error al guardar el perfil");
+    }
+    // Guardar ubicación SIEMPRE al guardar cambios, solo con address y coordenadas
+    const locationPayload: Record<string, any> = {};
+    if (profile.address) locationPayload.formatted_address = profile.address;
+    if (profile.coordinates && typeof profile.coordinates.lat === 'number') locationPayload.latitude = profile.coordinates.lat;
+    if (profile.coordinates && typeof profile.coordinates.lng === 'number') locationPayload.longitude = profile.coordinates.lng;
+    try {
+      await establishmentService.updateEstablishmentLocation(establishmentId, locationPayload, jwt);
+      console.log("Ubicación actualizada correctamente", locationPayload);
+    } catch (e) {
+      console.error("[handleSave] Error al actualizar ubicación:", e);
+      alert("Error al guardar la ubicación del establecimiento");
     }
     // Log al final del flujo de guardado
     try {
