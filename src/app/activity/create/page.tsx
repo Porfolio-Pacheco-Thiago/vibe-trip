@@ -10,16 +10,31 @@ export default function CreateActivityPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Verificar si hay un token guardado (simulando autenticación)
-    const storedToken = localStorage.getItem('access_token');
+    // Verificar token desde múltiples fuentes: localStorage o cookie de sesión
+    const getCookie = (name: string) => {
+      if (typeof document === 'undefined') return null;
+      const match = document.cookie.match(
+        new RegExp('(?:^|; )' + name.replace(/([.$?*|{}()\\[\\]\\\\\/\+^])/g, '\\$1') + '=([^;]*)')
+      );
+      return match ? decodeURIComponent(match[1]) : null;
+    };
 
-    if (!storedToken) {
-      // Si no hay token, redirigir al login
+    const storedToken =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('access_token')
+        : null;
+
+    // Compatibilidad: se han usado nombres de cookie distintos en el contexto
+    const cookieToken = getCookie('vibetrip_token') || getCookie('access_token');
+
+    const effectiveToken = storedToken || cookieToken;
+
+    if (!effectiveToken) {
       router.push('/auth/login?redirect=/activity/create');
       return;
     }
 
-    setToken(storedToken);
+    setToken(effectiveToken);
     setLoading(false);
   }, [router]);
 
