@@ -203,16 +203,16 @@ export default function BookingConfirmation({
                   <div className="space-y-2">
                     <div className="flex justify-between text-muted-foreground">
                       <span>Precio base</span>
-                      <span>${activity.price.toLocaleString()}</span>
+                      <span>${activity.price.toLocaleString()} USD</span>
                     </div>
                     <div className="flex justify-between text-muted-foreground">
                       <span>Tarifa de servicio</span>
-                      <span>${serviceFee.toLocaleString()}</span>
+                      <span>${serviceFee.toLocaleString()} USD</span>
                     </div>
                     <div className="flex justify-between border-t border-border pt-2 text-xl font-bold text-foreground">
                       <span>Total</span>
                       <span className="text-primary">
-                        ${total.toLocaleString()}
+                        ${total.toLocaleString()} USD
                       </span>
                     </div>
                   </div>

@@ -1,9 +1,9 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import type { Activity } from '@/lib/activities-data';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
 
 interface TrendingCarouselProps {
   activities: Activity[];
@@ -75,7 +75,7 @@ export default function TrendingCarousel({
                       </span>
                     </div>
                     <div className="text-lg font-bold">
-                      ${activity.price.toLocaleString()}
+                      ${activity.price.toLocaleString()} USD
                     </div>
                   </div>
                 </div>
@@ -84,24 +84,6 @@ export default function TrendingCarousel({
           </Link>
         ))}
       </div>
-
-      {/* Carousel indicators */}
-      {activities.length > 0 && (
-        <div className="flex justify-center gap-2 mt-4">
-          {activities.map((_, idx) => (
-            <button
-              key={idx}
-              onClick={() => setCurrentIndex(idx)}
-              className={`h-2 rounded-full transition-all ${
-                idx === currentIndex
-                  ? 'bg-cyan-500 w-6'
-                  : 'bg-gray-300 dark:bg-gray-600 w-2 hover:bg-gray-400'
-              }`}
-              aria-label={`Go to activity ${idx + 1}`}
-            />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
