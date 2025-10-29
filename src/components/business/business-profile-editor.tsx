@@ -25,6 +25,8 @@ import {
 import MediaGallery from "./media-gallery"
 import LocationMap from "./location-map"
 import ProfilePreview from "./profile-preview"
+import { authService } from '@/services/authService';
+import { establishmentService } from "@/services/establishmentService";
 
 interface BusinessProfile {
   name: string
@@ -91,11 +93,10 @@ export default function BusinessProfileEditor() {
     if (!jwt) return;
     const fetchProfile = async () => {
       try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`, {
-          headers: { Authorization: `Bearer ${jwt}` },
-        });
-        if (!res.ok) return;
-        const data = await res.json();
+        // Usar el authService para obtener el perfil
+        const dataRaw = await authService.getCurrentProfile(jwt);
+        const data = dataRaw as Record<string, any>;
+        console.log("[fetchProfile] Datos recibidos de getCurrentProfile:", data);
         setProfile((prev) => ({
           ...prev,
           name: data.name || "",
@@ -103,11 +104,11 @@ export default function BusinessProfileEditor() {
           phone: data.contact_phone || "",
           description: data.description || "",
           website: data.website || "",
-          // Precargar dirección y coordenadas para el mapa
           address: data.formatted_address || data.address || "",
           coordinates: (typeof data.latitude === "number" && typeof data.longitude === "number")
             ? { lat: data.latitude, lng: data.longitude }
-            : { lat: -34.6037, lng: -58.3816 }, // Coordenadas del Obelisco de Buenos Aires
+            : { lat: -34.6037, lng: -58.3816 },
+          // El backend ya devuelve el type en español, solo asignar directo
           type: data.type || "",
           socialMedia: {
             facebook: data.social_networks?.facebook || "",
@@ -117,11 +118,9 @@ export default function BusinessProfileEditor() {
         }));
         // --- Precargar horarios ---
         if (data.id) {
-          const horariosRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishment-opening-hours/${data.id}`, {
-            headers: { Authorization: `Bearer ${jwt}` },
-          });
-          if (horariosRes.ok) {
-            const horariosData = await horariosRes.json();
+          try {
+            const horariosData: Record<string, any> = await establishmentService.getOpeningHours(data.id);
+            console.log("[fetchProfile] Datos recibidos de horarios (service):", horariosData);
             // Mapear respuesta a estructura de profile.horarios
             const diasSemana = [
               "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
@@ -150,68 +149,62 @@ export default function BusinessProfileEditor() {
               ...prev,
               horarios: Object.values(bloques),
             }));
+          } catch (e) {
+            console.error("[fetchProfile] Error al obtener horarios:", e);
           }
           // --- Precargar imágenes ---
           try {
-            const imagesRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${data.id}/images`, {
-              headers: { Authorization: `Bearer ${jwt}` },
-            });
-            if (imagesRes.ok) {
-              const imagesList = await imagesRes.json();
-              const photoFiles: File[] = [];
-              for (const img of imagesList) {
-                try {
-                  const fileRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${data.id}/images/${img.id}/file`, {
-                    headers: { Authorization: `Bearer ${jwt}` },
-                  });
-                  if (fileRes.ok) {
-                    const blob = await fileRes.blob();
-                    // Simular File para previews
-                    const file = new File([blob], img.original_filename || `foto-${img.id}.jpg`, { type: img.mime_type || blob.type });
-                    photoFiles.push(file);
-                  }
-                } catch (e) {
-                  // Error al descargar una imagen, continuar con las demás
+            const imagesList = await establishmentService.getImages(data.id);
+            console.log("[fetchProfile] Lista de imágenes (service):", imagesList);
+            const photoFiles: File[] = [];
+            for (const img of imagesList) {
+              try {
+                const fileRes = await fetch(establishmentService.getImageFileUrl(data.id, img.id), {
+                  headers: { Authorization: `Bearer ${jwt}` },
+                });
+                if (fileRes.ok) {
+                  const blob = await fileRes.blob();
+                  // Simular File para previews
+                  const file = new File([blob], img.original_filename || `foto-${img.id}.jpg`, { type: img.mime_type || blob.type });
+                  photoFiles.push(file);
                 }
+              } catch (e) {
+                console.error("[fetchProfile] Error al descargar una imagen:", e);
               }
-              setProfile((prev) => ({
-                ...prev,
-                media: { ...prev.media, photos: photoFiles },
-              }));
             }
+            setProfile((prev) => ({
+              ...prev,
+              media: { ...prev.media, photos: photoFiles },
+            }));
           } catch (e) {
-            // Error al precargar imágenes, continuar
+            console.error("[fetchProfile] Error al precargar imágenes (service):", e);
           }
           // --- Precargar videos ---
           try {
-            const videosRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${data.id}/videos`, {
-              headers: { Authorization: `Bearer ${jwt}` },
-            });
-            if (videosRes.ok) {
-              const videosList = await videosRes.json();
-              const videoFiles: File[] = [];
-              for (const vid of videosList) {
-                try {
-                  const fileRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${data.id}/videos/${vid.id}/file`, {
-                    headers: { Authorization: `Bearer ${jwt}` },
-                  });
-                  if (fileRes.ok) {
-                    const blob = await fileRes.blob();
-                    // Simular File para previews
-                    const file = new File([blob], vid.original_filename || `video-${vid.id}.mp4`, { type: vid.mime_type || blob.type });
-                    videoFiles.push(file);
-                  }
-                } catch (e) {
-                  // Error al descargar un video, continuar con los demás
+            const videosList = await establishmentService.getVideos(data.id);
+            console.log("[fetchProfile] Lista de videos (service):", videosList);
+            const videoFiles: File[] = [];
+            for (const vid of videosList) {
+              try {
+                const fileRes = await fetch(establishmentService.getVideoFileUrl(data.id, vid.id), {
+                  headers: { Authorization: `Bearer ${jwt}` },
+                });
+                if (fileRes.ok) {
+                  const blob = await fileRes.blob();
+                  // Simular File para previews
+                  const file = new File([blob], vid.original_filename || `video-${vid.id}.mp4`, { type: vid.mime_type || blob.type });
+                  videoFiles.push(file);
                 }
+              } catch (e) {
+                console.error("[fetchProfile] Error al descargar un video:", e);
               }
-              setProfile((prev) => ({
-                ...prev,
-                media: { ...prev.media, videos: videoFiles },
-              }));
             }
+            setProfile((prev) => ({
+              ...prev,
+              media: { ...prev.media, videos: videoFiles },
+            }));
           } catch (e) {
-            // Error al precargar videos, continuar
+            console.error("[fetchProfile] Error al precargar videos (service):", e);
           }
         }
         // Log después de precargar datos
@@ -220,7 +213,7 @@ export default function BusinessProfileEditor() {
           console.log("[useEffect] JWT después de precargar:", jwtAfter);
         } catch {}
       } catch (e) {
-        // Silenciar error
+        console.error("[fetchProfile] Error general en precarga:", e);
       }
     };
     fetchProfile();
@@ -316,59 +309,43 @@ export default function BusinessProfileEditor() {
       alert("No hay sesión activa");
       return;
     }
-    // Obtener el id del establecimiento
-    let establishmentId = null;
+    // Obtener el id del establecimiento como number
+    let establishmentId: number | null = null;
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/auth/me`, {
-        headers: { Authorization: `Bearer ${jwt}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        establishmentId = data.id;
-        console.log("[handleSave] ID del establecimiento:", establishmentId);
-      } else {
-        console.warn("[handleSave] /api/v1/auth/me status:", res.status);
-      }
+      // Usar el servicio centralizado para obtener el usuario actual
+      const user = await authService.getCurrentProfile(jwt) as { id: number };
+      establishmentId = Number(user.id);
+      console.log("[handleSave] ID del establecimiento:", establishmentId);
     } catch (e) {
-      console.error("[handleSave] Error obteniendo /api/v1/auth/me:", e);
+      console.error("[handleSave] Error obteniendo perfil actual:", e);
     }
-    if (!establishmentId) {
+    if (!establishmentId || isNaN(establishmentId)) {
       alert("No se pudo obtener el ID del establecimiento");
       return;
     }
-    // Construir payload EXACTO
+    // Construir payload SOLO con campos con datos
+    const payload: Record<string, any> = {};
+    if (profile.phone) payload.contact_phone = profile.phone;
+    if (profile.email) payload.contact_email = profile.email;
+    if (profile.name) payload.name = profile.name;
+    if (profile.website) payload.website = profile.website;
+    if (profile.description) payload.description = profile.description;
+    // Validar y mapear type
+    const tiposValidos = ['Actividad', 'Restaurante', 'Hospedaje'];
+    if (tiposValidos.includes(profile.type)) payload.type = profile.type;
+    // Social networks solo si hay alguna
     const social_networks: string[] = [];
     if (profile.socialMedia.facebook) social_networks.push(profile.socialMedia.facebook);
     if (profile.socialMedia.instagram) social_networks.push(profile.socialMedia.instagram);
     if (profile.socialMedia.twitter) social_networks.push(profile.socialMedia.twitter);
-    const payload = {
-      contact_phone: profile.phone,
-      contact_email: profile.email,
-      name: profile.name,
-      social_networks,
-      website: profile.website,
-      description: profile.description,
-      type: profile.type,
-    };
+    if (social_networks.length > 0) payload.social_networks = social_networks;
     console.log("[handleSave] Payload a enviar:", payload);
     try {
-      const putRes = await fetch(`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/v1/establishments/${establishmentId}`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${jwt}`,
-        },
-        body: JSON.stringify(payload),
-      });
-      console.log("[handleSave] PUT /establishments status:", putRes.status);
-      if (putRes.ok) {
-        alert("Perfil guardado exitosamente!");
-      } else {
-        alert("Error al guardar el perfil");
-      }
+      await establishmentService.updateEstablishment(establishmentId, payload, jwt);
+      alert("Perfil guardado exitosamente!");
     } catch (e) {
-      console.error("[handleSave] Error en PUT /establishments:", e);
-      alert("Error de red al guardar el perfil");
+      console.error("[handleSave] Error en updateEstablishment:", e);
+      alert("Error al guardar el perfil");
     }
     // Log al final del flujo de guardado
     try {
@@ -441,9 +418,9 @@ export default function BusinessProfileEditor() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="restaurant">Restaurante</SelectItem>
-                    <SelectItem value="lodging">Hospedaje</SelectItem>
-                    <SelectItem value="activity">Actividad</SelectItem>
+                    <SelectItem value="Restaurante">Restaurante</SelectItem>
+                    <SelectItem value="Hospedaje">Hospedaje</SelectItem>
+                    <SelectItem value="Actividad">Actividad</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
