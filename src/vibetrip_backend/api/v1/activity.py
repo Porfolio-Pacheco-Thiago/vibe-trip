@@ -24,7 +24,18 @@ async def list_activities(
 ):
     q = await db.execute(select(Activity))
     activities = q.scalars().all()
-    return activities
+    return [
+        {
+            "id": a.id,
+            "titulo": a.titulo,
+            "descripcion": a.descripcion,
+            "tipo": a.tipo,
+            "precio": a.precio,
+            "telefono": a.telefono,
+            "email": a.email,
+        }
+        for a in activities
+    ]
 
 
 @router.get("/{activity_id}", response_model=ActivityOut)
@@ -39,7 +50,15 @@ async def get_activity(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Activity no encontrada"
         )
-    return activity
+    return {
+        "id": activity.id,
+        "titulo": activity.titulo,
+        "descripcion": activity.descripcion,
+        "tipo": activity.tipo,
+        "precio": activity.precio,
+        "telefono": activity.telefono,
+        "email": activity.email,
+    }
 
 
 @router.post("/", response_model=ActivityOut, status_code=status.HTTP_201_CREATED)

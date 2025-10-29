@@ -12,6 +12,20 @@ class ActivityOut(BaseModel):
     descripcion: str
     tipo: ActivityType
     precio: Optional[Decimal]
+    telefono: Optional[str]
+    email: Optional[str]
+
+    # pydantic v2: usar from_attributes para leer modelos ORM
+    model_config = {"from_attributes": True}
+
+
+class EstablishmentActivityOut(BaseModel):
+    """Schema for activities returned from establishment endpoints."""
+    id: int
+    titulo: str
+    descripcion: str
+    tipo: ActivityType
+    precio: Optional[Decimal]
     ubicacion: Optional[str]
     telefono: Optional[str]
     email: Optional[str]

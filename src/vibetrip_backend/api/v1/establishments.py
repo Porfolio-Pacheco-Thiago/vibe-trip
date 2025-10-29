@@ -10,7 +10,7 @@ from vibetrip_backend.core.security import get_current_establishment, hash_passw
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.activity import Activity
 from vibetrip_backend.models.establishment import Establishment
-from vibetrip_backend.schemas.activity import ActivityOut
+from vibetrip_backend.schemas.activity import EstablishmentActivityOut
 from vibetrip_backend.schemas.establishment import (
     EstablishmentAttributes,
     EstablishmentCreate,
@@ -141,7 +141,7 @@ async def update_establishment_location(
     return establishment
 
 
-@router.get("/{establishment_id}/activities", response_model=List[ActivityOut])
+@router.get("/{establishment_id}/activities", response_model=List[EstablishmentActivityOut])
 async def list_establishment_activities(
     establishment_id: int,
     db: AsyncSession = Depends(get_session),
