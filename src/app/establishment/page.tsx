@@ -26,7 +26,7 @@ import { activityService, type AppActivity } from '@/services/activityService';
 import { authService } from '@/services/authService';
 
 export default function EstablishmentDashboard() {
-  const { user, isLoggedIn, loading, logout } = useAuth();
+  const { user, isLoggedIn, loading, logout, token } = useAuth();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [activities, setActivities] = useState<AppActivity[]>([]);
@@ -52,8 +52,7 @@ export default function EstablishmentDashboard() {
         setActivitiesLoading(true);
         setActivitiesError(null);
         
-        // Get token from localStorage
-        const token = localStorage.getItem('access_token');
+        // Use token from auth context
         if (!token) {
           throw new Error('No se encontró el token de autenticación');
         }
@@ -76,10 +75,10 @@ export default function EstablishmentDashboard() {
       }
     };
 
-    if (mounted && isLoggedIn && user?.role === 'establishment') {
+    if (mounted && isLoggedIn && user?.role === 'establishment' && token) {
       fetchActivities();
     }
-  }, [mounted, isLoggedIn, user]);
+  }, [mounted, isLoggedIn, user?.role, token]);
 
   const handleLogout = () => {
     logout();

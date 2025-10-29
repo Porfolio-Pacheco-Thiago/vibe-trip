@@ -30,7 +30,7 @@ import { establishmentService } from '@/services/establishmentService';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function EstablishmentActivitiesPage() {
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, token } = useAuth();
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -47,8 +47,7 @@ export default function EstablishmentActivitiesPage() {
         setLoading(true);
         setError(null);
         
-        // Get token from localStorage
-        const token = localStorage.getItem('access_token');
+        // Use token from auth context
         if (!token) {
           throw new Error('No se encontró el token de autenticación');
         }
@@ -85,10 +84,10 @@ export default function EstablishmentActivitiesPage() {
       }
     };
 
-    if (isLoggedIn && user?.role === 'establishment') {
+    if (isLoggedIn && user?.role === 'establishment' && token) {
       fetchActivities();
     }
-  }, [isLoggedIn, user]);
+  }, [isLoggedIn, user?.role, token]);
 
   return (
     <RouteGuard requiredRole="establishment">
