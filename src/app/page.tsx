@@ -36,10 +36,10 @@ export default function HomePage() {
       .then((data) => {
         console.log('✅ Activities loaded:', data.length, 'activities');
         console.log('📊 Sample activity:', data[0]);
-        const withTrending = data.map((act, idx) => ({
+        const withTrending = data.slice(0, 6).map((act, idx) => ({
           ...act,
-          trending: idx < 10,
-          rating: 3 + Math.random() * 2,
+          trending: idx < 3,
+          rating: Math.round((3 + Math.random() * 2) * 10) / 10,
           reviews: Math.floor(50 + Math.random() * 450),
         }));
         console.log('✅ After mapping, trending count:', withTrending.filter(a => a.trending).length);
@@ -536,7 +536,7 @@ export default function HomePage() {
             </div>
           ) : activities.length > 0 ? (
             <TrendingCarousel
-              activities={activities.filter((a) => a.trending).slice(0, 8)}
+              activities={activities.filter((a) => a.trending).slice(0, 3)}
             />
           ) : (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">

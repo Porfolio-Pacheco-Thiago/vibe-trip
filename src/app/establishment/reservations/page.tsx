@@ -22,6 +22,13 @@ import {
   AlertCircle,
 } from 'lucide-react';
 
+// Componente helper para badge de maquetado
+const renderMockBadge = (label = 'Maquetado') => (
+  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+    {label}
+  </Badge>
+);
+
 // Datos de ejemplo - reemplazar con llamada a API
 const mockReservations = {
   pending: [
@@ -214,6 +221,10 @@ export default function EstablishmentReservationsPage() {
   return (
     <RouteGuard requiredRole="establishment">
       <div className="container mx-auto py-8 px-4">
+        <div className="mb-4 text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">Nota:</span> las secciones etiquetadas como{' '}
+          <span className="uppercase tracking-wider">maquetado</span> todavía muestran datos de ejemplo hasta conectar la API.
+        </div>
         <div className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight mb-2">Reservas</h1>
           <p className="text-muted-foreground">
@@ -223,7 +234,10 @@ export default function EstablishmentReservationsPage() {
 
         {/* Summary Cards */}
         <div className="grid gap-4 md:grid-cols-3 mb-8">
-          <Card>
+          <Card className="relative">
+            <div className="absolute top-3 right-3">
+              {renderMockBadge()}
+            </div>
             <CardHeader className="pb-2">
               <CardDescription>Pendientes</CardDescription>
               <CardTitle className="text-3xl">
@@ -232,7 +246,10 @@ export default function EstablishmentReservationsPage() {
             </CardHeader>
           </Card>
 
-          <Card>
+          <Card className="relative">
+            <div className="absolute top-3 right-3">
+              {renderMockBadge()}
+            </div>
             <CardHeader className="pb-2">
               <CardDescription>Confirmadas</CardDescription>
               <CardTitle className="text-3xl">
@@ -241,7 +258,10 @@ export default function EstablishmentReservationsPage() {
             </CardHeader>
           </Card>
 
-          <Card>
+          <Card className="relative">
+            <div className="absolute top-3 right-3">
+              {renderMockBadge()}
+            </div>
             <CardHeader className="pb-2">
               <CardDescription>Completadas</CardDescription>
               <CardTitle className="text-3xl">

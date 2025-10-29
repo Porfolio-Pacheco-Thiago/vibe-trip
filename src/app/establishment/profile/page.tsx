@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -24,6 +25,13 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { useState } from 'react';
+
+// Componente helper para badge de maquetado
+const renderMockBadge = (label = 'Maquetado') => (
+  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+    {label}
+  </Badge>
+);
 
 interface EstablishmentProfile {
   name: string;
@@ -83,6 +91,10 @@ export default function EstablishmentProfilePage() {
   return (
     <RouteGuard requiredRole="establishment">
       <div className="container mx-auto py-8 px-4">
+        <div className="mb-4 text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">Nota:</span> las secciones etiquetadas como{' '}
+          <span className="uppercase tracking-wider">maquetado</span> todavía muestran datos de ejemplo hasta conectar la API.
+        </div>
         <div className="mb-8">
           <h1 className="text-3xl font-bold tracking-tight mb-2">
             Mi Establecimiento
@@ -99,7 +111,10 @@ export default function EstablishmentProfilePage() {
           </TabsList>
 
           <TabsContent value="info" className="space-y-6">
-            <Card>
+            <Card className="relative">
+              <div className="absolute top-4 right-4 z-10">
+                {renderMockBadge()}
+              </div>
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle>Datos del Establecimiento</CardTitle>
@@ -278,7 +293,10 @@ export default function EstablishmentProfilePage() {
 
           <TabsContent value="analytics" className="space-y-6">
             <div className="grid gap-4 md:grid-cols-3">
-              <Card>
+              <Card className="relative">
+                <div className="absolute top-2 right-2 z-10">
+                  {renderMockBadge()}
+                </div>
                 <CardHeader className="pb-2">
                   <CardDescription>Miembro desde</CardDescription>
                 </CardHeader>
@@ -295,7 +313,10 @@ export default function EstablishmentProfilePage() {
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="relative">
+                <div className="absolute top-2 right-2 z-10">
+                  {renderMockBadge()}
+                </div>
                 <CardHeader className="pb-2">
                   <CardDescription className="flex items-center gap-2">
                     <TrendingUp className="h-4 w-4" />
@@ -312,7 +333,10 @@ export default function EstablishmentProfilePage() {
                 </CardContent>
               </Card>
 
-              <Card>
+              <Card className="relative">
+                <div className="absolute top-2 right-2 z-10">
+                  {renderMockBadge()}
+                </div>
                 <CardHeader className="pb-2">
                   <CardDescription className="flex items-center gap-2">
                     <Users className="h-4 w-4" />
