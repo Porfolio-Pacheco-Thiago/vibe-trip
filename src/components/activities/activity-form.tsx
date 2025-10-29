@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,16 +13,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { activityService, type ActivityIn } from '@/services/activityService';
+import { Spinner } from '@/components/ui/spinner';
+import { useToast } from '@/hooks/use-toast';
+import { activityService, type ActivityIn, type AppActivity } from '@/services/activityService';
 
 interface ActivityFormProps {
   token: string;
+  initialData?: AppActivity;
+  activityId?: number;
+  onSuccess?: (activity: AppActivity) => void;
 }
 
-export default function ActivityForm({ token }: ActivityFormProps) {
+export default function ActivityForm({ token, initialData, activityId, onSuccess }: ActivityFormProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [formData, setFormData] = useState<ActivityIn>({
     titulo: '',
     descripcion: '',
@@ -32,6 +37,19 @@ export default function ActivityForm({ token }: ActivityFormProps) {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Initialize form with initial data when provided
+  useEffect(() => {
+    if (initialData) {
+      setFormData({
+        titulo: initialData.name,
+        descripcion: initialData.description || '',
+        tipo: initialData.type as 'alojamiento' | 'experiencia' | 'culinario',
+        ubicacion: initialData.location.address,
+        precio: initialData.price,
+      });
+    }
+  }, [initialData]);
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -62,7 +80,6 @@ export default function ActivityForm({ token }: ActivityFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
 
     if (!validateForm()) {
       return;
@@ -71,11 +88,40 @@ export default function ActivityForm({ token }: ActivityFormProps) {
     setLoading(true);
 
     try {
-      const newActivity = await activityService.createActivity(formData, token);
-      router.push(`/activity/${newActivity.id}`);
+      let result: AppActivity;
+      
+      if (activityId) {
+        // Update existing activity
+        const updatedActivity = await activityService.updateActivity(activityId, formData, token);
+        result = await activityService.fetchAppActivityById(updatedActivity.id);
+        
+        toast({
+          title: "Actividad actualizada",
+          description: "La actividad se ha actualizado exitosamente.",
+        });
+      } else {
+        // Create new activity
+        const newActivity = await activityService.createActivity(formData, token);
+        result = await activityService.fetchAppActivityById(newActivity.id);
+        
+        toast({
+          title: "Actividad creada",
+          description: "La actividad se ha creado exitosamente.",
+        });
+      }
+
+      if (onSuccess) {
+        onSuccess(result);
+      } else {
+        router.push(`/activity/${result.id}`);
+      }
     } catch (err) {
-      console.error('Error al crear actividad:', err);
-      setError(err instanceof Error ? err.message : 'Error desconocido');
+      console.error('Error al procesar actividad:', err);
+      toast({
+        title: "Error",
+        description: err instanceof Error ? err.message : 'Error desconocido',
+        variant: "destructive",
+      });
     } finally {
       setLoading(false);
     }
@@ -83,13 +129,6 @@ export default function ActivityForm({ token }: ActivityFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {error && (
-        <div className="rounded-lg bg-destructive/10 p-4 text-destructive">
-          <p className="font-semibold">Error al crear actividad</p>
-          <p className="text-sm">{error}</p>
-        </div>
-      )}
-
       <div className="space-y-2">
         <Label htmlFor="titulo">
           Título <span className="text-destructive">*</span>
@@ -195,7 +234,14 @@ export default function ActivityForm({ token }: ActivityFormProps) {
 
       <div className="flex gap-4">
         <Button type="submit" disabled={loading} className="flex-1">
-          {loading ? 'Creando...' : 'Crear Actividad'}
+          {loading ? (
+            <>
+              <Spinner className="mr-2 size-4" />
+              {activityId ? 'Guardando...' : 'Creando...'}
+            </>
+          ) : (
+            activityId ? 'Guardar Cambios' : 'Crear Actividad'
+          )}
         </Button>
         <Button
           type="button"
