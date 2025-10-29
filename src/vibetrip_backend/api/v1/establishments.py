@@ -149,7 +149,7 @@ async def list_establishment_activities(
     """List all activities created by a specific establishment.
     
     This endpoint is public and does not require authentication.
-    Returns basic information for each activity: nombre (titulo), tipo, ubicacion, precio.
+    Returns basic information for each activity: nombre (titulo), tipo, precio.
     
     Args:
         establishment_id: The ID of the establishment

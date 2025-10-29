@@ -47,8 +47,7 @@ async def test_list_establishment_activities_with_data(
     
     Acceptance criteria:
     - Mostrar la lista completa si se accede a ella
-    - Cada actividad debe mostrar información básica: nombre (titulo), tipo,
-      ubicación y precio
+    - Cada actividad debe mostrar información básica: nombre (titulo), tipo, precio
     """
     # Create an establishment
     establishment = Establishment(
@@ -66,7 +65,6 @@ async def test_list_establishment_activities_with_data(
         descripcion="Experiencia de degustación de vinos en bodega local",
         tipo=ActivityType.EXPERIENCIA,
         precio=Decimal("2500.00"),
-        ubicacion="Mendoza, Argentina",
         telefono="+54 261 123-4567",
         email="info@bodegaejemplo.com",
         establishment_id=establishment.id,
@@ -77,7 +75,6 @@ async def test_list_establishment_activities_with_data(
         descripcion="Cocina tradicional argentina con vista al lago",
         tipo=ActivityType.CULINARIO,
         precio=Decimal("3500.50"),
-        ubicacion="Bariloche, Argentina",
         telefono="+54 294 987-6543",
         email="contacto@elbuensabor.com",
         establishment_id=establishment.id,
@@ -88,7 +85,6 @@ async def test_list_establishment_activities_with_data(
         descripcion="Hotel boutique con spa y piscina climatizada",
         tipo=ActivityType.ALOJAMIENTO,
         precio=Decimal("15000.00"),
-        ubicacion="Ushuaia, Argentina",
         telefono="+54 2901 456-7890",
         email="reservas@vistahermosa.com",
         establishment_id=establishment.id,
@@ -114,7 +110,6 @@ async def test_list_establishment_activities_with_data(
     )
     assert activities[0]["tipo"] == ActivityType.EXPERIENCIA.value
     assert Decimal(str(activities[0]["precio"])) == Decimal("2500.00")
-    assert activities[0]["ubicacion"] == "Mendoza, Argentina"
     assert activities[0]["telefono"] == "+54 261 123-4567"
     assert activities[0]["email"] == "info@bodegaejemplo.com"
     assert activities[0]["establishment_id"] == establishment.id
@@ -123,13 +118,11 @@ async def test_list_establishment_activities_with_data(
     assert activities[1]["titulo"] == "Restaurante El Buen Sabor"
     assert activities[1]["tipo"] == ActivityType.CULINARIO.value
     assert Decimal(str(activities[1]["precio"])) == Decimal("3500.50")
-    assert activities[1]["ubicacion"] == "Bariloche, Argentina"
 
     # Verify the third activity
     assert activities[2]["titulo"] == "Hotel Vista Hermosa"
     assert activities[2]["tipo"] == ActivityType.ALOJAMIENTO.value
     assert Decimal(str(activities[2]["precio"])) == Decimal("15000.00")
-    assert activities[2]["ubicacion"] == "Ushuaia, Argentina"
 
 
 @pytest.mark.asyncio
@@ -163,7 +156,6 @@ async def test_list_establishment_activities_filters_by_establishment(
         descripcion="This belongs to establishment 1",
         tipo=ActivityType.EXPERIENCIA,
         precio=Decimal("1000.00"),
-        ubicacion="Location 1",
         establishment_id=establishment1.id,
     )
 
@@ -173,7 +165,6 @@ async def test_list_establishment_activities_filters_by_establishment(
         descripcion="This belongs to establishment 2",
         tipo=ActivityType.CULINARIO,
         precio=Decimal("2000.00"),
-        ubicacion="Location 2",
         establishment_id=establishment2.id,
     )
 
@@ -241,7 +232,6 @@ async def test_list_establishment_activities_no_authentication_required(
         descripcion="This activity should be accessible without auth",
         tipo=ActivityType.EXPERIENCIA,
         precio=Decimal("5000.00"),
-        ubicacion="Public Location",
         establishment_id=establishment.id,
     )
     db_session.add(activity)
@@ -264,8 +254,7 @@ async def test_list_establishment_activities_returns_all_fields(
     """Test that all required fields are returned for each activity.
     
     Acceptance criteria:
-    - Cada actividad debe mostrar información básica: nombre (titulo), tipo,
-      ubicación y precio
+    - Cada actividad debe mostrar información básica: nombre (titulo), tipo, precio
     """
     # Create an establishment
     establishment = Establishment(
@@ -283,7 +272,6 @@ async def test_list_establishment_activities_returns_all_fields(
         descripcion="Activity with all fields",
         tipo=ActivityType.EXPERIENCIA,
         precio=Decimal("5000.00"),
-        ubicacion="Complete Location",
         telefono="+54 2962 111-2222",
         email="info@complete.com",
         establishment_id=establishment.id,
@@ -304,7 +292,6 @@ async def test_list_establishment_activities_returns_all_fields(
     assert "descripcion" in activity_data
     assert "tipo" in activity_data
     assert "precio" in activity_data
-    assert "ubicacion" in activity_data
     assert "telefono" in activity_data
     assert "email" in activity_data
     assert "establishment_id" in activity_data
@@ -313,5 +300,4 @@ async def test_list_establishment_activities_returns_all_fields(
     assert activity_data["titulo"] == "Complete Activity"
     assert activity_data["tipo"] == ActivityType.EXPERIENCIA.value
     assert Decimal(str(activity_data["precio"])) == Decimal("5000.00")
-    assert activity_data["ubicacion"] == "Complete Location"
     assert activity_data["establishment_id"] == establishment.id

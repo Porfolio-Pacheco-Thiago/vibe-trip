@@ -74,7 +74,6 @@ async def create_activity(
         descripcion=payload.descripcion,
         tipo=payload.tipo,
         precio=payload.precio,
-        ubicacion=payload.ubicacion,
         telefono=payload.telefono,
         email=payload.email,
         establishment_id=current_user.id,

@@ -26,7 +26,6 @@ class EstablishmentActivityOut(BaseModel):
     descripcion: str
     tipo: ActivityType
     precio: Optional[Decimal]
-    ubicacion: Optional[str]
     telefono: Optional[str]
     email: Optional[str]
     establishment_id: Optional[int]
@@ -40,7 +39,6 @@ class ActivityIn(BaseModel):
     descripcion: str
     tipo: ActivityType
     precio: Decimal
-    ubicacion: Optional[str] = None
     telefono: Optional[str] = None
     email: Optional[str] = None
 
@@ -59,7 +57,6 @@ class ActivityAttributes(BaseModel):
     descripcion: Optional[str] = None
     tipo: Optional[ActivityType] = None
     precio: Optional[Decimal] = None
-    ubicacion: Optional[str] = None
     telefono: Optional[str] = None
     email: Optional[str] = None
 
