@@ -279,4 +279,29 @@ export const establishmentMediaService = {
   ): string => {
     return buildApiUrl(`/establishments/${establishmentId}/videos/${videoId}/file`);
   },
+
+  // Borra todos los videos de un establecimiento
+  deleteAllVideos: async (
+    establishmentId: number,
+    token: string
+  ): Promise<void> => {
+    const videos = await establishmentMediaService.getVideos(establishmentId);
+    for (const vid of videos) {
+      await establishmentMediaService.deleteVideo(establishmentId, vid.id, token);
+    }
+  },
+
+  // Sube múltiples videos al establecimiento
+  uploadVideos: async (
+    establishmentId: number,
+    files: File[],
+    token: string
+  ): Promise<EstablishmentVideoUploadResponse[]> => {
+    const results: EstablishmentVideoUploadResponse[] = [];
+    for (const file of files) {
+      const res = await establishmentMediaService.uploadVideo(establishmentId, file, token);
+      results.push(res);
+    }
+    return results;
+  },
 };

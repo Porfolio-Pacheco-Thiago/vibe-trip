@@ -185,32 +185,37 @@ export default function BusinessProfileEditor() {
           } catch (e) {
             console.error('[precarga-fotos] Error al precargar imágenes (mediaService):', e);
           }
-          // --- Precargar videos ---
+          // --- Precargar videos del service (usando endpoints correctos) ---
           try {
-            const videosList = await establishmentService.getVideos(data.id);
-            console.log("[fetchProfile] Lista de videos (service):", videosList);
+            const videosList = await establishmentMediaService.getVideos(estId);
+            console.debug('[precarga-videos] videosList:', videosList);
             const videoFiles: File[] = [];
             for (const vid of videosList) {
               try {
-                const fileRes = await fetch(establishmentService.getVideoFileUrl(data.id, vid.id), {
+                const url = establishmentMediaService.getVideoFileUrl(estId, vid.id);
+                console.debug(`[precarga-videos] Descargando video: ${url}`);
+                const fileRes = await fetch(url, {
                   headers: { Authorization: `Bearer ${jwt}` },
                 });
                 if (fileRes.ok) {
                   const blob = await fileRes.blob();
-                  // Simular File para previews
                   const file = new File([blob], vid.original_filename || `video-${vid.id}.mp4`, { type: vid.mime_type || blob.type });
                   videoFiles.push(file);
+                  console.debug(`[precarga-videos] Video convertido a File:`, file);
+                } else {
+                  console.warn(`[precarga-videos] Error HTTP al descargar video`, fileRes.status, fileRes.statusText);
                 }
               } catch (e) {
-                console.error("[fetchProfile] Error al descargar un video:", e);
+                console.error('[precarga-videos] Error al descargar un video:', e);
               }
             }
             setProfile((prev) => ({
               ...prev,
               media: { ...prev.media, videos: videoFiles },
             }));
+            console.debug('[precarga-videos] videoFiles final:', videoFiles);
           } catch (e) {
-            console.error("[fetchProfile] Error al precargar videos (service):", e);
+            console.error('[precarga-videos] Error al precargar videos (mediaService):', e);
           }
         }
         // Log después de precargar datos
@@ -375,6 +380,17 @@ export default function BusinessProfileEditor() {
     } catch (e) {
       console.error("[handleSave] Error al actualizar imágenes:", e);
       alert("Error al guardar las imágenes del establecimiento");
+    }
+    // Guardar videos: borrar todos y subir los nuevos
+    try {
+      await establishmentMediaService.deleteAllVideos(establishmentId, jwt);
+      if (profile.media.videos.length > 0) {
+        await establishmentMediaService.uploadVideos(establishmentId, profile.media.videos, jwt);
+      }
+      console.log("Videos actualizados correctamente");
+    } catch (e) {
+      console.error("[handleSave] Error al actualizar videos:", e);
+      alert("Error al guardar los videos del establecimiento");
     }
     // Log al final del flujo de guardado
     try {

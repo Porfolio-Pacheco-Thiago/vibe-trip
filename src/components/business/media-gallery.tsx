@@ -92,6 +92,24 @@ export default function MediaGallery({ photos, videos, onPhotosChange, onVideosC
     ).then((previews) => setPhotoPreviews(previews));
   }, [photos]);
 
+  // Sincronizar previews con videos del prop
+  useEffect(() => {
+    if (!videos || videos.length === 0) {
+      setVideoPreviews([]);
+      return;
+    }
+    Promise.all(
+      videos.map(
+        (file) =>
+          new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(file);
+          })
+      )
+    ).then((previews) => setVideoPreviews(previews));
+  }, [videos]);
+
   return (
     <div className="space-y-6">
       {/* Photos Section */}
