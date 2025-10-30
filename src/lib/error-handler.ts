@@ -43,6 +43,30 @@ export function getErrorMessage(error: unknown): string {
 }
 
 /**
+ * Helper para extraer mensaje de error de respuesta de API
+ * Usado en servicios para normalizar respuestas de error
+ */
+export function extractErrorMessageFromResponse(
+  responseData: unknown,
+  fallbackMessage: string
+): string {
+  if (!responseData || typeof responseData !== 'object') {
+    return fallbackMessage;
+  }
+  
+  const data = responseData as Record<string, unknown>;
+  
+  // Intentar obtener en orden de prioridad
+  const message =
+    (typeof data.detail === 'string' && data.detail) ||
+    (typeof data.error === 'string' && data.error) ||
+    (typeof data.message === 'string' && data.message) ||
+    fallbackMessage;
+  
+  return String(message);
+}
+
+/**
  * Tipos comunes de error que podría retornar la API
  */
 export interface ApiError {
