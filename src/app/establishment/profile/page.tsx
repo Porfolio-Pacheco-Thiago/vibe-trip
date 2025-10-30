@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
@@ -140,10 +141,7 @@ export default function EstablishmentProfilePage() {
       <div className="container mx-auto py-8 px-4">
         {loading ? (
           <div className="flex h-[60vh] flex-col items-center justify-center gap-4 text-center">
-            <div className="h-12 w-12 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
-            <p className="text-sm text-muted-foreground">
-              Cargando informacion del establecimiento...
-            </p>
+            <LoadingSpinner size="lg" color="#30CFCF" showText text="Cargando información del establecimiento..." />
           </div>
         ) : loadError ? (
           <div className="flex h-[60vh] flex-col items-center justify-center gap-4 text-center">

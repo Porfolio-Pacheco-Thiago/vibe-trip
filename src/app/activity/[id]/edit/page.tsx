@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { notFound } from 'next/navigation';
 import { AlertTriangle } from 'lucide-react';
 import ActivityForm from '@/components/activities/activity-form';
-import { Spinner } from '@/components/ui/spinner';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { activityService, type AppActivity } from '@/services/activityService';
@@ -75,10 +75,7 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <Spinner className="size-8" />
-          <p className="text-lg text-muted-foreground">
-            Cargando actividad...
-          </p>
+          <LoadingSpinner size="md" color="#30CFCF" showText text="Cargando actividad..." />
         </div>
       </div>
     );

@@ -12,6 +12,7 @@ import {
   // Sparkles,
 } from 'lucide-react';
 // import Image from 'next/image';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { authService } from '@/services/authService';
 import { useAuth } from '@/contexts/auth-context';
 
@@ -333,7 +334,7 @@ export default function LoginPage() {
               >
                 {isLoading ? (
                   <>
-                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <LoadingSpinner size="sm" color="white" />
                     <span>Iniciando sesión...</span>
                   </>
                 ) : (
