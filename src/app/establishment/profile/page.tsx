@@ -14,6 +14,8 @@ import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Alert, AlertIcon, AlertTitle, AlertContent } from '@/components/ui/alert-1';
+import { CircleAlert } from 'lucide-react';
 import {
   Store,
   Mail,
@@ -144,9 +146,19 @@ export default function EstablishmentProfilePage() {
             <LoadingSpinner size="lg" color="#30CFCF" showText text="Cargando información del establecimiento..." />
           </div>
         ) : loadError ? (
-          <div className="flex h-[60vh] flex-col items-center justify-center gap-4 text-center">
-            <p className="max-w-md text-sm text-muted-foreground">{loadError}</p>
-            <Button onClick={handleRetry}>Reintentar</Button>
+          <div className="mb-6">
+            <Alert variant="destructive" appearance="light" close={true} onClose={() => setLoadError(null)}>
+              <AlertIcon>
+                <CircleAlert />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>Error al cargar el perfil</AlertTitle>
+                <p className="text-sm mt-1">{loadError}</p>
+              </AlertContent>
+            </Alert>
+            <div className="flex justify-center mt-4">
+              <Button onClick={handleRetry}>Reintentar</Button>
+            </div>
           </div>
         ) : (
           <>

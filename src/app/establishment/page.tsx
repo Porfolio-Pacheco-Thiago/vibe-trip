@@ -26,6 +26,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { authService } from '@/services/authService';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
+import { CircleAlert } from 'lucide-react';
 
 // Componente helper para badge de maquetado
 const renderMockBadge = (label = 'Maquetado') => (
@@ -154,6 +156,18 @@ export default function EstablishmentDashboard() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Alerta de error al cargar actividades */}
+        {activitiesError && (
+          <div className="mb-6">
+            <Alert variant="destructive" appearance="light" close={true} onClose={() => setActivitiesError(null)}>
+              <AlertIcon>
+                <CircleAlert />
+              </AlertIcon>
+              <AlertTitle>{activitiesError}</AlertTitle>
+            </Alert>
+          </div>
+        )}
+
         {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           {/* Revenue Card */}

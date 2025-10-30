@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertIcon, AlertTitle, AlertContent } from '@/components/ui/alert-1';
+import { CircleAlert } from 'lucide-react';
 import {
   Plus,
   Edit2,
@@ -100,6 +102,21 @@ export default function EstablishmentActivitiesPage() {
   return (
     <RouteGuard requiredRole="establishment">
       <div className="container mx-auto py-8 px-4">
+        {/* Alerta de error arriba */}
+        {error && (
+          <div className="mb-6">
+            <Alert variant="destructive" appearance="light" close={true} onClose={() => setError(null)}>
+              <AlertIcon>
+                <CircleAlert />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>Error al cargar actividades</AlertTitle>
+                <p className="text-sm mt-1">{error}</p>
+              </AlertContent>
+            </Alert>
+          </div>
+        )}
+
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold tracking-tight mb-2">
@@ -139,32 +156,6 @@ export default function EstablishmentActivitiesPage() {
               </Card>
             ))}
           </div>
-        ) : error ? (
-          <Card className="py-12">
-            <CardContent className="text-center">
-              <div className="mb-4">
-                <div className="mx-auto w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mb-4">
-                  <svg className="w-6 h-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                  </svg>
-                </div>
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                  Error al cargar actividades
-                </h3>
-                <p className="text-red-600 dark:text-red-400 mb-4">{error}</p>
-              </div>
-              <Button 
-                variant="outline" 
-                onClick={() => window.location.reload()}
-                className="gap-2"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                Reintentar
-              </Button>
-            </CardContent>
-          </Card>
         ) : activities.length === 0 ? (
           <Card className="py-12">
             <CardContent className="text-center">

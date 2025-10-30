@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card } from "@/components/ui/card"
+import { Alert, AlertIcon, AlertTitle } from "@/components/ui/alert-1"
+import { CircleAlert, CircleCheck } from "lucide-react"
 import {
   Upload,
   MapPin,
@@ -59,6 +61,8 @@ export default function BusinessProfileEditor() {
   const [hasChanges, setHasChanges] = useState(false)
   const [addressInputActive, setAddressInputActive] = useState(false)
   const [isClient, setIsClient] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [profile, setProfile] = useState<BusinessProfile>({
     name: "",
     type: "",
@@ -295,10 +299,13 @@ export default function BusinessProfileEditor() {
 
   const handleSave = async () => {
     if (!isClient) {
-      alert("La aplicación aún se está inicializando. Intenta de nuevo en un momento.");
+      setErrorMessage("La aplicación aún se está inicializando. Intenta de nuevo en un momento.");
       return;
     }
     setHasChanges(false);
+    setSuccessMessage(null);
+    setErrorMessage(null);
+
     let jwt = null;
     try {
       jwt = localStorage.getItem("access_token");
@@ -306,7 +313,7 @@ export default function BusinessProfileEditor() {
       console.error("[handleSave] Error accediendo a localStorage:", e);
     }
     if (!jwt) {
-      alert("No hay sesión activa");
+      setErrorMessage("No hay sesión activa");
       return;
     }
     // Obtener el id del establecimiento como number
@@ -319,7 +326,7 @@ export default function BusinessProfileEditor() {
       console.error("[handleSave] Error obteniendo perfil actual:", e);
     }
     if (!establishmentId || isNaN(establishmentId)) {
-      alert("No se pudo obtener el ID del establecimiento");
+      setErrorMessage("No se pudo obtener el ID del establecimiento");
       return;
     }
     // Construir payload SOLO con campos con datos
@@ -342,7 +349,8 @@ export default function BusinessProfileEditor() {
       await establishmentService.updateEstablishment(establishmentId, payload, jwt);
     } catch (e) {
       console.error("[handleSave] Error en updateEstablishment:", e);
-      alert("Error al guardar el perfil");
+      setErrorMessage("Error al guardar el perfil");
+      return;
     }
     // Guardar ubicación SIEMPRE al guardar cambios, solo con address y coordenadas
     const locationPayload: Record<string, any> = {};
@@ -353,7 +361,8 @@ export default function BusinessProfileEditor() {
       await establishmentService.updateEstablishmentLocation(establishmentId, locationPayload, jwt);
     } catch (e) {
       console.error("[handleSave] Error al actualizar ubicación:", e);
-      alert("Error al guardar la ubicación del establecimiento");
+      setErrorMessage("Error al guardar la ubicación del establecimiento");
+      return;
     }
     // Guardar imágenes: borrar todas y subir las nuevas
     try {
@@ -363,7 +372,8 @@ export default function BusinessProfileEditor() {
       }
     } catch (e) {
       console.error("[handleSave] Error al actualizar imágenes:", e);
-      alert("Error al guardar las imágenes del establecimiento");
+      setErrorMessage("Error al guardar las imágenes del establecimiento");
+      return;
     }
     // Guardar videos: borrar todos y subir los nuevos
     try {
@@ -373,11 +383,12 @@ export default function BusinessProfileEditor() {
       }
     } catch (e) {
       console.error("[handleSave] Error al actualizar videos:", e);
-      alert("Error al guardar los videos del establecimiento");
+      setErrorMessage("Error al guardar los videos del establecimiento");
+      return;
     }
     // Guardar horarios de apertura
     if (!establishmentId || isNaN(establishmentId) || establishmentId <= 0) {
-      alert("No se pudo obtener el ID del establecimiento para guardar los horarios de apertura.");
+      setErrorMessage("No se pudo obtener el ID del establecimiento para guardar los horarios de apertura.");
       return;
     }
     try {
@@ -429,49 +440,78 @@ export default function BusinessProfileEditor() {
           } catch (e2: any) {
             let msg2 = e2?.response?.data?.detail || e2?.response?.data?.message || e2?.message;
             if (!msg2 && e2?.response?.data) msg2 = JSON.stringify(e2.response.data);
-            alert("Error al crear los horarios de apertura: " + (msg2 || "Error desconocido"));
+            setErrorMessage("Error al crear los horarios de apertura: " + (msg2 || "Error desconocido"));
+            return;
           }
         } else {
-          alert("Error al guardar los horarios de apertura: " + (msg || ""));
+          setErrorMessage("Error al guardar los horarios de apertura: " + (msg || ""));
+          return;
         }
       }
     } catch (e: any) {
-      alert("Error al guardar los horarios de apertura: " + (e?.response?.data?.detail || e?.message || ""));
+      setErrorMessage("Error al guardar los horarios de apertura: " + (e?.response?.data?.detail || e?.message || ""));
+      return;
     }
-    // Mostrar toast de éxito estilizado
-    if (typeof window !== 'undefined') {
-      const toast = document.createElement('div');
-      toast.innerText = '¡Perfil guardado exitosamente!';
-      toast.style.position = 'fixed';
-      toast.style.top = '32px';
-      toast.style.right = '32px';
-      toast.style.zIndex = '9999';
-      toast.style.background = 'linear-gradient(90deg, #06b6d4 0%, #818cf8 100%)'; // cyan to violet
-      toast.style.color = '#fff';
-      toast.style.fontWeight = 'bold';
-      toast.style.fontSize = '1.1rem';
-      toast.style.padding = '16px 32px';
-      toast.style.borderRadius = '12px';
-      toast.style.boxShadow = '0 4px 24px 0 rgba(0,0,0,0.10)';
-      toast.style.transition = 'opacity 0.3s';
-      toast.style.opacity = '1';
-      document.body.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        setTimeout(() => document.body.removeChild(toast), 400);
-      }, 2200);
-    }
+    
+    // Mostrar mensaje de éxito
+    setSuccessMessage("¡Perfil guardado exitosamente!");
+    
+    // Scroll to top para ver el mensaje
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   const handleDiscard = () => {
-    if (hasChanges && confirm("¿Estás seguro de que deseas descartar los cambios?")) {
-      // Reset to original state
-      setHasChanges(false)
+    if (hasChanges) {
+      setProfile({
+        name: "",
+        type: "",
+        description: "",
+        phone: "",
+        email: "",
+        website: "",
+        address: "",
+        coordinates: { lat: 0, lng: 0 },
+        socialMedia: {
+          facebook: "",
+          instagram: "",
+          twitter: "",
+        },
+        media: {
+          photos: [],
+          videos: [],
+        },
+        horarios: [],
+      });
+      setHasChanges(false);
+      setErrorMessage("Cambios descartados");
     }
   }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+      {/* Alertas de éxito y error */}
+      {successMessage && (
+        <div className="mb-6">
+          <Alert variant="success" appearance="light" close={true} onClose={() => setSuccessMessage(null)}>
+            <AlertIcon>
+              <CircleCheck />
+            </AlertIcon>
+            <AlertTitle>{successMessage}</AlertTitle>
+          </Alert>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="mb-6">
+          <Alert variant="destructive" appearance="light" close={true} onClose={() => setErrorMessage(null)}>
+            <AlertIcon>
+              <CircleAlert />
+            </AlertIcon>
+            <AlertTitle>{errorMessage}</AlertTitle>
+          </Alert>
+        </div>
+      )}
+
       {/* Header */}
       <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
