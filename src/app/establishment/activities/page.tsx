@@ -28,6 +28,7 @@ import { activityService, type AppActivity } from '@/services/activityService';
 import { authService } from '@/services/authService';
 import { establishmentService } from '@/services/establishmentService';
 import { Skeleton } from '@/components/ui/skeleton';
+import { getErrorMessage } from '@/lib/error-handler';
 
 // Componente helper para badge de maquetado
 const renderMockBadge = (label = 'Maquetado') => (
@@ -85,7 +86,7 @@ export default function EstablishmentActivitiesPage() {
         }
       } catch (error) {
         console.error('Error fetching activities:', error);
-        setError(error instanceof Error ? error.message : 'Error al cargar actividades');
+        setError(getErrorMessage(error));
       } finally {
         setLoading(false);
       }

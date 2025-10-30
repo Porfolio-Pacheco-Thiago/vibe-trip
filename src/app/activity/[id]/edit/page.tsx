@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { notFound } from 'next/navigation';
-import { AlertTriangle } from 'lucide-react';
+import { TriangleAlert } from 'lucide-react';
 import ActivityForm from '@/components/activities/activity-form';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert-1';
 import { Button } from '@/components/ui/button';
+import { getErrorMessage } from '@/lib/error-handler';
 import { activityService, type AppActivity } from '@/services/activityService';
 
 interface EditActivityPageProps {
@@ -51,7 +52,7 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
         setActivity(activityData);
       } catch (err) {
         console.error('Error al cargar actividad:', err);
-        setError(err instanceof Error ? err.message : 'Error desconocido');
+        setError(getErrorMessage(err));
       } finally {
         setLoading(false);
       }
@@ -85,12 +86,14 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="max-w-md w-full">
-          <Alert variant="destructive">
-            <AlertTriangle />
-            <AlertTitle>Error al cargar la actividad</AlertTitle>
-            <AlertDescription className="mt-2">
-              {error}
-            </AlertDescription>
+          <Alert variant="destructive" appearance="light" close={true}>
+            <AlertIcon>
+              <TriangleAlert />
+            </AlertIcon>
+            <div className="flex-1">
+              <AlertTitle>Error al cargar la actividad</AlertTitle>
+              <AlertDescription className="mt-1">{error}</AlertDescription>
+            </div>
           </Alert>
           <div className="flex gap-4 mt-6">
             <Button onClick={handleRetry} className="flex-1">

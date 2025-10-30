@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { getErrorMessage } from '@/lib/error-handler';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
@@ -51,7 +52,7 @@ export default function ActivitiesPage() {
       .catch((err: unknown) => {
         console.error('❌ Error al cargar actividades:', err);
         if (mounted) {
-          setError(err instanceof Error ? err.message : 'Error desconocido');
+          setError(getErrorMessage(err));
         }
       })
       .finally(() => {

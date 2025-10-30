@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { useToast } from '@/hooks/use-toast';
+import { getErrorMessage } from '@/lib/error-handler';
 import { activityService, type ActivityIn, type AppActivity } from '@/services/activityService';
 
 interface ActivityFormProps {
@@ -117,9 +118,11 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
       }
     } catch (err) {
       console.error('Error al procesar actividad:', err);
+      const errorMessage = getErrorMessage(err);
+      
       toast({
         title: "Error",
-        description: err instanceof Error ? err.message : 'Error desconocido',
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
