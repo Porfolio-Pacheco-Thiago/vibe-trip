@@ -13,6 +13,7 @@ import {
   LogOut,
   Plus,
 } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -25,6 +26,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { authService } from '@/services/authService';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
+import { CircleAlert } from 'lucide-react';
 
 // Componente helper para badge de maquetado
 const renderMockBadge = (label = 'Maquetado') => (
@@ -96,7 +99,7 @@ export default function EstablishmentDashboard() {
   if (!mounted || loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-cyan-500"></div>
+        <LoadingSpinner size="lg" color="#30CFCF" />
       </div>
     );
   }
@@ -153,6 +156,18 @@ export default function EstablishmentDashboard() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Alerta de error al cargar actividades */}
+        {activitiesError && (
+          <div className="mb-6">
+            <Alert variant="destructive" appearance="light" close={true} onClose={() => setActivitiesError(null)}>
+              <AlertIcon>
+                <CircleAlert />
+              </AlertIcon>
+              <AlertTitle>{activitiesError}</AlertTitle>
+            </Alert>
+          </div>
+        )}
+
         {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           {/* Revenue Card */}

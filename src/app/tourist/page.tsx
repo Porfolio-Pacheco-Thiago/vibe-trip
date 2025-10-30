@@ -16,6 +16,7 @@ import {
   Star,
   Users,
 } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -64,7 +65,7 @@ export default function TouristDashboard() {
   if (!mounted || loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-cyan-500"></div>
+        <LoadingSpinner size="lg" color="#30CFCF" />
       </div>
     );
   }

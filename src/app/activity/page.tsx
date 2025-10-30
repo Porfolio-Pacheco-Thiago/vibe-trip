@@ -2,6 +2,8 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { activityService, type AppActivity } from '@/services/activityService';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { getErrorMessage } from '@/lib/error-handler';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
@@ -50,7 +52,7 @@ export default function ActivitiesPage() {
       .catch((err: unknown) => {
         console.error('❌ Error al cargar actividades:', err);
         if (mounted) {
-          setError(err instanceof Error ? err.message : 'Error desconocido');
+          setError(getErrorMessage(err));
         }
       })
       .finally(() => {
@@ -614,13 +616,7 @@ export default function ActivitiesPage() {
           {/* Contenido */}
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20">
-              <div className="relative">
-                <div className="w-20 h-20 border-4 border-blue-200 dark:border-blue-900 rounded-full" />
-                <div className="absolute top-0 left-0 w-20 h-20 border-4 border-blue-600 rounded-full border-t-transparent animate-spin" />
-              </div>
-              <p className="mt-6 text-lg text-gray-600 dark:text-gray-400 font-medium">
-                Cargando experiencias increíbles...
-              </p>
+              <LoadingSpinner size="lg" color="#30CFCF" showText text="Cargando experiencias increíbles..." />
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">

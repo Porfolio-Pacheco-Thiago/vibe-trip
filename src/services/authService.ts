@@ -1,5 +1,6 @@
 // Servicio de autenticación para VibeTripFront
 import { buildApiUrl } from '@/lib/api-config';
+import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
 // Helper to wrap fetch and normalize network errors to user-friendly messages
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -32,15 +33,10 @@ export const authService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Registro turista fallido';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Registro turista fallido'
+      );
       throw new Error(msg);
     }
     return responseData;
@@ -68,15 +64,10 @@ export const authService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Registro establecimiento fallido';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Registro establecimiento fallido'
+      );
       throw new Error(msg);
     }
     return responseData;
@@ -98,15 +89,10 @@ export const authService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Login fallido';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Login fallido'
+      );
       throw new Error(msg);
     }
     // La respuesta debe incluir access_token y token_type
@@ -139,15 +125,10 @@ export const authService = {
     } catch {}
 
     if (!res.ok) {
-      let msg = res.statusText || 'Error al obtener perfil';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener perfil'
+      );
       console.error('❌ getCurrentProfile failed:', msg);
       throw new Error(msg);
     }

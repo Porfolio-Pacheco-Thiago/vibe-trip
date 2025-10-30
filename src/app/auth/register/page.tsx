@@ -11,8 +11,13 @@ import {
   Building2,
   ArrowRight,
   CheckCircle,
+  CircleAlert,
+  CircleCheck,
 } from 'lucide-react';
 // import Image from 'next/image';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
+import { getErrorMessage } from '@/lib/error-handler';
 import { authService } from '@/services/authService';
 import { useRouter } from 'next/navigation';
 
@@ -142,10 +147,7 @@ export default function RegisterPage() {
         router.push('/auth/login');
       }, 2000);
     } catch (err) {
-      const errorMsg =
-        typeof err === 'object' && err !== null && 'message' in err
-          ? (err as { message: string }).message
-          : 'An unexpected error occurred during registration. Please try again later.';
+      const errorMsg = getErrorMessage(err);
       setErrors({ general: errorMsg });
     } finally {
       setIsLoading(false);
@@ -456,7 +458,7 @@ export default function RegisterPage() {
               >
                 {isLoading ? (
                   <>
-                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <LoadingSpinner size="sm" color="white" />
                     <span>Creando cuenta...</span>
                   </>
                 ) : (
@@ -466,39 +468,23 @@ export default function RegisterPage() {
                   </>
                 )}
               </button>
-
               {/* Mensaje de error general */}
               {errors.general && (
-                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-2xl p-4 text-red-700 dark:text-red-400 text-center">
-                  <div className="flex items-center justify-center space-x-2">
-                    <svg
-                      className="w-5 h-5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
-                    </svg>
-                    <span className="font-medium">{errors.general}</span>
-                  </div>
-                </div>
+                <Alert variant="destructive" appearance="light" close={true} onClose={() => setErrors({})}>
+                  <AlertIcon>
+                    <CircleAlert />
+                  </AlertIcon>
+                  <AlertTitle>{errors.general}</AlertTitle>
+                </Alert>
               )}
-
               {/* Mensaje de éxito */}
               {success && (
-                <div className="bg-green-100 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-2xl p-4 text-green-500 dark:text-green-400 text-center">
-                  <div className="flex items-center justify-center space-x-2">
-                    <CheckCircle className="w-5 h-5" />
-                    <span className="font-medium">
-                      ¡Cuenta creada exitosamente! Ya podés iniciar sesión.
-                    </span>
-                  </div>
-                </div>
+                <Alert variant="success" appearance="light" close={true} onClose={() => setSuccess(false)}>
+                  <AlertIcon>
+                    <CircleCheck />
+                  </AlertIcon>
+                  <AlertTitle>¡Cuenta creada exitosamente! Ya podés iniciar sesión.</AlertTitle>
+                </Alert>
               )}
             </form>
 

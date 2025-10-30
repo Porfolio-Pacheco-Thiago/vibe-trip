@@ -1,5 +1,6 @@
 // Servicio de actividades para VibeTripFront
 import { buildApiUrl } from '@/lib/api-config';
+import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
 export interface ActivityIn {
   titulo: string;
@@ -99,15 +100,10 @@ export const activityService = {
         if (res.status === 404) {
           throw new Error('No se encontraron actividades');
         }
-        let msg = res.statusText || 'Error al obtener actividades';
-        if (responseData && typeof responseData === 'object') {
-          const data = responseData as Record<string, unknown>;
-          msg =
-            (data.detail as string) ||
-            (data.error as string) ||
-            (data.message as string) ||
-            msg;
-        }
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener actividades'
+        );
         throw new Error(msg);
       }
 
@@ -171,15 +167,10 @@ export const activityService = {
         if (res.status === 401 || res.status === 403) {
           throw new Error('No autorizado. Debes iniciar sesión como establecimiento.');
         }
-        let msg = res.statusText || 'Error al obtener actividades';
-        if (responseData && typeof responseData === 'object') {
-          const data = responseData as Record<string, unknown>;
-          msg =
-            (data.detail as string) ||
-            (data.error as string) ||
-            (data.message as string) ||
-            msg;
-        }
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener actividades'
+        );
         throw new Error(msg);
       }
 
@@ -227,15 +218,10 @@ export const activityService = {
       if (res.status === 404) {
         throw new Error('Actividad no encontrada');
       }
-      let msg = res.statusText || 'Error al obtener actividad';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener actividad'
+      );
       throw new Error(msg);
     }
 
@@ -270,15 +256,10 @@ export const activityService = {
           'No autorizado. Debes iniciar sesión como establecimiento.'
         );
       }
-      let msg = res.statusText || 'Error al crear actividad';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al crear actividad'
+      );
       throw new Error(msg);
     }
 
@@ -317,15 +298,10 @@ export const activityService = {
       if (res.status === 404) {
         throw new Error('Actividad no encontrada');
       }
-      let msg = res.statusText || 'Error al actualizar actividad';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al actualizar actividad'
+      );
       throw new Error(msg);
     }
 
