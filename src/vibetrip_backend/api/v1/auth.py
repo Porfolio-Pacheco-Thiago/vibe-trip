@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm, HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from datetime import datetime
 
 from vibetrip_backend.core.security import (
     get_current_user,
@@ -58,7 +59,16 @@ async def login_for_access_token(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas"
         )
+    
+    ################ ESTO SE COMENTA PARA ANULAR LA VERIFICACION DE CUENTA AL LOGEAR##############################
 
+    # if not user.is_verified:
+    #     raise HTTPException(
+    #         status_code=status.HTTP_401_UNAUTHORIZED, detail="El mail no se ha verificado"
+    #     )
+
+    ##############################################################################################################
+    
     token = create_access_token(sub=str(user.id), role=role)
     return {"access_token": token, "token_type": "bearer"}
 
@@ -122,3 +132,38 @@ async def update_me(
     await db.commit()
     await db.refresh(establishment)
     return establishment
+
+
+@router.post("/verify/email")
+async def verify_email(email: str, code: str, db: AsyncSession = Depends(get_session)):
+    # Buscamos primero en Tourist
+    result = await db.execute(select(Tourist).where(Tourist.email.ilike(email)))
+    user = result.scalar_one_or_none()
+
+    # Si no hay turista, buscamos en Establishment
+    if not user:
+        result = await db.execute(select(Establishment).where(Establishment.email.ilike(email)))
+        user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="Email no registrado")
+
+    if user.is_verified:
+        raise HTTPException(status_code=400, detail="Cuenta ya verificada")
+
+    if user.verification_code != code:
+        raise HTTPException(status_code=400, detail="Código incorrecto")
+
+    if user.code_expiration < datetime.utcnow():
+        raise HTTPException(status_code=400, detail="Código expirado")
+
+    # Verificamos
+    user.is_verified = True
+    user.verification_code = None
+    user.code_expiration = None
+
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
+    return {"message": "Cuenta verificada correctamente"}
