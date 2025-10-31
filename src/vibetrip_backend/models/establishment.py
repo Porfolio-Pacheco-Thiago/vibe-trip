@@ -2,7 +2,7 @@ from typing import List, Optional
 
 from sqlalchemy import JSON
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy import Boolean, DateTime, Float, String, Text, JSON
+from sqlalchemy import Boolean, DateTime, Float, String, Text
 from datetime import datetime
 from sqlalchemy.orm import Mapped, mapped_column
 
