@@ -28,7 +28,7 @@ router = APIRouter()
 
 async def delete_expired_establishments(db: AsyncSession):
     """
-    Borra todos los turistas cuyo código de verificación ya expiró.
+    Borra todos los establecimientos cuyo código de verificación ya expiró.
     """
     now = datetime.now(timezone.utc)
     await db.execute(
