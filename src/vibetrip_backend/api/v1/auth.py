@@ -59,11 +59,16 @@ async def login_for_access_token(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas"
         )
-    if not user.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="El mail no se ha verificado"
-        )
+    
+    ################ ESTO SE COMENTA PARA ANULAR LA VERIFICACION DE CUENTA AL LOGEAR##############################
 
+    # if not user.is_verified:
+    #     raise HTTPException(
+    #         status_code=status.HTTP_401_UNAUTHORIZED, detail="El mail no se ha verificado"
+    #     )
+
+    ##############################################################################################################
+    
     token = create_access_token(sub=str(user.id), role=role)
     return {"access_token": token, "token_type": "bearer"}
 
