@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete
 from sqlalchemy.future import select
-from vibetrip_backend.core.mailer import send_email  # librería/módulo que implementaremos
+from vibetrip_backend.core.mailer import send_email
 
 router = APIRouter()
 
