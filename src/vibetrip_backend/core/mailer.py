@@ -1,5 +1,4 @@
 from fastapi_mail import FastMail, MessageSchema, ConnectionConfig
-from pydantic import EmailStr
 from typing import List
 import aiosmtplib
 from fastapi import HTTPException
