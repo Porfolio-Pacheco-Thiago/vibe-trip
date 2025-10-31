@@ -12,7 +12,7 @@ conf = ConnectionConfig(
     MAIL_SSL_TLS=False, 
     USE_CREDENTIALS=True,
     VALIDATE_CERTS=True,
-    # SUPPRESS_SEND=True
+    SUPPRESS_SEND=True
 )
 
 async def send_email(to_email: str, subject: str, body: str):
@@ -23,11 +23,12 @@ async def send_email(to_email: str, subject: str, body: str):
         subtype="plain"
     )
     fm = FastMail(conf)
-    try:
-        await fm.send_message(message)
-    except aiosmtplib.errors.SMTPException as e:
-        # Aquí detectamos si no se pudo enviar
-        raise HTTPException(
-            status_code=400,
-            detail=f"No se pudo enviar el email a {to_email}. Error: {str(e)}"
-        )
+    # fm.conf.SUPPRESS_SEND = True
+    # try:
+    #     await fm.send_message(message)
+    # except aiosmtplib.errors.SMTPException as e:
+    #     # Aquí detectamos si no se pudo enviar
+    #     raise HTTPException(
+    #         status_code=400,
+    #         detail=f"No se pudo enviar el email a {to_email}. Error: {str(e)}"
+    #     )
