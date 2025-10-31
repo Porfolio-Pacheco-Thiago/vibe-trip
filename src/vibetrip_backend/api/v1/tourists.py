@@ -64,7 +64,7 @@ async def create_tourist(
 
     # Crear código de verificación y expiración
     code = generate_verification_code()
-    expiration = datetime.utcnow() + timedelta(minutes=5)
+    expiration = datetime.now(timezone.utc) + timedelta(minutes=5)
 
     obj = Tourist(
         email=data.email,
