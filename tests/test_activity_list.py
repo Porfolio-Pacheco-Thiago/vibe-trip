@@ -291,3 +291,160 @@ async def test_list_activities_pagination_preserves_data_integrity(
     page1_ids = {activity["id"] for activity in page1}
     page2_ids = {activity["id"] for activity in page2}
     assert len(page1_ids.intersection(page2_ids)) == 0
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_negative_skip(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that negative skip values are rejected with 422 error."""
+    # Create some test activities
+    for i in range(5):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Attempt to use negative skip
+    response = await client.get("/api/v1/activities/?skip=-1")
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_zero_limit(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that zero limit values are rejected with 422 error."""
+    # Create some test activities
+    for i in range(5):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Attempt to use zero limit
+    response = await client.get("/api/v1/activities/?limit=0")
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_negative_limit(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that negative limit values are rejected with 422 error."""
+    # Create some test activities
+    for i in range(5):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Attempt to use negative limit
+    response = await client.get("/api/v1/activities/?limit=-5")
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_limit_exceeds_max(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that limit values exceeding 100 are rejected with 422 error."""
+    # Create some test activities
+    for i in range(5):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Attempt to use limit > 100
+    response = await client.get("/api/v1/activities/?limit=101")
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_limit_at_max(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that limit value of exactly 100 is accepted."""
+    # Create 150 test activities
+    for i in range(150):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Use limit of 100 (max allowed)
+    response = await client.get("/api/v1/activities/?limit=100")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 100
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_skip_zero(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that skip value of zero is accepted (edge case)."""
+    # Create some test activities
+    for i in range(10):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Use skip of 0 (minimum allowed)
+    response = await client.get("/api/v1/activities/?skip=0")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 10
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_limit_one(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that limit value of 1 is accepted (edge case)."""
+    # Create some test activities
+    for i in range(10):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Use limit of 1 (minimum allowed)
+    response = await client.get("/api/v1/activities/?limit=1")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 1

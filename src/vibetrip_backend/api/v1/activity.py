@@ -20,8 +20,8 @@ router = APIRouter()
 
 @router.get("/", response_model=List[ActivityOut])
 async def list_activities(
-    skip: int = 0,
-    limit: int = 20,
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
     db: AsyncSession = Depends(get_session),
     search: Optional[str] = Query(None, description="Buscar actividades por nombre (búsqueda parcial)"),
 ):
