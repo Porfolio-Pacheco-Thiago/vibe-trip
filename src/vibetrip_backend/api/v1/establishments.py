@@ -74,7 +74,7 @@ async def create_establishment(
 
     # Crear código de verificación y expiración
     code = generate_verification_code()
-    expiration = datetime.now(timezone.utc) + timedelta(minutes=5)
+    expiration = datetime.now(timezone.utc) + timedelta(minutes=10)
 
     obj = Establishment(
         email=data.email,
