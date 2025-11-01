@@ -4,7 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm, HTTPAuthorizationCredentials
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
+import random
+import string
 
 from vibetrip_backend.core.security import (
     get_current_user,
@@ -14,6 +16,7 @@ from vibetrip_backend.core.security import (
 )
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, verify_password
+from vibetrip_backend.core.mailer import send_email
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.models.tourist import Tourist
@@ -26,6 +29,11 @@ from vibetrip_backend.schemas.establishment import EstablishmentAttributes, Esta
 from pydantic import ValidationError
 
 router = APIRouter()
+
+
+def generate_verification_code(length: int = 6) -> str:
+    """Genera un código alfanumérico aleatorio"""
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=length))
 
 
 @router.post(
@@ -151,7 +159,7 @@ async def verify_email(email: str, code: str, db: AsyncSession = Depends(get_ses
     if user.is_verified:
         raise HTTPException(status_code=400, detail="Cuenta ya verificada")
 
-    if user.verification_code != code:
+    if user.verification_code.upper() != code.upper():
         raise HTTPException(status_code=400, detail="Código incorrecto")
 
     if user.code_expiration < datetime.utcnow():
@@ -167,3 +175,45 @@ async def verify_email(email: str, code: str, db: AsyncSession = Depends(get_ses
     await db.refresh(user)
 
     return {"message": "Cuenta verificada correctamente"}
+
+
+@router.post("/verify/resend")
+async def resend_verification_code(email: str, db: AsyncSession = Depends(get_session)):
+    """
+    Reenvía el código de verificación al email especificado.
+    El email debe estar registrado y no verificado.
+    """
+    # Buscamos primero en Tourist
+    result = await db.execute(select(Tourist).where(Tourist.email.ilike(email)))
+    user = result.scalar_one_or_none()
+
+    # Si no hay turista, buscamos en Establishment
+    if not user:
+        result = await db.execute(select(Establishment).where(Establishment.email.ilike(email)))
+        user = result.scalar_one_or_none()
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="Email no registrado")
+
+    if user.is_verified:
+        raise HTTPException(status_code=400, detail="Cuenta ya verificada")
+
+    # Generar nuevo código de verificación y actualizar expiración
+    new_code = generate_verification_code()
+    new_expiration = datetime.now(timezone.utc) + timedelta(minutes=5)
+
+    user.verification_code = new_code
+    user.code_expiration = new_expiration
+
+    db.add(user)
+    await db.commit()
+    await db.refresh(user)
+
+    # Enviar email con el nuevo código
+    await send_email(
+        to_email=user.email,
+        subject="Nuevo código de verificación",
+        body=f"Tu nuevo código de verificación es: {new_code}"
+    )
+
+    return {"message": "Código de verificación reenviado correctamente"}
