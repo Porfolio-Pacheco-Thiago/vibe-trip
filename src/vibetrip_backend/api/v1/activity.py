@@ -20,9 +20,11 @@ router = APIRouter()
 
 @router.get("/", response_model=List[ActivityOut])
 async def list_activities(
+    skip: int = 0,
+    limit: int = 20,
     db: AsyncSession = Depends(get_session),
 ):
-    q = await db.execute(select(Activity))
+    q = await db.execute(select(Activity).offset(skip).limit(limit))
     activities = q.scalars().all()
     return [
         {

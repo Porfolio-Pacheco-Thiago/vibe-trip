@@ -142,3 +142,152 @@ async def test_list_activities_returns_all_fields(
     assert activity_data["titulo"] == "Cabalgata por la Montaña"
     assert activity_data["tipo"] == ActivityType.EXPERIENCIA.value
     assert Decimal(str(activity_data["precio"])) == Decimal("5000.00")
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_default(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that pagination works with default parameters (skip=0, limit=20)."""
+    # Create 25 test activities
+    for i in range(25):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Test default pagination - should return first 20
+    response = await client.get("/api/v1/activities/")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 20
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_with_skip(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that skip parameter works correctly."""
+    # Create 25 test activities
+    for i in range(25):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Skip first 20, should return remaining 5
+    response = await client.get("/api/v1/activities/?skip=20")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_with_limit(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that limit parameter works correctly."""
+    # Create 15 test activities
+    for i in range(15):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Request only 5 activities
+    response = await client.get("/api/v1/activities/?limit=5")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_with_skip_and_limit(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that skip and limit parameters work together."""
+    # Create 30 test activities
+    for i in range(30):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Skip 10, limit 5 - should return activities 10-14
+    response = await client.get("/api/v1/activities/?skip=10&limit=5")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_beyond_available(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that requesting beyond available activities returns empty list."""
+    # Create 5 test activities
+    for i in range(5):
+        activity = Activity(
+            titulo=f"Actividad {i}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Skip beyond available activities
+    response = await client.get("/api/v1/activities/?skip=10")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 0
+
+
+@pytest.mark.asyncio
+async def test_list_activities_pagination_preserves_data_integrity(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that pagination returns correct data for each page."""
+    # Create 10 test activities with distinct titles
+    for i in range(10):
+        activity = Activity(
+            titulo=f"Actividad {i:02d}",
+            descripcion=f"Descripción de actividad {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        db_session.add(activity)
+    await db_session.commit()
+
+    # Get first page
+    response1 = await client.get("/api/v1/activities/?skip=0&limit=5")
+    assert response1.status_code == 200
+    page1 = response1.json()
+    assert len(page1) == 5
+
+    # Get second page
+    response2 = await client.get("/api/v1/activities/?skip=5&limit=5")
+    assert response2.status_code == 200
+    page2 = response2.json()
+    assert len(page2) == 5
+
+    # Verify no overlap between pages
+    page1_ids = {activity["id"] for activity in page1}
+    page2_ids = {activity["id"] for activity in page2}
+    assert len(page1_ids.intersection(page2_ids)) == 0
