@@ -36,7 +36,7 @@ async def test_resend_verification_code_success(client: AsyncClient, db_session:
     # Verificar que el código fue actualizado en la base de datos
     await db_session.refresh(tourist)
     assert tourist.verification_code != "ABC123"
-    assert tourist.code_expiration > datetime.now(timezone.utc)
+    assert tourist.code_expiration > datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 @pytest.mark.asyncio
@@ -104,4 +104,4 @@ async def test_resend_verification_code_for_establishment(client: AsyncClient, d
     # Verificar que el código fue actualizado
     await db_session.refresh(establishment)
     assert establishment.verification_code != "XYZ789"
-    assert establishment.code_expiration > datetime.now(timezone.utc)
+    assert establishment.code_expiration > datetime.now(timezone.utc).replace(tzinfo=None)
