@@ -28,12 +28,12 @@ async def send_email(to_email: str, subject: str, body: str):
         body=body,
         subtype="plain"
     )
-    fm = FastMail(conf)
-    try:
-        await fm.send_message(message)
-    except aiosmtplib.errors.SMTPException as e:
-        # Aquí detectamos si no se pudo enviar
-        raise HTTPException(
-            status_code=400,
-            detail=f"No se pudo enviar el email a {to_email}. Error: {str(e)}"
-        )
+    # fm = FastMail(conf)
+    # try:
+    #     await fm.send_message(message)
+    # except aiosmtplib.errors.SMTPException as e:
+    #     # Aquí detectamos si no se pudo enviar
+    #     raise HTTPException(
+    #         status_code=400,
+    #         detail=f"No se pudo enviar el email a {to_email}. Error: {str(e)}"
+    #     )
