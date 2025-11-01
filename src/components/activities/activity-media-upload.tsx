@@ -307,6 +307,60 @@ export default function ActivityMediaUpload({
     });
   };
 
+  // Reorder existing images
+  const moveExistingImage = (from: number, to: number) => {
+    if (to < 0 || to >= existingImages.length) return;
+    const newImages = [...existingImages];
+    [newImages[from], newImages[to]] = [newImages[to], newImages[from]];
+    setExistingImages(newImages);
+    onImagesChange?.(newImages);
+  };
+
+  // Reorder existing videos
+  const moveExistingVideo = (from: number, to: number) => {
+    if (to < 0 || to >= existingVideos.length) return;
+    const newVideos = [...existingVideos];
+    [newVideos[from], newVideos[to]] = [newVideos[to], newVideos[from]];
+    setExistingVideos(newVideos);
+    onVideosChange?.(newVideos);
+  };
+
+  // Reorder uploading images
+  const moveUploadingImage = (from: number, to: number) => {
+    const imageFiles = uploadingFiles.filter(f => f.type === 'image');
+    if (to < 0 || to >= imageFiles.length) return;
+    
+    const newUploadingFiles = [...uploadingFiles];
+    const imageIndices = newUploadingFiles
+      .map((file, idx) => ({ file, idx }))
+      .filter(item => item.file.type === 'image')
+      .map(item => item.idx);
+    
+    const fromIdx = imageIndices[from];
+    const toIdx = imageIndices[to];
+    
+    [newUploadingFiles[fromIdx], newUploadingFiles[toIdx]] = [newUploadingFiles[toIdx], newUploadingFiles[fromIdx]];
+    setUploadingFiles(newUploadingFiles);
+  };
+
+  // Reorder uploading videos
+  const moveUploadingVideo = (from: number, to: number) => {
+    const videoFiles = uploadingFiles.filter(f => f.type === 'video');
+    if (to < 0 || to >= videoFiles.length) return;
+    
+    const newUploadingFiles = [...uploadingFiles];
+    const videoIndices = newUploadingFiles
+      .map((file, idx) => ({ file, idx }))
+      .filter(item => item.file.type === 'video')
+      .map(item => item.idx);
+    
+    const fromIdx = videoIndices[from];
+    const toIdx = videoIndices[to];
+    
+    [newUploadingFiles[fromIdx], newUploadingFiles[toIdx]] = [newUploadingFiles[toIdx], newUploadingFiles[fromIdx]];
+    setUploadingFiles(newUploadingFiles);
+  };
+
   const totalImages = existingImages.length + uploadingFiles.filter(f => f.type === 'image').length;
   const totalVideos = existingVideos.length + uploadingFiles.filter(f => f.type === 'video').length;
   const isUploading = uploadingFiles.some((uf) => uf.progress > 0 && uf.progress < 100);
@@ -434,7 +488,7 @@ export default function ActivityMediaUpload({
             
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
               {/* Existing Images */}
-              {existingImages.map((image) => (
+              {existingImages.map((image, index) => (
               <div
                 key={image.id}
                 className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted"
@@ -444,6 +498,23 @@ export default function ActivityMediaUpload({
                   alt={image.filename}
                   className="h-full w-full object-cover"
                 />
+                {/* Reorder Buttons - Subtle styling */}
+                <div className="absolute left-2 top-2 flex flex-row gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                  <button
+                    type="button"
+                    className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
+                    onClick={() => moveExistingImage(index, index - 1)}
+                    disabled={index === 0 || disabled}
+                    title="Mover a la izquierda"
+                  >←</button>
+                  <button
+                    type="button"
+                    className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
+                    onClick={() => moveExistingImage(index, index + 1)}
+                    disabled={index === existingImages.length - 1 || disabled}
+                    title="Mover a la derecha"
+                  >→</button>
+                </div>
                 {/* Remove Button - Matches establishment style exactly */}
                 <button
                   type="button"
@@ -461,7 +532,9 @@ export default function ActivityMediaUpload({
             ))}
 
               {/* Uploading Image Files */}
-              {uploadingFiles.filter(f => f.type === 'image').map((uploadingFile, index) => (
+              {uploadingFiles.filter(f => f.type === 'image').map((uploadingFile, index) => {
+                const totalImageUploads = uploadingFiles.filter(f => f.type === 'image').length;
+                return (
                 <div
                   key={index}
                   className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted"
@@ -471,6 +544,26 @@ export default function ActivityMediaUpload({
                     alt="Preview"
                     className="h-full w-full object-cover"
                   />
+                  
+                  {/* Reorder Buttons - Only for queued files */}
+                  {uploadingFile.progress === 0 && !uploadingFile.error && (
+                    <div className="absolute left-2 top-2 flex flex-row gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                      <button
+                        type="button"
+                        className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
+                        onClick={() => moveUploadingImage(index, index - 1)}
+                        disabled={index === 0}
+                        title="Mover a la izquierda"
+                      >←</button>
+                      <button
+                        type="button"
+                        className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
+                        onClick={() => moveUploadingImage(index, index + 1)}
+                        disabled={index === totalImageUploads - 1}
+                        title="Mover a la derecha"
+                      >→</button>
+                    </div>
+                  )}
                   
                   {/* Upload Progress Overlay */}
                   {uploadingFile.progress > 0 && uploadingFile.progress < 100 && (
@@ -512,7 +605,8 @@ export default function ActivityMediaUpload({
                     </button>
                   )}
                 </div>
-              ))}
+              )}
+              )}
             </div>
           </div>
         )}
@@ -612,7 +706,7 @@ export default function ActivityMediaUpload({
             
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
               {/* Existing Videos */}
-              {existingVideos.map((video) => (
+              {existingVideos.map((video, index) => (
                 <div
                   key={video.id}
                   className="group relative aspect-video overflow-hidden rounded-lg border border-border bg-muted"
@@ -622,6 +716,23 @@ export default function ActivityMediaUpload({
                     className="h-full w-full object-cover"
                     controls
                   />
+                  {/* Reorder Buttons - Subtle styling */}
+                  <div className="absolute left-2 top-2 flex flex-row gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                    <button
+                      type="button"
+                      className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
+                      onClick={() => moveExistingVideo(index, index - 1)}
+                      disabled={index === 0 || disabled}
+                      title="Mover a la izquierda"
+                    >←</button>
+                    <button
+                      type="button"
+                      className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
+                      onClick={() => moveExistingVideo(index, index + 1)}
+                      disabled={index === existingVideos.length - 1 || disabled}
+                      title="Mover a la derecha"
+                    >→</button>
+                  </div>
                   {/* Remove Button */}
                   <button
                     type="button"
@@ -639,7 +750,9 @@ export default function ActivityMediaUpload({
               ))}
 
               {/* Uploading Video Files */}
-              {uploadingFiles.filter(f => f.type === 'video').map((uploadingFile, index) => (
+              {uploadingFiles.filter(f => f.type === 'video').map((uploadingFile, index) => {
+                const totalVideoUploads = uploadingFiles.filter(f => f.type === 'video').length;
+                return (
                 <div
                   key={index}
                   className="group relative aspect-video overflow-hidden rounded-lg border border-border bg-muted"
@@ -649,6 +762,26 @@ export default function ActivityMediaUpload({
                     className="h-full w-full object-cover"
                     controls
                   />
+                  
+                  {/* Reorder Buttons - Only for queued files */}
+                  {uploadingFile.progress === 0 && !uploadingFile.error && (
+                    <div className="absolute left-2 top-2 flex flex-row gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                      <button
+                        type="button"
+                        className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
+                        onClick={() => moveUploadingVideo(index, index - 1)}
+                        disabled={index === 0}
+                        title="Mover a la izquierda"
+                      >←</button>
+                      <button
+                        type="button"
+                        className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
+                        onClick={() => moveUploadingVideo(index, index + 1)}
+                        disabled={index === totalVideoUploads - 1}
+                        title="Mover a la derecha"
+                      >→</button>
+                    </div>
+                  )}
                   
                   {/* Upload Progress Overlay */}
                   {uploadingFile.progress > 0 && uploadingFile.progress < 100 && (
@@ -690,7 +823,8 @@ export default function ActivityMediaUpload({
                     </button>
                   )}
                 </div>
-              ))}
+              )}
+              )}
             </div>
           </div>
         )}
