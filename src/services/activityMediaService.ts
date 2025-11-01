@@ -29,6 +29,25 @@ export interface ActivityImageUploadResponse {
   filename: string;
 }
 
+// Tipos para Videos de Actividades
+export interface ActivityVideoOut {
+  id: number;
+  activity_id: number;
+  video_url: string;
+  filename: string;
+  file_size: number;
+  mime_type: string;
+  duration?: number;
+  uploaded_at: string;
+}
+
+export interface ActivityVideoUploadResponse {
+  id: number;
+  activity_id: number;
+  video_url: string;
+  filename: string;
+}
+
 export const activityMediaService = {
   // POST /api/v1/activities/{id}/images - Subir imagen
   uploadImage: async (
@@ -152,6 +171,132 @@ export const activityMediaService = {
     const images = await activityMediaService.getImages(activityId);
     for (const img of images) {
       await activityMediaService.deleteImage(activityId, img.id, token);
+    }
+  },
+
+  // VIDEOS
+  // POST /api/v1/activities/{id}/videos - Subir video
+  uploadVideo: async (
+    activityId: number,
+    file: File,
+    token: string
+  ): Promise<ActivityVideoUploadResponse> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const res = await safeFetch(
+      buildApiUrl(`/activities/${activityId}/videos`),
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        body: formData,
+      }
+    );
+    
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al subir video'
+      );
+      throw new Error(msg);
+    }
+    
+    return responseData as ActivityVideoUploadResponse;
+  },
+
+  // GET /api/v1/activities/{id}/videos - Listar todos los videos
+  getVideos: async (
+    activityId: number
+  ): Promise<ActivityVideoOut[]> => {
+    const res = await safeFetch(
+      buildApiUrl(`/activities/${activityId}/videos`),
+      {
+        method: 'GET',
+      }
+    );
+    
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener videos'
+      );
+      throw new Error(msg);
+    }
+    
+    return responseData as ActivityVideoOut[];
+  },
+
+  // DELETE /api/v1/activities/{id}/videos/{video_id} - Eliminar video
+  deleteVideo: async (
+    activityId: number,
+    videoId: number,
+    token: string
+  ): Promise<void> => {
+    const res = await safeFetch(
+      buildApiUrl(`/activities/${activityId}/videos/${videoId}`),
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+    
+    if (!res.ok) {
+      let responseData: unknown = null;
+      try {
+        responseData = await res.json();
+      } catch {}
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al eliminar video'
+      );
+      throw new Error(msg);
+    }
+  },
+
+  // GET /api/v1/activities/{id}/videos/{video_id}/file - Obtener URL del archivo
+  getVideoFileUrl: (
+    activityId: number,
+    videoId: number
+  ): string => {
+    return buildApiUrl(`/activities/${activityId}/videos/${videoId}/file`);
+  },
+
+  // Sube múltiples videos a la actividad
+  uploadVideos: async (
+    activityId: number,
+    files: File[],
+    token: string
+  ): Promise<ActivityVideoUploadResponse[]> => {
+    const results: ActivityVideoUploadResponse[] = [];
+    for (const file of files) {
+      const res = await activityMediaService.uploadVideo(activityId, file, token);
+      results.push(res);
+    }
+    return results;
+  },
+
+  // Borra todos los videos de una actividad
+  deleteAllVideos: async (
+    activityId: number,
+    token: string
+  ): Promise<void> => {
+    const videos = await activityMediaService.getVideos(activityId);
+    for (const vid of videos) {
+      await activityMediaService.deleteVideo(activityId, vid.id, token);
     }
   },
 };
