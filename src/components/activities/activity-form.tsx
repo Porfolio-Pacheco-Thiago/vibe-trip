@@ -18,6 +18,8 @@ import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import { getErrorMessage } from '@/lib/error-handler';
 import { activityService, type ActivityIn, type AppActivity } from '@/services/activityService';
+import ActivityMediaUpload from '@/components/activities/activity-media-upload';
+import type { ActivityImageOut } from '@/services/activityMediaService';
 
 interface ActivityFormProps {
   token: string;
@@ -38,6 +40,8 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
     ubicacion: '',
     precio: undefined,
   });
+  const [createdActivityId, setCreatedActivityId] = useState<number | undefined>(activityId);
+  const [activityImages, setActivityImages] = useState<ActivityImageOut[]>([]);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -100,7 +104,7 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         const updatedActivity = await activityService.updateActivity(activityId, formData, token);
         result = await activityService.fetchAppActivityById(updatedActivity.id);
         
-        setSuccessMessage("La actividad se ha actualizado exitosamente.");
+        setSuccessMessage("La actividad se ha actualizado exitosamente. Ahora puedes agregar o modificar imágenes.");
         
         setTimeout(() => {
           if (onSuccess) {
@@ -114,15 +118,13 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         const newActivity = await activityService.createActivity(formData, token);
         result = await activityService.fetchAppActivityById(newActivity.id);
         
-        setSuccessMessage("La actividad se ha creado exitosamente.");
+        // Set the created activity ID to enable image uploads
+        setCreatedActivityId(result.id);
         
-        setTimeout(() => {
-          if (onSuccess) {
-            onSuccess(result);
-          } else {
-            router.push(`/activity/${result.id}`);
-          }
-        }, 1500);
+        setSuccessMessage("La actividad se ha creado exitosamente. Ahora puedes agregar imágenes.");
+        
+        // Don't redirect immediately - let user upload images first
+        // They can manually navigate when done
       }
     } catch (err) {
       console.error('Error al procesar actividad:', err);
@@ -258,6 +260,16 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         )}
       </div>
 
+      {/* Media Upload Section */}
+      <div className="pt-4 border-t border-border">
+        <ActivityMediaUpload
+          activityId={createdActivityId}
+          token={token}
+          onImagesChange={setActivityImages}
+          disabled={loading}
+        />
+      </div>
+
       <div className="flex gap-4">
         <Button type="submit" disabled={loading} className="flex-1">
           {loading ? (
@@ -269,6 +281,16 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
             activityId ? 'Guardar Cambios' : 'Crear Actividad'
           )}
         </Button>
+        {createdActivityId && (
+          <Button
+            type="button"
+            variant="default"
+            onClick={() => router.push(`/activity/${createdActivityId}`)}
+            disabled={loading}
+          >
+            Ver Actividad
+          </Button>
+        )}
         <Button
           type="button"
           variant="outline"

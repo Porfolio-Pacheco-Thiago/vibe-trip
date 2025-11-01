@@ -315,8 +315,32 @@ export const activityService = {
       const activities = await activityService.getActivities();
       console.log('🔄 Mapping activities:', activities.length);
       const mapped = activities.map(mapActivityOutToApp);
-      console.log('✅ fetchAppActivities completed:', mapped.length);
-      return mapped;
+      
+      // Intentar cargar imágenes para cada actividad
+      const { activityMediaService } = await import('./activityMediaService');
+      const activitiesWithImages = await Promise.all(
+        mapped.map(async (activity) => {
+          try {
+            const images = await activityMediaService.getImages(activity.id);
+            if (images.length > 0) {
+              const imageUrls = images.map(img => 
+                activityMediaService.getImageFileUrl(activity.id, img.id)
+              );
+              return {
+                ...activity,
+                media: { photos: imageUrls },
+                image: imageUrls[0], // Primera imagen como principal
+              };
+            }
+          } catch (error) {
+            console.error(`Error loading images for activity ${activity.id}:`, error);
+          }
+          return activity;
+        })
+      );
+      
+      console.log('✅ fetchAppActivities completed:', activitiesWithImages.length);
+      return activitiesWithImages;
     } catch (error) {
       console.error('❌ fetchAppActivities failed:', error);
       throw error;
@@ -326,7 +350,27 @@ export const activityService = {
   // Helper: obtiene una actividad por ID y la mapea al formato de la app
   fetchAppActivityById: async (id: number): Promise<AppActivity> => {
     const activity = await activityService.getActivityById(id);
-    return mapActivityOutToApp(activity);
+    const appActivity = mapActivityOutToApp(activity);
+    
+    // Intentar cargar imágenes de la API
+    try {
+      const { activityMediaService } = await import('./activityMediaService');
+      const images = await activityMediaService.getImages(id);
+      if (images.length > 0) {
+        const imageUrls = images.map(img => 
+          activityMediaService.getImageFileUrl(id, img.id)
+        );
+        appActivity.media = { 
+          photos: imageUrls 
+        };
+        appActivity.image = imageUrls[0]; // Primera imagen como principal
+      }
+    } catch (error) {
+      console.error('Error loading activity images:', error);
+      // Continuar con la imagen placeholder si hay error
+    }
+    
+    return appActivity;
   },
 
   // Helper: obtiene actividades del establecimiento autenticado y las mapea al formato de la app

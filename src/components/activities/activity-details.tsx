@@ -7,9 +7,10 @@ import { useAuth } from '@/contexts/auth-context';
 import { useBooking } from '@/contexts/booking-context';
 import { ArrowLeft, MapPin, Phone, Mail } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { activityMediaService, type ActivityImageOut } from '@/services/activityMediaService';
 
 interface ActivityDetailsProps {
   activity: Activity;
@@ -20,6 +21,25 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
   const { isLoggedIn } = useAuth();
   const { setSelectedActivity } = useBooking();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [activityImages, setActivityImages] = useState<ActivityImageOut[]>([]);
+  const [loadingImages, setLoadingImages] = useState(true);
+
+  // Fetch activity images
+  useEffect(() => {
+    const fetchImages = async () => {
+      try {
+        const images = await activityMediaService.getImages(activity.id);
+        setActivityImages(images);
+      } catch (error) {
+        console.error('Error fetching activity images:', error);
+        // Continue with default image if there's an error
+      } finally {
+        setLoadingImages(false);
+      }
+    };
+
+    fetchImages();
+  }, [activity.id]);
 
   const handleReserve = () => {
     setSelectedActivity(activity);
@@ -31,10 +51,14 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
     }
   };
 
-  const allMedia = [
-    ...(activity.media?.photos || [activity.image]),
-    ...(activity.media?.videos || []),
-  ];
+  // Prepare media array - use API images if available, otherwise fallback to activity.image
+  const apiImageUrls = activityImages.map((img) => 
+    activityMediaService.getImageFileUrl(activity.id, img.id)
+  );
+  
+  const allMedia = apiImageUrls.length > 0 
+    ? [...apiImageUrls, ...(activity.media?.videos || [])]
+    : [...(activity.media?.photos || [activity.image]), ...(activity.media?.videos || [])];
 
   return (
     <main className="min-h-screen bg-white">
