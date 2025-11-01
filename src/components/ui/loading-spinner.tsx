@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils';
 
 interface LoadingSpinnerProps {
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'xs' | 'sm' | 'md' | 'lg';
   color?: string;
   speed?: number;
   className?: string;
@@ -18,12 +18,14 @@ export function LoadingSpinner({
   text = 'Cargando...',
 }: LoadingSpinnerProps) {
   const sizeMap = {
+    xs: 16,
     sm: 24,
     md: 40,
     lg: 60,
   };
 
   const containerSizeMap = {
+    xs: 'w-4 h-4',
     sm: 'w-6 h-6',
     md: 'w-10 h-10',
     lg: 'w-15 h-15',
