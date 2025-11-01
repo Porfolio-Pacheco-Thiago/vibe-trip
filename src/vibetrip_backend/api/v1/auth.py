@@ -62,10 +62,10 @@ async def login_for_access_token(
     
     ################ ESTO SE COMENTA PARA ANULAR LA VERIFICACION DE CUENTA AL LOGEAR##############################
 
-    # if not user.is_verified:
-    #     raise HTTPException(
-    #         status_code=status.HTTP_401_UNAUTHORIZED, detail="El mail no se ha verificado"
-    #     )
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="El mail no se ha verificado"
+        )
 
     ##############################################################################################################
     
