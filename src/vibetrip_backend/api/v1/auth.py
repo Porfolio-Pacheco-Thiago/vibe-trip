@@ -159,7 +159,7 @@ async def verify_email(email: str, code: str, db: AsyncSession = Depends(get_ses
     if user.is_verified:
         raise HTTPException(status_code=400, detail="Cuenta ya verificada")
 
-    if user.verification_code != code:
+    if user.verification_code.upper() != code.upper():
         raise HTTPException(status_code=400, detail="Código incorrecto")
 
     if user.code_expiration < datetime.utcnow():
