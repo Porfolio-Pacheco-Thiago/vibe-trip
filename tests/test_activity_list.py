@@ -448,3 +448,417 @@ async def test_list_activities_pagination_limit_one(
     assert response.status_code == 200
     activities = response.json()
     assert len(activities) == 1
+
+
+# Tests combining search and pagination features
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_default(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that search works with default pagination (skip=0, limit=20)."""
+    # Create activities - some matching search, some not
+    matching_activities = [
+        Activity(
+            titulo=f"Hotel Vista {i}",
+            descripcion=f"Hotel {i}",
+            tipo=ActivityType.ALOJAMIENTO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(15)
+    ]
+    non_matching_activities = [
+        Activity(
+            titulo=f"Restaurante {i}",
+            descripcion=f"Restaurante {i}",
+            tipo=ActivityType.CULINARIO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(10)
+    ]
+    
+    db_session.add_all(matching_activities + non_matching_activities)
+    await db_session.commit()
+
+    # Search for "hotel" with default pagination - should return all 15 matches
+    response = await client.get("/api/v1/activities/?search=hotel")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 15
+    
+    # Verify all results match search
+    for activity in activities:
+        assert "hotel" in activity["titulo"].lower()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_skip(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that search works with skip parameter."""
+    # Create 25 matching activities
+    matching_activities = [
+        Activity(
+            titulo=f"Hotel Vista {i}",
+            descripcion=f"Hotel {i}",
+            tipo=ActivityType.ALOJAMIENTO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(25)
+    ]
+    
+    db_session.add_all(matching_activities)
+    await db_session.commit()
+
+    # Skip first 20, should return remaining 5 matches
+    response = await client.get("/api/v1/activities/?search=hotel&skip=20")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+    
+    # Verify all results match search
+    for activity in activities:
+        assert "hotel" in activity["titulo"].lower()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_limit(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that search works with limit parameter."""
+    # Create 15 matching activities
+    matching_activities = [
+        Activity(
+            titulo=f"Tour Montaña {i}",
+            descripcion=f"Tour {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(15)
+    ]
+    
+    db_session.add_all(matching_activities)
+    await db_session.commit()
+
+    # Request only 5 activities from search results
+    response = await client.get("/api/v1/activities/?search=tour&limit=5")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+    
+    # Verify all results match search
+    for activity in activities:
+        assert "tour" in activity["titulo"].lower()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_skip_and_limit(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that search works with both skip and limit parameters."""
+    # Create 30 matching activities
+    matching_activities = [
+        Activity(
+            titulo=f"Hotel Premium {i:02d}",
+            descripcion=f"Hotel {i}",
+            tipo=ActivityType.ALOJAMIENTO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(30)
+    ]
+    
+    db_session.add_all(matching_activities)
+    await db_session.commit()
+
+    # Skip 10, limit 5 - should return activities 10-14 from search results
+    response = await client.get("/api/v1/activities/?search=hotel&skip=10&limit=5")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+    
+    # Verify all results match search
+    for activity in activities:
+        assert "hotel" in activity["titulo"].lower()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_beyond_available(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that search pagination beyond available results returns empty list."""
+    # Create 5 matching activities
+    matching_activities = [
+        Activity(
+            titulo=f"Restaurante {i}",
+            descripcion=f"Restaurante {i}",
+            tipo=ActivityType.CULINARIO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(5)
+    ]
+    
+    db_session.add_all(matching_activities)
+    await db_session.commit()
+
+    # Skip beyond available search results
+    response = await client.get("/api/v1/activities/?search=restaurante&skip=10")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 0
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_preserves_data_integrity(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that search pagination returns correct data for each page without overlap."""
+    # Create 10 matching activities with distinct titles
+    matching_activities = [
+        Activity(
+            titulo=f"Hotel {i:02d}",
+            descripcion=f"Hotel {i}",
+            tipo=ActivityType.ALOJAMIENTO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(10)
+    ]
+    # Create some non-matching activities to ensure search is working
+    non_matching = [
+        Activity(
+            titulo=f"Restaurante {i}",
+            descripcion=f"Restaurante {i}",
+            tipo=ActivityType.CULINARIO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(5)
+    ]
+    
+    db_session.add_all(matching_activities + non_matching)
+    await db_session.commit()
+
+    # Get first page of search results
+    response1 = await client.get("/api/v1/activities/?search=hotel&skip=0&limit=5")
+    assert response1.status_code == 200
+    page1 = response1.json()
+    assert len(page1) == 5
+    
+    # Verify all match search
+    for activity in page1:
+        assert "hotel" in activity["titulo"].lower()
+
+    # Get second page of search results
+    response2 = await client.get("/api/v1/activities/?search=hotel&skip=5&limit=5")
+    assert response2.status_code == 200
+    page2 = response2.json()
+    assert len(page2) == 5
+    
+    # Verify all match search
+    for activity in page2:
+        assert "hotel" in activity["titulo"].lower()
+
+    # Verify no overlap between pages
+    page1_ids = {activity["id"] for activity in page1}
+    page2_ids = {activity["id"] for activity in page2}
+    assert len(page1_ids.intersection(page2_ids)) == 0
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_mixed_results(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that pagination correctly handles search results mixed with non-matching activities."""
+    # Create mix of matching and non-matching activities
+    matching_activities = [
+        Activity(
+            titulo=f"Tour {i}",
+            descripcion=f"Tour {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(8)
+    ]
+    non_matching_activities = [
+        Activity(
+            titulo=f"Restaurante {i}",
+            descripcion=f"Restaurante {i}",
+            tipo=ActivityType.CULINARIO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(12)
+    ]
+    
+    db_session.add_all(matching_activities + non_matching_activities)
+    await db_session.commit()
+
+    # Search with pagination - should only return matching activities
+    response = await client.get("/api/v1/activities/?search=tour&skip=0&limit=5")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+    
+    # Verify all results match search and none are restaurants
+    for activity in activities:
+        assert "tour" in activity["titulo"].lower()
+        assert "restaurante" not in activity["titulo"].lower()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_case_insensitive(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that search with pagination is case-insensitive."""
+    # Create activities with mixed case
+    matching_activities = [
+        Activity(
+            titulo=f"Hotel Vista {i}",
+            descripcion=f"Hotel {i}",
+            tipo=ActivityType.ALOJAMIENTO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(10)
+    ]
+    
+    db_session.add_all(matching_activities)
+    await db_session.commit()
+
+    # Search with lowercase should work with pagination
+    response = await client.get("/api/v1/activities/?search=hotel&skip=0&limit=5")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+    
+    # Search with uppercase should work with pagination
+    response = await client.get("/api/v1/activities/?search=HOTEL&skip=5&limit=5")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_partial_match(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that partial search matches work correctly with pagination."""
+    # Create activities that match partial search
+    matching_activities = [
+        Activity(
+            titulo=f"Degustación de Vinos {i}",
+            descripcion=f"Vino {i}",
+            tipo=ActivityType.EXPERIENCIA,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(12)
+    ]
+    
+    db_session.add_all(matching_activities)
+    await db_session.commit()
+
+    # Partial search should work with pagination
+    response = await client.get("/api/v1/activities/?search=vino&skip=0&limit=5")
+    assert response.status_code == 200
+    activities = response.json()
+    assert len(activities) == 5
+    
+    # Verify all results contain the search term
+    for activity in activities:
+        assert "vino" in activity["titulo"].lower()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_no_results(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that search with no matches returns empty list even with pagination."""
+    # Create activities that don't match search
+    activities = [
+        Activity(
+            titulo=f"Restaurante {i}",
+            descripcion=f"Restaurante {i}",
+            tipo=ActivityType.CULINARIO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(10)
+    ]
+    
+    db_session.add_all(activities)
+    await db_session.commit()
+
+    # Search for something that doesn't exist - should return empty with pagination
+    response = await client.get("/api/v1/activities/?search=hotel&skip=0&limit=5")
+    assert response.status_code == 200
+    activities_result = response.json()
+    assert len(activities_result) == 0
+    assert activities_result == []
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_validation_negative_skip(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that negative skip values are rejected even when search is provided."""
+    # Create some test activities
+    activities = [
+        Activity(
+            titulo=f"Hotel {i}",
+            descripcion=f"Hotel {i}",
+            tipo=ActivityType.ALOJAMIENTO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(5)
+    ]
+    db_session.add_all(activities)
+    await db_session.commit()
+
+    # Attempt to use negative skip with search
+    response = await client.get("/api/v1/activities/?search=hotel&skip=-1")
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_validation_zero_limit(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that zero limit values are rejected even when search is provided."""
+    # Create some test activities
+    activities = [
+        Activity(
+            titulo=f"Hotel {i}",
+            descripcion=f"Hotel {i}",
+            tipo=ActivityType.ALOJAMIENTO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(5)
+    ]
+    db_session.add_all(activities)
+    await db_session.commit()
+
+    # Attempt to use zero limit with search
+    response = await client.get("/api/v1/activities/?search=hotel&limit=0")
+    assert response.status_code == 422
+    assert "detail" in response.json()
+
+
+@pytest.mark.asyncio
+async def test_list_activities_search_with_pagination_validation_exceeds_max_limit(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test that limit values exceeding 100 are rejected even when search is provided."""
+    # Create some test activities
+    activities = [
+        Activity(
+            titulo=f"Hotel {i}",
+            descripcion=f"Hotel {i}",
+            tipo=ActivityType.ALOJAMIENTO,
+            precio=Decimal("1000.00"),
+        )
+        for i in range(5)
+    ]
+    db_session.add_all(activities)
+    await db_session.commit()
+
+    # Attempt to use limit > 100 with search
+    response = await client.get("/api/v1/activities/?search=hotel&limit=101")
+    assert response.status_code == 422
+    assert "detail" in response.json()
