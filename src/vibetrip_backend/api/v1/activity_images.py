@@ -247,7 +247,7 @@ async def get_activity_image_file(
         )
     
     # Check if file exists
-    file_path = Path(image.image_url)
+    file_path = Path(image.image_url.lstrip('/'))
     if not file_path.exists():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

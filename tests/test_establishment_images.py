@@ -1,7 +1,6 @@
 """Tests for establishment image upload functionality (US-28)."""
 
 import io
-from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
