@@ -23,6 +23,7 @@ ALLOWED_MIME_TYPES = {
 # Video configuration
 MAX_VIDEO_FILE_SIZE = 100 * 1024 * 1024  # 100 MB
 MAX_VIDEOS_PER_ESTABLISHMENT = 10
+MAX_VIDEOS_PER_ACTIVITY = 10
 MAX_VIDEO_DURATION = 120  # 120 seconds (2 minutes)
 ALLOWED_VIDEO_MIME_TYPES = {
     "video/mp4",
@@ -267,13 +268,18 @@ def validate_video_file(file: UploadFile) -> None:
         )
 
 
-async def save_video_file(file: UploadFile, establishment_id: int) -> Tuple[str, int, int]:
+async def _save_video_file_internal(
+    file: UploadFile, 
+    entity_id: int, 
+    upload_dir: Path
+) -> Tuple[str, int, int]:
     """
-    Save uploaded video file to disk and extract duration.
+    Internal helper to save uploaded video file to disk and extract duration.
     
     Args:
         file: The uploaded file to save
-        establishment_id: ID of the establishment
+        entity_id: ID of the entity (establishment or activity)
+        upload_dir: Directory to save the file in
         
     Returns:
         Tuple of (file_path, file_size, duration_in_seconds)
@@ -281,7 +287,8 @@ async def save_video_file(file: UploadFile, establishment_id: int) -> Tuple[str,
     Raises:
         HTTPException: If file size exceeds limit or save fails
     """
-    ensure_upload_dir()
+    # Ensure upload directory exists
+    upload_dir.mkdir(parents=True, exist_ok=True)
     
     # Read file content
     content = await file.read()
@@ -310,25 +317,26 @@ async def save_video_file(file: UploadFile, establishment_id: int) -> Tuple[str,
         file_extension = ".mp4"
     
     # Security: Use UUID to prevent user-controlled filenames
-    unique_filename = f"{establishment_id}_video_{uuid.uuid4()}{file_extension}"
-    file_path = UPLOAD_DIR / unique_filename
+    unique_filename = f"{entity_id}_video_{uuid.uuid4()}{file_extension}"
+    file_path = upload_dir / unique_filename
     
-    # Security: Ensure the file_path is within UPLOAD_DIR (prevent path traversal)
-    # This check prevents any path traversal attempts by validating the resolved path
-    file_path = file_path.resolve()
-    if not str(file_path).startswith(str(UPLOAD_DIR.resolve())):
+    # Security: Ensure the file_path is within upload_dir (prevent path traversal)
+    # Use resolve() only for validation, not for storage
+    resolved_path = file_path.resolve()
+    resolved_upload_dir = upload_dir.resolve()
+    if not str(resolved_path).startswith(str(resolved_upload_dir)):
         raise HTTPException(
             status_code=400,
             detail="Nombre de archivo no válido"
         )
     
-    # Save file temporarily to extract duration
+    # Save file using resolved path (for actual file I/O)
     # Note: CodeQL may flag this as path injection, but it's a false positive because:
     # 1. Extension is sanitized (only alphanumeric)
     # 2. Filename contains UUID (no user-controlled characters)
-    # 3. Path is validated to be within UPLOAD_DIR
+    # 3. Path is validated to be within upload_dir
     try:
-        with open(file_path, "wb") as f:
+        with open(resolved_path, "wb") as f:
             f.write(content)
     except Exception as e:
         raise HTTPException(
@@ -344,7 +352,7 @@ async def save_video_file(file: UploadFile, establishment_id: int) -> Tuple[str,
         import subprocess
         result = subprocess.run(
             ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', 
-             '-of', 'default=noprint_wrappers=1:nokey=1', str(file_path)],
+             '-of', 'default=noprint_wrappers=1:nokey=1', str(resolved_path)],
             capture_output=True,
             text=True,
             timeout=10
@@ -360,7 +368,7 @@ async def save_video_file(file: UploadFile, establishment_id: int) -> Tuple[str,
     if duration > MAX_VIDEO_DURATION:
         # Delete the file if duration exceeds limit
         try:
-            file_path.unlink()
+            resolved_path.unlink()
         except Exception:
             pass
         raise HTTPException(
@@ -368,12 +376,44 @@ async def save_video_file(file: UploadFile, establishment_id: int) -> Tuple[str,
             detail=f"El video es demasiado largo. Duración máxima: {MAX_VIDEO_DURATION} segundos"
         )
     
-    # Return the path as string, file size, and duration
-    # Don't add leading slash if path is already absolute (starts with /)
-    path_str = file_path.as_posix()
-    if not path_str.startswith('/'):
-        path_str = f'/{path_str}'
-    return path_str, file_size, duration
+    # Return relative path for database storage (production-ready, portable)
+    # This ensures paths work across different environments (dev, prod, Docker)
+    relative_path = file_path.as_posix()  # e.g., "uploads/establishments/123_video_uuid.mp4"
+    return relative_path, file_size, duration
+
+
+async def save_establishment_video_file(file: UploadFile, establishment_id: int) -> Tuple[str, int, int]:
+    """
+    Save uploaded video file to disk for establishments.
+    
+    Args:
+        file: The uploaded file to save
+        establishment_id: ID of the establishment
+        
+    Returns:
+        Tuple of (file_path, file_size, duration_in_seconds)
+        
+    Raises:
+        HTTPException: If file size exceeds limit or save fails
+    """
+    return await _save_video_file_internal(file, establishment_id, UPLOAD_DIR)
+
+
+async def save_activity_video_file(file: UploadFile, activity_id: int) -> Tuple[str, int, int]:
+    """
+    Save uploaded video file to disk for activities.
+    
+    Args:
+        file: The uploaded file to save
+        activity_id: ID of the activity
+        
+    Returns:
+        Tuple of (file_path, file_size, duration_in_seconds)
+        
+    Raises:
+        HTTPException: If file size exceeds limit or save fails
+    """
+    return await _save_video_file_internal(file, activity_id, ACTIVITY_UPLOAD_DIR)
 
 
 def delete_video_file(video_url: str) -> None:
@@ -381,11 +421,13 @@ def delete_video_file(video_url: str) -> None:
     Delete video file from disk.
     
     Args:
-        video_url: Path to the video file
+        video_url: Relative or absolute path to the video file
     """
     try:
-        # Remove leading '/' to get the correct relative path
-        file_path = Path(video_url.lstrip('/'))
+        file_path = Path(video_url)
+        # Handle both relative (new) and absolute (legacy) paths
+        if not file_path.is_absolute():
+            file_path = file_path.resolve()
         if file_path.exists():
             file_path.unlink()
     except Exception:
@@ -393,18 +435,30 @@ def delete_video_file(video_url: str) -> None:
         pass
 
 
-def get_file_path(file_url: str) -> Path:
+def resolve_video_path(video_url: str) -> Path:
     """
-    Convert a file URL to a Path object, handling both absolute and relative paths.
+    Resolve a video URL to an absolute path, handling both relative and legacy absolute paths.
+    
+    This function provides backward compatibility for videos stored with absolute paths
+    in older deployments while supporting new relative paths for portability.
     
     Args:
-        file_url: The URL/path to the file
+        video_url: Video URL/path from database (relative or absolute)
         
     Returns:
-        Path object pointing to the file
+        Resolved absolute Path object
+        
+    Example:
+        >>> resolve_video_path("uploads/activities/123_video_uuid.mp4")
+        PosixPath('/app/uploads/activities/123_video_uuid.mp4')
+        >>> resolve_video_path("/app/uploads/activities/123_video_uuid.mp4")
+        PosixPath('/app/uploads/activities/123_video_uuid.mp4')
     """
-    file_path = Path(file_url)
-    if not file_path.exists() and file_url.startswith('/'):
-        # Try without the leading slash if it has one
-        file_path = Path(file_url[1:])
-    return file_path
+    file_path = Path(video_url)
+    if file_path.is_absolute():
+        # Legacy absolute path from old deployments - use as-is
+        # These paths were stored before we switched to relative paths
+        return file_path
+    else:
+        # New relative path - resolve from current working directory
+        return file_path.resolve()

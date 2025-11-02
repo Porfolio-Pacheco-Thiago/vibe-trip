@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from vibetrip_backend.api.v1 import (
     activity,
+    activity_videos,
     activity_images,
     auth,
     establishment_images,
@@ -23,3 +24,4 @@ api_router.include_router(establishments.router, prefix="/establishments", tags=
 api_router.include_router(establishment_opening_hours.router, prefix="/establishment-opening-hours", tags=["establishment-opening-hours"])
 api_router.include_router(establishment_images.router, prefix="/establishments", tags=["establishment-images"])
 api_router.include_router(establishment_videos.router, prefix="/establishments", tags=["establishment-videos"])
+api_router.include_router(activity_videos.router, prefix="/activities", tags=["activity-videos"])
