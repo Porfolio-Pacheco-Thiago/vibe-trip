@@ -10,11 +10,17 @@ import { Button } from '@/components/ui/button';
 import { useState, useEffect } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { activityMediaService, type ActivityImageOut } from '@/services/activityMediaService';
+import { activityMediaService, type ActivityImageOut, type ActivityVideoOut } from '@/services/activityMediaService';
 
 interface ActivityDetailsProps {
   activity: Activity;
 }
+
+type MediaItem = {
+  type: 'image' | 'video';
+  url: string;
+  id?: number;
+};
 
 export default function ActivityDetails({ activity }: ActivityDetailsProps) {
   const router = useRouter();
@@ -22,23 +28,28 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
   const { setSelectedActivity } = useBooking();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [activityImages, setActivityImages] = useState<ActivityImageOut[]>([]);
-  const [loadingImages, setLoadingImages] = useState(true);
+  const [activityVideos, setActivityVideos] = useState<ActivityVideoOut[]>([]);
+  const [loadingMedia, setLoadingMedia] = useState(true);
 
-  // Fetch activity images
+  // Fetch activity images and videos
   useEffect(() => {
-    const fetchImages = async () => {
+    const fetchMedia = async () => {
       try {
-        const images = await activityMediaService.getImages(activity.id);
+        const [images, videos] = await Promise.all([
+          activityMediaService.getImages(activity.id),
+          activityMediaService.getVideos(activity.id),
+        ]);
         setActivityImages(images);
+        setActivityVideos(videos);
       } catch (error) {
-        console.error('Error fetching activity images:', error);
+        console.error('Error fetching activity media:', error);
         // Continue with default image if there's an error
       } finally {
-        setLoadingImages(false);
+        setLoadingMedia(false);
       }
     };
 
-    fetchImages();
+    fetchMedia();
   }, [activity.id]);
 
   const handleReserve = () => {
@@ -51,14 +62,29 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
     }
   };
 
-  // Prepare media array - use API images if available, otherwise fallback to activity.image
-  const apiImageUrls = activityImages.map((img) => 
-    activityMediaService.getImageFileUrl(activity.id, img.id)
-  );
+  // Prepare media array with both images and videos
+  const mediaItems: MediaItem[] = [
+    // Add API images
+    ...activityImages.map((img) => ({
+      type: 'image' as const,
+      url: activityMediaService.getImageFileUrl(activity.id, img.id),
+      id: img.id,
+    })),
+    // Add API videos
+    ...activityVideos.map((vid) => ({
+      type: 'video' as const,
+      url: activityMediaService.getVideoFileUrl(activity.id, vid.id),
+      id: vid.id,
+    })),
+  ];
   
-  const allMedia = apiImageUrls.length > 0 
-    ? [...apiImageUrls, ...(activity.media?.videos || [])]
-    : [...(activity.media?.photos || [activity.image]), ...(activity.media?.videos || [])];
+  // If no API media, use fallback from activity object
+  const allMedia = mediaItems.length > 0 
+    ? mediaItems
+    : [
+        ...(activity.media?.photos || [activity.image]).map(url => ({ type: 'image' as const, url })),
+        ...(activity.media?.videos || []).map(url => ({ type: 'video' as const, url })),
+      ];
 
   return (
     <main className="min-h-screen bg-white">
@@ -74,12 +100,20 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
         <div className="relative">
           <div className="relative h-[300px] w-full">
-            <Image
-              src={allMedia[currentImageIndex] || '/placeholder.svg'}
-              alt={activity.name}
-              fill
-              className="object-cover"
-            />
+            {allMedia[currentImageIndex]?.type === 'video' ? (
+              <video
+                src={allMedia[currentImageIndex]?.url || ''}
+                controls
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <Image
+                src={allMedia[currentImageIndex]?.url || '/placeholder.svg'}
+                alt={activity.name}
+                fill
+                className="object-cover"
+              />
+            )}
             {activity.trending && (
               <div className="absolute right-4 top-4 rounded bg-[#FFD166] px-4 py-2 text-sm font-bold text-[#333333]">
                 TRENDING
@@ -99,12 +133,19 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                       : 'border-gray-300'
                   }`}
                 >
-                  <Image
-                    src={media || '/placeholder.svg'}
-                    alt={`Media ${index + 1}`}
-                    fill
-                    className="object-cover"
-                  />
+                  {media.type === 'video' ? (
+                    <video
+                      src={media.url}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Image
+                      src={media.url || '/placeholder.svg'}
+                      alt={`Media ${index + 1}`}
+                      fill
+                      className="object-cover"
+                    />
+                  )}
                 </button>
               ))}
             </div>
@@ -285,12 +326,20 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
             <div>
               <div className="mb-6">
                 <div className="relative mb-4 h-[400px] overflow-hidden rounded-lg">
-                  <Image
-                    src={allMedia[currentImageIndex] || '/placeholder.svg'}
-                    alt={activity.name}
-                    fill
-                    className="object-cover"
-                  />
+                  {allMedia[currentImageIndex]?.type === 'video' ? (
+                    <video
+                      src={allMedia[currentImageIndex]?.url || ''}
+                      controls
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Image
+                      src={allMedia[currentImageIndex]?.url || '/placeholder.svg'}
+                      alt={activity.name}
+                      fill
+                      className="object-cover"
+                    />
+                  )}
                   {activity.trending && (
                     <div className="absolute right-6 top-6 rounded bg-[#FFD166] px-4 py-2 font-bold text-[#333333]">
                       TRENDING
@@ -310,12 +359,19 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                             : 'border-gray-300'
                         }`}
                       >
-                        <Image
-                          src={media || '/placeholder.svg'}
-                          alt={`Media ${index + 1}`}
-                          fill
-                          className="object-cover"
-                        />
+                        {media.type === 'video' ? (
+                          <video
+                            src={media.url}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <Image
+                            src={media.url || '/placeholder.svg'}
+                            alt={`Media ${index + 1}`}
+                            fill
+                            className="object-cover"
+                          />
+                        )}
                       </button>
                     ))}
                   </div>
