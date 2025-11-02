@@ -8,8 +8,10 @@ from fastapi import HTTPException, UploadFile
 
 # Configuration for file storage
 UPLOAD_DIR = Path("uploads/establishments")
+ACTIVITY_UPLOAD_DIR = Path("uploads/activities")
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 MAX_IMAGES_PER_ESTABLISHMENT = 20
+MAX_IMAGES_PER_ACTIVITY = 20
 ALLOWED_MIME_TYPES = {
     "image/jpeg",
     "image/jpg", 
@@ -40,6 +42,11 @@ def ensure_upload_dir():
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def ensure_activity_upload_dir():
+    """Ensure the activity upload directory exists."""
+    ACTIVITY_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+
 def validate_image_file(file: UploadFile) -> None:
     """
     Validate uploaded image file.
@@ -58,13 +65,18 @@ def validate_image_file(file: UploadFile) -> None:
         )
 
 
-async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str, int]:
+async def _save_upload_file_internal(
+    file: UploadFile, 
+    entity_id: int, 
+    upload_dir: Path
+) -> Tuple[str, int]:
     """
-    Save uploaded file to disk.
+    Internal helper to save uploaded file to disk.
     
     Args:
         file: The uploaded file to save
-        establishment_id: ID of the establishment
+        entity_id: ID of the entity (establishment or activity)
+        upload_dir: Directory to save the file in
         
     Returns:
         Tuple of (file_path, file_size)
@@ -72,7 +84,8 @@ async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str
     Raises:
         HTTPException: If file size exceeds limit or save fails
     """
-    ensure_upload_dir()
+    # Ensure upload directory exists
+    upload_dir.mkdir(parents=True, exist_ok=True)
     
     # Read file content
     content = await file.read()
@@ -101,25 +114,26 @@ async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str
         file_extension = ".jpg"
     
     # Security: Use UUID to prevent user-controlled filenames
-    unique_filename = f"{establishment_id}_{uuid.uuid4()}{file_extension}"
-    file_path = UPLOAD_DIR / unique_filename
+    unique_filename = f"{entity_id}_{uuid.uuid4()}{file_extension}"
+    file_path = upload_dir / unique_filename
     
-    # Security: Ensure the file_path is within UPLOAD_DIR (prevent path traversal)
-    # This check prevents any path traversal attempts by validating the resolved path
-    file_path = file_path.resolve()
-    if not str(file_path).startswith(str(UPLOAD_DIR.resolve())):
+    # Security: Ensure the file_path is within upload_dir (prevent path traversal)
+    # Use resolve() only for validation, not for storage
+    resolved_path = file_path.resolve()
+    resolved_upload_dir = upload_dir.resolve()
+    if not str(resolved_path).startswith(str(resolved_upload_dir)):
         raise HTTPException(
             status_code=400,
             detail="Nombre de archivo no válido"
         )
     
-    # Save file
+    # Save file using resolved path (for actual file I/O)
     # Note: CodeQL may flag this as path injection, but it's a false positive because:
     # 1. Extension is sanitized (only alphanumeric)
     # 2. Filename contains UUID (no user-controlled characters)
-    # 3. Path is validated to be within UPLOAD_DIR
+    # 3. Path is validated to be within upload_dir
     try:
-        with open(file_path, "wb") as f:
+        with open(resolved_path, "wb") as f:
             f.write(content)
     except Exception as e:
         raise HTTPException(
@@ -127,12 +141,27 @@ async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str
             detail=f"Error al guardar el archivo: {str(e)}"
         )
     
-    # Return the path as string and file size
-    # Don't add leading slash if path is already absolute (starts with /)
-    path_str = file_path.as_posix()
-    if not path_str.startswith('/'):
-        path_str = f'/{path_str}'
-    return path_str, file_size
+    # Return relative path for database storage (production-ready, portable)
+    # This ensures paths work across different environments (dev, prod, Docker)
+    relative_path = file_path.as_posix()  # e.g., "uploads/establishments/123_uuid.jpg"
+    return relative_path, file_size
+
+
+async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str, int]:
+    """
+    Save uploaded file to disk for establishments.
+    
+    Args:
+        file: The uploaded file to save
+        establishment_id: ID of the establishment
+        
+    Returns:
+        Tuple of (file_path, file_size)
+        
+    Raises:
+        HTTPException: If file size exceeds limit or save fails
+    """
+    return await _save_upload_file_internal(file, establishment_id, UPLOAD_DIR)
 
 
 def delete_image_file(image_url: str) -> None:
@@ -140,16 +169,84 @@ def delete_image_file(image_url: str) -> None:
     Delete image file from disk.
     
     Args:
-        image_url: Path to the image file
+        image_url: Relative or absolute path to the image file
     """
     try:
-        # Remove leading '/' to get the correct relative path
-        file_path = Path(image_url.lstrip('/'))
+        file_path = Path(image_url)
+        # Handle both relative (new) and absolute (legacy) paths
+        if not file_path.is_absolute():
+            file_path = file_path.resolve()
         if file_path.exists():
             file_path.unlink()
     except Exception:
         # Silently ignore deletion errors
         pass
+
+
+async def save_activity_upload_file(file: UploadFile, activity_id: int) -> Tuple[str, int]:
+    """
+    Save uploaded file to disk for activities.
+    
+    Args:
+        file: The uploaded file to save
+        activity_id: ID of the activity
+        
+    Returns:
+        Tuple of (file_path, file_size)
+        
+    Raises:
+        HTTPException: If file size exceeds limit or save fails
+    """
+    return await _save_upload_file_internal(file, activity_id, ACTIVITY_UPLOAD_DIR)
+
+
+def delete_activity_image_file(image_url: str) -> None:
+    """
+    Delete activity image file from disk.
+    
+    Args:
+        image_url: Relative or absolute path to the image file
+    """
+    try:
+        file_path = Path(image_url)
+        # Handle both relative (new) and absolute (legacy) paths
+        if not file_path.is_absolute():
+            file_path = file_path.resolve()
+        if file_path.exists():
+            file_path.unlink()
+    except Exception:
+        # Silently ignore deletion errors
+        pass
+
+
+def resolve_image_path(image_url: str) -> Path:
+    """
+    Resolve an image URL to an absolute path, handling both relative and legacy absolute paths.
+    
+    This function provides backward compatibility for images stored with absolute paths
+    in older deployments while supporting new relative paths for portability.
+    
+    Args:
+        image_url: Image URL/path from database (relative or absolute)
+        
+    Returns:
+        Resolved absolute Path object
+        
+    Example:
+        >>> resolve_image_path("uploads/activities/123_uuid.jpg")
+        PosixPath('/app/uploads/activities/123_uuid.jpg')
+        >>> resolve_image_path("/app/uploads/activities/123_uuid.jpg")
+        PosixPath('/app/uploads/activities/123_uuid.jpg')
+    """
+    file_path = Path(image_url)
+    if file_path.is_absolute():
+        # Legacy absolute path from old deployments - use as-is
+        # These paths were stored before we switched to relative paths
+        return file_path
+    else:
+        # New relative path - resolve from current working directory
+        return file_path.resolve()
+
 
 
 def validate_video_file(file: UploadFile) -> None:

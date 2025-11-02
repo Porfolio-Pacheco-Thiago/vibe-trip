@@ -57,6 +57,10 @@ asyncio.run(create_tables())
 
 echo "✅ Database setup completed"
 
+echo "📁 Ensuring upload directories exist..."
+mkdir -p /app/uploads/establishments /app/uploads/activities
+echo "✅ Upload directories ready"
+
 echo "🌐 Starting FastAPI server..."
 # Ensure DATABASE_URL is set for the main application
 export DATABASE_URL="$DATABASE_URL"
