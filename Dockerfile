@@ -25,7 +25,7 @@ COPY . .
 
 # Create non-root user for security
 RUN useradd --create-home --shell /bin/bash app && chown -R app:app /app
-# USER app # <-- Commented out to run as root for now
+USER app
 
 # Expose port
 EXPOSE 8000
