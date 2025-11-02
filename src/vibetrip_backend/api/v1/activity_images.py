@@ -1,6 +1,5 @@
 """API endpoints for activity image management."""
 
-from pathlib import Path
 from typing import List
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
@@ -12,6 +11,7 @@ from vibetrip_backend.core.security import get_current_establishment
 from vibetrip_backend.core.storage import (
     MAX_IMAGES_PER_ACTIVITY,
     delete_activity_image_file,
+    resolve_image_path,
     save_activity_upload_file,
     validate_image_file,
 )
@@ -246,22 +246,8 @@ async def get_activity_image_file(
             detail="Imagen no encontrada",
         )
     
-    # Check if file exists
-    # image_url is stored as relative path (e.g., "uploads/activities/123_uuid.jpg")
-    # Resolve relative to current working directory for portability
-    image_url = image.image_url
-    
-    # Handle both relative paths (new) and legacy absolute paths (backward compatibility)
-    # Old production paths: absolute paths like /app/uploads/activities/123_uuid.jpg
-    # New paths: relative paths like uploads/activities/123_uuid.jpg
-    file_path = Path(image_url)
-    if file_path.is_absolute():
-        # Legacy absolute path from old deployments - use as-is
-        # These paths were stored before we switched to relative paths
-        pass
-    else:
-        # New relative path - resolve from current working directory
-        file_path = file_path.resolve()
+    # Resolve image path (handles both relative and absolute paths)
+    file_path = resolve_image_path(image.image_url)
     
     if not file_path.exists():
         raise HTTPException(
