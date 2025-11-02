@@ -1,6 +1,5 @@
 """API endpoints for activity video management."""
 
-from pathlib import Path
 from typing import List
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
@@ -12,8 +11,8 @@ from vibetrip_backend.core.security import get_current_establishment
 from vibetrip_backend.core.storage import (
     MAX_VIDEOS_PER_ACTIVITY,
     delete_video_file,
-    get_file_path,
-    save_video_file,
+    resolve_video_path,
+    save_activity_video_file,
     validate_video_file,
 )
 from vibetrip_backend.db.session import get_session
@@ -85,7 +84,7 @@ async def upload_activity_video(
     
     # Save file to disk and extract duration
     try:
-        video_url, file_size, duration = await save_video_file(file, activity_id)
+        video_url, file_size, duration = await save_activity_video_file(file, activity_id)
     except HTTPException:
         raise
     except Exception as e:
@@ -250,15 +249,16 @@ async def get_activity_video_file(
             detail="Video no encontrado",
         )
     
-    # Check if file exists
-    file_path = get_file_path(video.video_url)
+    # Resolve video path (handles both relative and absolute paths)
+    file_path = resolve_video_path(video.video_url)
+    
     if not file_path.exists():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Archivo de video no encontrado",
         )
     
-    # Return the file
+    # Return the file (use absolute path for FileResponse)
     return FileResponse(
         path=str(file_path),
         media_type=video.mime_type,
