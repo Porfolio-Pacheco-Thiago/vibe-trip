@@ -252,12 +252,15 @@ async def get_activity_image_file(
     image_url = image.image_url
     
     # Handle both relative paths (new) and legacy absolute paths (backward compatibility)
+    # Old production paths: absolute paths like /app/uploads/activities/123_uuid.jpg
+    # New paths: relative paths like uploads/activities/123_uuid.jpg
     file_path = Path(image_url)
     if file_path.is_absolute():
-        # Legacy absolute path - use as-is
+        # Legacy absolute path from old deployments - use as-is
+        # These paths were stored before we switched to relative paths
         pass
     else:
-        # Relative path - resolve from current working directory
+        # New relative path - resolve from current working directory
         file_path = file_path.resolve()
     
     if not file_path.exists():
