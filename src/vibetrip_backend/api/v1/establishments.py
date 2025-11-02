@@ -33,7 +33,7 @@ async def delete_expired_establishments(db: AsyncSession):
     """
     Borra todos los establecimientos cuyo código de verificación ya expiró.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.execute(
         delete(Establishment)
         .where(Establishment.code_expiration <= now)
@@ -74,7 +74,7 @@ async def create_establishment(
 
     # Crear código de verificación y expiración
     code = generate_verification_code()
-    expiration = datetime.now(timezone.utc) + timedelta(minutes=5)
+    expiration = (datetime.now(timezone.utc) + timedelta(minutes=5)).replace(tzinfo=None)
 
     obj = Establishment(
         email=data.email,
