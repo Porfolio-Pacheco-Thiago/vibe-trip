@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     JWT_ALG: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24
     DATABASE_URL: str = "sqlite+aiosqlite:///./data/dev.db"
+    
+    # CORS Configuration
+    # Comma-separated list of allowed origins (e.g., "http://localhost:3000,https://example.com")
+    # If empty or not set, allows all origins (*)
+    CORS_ORIGINS: str = ""
+    CORS_ALLOW_CREDENTIALS: bool = False  # Set to True if you need cookies/auth headers (requires specific origins)
 
 
 settings = Settings()
