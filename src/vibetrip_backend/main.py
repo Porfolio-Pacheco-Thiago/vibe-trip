@@ -26,9 +26,12 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 
-# Create uploads directory if it doesn't exist
+# Create uploads directory structure if it doesn't exist
+# Note: These directories are NOT in git (.gitignore) and must be created at runtime
 UPLOADS_DIR = "uploads"
 os.makedirs(UPLOADS_DIR, exist_ok=True)
+os.makedirs(f"{UPLOADS_DIR}/establishments", exist_ok=True)
+os.makedirs(f"{UPLOADS_DIR}/activities", exist_ok=True)
 
 # Mount uploads directory to serve static files
 app.mount(f"/{UPLOADS_DIR}", StaticFiles(directory=UPLOADS_DIR), name="uploads")
