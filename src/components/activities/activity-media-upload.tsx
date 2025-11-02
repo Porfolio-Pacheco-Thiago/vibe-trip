@@ -30,12 +30,12 @@ interface UploadingFile {
   type: 'image' | 'video';
 }
 
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
-const MAX_VIDEO_SIZE = 10 * 1024 * 1024; // 10MB
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
 const MAX_IMAGES = 20;
 const MAX_VIDEOS = 10;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/webm'];
+const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/mpeg', 'video/quicktime', 'video/x-msvideo', 'video/webm'];
 
 export default function ActivityMediaUpload({
   activityId,
@@ -46,20 +46,10 @@ export default function ActivityMediaUpload({
 }: ActivityMediaUploadProps) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
-  const [existingImages, setExistingImages] = useState<ActivityImageOut[]>([]);
-  const [existingVideos, setExistingVideos] = useState<ActivityVideoOut[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isLoadingExisting, setIsLoadingExisting] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  // Cargar imágenes y videos existentes cuando hay un activityId
-  useEffect(() => {
-    if (activityId) {
-      loadExistingMedia();
-    }
-  }, [activityId]);
 
   // Auto-upload queued files when activityId becomes available
   useEffect(() => {
@@ -71,27 +61,6 @@ export default function ActivityMediaUpload({
       }
     }
   }, [activityId]);
-
-  const loadExistingMedia = async () => {
-    if (!activityId) return;
-    
-    setIsLoadingExisting(true);
-    try {
-      const [images, videos] = await Promise.all([
-        activityMediaService.getImages(activityId),
-        activityMediaService.getVideos(activityId),
-      ]);
-      setExistingImages(images);
-      setExistingVideos(videos);
-      onImagesChange?.(images);
-      onVideosChange?.(videos);
-    } catch (err) {
-      console.error('Error loading existing media:', err);
-      setError(err instanceof Error ? err.message : 'Error al cargar archivos existentes');
-    } finally {
-      setIsLoadingExisting(false);
-    }
-  };
 
   const validateFile = (file: File): { valid: boolean; error?: string; type?: 'image' | 'video' } => {
     const isImage = ALLOWED_IMAGE_TYPES.includes(file.type);
@@ -145,8 +114,8 @@ export default function ActivityMediaUpload({
       });
 
       // Check limits
-      const imageCount = existingImages.length + uploadingFiles.filter(f => f.type === 'image').length + validFilesData.filter(f => f.type === 'image').length;
-      const videoCount = existingVideos.length + uploadingFiles.filter(f => f.type === 'video').length + validFilesData.filter(f => f.type === 'video').length;
+      const imageCount = uploadingFiles.filter(f => f.type === 'image').length + validFilesData.filter(f => f.type === 'image').length;
+      const videoCount = uploadingFiles.filter(f => f.type === 'video').length + validFilesData.filter(f => f.type === 'video').length;
 
       if (imageCount > MAX_IMAGES) {
         errors.push(`No podés subir más de ${MAX_IMAGES} imágenes por actividad.`);
@@ -177,7 +146,7 @@ export default function ActivityMediaUpload({
         uploadFiles(newUploadingFiles);
       }
     },
-    [existingImages, existingVideos, uploadingFiles, activityId]
+    [uploadingFiles, activityId]
   );
 
   const uploadFiles = async (filesToUpload: UploadingFile[]) => {
@@ -208,13 +177,6 @@ export default function ActivityMediaUpload({
               : uf
           )
         );
-
-        // Recargar media existente
-        await loadExistingMedia();
-        
-        const mediaType = uploadingFile.type === 'image' ? 'Imagen' : 'Video';
-        setSuccessMessage(`${mediaType} subido exitosamente`);
-        setTimeout(() => setSuccessMessage(null), 3000);
       } catch (err) {
         console.error('Error uploading file:', err);
         const errorMsg = err instanceof Error ? err.message : 'Error al subir archivo';
@@ -268,36 +230,6 @@ export default function ActivityMediaUpload({
     handleFiles(files);
   };
 
-  const handleDeleteExistingImage = async (imageId: number) => {
-    if (!activityId) return;
-
-    try {
-      await activityMediaService.deleteImage(activityId, imageId, token);
-      setExistingImages((prev) => prev.filter((img) => img.id !== imageId));
-      onImagesChange?.(existingImages.filter((img) => img.id !== imageId));
-      setSuccessMessage('Imagen eliminada exitosamente');
-      setTimeout(() => setSuccessMessage(null), 3000);
-    } catch (err) {
-      console.error('Error deleting image:', err);
-      setError(err instanceof Error ? err.message : 'Error al eliminar imagen');
-    }
-  };
-
-  const handleDeleteExistingVideo = async (videoId: number) => {
-    if (!activityId) return;
-
-    try {
-      await activityMediaService.deleteVideo(activityId, videoId, token);
-      setExistingVideos((prev) => prev.filter((vid) => vid.id !== videoId));
-      onVideosChange?.(existingVideos.filter((vid) => vid.id !== videoId));
-      setSuccessMessage('Video eliminado exitosamente');
-      setTimeout(() => setSuccessMessage(null), 3000);
-    } catch (err) {
-      console.error('Error deleting video:', err);
-      setError(err instanceof Error ? err.message : 'Error al eliminar video');
-    }
-  };
-
   const removeUploadingFile = (index: number) => {
     setUploadingFiles((prev) => {
       const newFiles = [...prev];
@@ -305,24 +237,6 @@ export default function ActivityMediaUpload({
       newFiles.splice(index, 1);
       return newFiles;
     });
-  };
-
-  // Reorder existing images
-  const moveExistingImage = (from: number, to: number) => {
-    if (to < 0 || to >= existingImages.length) return;
-    const newImages = [...existingImages];
-    [newImages[from], newImages[to]] = [newImages[to], newImages[from]];
-    setExistingImages(newImages);
-    onImagesChange?.(newImages);
-  };
-
-  // Reorder existing videos
-  const moveExistingVideo = (from: number, to: number) => {
-    if (to < 0 || to >= existingVideos.length) return;
-    const newVideos = [...existingVideos];
-    [newVideos[from], newVideos[to]] = [newVideos[to], newVideos[from]];
-    setExistingVideos(newVideos);
-    onVideosChange?.(newVideos);
   };
 
   // Reorder uploading images
@@ -361,13 +275,13 @@ export default function ActivityMediaUpload({
     setUploadingFiles(newUploadingFiles);
   };
 
-  const totalImages = existingImages.length + uploadingFiles.filter(f => f.type === 'image').length;
-  const totalVideos = existingVideos.length + uploadingFiles.filter(f => f.type === 'video').length;
+  const totalImages = uploadingFiles.filter(f => f.type === 'image').length;
+  const totalVideos = uploadingFiles.filter(f => f.type === 'video').length;
   const isUploading = uploadingFiles.some((uf) => uf.progress > 0 && uf.progress < 100);
   
-  // Show drag zones when there are no files yet (works for both new and existing activities)
-  const showInitialPhotoZone = !isLoadingExisting && existingImages.length === 0 && uploadingFiles.filter(f => f.type === 'image').length === 0;
-  const showInitialVideoZone = !isLoadingExisting && existingVideos.length === 0 && uploadingFiles.filter(f => f.type === 'video').length === 0;
+  // Show drag zones when there are no files yet
+  const showInitialPhotoZone = uploadingFiles.filter(f => f.type === 'image').length === 0;
+  const showInitialVideoZone = uploadingFiles.filter(f => f.type === 'video').length === 0;
 
   return (
     <div className="space-y-6">
@@ -426,14 +340,6 @@ export default function ActivityMediaUpload({
           disabled={disabled}
         />
 
-        {/* Loading Existing Media */}
-        {isLoadingExisting && activityId && (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            <span className="ml-2 text-sm text-muted-foreground">Cargando archivos...</span>
-          </div>
-        )}
-
         {/* Initial Drag & Drop Zone - Shows when no images yet */}
         {showInitialPhotoZone && (
           <div
@@ -467,7 +373,7 @@ export default function ActivityMediaUpload({
         )}
 
         {/* Images Grid with Drag & Drop Overlay */}
-        {(existingImages.length > 0 || uploadingFiles.filter(f => f.type === 'image').length > 0) && (
+        {uploadingFiles.filter(f => f.type === 'image').length > 0 && (
           <div 
             className="relative"
             onDragOver={handleDragOver}
@@ -487,49 +393,6 @@ export default function ActivityMediaUpload({
             )}
             
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              {/* Existing Images */}
-              {existingImages.map((image, index) => (
-              <div
-                key={image.id}
-                className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted"
-              >
-                <img
-                  src={activityMediaService.getImageFileUrl(activityId!, image.id)}
-                  alt={image.filename}
-                  className="h-full w-full object-cover"
-                />
-                {/* Reorder Buttons - Subtle styling */}
-                <div className="absolute left-2 top-2 flex flex-row gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                  <button
-                    type="button"
-                    className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
-                    onClick={() => moveExistingImage(index, index - 1)}
-                    disabled={index === 0 || disabled}
-                    title="Mover a la izquierda"
-                  >←</button>
-                  <button
-                    type="button"
-                    className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
-                    onClick={() => moveExistingImage(index, index + 1)}
-                    disabled={index === existingImages.length - 1 || disabled}
-                    title="Mover a la derecha"
-                  >→</button>
-                </div>
-                {/* Remove Button - Matches establishment style exactly */}
-                <button
-                  type="button"
-                  onClick={() => handleDeleteExistingImage(image.id)}
-                  disabled={disabled}
-                  className="absolute right-2 top-2 rounded-full bg-destructive p-1.5 flex items-center justify-center shadow hover:bg-destructive/80 transition-opacity group-hover:opacity-100 opacity-0 disabled:opacity-50 disabled:cursor-not-allowed"
-                  aria-label="Eliminar foto"
-                >
-                  <span className="block w-4 h-4 relative">
-                    <span className="absolute left-1/2 top-1/2 w-4 h-0.5 bg-white dark:bg-black rounded transform -translate-x-1/2 -translate-y-1/2 rotate-45" />
-                    <span className="absolute left-1/2 top-1/2 w-4 h-0.5 bg-white dark:bg-black rounded transform -translate-x-1/2 -translate-y-1/2 -rotate-45" />
-                  </span>
-                </button>
-              </div>
-            ))}
 
               {/* Uploading Image Files */}
               {uploadingFiles.filter(f => f.type === 'image').map((uploadingFile, index) => {
@@ -685,7 +548,7 @@ export default function ActivityMediaUpload({
         )}
 
         {/* Videos Grid */}
-        {(existingVideos.length > 0 || uploadingFiles.filter(f => f.type === 'video').length > 0) && (
+        {uploadingFiles.filter(f => f.type === 'video').length > 0 && (
           <div 
             className="relative"
             onDragOver={handleDragOver}
@@ -705,49 +568,6 @@ export default function ActivityMediaUpload({
             )}
             
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              {/* Existing Videos */}
-              {existingVideos.map((video, index) => (
-                <div
-                  key={video.id}
-                  className="group relative aspect-video overflow-hidden rounded-lg border border-border bg-muted"
-                >
-                  <video
-                    src={activityMediaService.getVideoFileUrl(activityId!, video.id)}
-                    className="h-full w-full object-cover"
-                    controls
-                  />
-                  {/* Reorder Buttons - Subtle styling */}
-                  <div className="absolute left-2 top-2 flex flex-row gap-1 z-10 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                    <button
-                      type="button"
-                      className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
-                      onClick={() => moveExistingVideo(index, index - 1)}
-                      disabled={index === 0 || disabled}
-                      title="Mover a la izquierda"
-                    >←</button>
-                    <button
-                      type="button"
-                      className="rounded-md bg-black/40 backdrop-blur-sm px-2 py-1 text-xs text-white shadow-sm hover:bg-black/60 hover:scale-105 disabled:opacity-30 disabled:cursor-not-allowed disabled:hover:scale-100 transition-all duration-150"
-                      onClick={() => moveExistingVideo(index, index + 1)}
-                      disabled={index === existingVideos.length - 1 || disabled}
-                      title="Mover a la derecha"
-                    >→</button>
-                  </div>
-                  {/* Remove Button */}
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteExistingVideo(video.id)}
-                    disabled={disabled}
-                    className="absolute right-2 top-2 rounded-full bg-destructive p-1.5 flex items-center justify-center shadow hover:bg-destructive/80 transition-opacity group-hover:opacity-100 opacity-0 disabled:opacity-50 disabled:cursor-not-allowed"
-                    aria-label="Eliminar video"
-                  >
-                    <span className="block w-4 h-4 relative">
-                      <span className="absolute left-1/2 top-1/2 w-4 h-0.5 bg-white dark:bg-black rounded transform -translate-x-1/2 -translate-y-1/2 rotate-45" />
-                      <span className="absolute left-1/2 top-1/2 w-4 h-0.5 bg-white dark:bg-black rounded transform -translate-x-1/2 -translate-y-1/2 -rotate-45" />
-                    </span>
-                  </button>
-                </div>
-              ))}
 
               {/* Uploading Video Files */}
               {uploadingFiles.filter(f => f.type === 'video').map((uploadingFile, index) => {
@@ -831,7 +651,7 @@ export default function ActivityMediaUpload({
 
         {/* Info Text for Videos */}
         <p className="text-xs text-muted-foreground">
-          Formatos soportados: MP4, MOV, AVI, WebM • Máx {(MAX_VIDEO_SIZE / (1024 * 1024)).toFixed(0)}MB por archivo • Máx {MAX_VIDEOS} videos
+          Formatos soportados: MP4, MPEG, MOV, AVI, WebM • Máx {(MAX_VIDEO_SIZE / (1024 * 1024)).toFixed(0)}MB por archivo • Máx {MAX_VIDEOS} videos
           {!activityId && " • Los videos se subirán al crear la actividad"}
         </p>
       </div>

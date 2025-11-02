@@ -103,9 +103,9 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         // Update existing activity
         const updatedActivity = await activityService.updateActivity(activityId, formData, token);
         result = await activityService.fetchAppActivityById(updatedActivity.id);
-        
-        setSuccessMessage("La actividad se ha actualizado exitosamente. Ahora puedes agregar o modificar imágenes.");
-        
+
+        setSuccessMessage("La actividad se ha actualizado exitosamente.");
+
         setTimeout(() => {
           if (onSuccess) {
             onSuccess(result);
@@ -121,10 +121,16 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         // Set the created activity ID to enable image uploads
         setCreatedActivityId(result.id);
         
-        setSuccessMessage("La actividad se ha creado exitosamente. Ahora puedes agregar imágenes.");
+        setSuccessMessage("La actividad se ha creado exitosamente.");
         
-        // Don't redirect immediately - let user upload images first
-        // They can manually navigate when done
+        // Redirect to the activity view after creation
+        setTimeout(() => {
+          if (onSuccess) {
+            onSuccess(result);
+          } else {
+            router.push(`/activity/${result.id}`);
+          }
+        }, 1500);
       }
     } catch (err) {
       console.error('Error al procesar actividad:', err);
@@ -281,16 +287,6 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
             activityId ? 'Guardar Cambios' : 'Crear Actividad'
           )}
         </Button>
-        {createdActivityId && (
-          <Button
-            type="button"
-            variant="default"
-            onClick={() => router.push(`/activity/${createdActivityId}`)}
-            disabled={loading}
-          >
-            Ver Actividad
-          </Button>
-        )}
         <Button
           type="button"
           variant="outline"
