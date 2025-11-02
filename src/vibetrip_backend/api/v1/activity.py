@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import vibetrip_backend.core.security as security
+from vibetrip_backend.core.activity_types import ActivityType
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models import Establishment
 from vibetrip_backend.models.activity import Activity
@@ -35,10 +36,9 @@ async def list_activities(
         search_pattern = f"%{escaped_search}%"
         query = query.where(Activity.titulo.ilike(search_pattern, escape="\\"))
 
-
     # Validar que el tipo sea correcto
     if tipo:
-        valid_types = {"alojamiento", "experiencia", "culinario"}
+        valid_types = {activity_type.value for activity_type in ActivityType}
         if tipo not in valid_types:
             raise HTTPException(
                 status_code=400,
