@@ -24,7 +24,7 @@ async def delete_expired_tourists(db: AsyncSession):
     """
     Borra todos los turistas cuyo código de verificación ya expiró.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     await db.execute(
         delete(Tourist)
         .where(Tourist.code_expiration <= now)
@@ -64,7 +64,7 @@ async def create_tourist(
 
     # Crear código de verificación y expiración
     code = generate_verification_code()
-    expiration = datetime.now(timezone.utc) + timedelta(minutes=5)
+    expiration = (datetime.now(timezone.utc) + timedelta(minutes=5)).replace(tzinfo=None)
 
     obj = Tourist(
         email=data.email,

@@ -162,7 +162,7 @@ async def verify_email(email: str, code: str, db: AsyncSession = Depends(get_ses
     if user.verification_code.upper() != code.upper():
         raise HTTPException(status_code=400, detail="Código incorrecto")
 
-    if user.code_expiration < datetime.utcnow():
+    if user.code_expiration < datetime.now(timezone.utc).replace(tzinfo=None):
         raise HTTPException(status_code=400, detail="Código expirado")
 
     # Verificamos
@@ -200,7 +200,7 @@ async def resend_verification_code(email: str, db: AsyncSession = Depends(get_se
 
     # Generar nuevo código de verificación y actualizar expiración
     new_code = generate_verification_code()
-    new_expiration = datetime.now(timezone.utc) + timedelta(minutes=5)
+    new_expiration = (datetime.now(timezone.utc) + timedelta(minutes=5)).replace(tzinfo=None)
 
     user.verification_code = new_code
     user.code_expiration = new_expiration
