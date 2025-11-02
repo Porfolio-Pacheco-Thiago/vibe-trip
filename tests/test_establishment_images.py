@@ -1,6 +1,7 @@
 """Tests for establishment image upload functionality (US-28)."""
 
 import io
+from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
@@ -538,7 +539,6 @@ async def test_upload_without_authentication(client: AsyncClient, db_session: As
 @pytest.mark.asyncio
 async def test_get_image_file(client: AsyncClient, db_session: AsyncSession):
     """Test retrieving the actual image file."""
-    from pathlib import Path
     from vibetrip_backend.core.storage import ensure_upload_dir
     
     # Ensure upload directory exists
