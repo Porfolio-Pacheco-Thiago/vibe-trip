@@ -150,7 +150,7 @@ async def test_upload_image_exceeds_limit(client: AsyncClient, db_session: Async
     for i in range(MAX_IMAGES_PER_ESTABLISHMENT):
         image = EstablishmentImage(
             establishment_id=establishment.id,
-            image_url=f"uploads/test_{i}.jpg",
+            image_url=f"uploads/establishments/test_{i}.jpg",
             original_filename=f"test_{i}.jpg",
             file_size=1000,
             mime_type="image/jpeg",
@@ -257,14 +257,14 @@ async def test_get_establishment_images(client: AsyncClient, db_session: AsyncSe
     # Add images to the database
     image1 = EstablishmentImage(
         establishment_id=establishment.id,
-        image_url="uploads/test1.jpg",
+        image_url="uploads/establishments/test1.jpg",
         original_filename="test1.jpg",
         file_size=1000,
         mime_type="image/jpeg",
     )
     image2 = EstablishmentImage(
         establishment_id=establishment.id,
-        image_url="uploads/test2.jpg",
+        image_url="uploads/establishments/test2.jpg",
         original_filename="test2.jpg",
         file_size=2000,
         mime_type="image/png",
@@ -312,7 +312,7 @@ async def test_delete_image_success(client: AsyncClient, db_session: AsyncSessio
     # Add an image
     image = EstablishmentImage(
         establishment_id=establishment.id,
-        image_url="uploads/test.jpg",
+        image_url="uploads/establishments/test.jpg",
         original_filename="test.jpg",
         file_size=1000,
         mime_type="image/jpeg",
@@ -538,7 +538,11 @@ async def test_upload_without_authentication(client: AsyncClient, db_session: As
 @pytest.mark.asyncio
 async def test_get_image_file(client: AsyncClient, db_session: AsyncSession):
     """Test retrieving the actual image file."""
+    from pathlib import Path
     from vibetrip_backend.core.storage import ensure_upload_dir
+    
+    # Ensure upload directory exists
+    ensure_upload_dir()
     
     # Create an establishment
     establishment = Establishment(
@@ -565,7 +569,7 @@ async def test_get_image_file(client: AsyncClient, db_session: AsyncSession):
     image_data = upload_response.json()
     image_id = image_data["id"]
     
-    # Now retrieve the image file
+    # Now retrieve the image file (endpoint handles both absolute and relative paths)
     response = await client.get(
         f"/api/v1/establishments/{establishment.id}/images/{image_id}/file"
     )

@@ -185,7 +185,7 @@ async def test_upload_image_exceeds_limit(client: AsyncClient, db_session: Async
     for i in range(MAX_IMAGES_PER_ACTIVITY):
         image = ActivityImage(
             activity_id=activity.id,
-            image_url=f"uploads/test_{i}.jpg",
+            image_url=f"uploads/activities/test_{i}.jpg",
             original_filename=f"test_{i}.jpg",
             file_size=1000,
             mime_type="image/jpeg",
@@ -325,14 +325,14 @@ async def test_get_activity_images(client: AsyncClient, db_session: AsyncSession
     # Add images to the database
     image1 = ActivityImage(
         activity_id=activity.id,
-        image_url="uploads/test1.jpg",
+        image_url="uploads/activities/test1.jpg",
         original_filename="test1.jpg",
         file_size=1000,
         mime_type="image/jpeg",
     )
     image2 = ActivityImage(
         activity_id=activity.id,
-        image_url="uploads/test2.jpg",
+        image_url="uploads/activities/test2.jpg",
         original_filename="test2.jpg",
         file_size=2000,
         mime_type="image/png",
@@ -391,7 +391,7 @@ async def test_delete_image_success(client: AsyncClient, db_session: AsyncSessio
     # Add an image
     image = ActivityImage(
         activity_id=activity.id,
-        image_url="uploads/test.jpg",
+        image_url="uploads/activities/test.jpg",
         original_filename="test.jpg",
         file_size=1000,
         mime_type="image/jpeg",
@@ -480,7 +480,7 @@ async def test_delete_image_unauthorized(client: AsyncClient, db_session: AsyncS
     # Add image to activity
     image = ActivityImage(
         activity_id=activity.id,
-        image_url="uploads/test.jpg",
+        image_url="uploads/activities/test.jpg",
         original_filename="test.jpg",
         file_size=1000,
         mime_type="image/jpeg",
@@ -682,6 +682,9 @@ async def test_get_image_file(client: AsyncClient, db_session: AsyncSession):
     """Test retrieving the actual image file."""
     from vibetrip_backend.core.storage import ensure_activity_upload_dir
     
+    # Ensure upload directory exists
+    ensure_activity_upload_dir()
+    
     # Create an establishment
     establishment = Establishment(
         email="restaurant@example.com",
@@ -717,8 +720,15 @@ async def test_get_image_file(client: AsyncClient, db_session: AsyncSession):
     assert upload_response.status_code == 201
     image_data = upload_response.json()
     image_id = image_data["id"]
+    image_url = image_data["image_url"]
     
-    # Now retrieve the image file
+    # Verify file exists using same logic as endpoint
+    file_path = Path(image_url)
+    if not file_path.is_absolute():
+        file_path = file_path.resolve()
+    assert file_path.exists(), f"File should exist at {file_path}, but it doesn't. Image URL: {image_url}"
+    
+    # Now retrieve the image file (endpoint handles relative paths, with legacy absolute path support)
     response = await client.get(
         f"/api/v1/activities/{activity.id}/images/{image_id}/file"
     )
