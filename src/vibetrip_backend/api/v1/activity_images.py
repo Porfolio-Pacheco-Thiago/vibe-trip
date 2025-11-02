@@ -247,14 +247,26 @@ async def get_activity_image_file(
         )
     
     # Check if file exists
-    file_path = Path(image.image_url.lstrip('/'))
+    # image_url is stored as relative path (e.g., "uploads/activities/123_uuid.jpg")
+    # Resolve relative to current working directory for portability
+    image_url = image.image_url
+    
+    # Handle both relative paths (new) and legacy absolute paths (backward compatibility)
+    file_path = Path(image_url)
+    if file_path.is_absolute():
+        # Legacy absolute path - use as-is
+        pass
+    else:
+        # Relative path - resolve from current working directory
+        file_path = file_path.resolve()
+    
     if not file_path.exists():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Archivo de imagen no encontrado",
         )
     
-    # Return the file
+    # Return the file (use absolute path for FileResponse)
     return FileResponse(
         path=str(file_path),
         media_type=image.mime_type,

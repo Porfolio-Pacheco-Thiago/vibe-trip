@@ -112,21 +112,22 @@ async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str
     file_path = UPLOAD_DIR / unique_filename
     
     # Security: Ensure the file_path is within UPLOAD_DIR (prevent path traversal)
-    # This check prevents any path traversal attempts by validating the resolved path
-    file_path = file_path.resolve()
-    if not str(file_path).startswith(str(UPLOAD_DIR.resolve())):
+    # Use resolve() only for validation, not for storage
+    resolved_path = file_path.resolve()
+    resolved_upload_dir = UPLOAD_DIR.resolve()
+    if not str(resolved_path).startswith(str(resolved_upload_dir)):
         raise HTTPException(
             status_code=400,
             detail="Nombre de archivo no válido"
         )
     
-    # Save file
+    # Save file using resolved path (for actual file I/O)
     # Note: CodeQL may flag this as path injection, but it's a false positive because:
     # 1. Extension is sanitized (only alphanumeric)
     # 2. Filename contains UUID (no user-controlled characters)
     # 3. Path is validated to be within UPLOAD_DIR
     try:
-        with open(file_path, "wb") as f:
+        with open(resolved_path, "wb") as f:
             f.write(content)
     except Exception as e:
         raise HTTPException(
@@ -134,12 +135,10 @@ async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str
             detail=f"Error al guardar el archivo: {str(e)}"
         )
     
-    # Return the path as string and file size
-    # Don't add leading slash if path is already absolute (starts with /)
-    path_str = file_path.as_posix()
-    if not path_str.startswith('/'):
-        path_str = f'/{path_str}'
-    return path_str, file_size
+    # Return relative path for database storage (production-ready, portable)
+    # This ensures paths work across different environments (dev, prod, Docker)
+    relative_path = file_path.as_posix()  # e.g., "uploads/establishments/123_uuid.jpg"
+    return relative_path, file_size
 
 
 def delete_image_file(image_url: str) -> None:
@@ -147,11 +146,13 @@ def delete_image_file(image_url: str) -> None:
     Delete image file from disk.
     
     Args:
-        image_url: Path to the image file
+        image_url: Relative or absolute path to the image file
     """
     try:
-        # Remove leading '/' to get the correct relative path
-        file_path = Path(image_url.lstrip('/'))
+        file_path = Path(image_url)
+        # Handle both relative (new) and absolute (legacy) paths
+        if not file_path.is_absolute():
+            file_path = file_path.resolve()
         if file_path.exists():
             file_path.unlink()
     except Exception:
@@ -206,21 +207,22 @@ async def save_activity_upload_file(file: UploadFile, activity_id: int) -> Tuple
     file_path = ACTIVITY_UPLOAD_DIR / unique_filename
     
     # Security: Ensure the file_path is within ACTIVITY_UPLOAD_DIR (prevent path traversal)
-    # This check prevents any path traversal attempts by validating the resolved path
-    file_path = file_path.resolve()
-    if not str(file_path).startswith(str(ACTIVITY_UPLOAD_DIR.resolve())):
+    # Use resolve() only for validation, not for storage
+    resolved_path = file_path.resolve()
+    resolved_upload_dir = ACTIVITY_UPLOAD_DIR.resolve()
+    if not str(resolved_path).startswith(str(resolved_upload_dir)):
         raise HTTPException(
             status_code=400,
             detail="Nombre de archivo no válido"
         )
     
-    # Save file
+    # Save file using resolved path (for actual file I/O)
     # Note: CodeQL may flag this as path injection, but it's a false positive because:
     # 1. Extension is sanitized (only alphanumeric)
     # 2. Filename contains UUID (no user-controlled characters)
     # 3. Path is validated to be within ACTIVITY_UPLOAD_DIR
     try:
-        with open(file_path, "wb") as f:
+        with open(resolved_path, "wb") as f:
             f.write(content)
     except Exception as e:
         raise HTTPException(
@@ -228,12 +230,10 @@ async def save_activity_upload_file(file: UploadFile, activity_id: int) -> Tuple
             detail=f"Error al guardar el archivo: {str(e)}"
         )
     
-    # Return the path as string and file size
-    # Don't add leading slash if path is already absolute (starts with /)
-    path_str = file_path.as_posix()
-    if not path_str.startswith('/'):
-        path_str = f'/{path_str}'
-    return path_str, file_size
+    # Return relative path for database storage (production-ready, portable)
+    # This ensures paths work across different environments (dev, prod, Docker)
+    relative_path = file_path.as_posix()  # e.g., "uploads/activities/123_uuid.jpg"
+    return relative_path, file_size
 
 
 def delete_activity_image_file(image_url: str) -> None:
@@ -241,11 +241,13 @@ def delete_activity_image_file(image_url: str) -> None:
     Delete activity image file from disk.
     
     Args:
-        image_url: Path to the image file
+        image_url: Relative or absolute path to the image file
     """
     try:
-        # Remove leading '/' to get the correct relative path
-        file_path = Path(image_url.lstrip('/'))
+        file_path = Path(image_url)
+        # Handle both relative (new) and absolute (legacy) paths
+        if not file_path.is_absolute():
+            file_path = file_path.resolve()
         if file_path.exists():
             file_path.unlink()
     except Exception:
