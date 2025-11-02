@@ -64,13 +64,4 @@ echo "✅ Upload directories ready"
 echo "🌐 Starting FastAPI server..."
 # Ensure DATABASE_URL is set for the main application
 export DATABASE_URL="$DATABASE_URL"
-
-# Only use --reload in development, not in production/Docker
-# --reload creates multiple processes that can interfere with graceful shutdown
-if [ "${ENV:-dev}" = "dev" ]; then
-    echo "🔧 Running in development mode with auto-reload"
-    exec python -m uvicorn vibetrip_backend.main:app --host 0.0.0.0 --port 8000 --reload
-else
-    echo "🚀 Running in production mode"
-    exec python -m uvicorn vibetrip_backend.main:app --host 0.0.0.0 --port 8000
-fi
+exec python -m uvicorn vibetrip_backend.main:app --host 0.0.0.0 --port 8000 --reload
