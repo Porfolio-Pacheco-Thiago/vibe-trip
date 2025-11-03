@@ -22,3 +22,4 @@ class Activity(Base):
     establishment_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("establishments.id"), nullable=True
     )
+    calificacion: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=True)
