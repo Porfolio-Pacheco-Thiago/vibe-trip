@@ -182,4 +182,57 @@ export const authService = {
     console.log('⚠️ Could not detect role - defaulting to tourist');
     return 'tourist';
   },
+
+  // POST /api/v1/verify/email - Verificar código de email
+  verifyEmailCode: async (data: { email: string; code: string }) => {
+    console.log('📧 verifyEmailCode - verifying code for:', data.email);
+    
+    const res = await safeFetch(
+      buildApiUrl(`/auth/verify/email?email=${encodeURIComponent(data.email)}&code=${encodeURIComponent(data.code)}`),
+      { method: 'POST' }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Verificación fallida'
+      );
+      console.error('❌ Email verification failed:', msg);
+      throw new Error(msg);
+    }
+    
+    console.log('✅ Email verified successfully');
+    return responseData;
+  },
+
+  // POST /api/v1/auth/verify/resend - Reenviar código de verificación
+  resendVerificationCode: async (email: string) => {
+    console.log('📧 resendVerificationCode - resending code to:', email);
+
+    const res = await safeFetch(buildApiUrl(`/auth/verify/resend?email=${encodeURIComponent(email)}`),
+      { method: 'POST' }
+    );
+    
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al reenviar código'
+      );
+      console.error('❌ Resend verification code failed:', msg);
+      throw new Error(msg);
+    }
+    
+    console.log('✅ Verification code resent successfully');
+    return responseData;
+  },
 };

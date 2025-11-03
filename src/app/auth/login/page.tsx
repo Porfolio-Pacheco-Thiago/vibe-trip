@@ -41,6 +41,7 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<LoginErrors>({});
   const [isLoading, setIsLoading] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [isUnverified, setIsUnverified] = useState(false);
 
   const validateEmail = (email: string) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -55,6 +56,7 @@ export default function LoginPage() {
     e.preventDefault();
     const newErrors: Partial<FormData> = {};
     setGeneralError(null);
+    setIsUnverified(false);
 
     if (!formData.email)
       newErrors.email = 'El correo electrónico es obligatorio';
@@ -137,6 +139,14 @@ export default function LoginPage() {
       }
     } catch (err) {
       const errorMsg = getErrorMessage(err);
+      
+      // Check if error is about unverified email
+      if (errorMsg.toLowerCase().includes('no se ha verificado') || 
+          errorMsg.toLowerCase().includes('not verified') ||
+          errorMsg.toLowerCase().includes('verificar')) {
+        setIsUnverified(true);
+      }
+      
       setGeneralError(errorMsg);
     } finally {
       setIsLoading(false);
@@ -347,12 +357,31 @@ export default function LoginPage() {
 
               {/* Mensaje de error general */}
               {generalError && (
-                <Alert variant="destructive" appearance="light" close={true} onClose={() => setGeneralError(null)}>
-                  <AlertIcon>
-                    <CircleAlert />
-                  </AlertIcon>
-                  <AlertTitle>{generalError}</AlertTitle>
-                </Alert>
+                <div className="space-y-3">
+                  <Alert variant="destructive" appearance="light" close={true} onClose={() => { setGeneralError(null); setIsUnverified(false); }}>
+                    <AlertIcon>
+                      <CircleAlert />
+                    </AlertIcon>
+                    <AlertTitle>{generalError}</AlertTitle>
+                  </Alert>
+                  
+                  {/* Botón para verificar email si no está verificado */}
+                  {isUnverified && (
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/auth/verify-email?email=${encodeURIComponent(formData.email)}`)}
+                      className="w-full py-2.5 text-sm font-medium rounded-xl border-2 transition-all duration-300 hover:scale-[1.02] flex items-center justify-center space-x-2"
+                      style={{ 
+                        borderColor: 'transparent',
+                        color: '#30CFCF',
+                        backgroundColor: 'transparent'
+                      }}
+                    >
+                      <Mail className="w-4 h-4" />
+                      <span>Verificar mi email</span>
+                    </button>
+                  )}
+                </div>
               )}
             </form>
 

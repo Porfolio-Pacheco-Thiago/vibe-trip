@@ -134,18 +134,14 @@ export default function RegisterPage() {
         await authService.registerEstablishment(payload);
       }
       setSuccess(true);
-      setFormData({
-        email: '',
-        password: '',
-        firstName: '',
-        lastName: '',
-        establishmentName: '',
-        accountType: 'tourist',
-      });
+      
+      // Redirect to email verification page with email and type
       setTimeout(() => {
-        setSuccess(false);
-        router.push('/auth/login');
-      }, 2000);
+        router.push(
+          `/auth/verify-email?email=${encodeURIComponent(formData.email)}&type=${formData.accountType}`
+        );
+      }, 1500);
+
     } catch (err) {
       const errorMsg = getErrorMessage(err);
       setErrors({ general: errorMsg });
