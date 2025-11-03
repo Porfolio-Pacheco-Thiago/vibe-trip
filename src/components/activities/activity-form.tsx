@@ -18,6 +18,8 @@ import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import { getErrorMessage } from '@/lib/error-handler';
 import { activityService, type ActivityIn, type AppActivity } from '@/services/activityService';
+import ActivityMediaUpload from '@/components/activities/activity-media-upload';
+import type { ActivityImageOut } from '@/services/activityMediaService';
 
 interface ActivityFormProps {
   token: string;
@@ -38,6 +40,8 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
     ubicacion: '',
     precio: undefined,
   });
+  const [createdActivityId, setCreatedActivityId] = useState<number | undefined>(activityId);
+  const [activityImages, setActivityImages] = useState<ActivityImageOut[]>([]);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -99,9 +103,9 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         // Update existing activity
         const updatedActivity = await activityService.updateActivity(activityId, formData, token);
         result = await activityService.fetchAppActivityById(updatedActivity.id);
-        
+
         setSuccessMessage("La actividad se ha actualizado exitosamente.");
-        
+
         setTimeout(() => {
           if (onSuccess) {
             onSuccess(result);
@@ -114,8 +118,12 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         const newActivity = await activityService.createActivity(formData, token);
         result = await activityService.fetchAppActivityById(newActivity.id);
         
+        // Set the created activity ID to enable image uploads
+        setCreatedActivityId(result.id);
+        
         setSuccessMessage("La actividad se ha creado exitosamente.");
         
+        // Redirect to the activity view after creation
         setTimeout(() => {
           if (onSuccess) {
             onSuccess(result);
@@ -256,6 +264,16 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         {errors.precio && (
           <p className="text-sm text-destructive">{errors.precio}</p>
         )}
+      </div>
+
+      {/* Media Upload Section */}
+      <div className="pt-4 border-t border-border">
+        <ActivityMediaUpload
+          activityId={createdActivityId}
+          token={token}
+          onImagesChange={setActivityImages}
+          disabled={loading}
+        />
       </div>
 
       <div className="flex gap-4">

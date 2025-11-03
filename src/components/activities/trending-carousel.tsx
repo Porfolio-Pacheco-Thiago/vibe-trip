@@ -41,7 +41,7 @@ export default function TrendingCarousel({
       <div className="flex gap-4 overflow-hidden">
         {visibleActivities.map((activity, idx) => (
           <Link
-            key={`${activity.id}-${currentIndex}`}
+            key={`${activity.id}-${currentIndex}-${idx}`}
             href={`/activity/${activity.id}`}
             className="flex-1 min-w-0"
           >
