@@ -31,14 +31,38 @@ router = APIRouter()
 
 async def delete_expired_establishments(db: AsyncSession):
     """
-    Borra todos los establecimientos cuyo código de verificación ya expiró.
+    Borra establecimientos no verificados cuyo código de verificación ya expiró.
+    Solo borra aquellos que no tienen actividades asociadas para evitar violación de foreign key.
     """
-    now = datetime.now(timezone.utc).replace(tzinfo=None)
-    await db.execute(
-        delete(Establishment)
-        .where(Establishment.code_expiration <= now)
-    )
-    await db.commit()
+    try:
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        # Solo borramos establecimientos NO verificados con código expirado
+        result = await db.execute(
+            select(Establishment)
+            .where(Establishment.code_expiration <= now)
+            .where(Establishment.is_verified == False)
+        )
+        expired_establishments = result.scalars().all()
+
+        # Verificar cada uno antes de borrar
+        for establishment in expired_establishments:
+            # Verificar si tiene actividades asociadas
+            activities_check = await db.execute(
+                select(Activity).where(Activity.establishment_id == establishment.id)
+            )
+            has_activities = activities_check.first() is not None
+
+            # Solo borrar si NO tiene actividades
+            if not has_activities:
+                await db.delete(establishment)
+
+        await db.commit()
+    except Exception as e:
+        # No fallar el registro si la limpieza falla
+        await db.rollback()
+        # Log el error pero continuar (podríamos usar logging aquí)
+        pass
 
 def generate_verification_code(length: int = 6) -> str:
     """Genera un código alfanumérico aleatorio"""
