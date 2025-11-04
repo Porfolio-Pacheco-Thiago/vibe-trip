@@ -74,7 +74,7 @@ class ActivityAttributes(BaseModel):
     def validate_calificacion(cls, v: Optional[Decimal]) -> Optional[Decimal]:
         if v is not None:
             if v < 0:
-                raise ValueError("Las calificacion no puede ser negativas")
+                raise ValueError("La calificacion no puede ser negativa")
             if v > 5:
-                raise ValueError("Las calificacion no puede ser negativa")
+                raise ValueError("La calificacion no puede ser mayor que 5")
         return v
