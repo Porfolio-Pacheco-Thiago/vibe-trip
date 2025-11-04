@@ -74,13 +74,17 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
 };
 
 export const activityService = {
-  // GET /api/v1/activities/ - Lista todas las actividades (sin autenticación)
-  getActivities: async (): Promise<ActivityOut[]> => {
+  // GET /api/v1/activities/ - Lista todas las actividades (sin autenticación) con paginación
+  getActivities: async (skip: number = 0, limit: number = 20): Promise<ActivityOut[]> => {
     try {
-      const listUrl = buildApiUrl('/activities/');
-      console.log('🔍 Fetching activities from:', listUrl);
+      // Construir URL con parámetros de paginación
+      const url = new URL(buildApiUrl('/activities/'));
+      url.searchParams.append('skip', skip.toString());
+      url.searchParams.append('limit', limit.toString());
       
-      const res = await fetch(listUrl, {
+      console.log('🔍 Fetching activities from:', url.toString());
+      
+      const res = await fetch(url.toString(), {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
       });
@@ -309,41 +313,40 @@ export const activityService = {
   },
 
   // Helper: obtiene actividades y las mapea al formato de la app
-  fetchAppActivities: async (): Promise<AppActivity[]> => {
-    console.log('🎬 fetchAppActivities started');
+  // OPTIMIZADO: Ya no carga todas las imágenes de golpe para mejorar rendimiento
+  fetchAppActivities: async (skip: number = 0, limit: number = 20): Promise<AppActivity[]> => {
+    console.log('🎬 fetchAppActivities started with pagination:', { skip, limit });
     try {
-      const activities = await activityService.getActivities();
+      const activities = await activityService.getActivities(skip, limit);
       console.log('🔄 Mapping activities:', activities.length);
       const mapped = activities.map(mapActivityOutToApp);
       
-      // Intentar cargar imágenes para cada actividad
-      const { activityMediaService } = await import('./activityMediaService');
-      const activitiesWithImages = await Promise.all(
-        mapped.map(async (activity) => {
-          try {
-            const images = await activityMediaService.getImages(activity.id);
-            if (images.length > 0) {
-              const imageUrls = images.map(img => 
-                activityMediaService.getImageFileUrl(activity.id, img.id)
-              );
-              return {
-                ...activity,
-                media: { photos: imageUrls },
-                image: imageUrls[0], // Primera imagen como principal
-              };
-            }
-          } catch (error) {
-            console.error(`Error loading images for activity ${activity.id}:`, error);
-          }
-          return activity;
-        })
-      );
+      // IMPORTANTE: NO cargamos las imágenes aquí para mejorar el rendimiento inicial
+      // Las imágenes se cargarán bajo demanda cuando se necesiten (lazy loading)
+      // Esto reduce drásticamente el tiempo de carga inicial de la página
       
-      console.log('✅ fetchAppActivities completed:', activitiesWithImages.length);
-      return activitiesWithImages;
+      console.log('✅ fetchAppActivities completed:', mapped.length);
+      return mapped;
     } catch (error) {
       console.error('❌ fetchAppActivities failed:', error);
       throw error;
+    }
+  },
+
+  // Helper: Carga imágenes para una actividad específica (lazy loading)
+  loadActivityImages: async (activityId: number): Promise<string[]> => {
+    try {
+      const { activityMediaService } = await import('./activityMediaService');
+      const images = await activityMediaService.getImages(activityId);
+      if (images.length > 0) {
+        return images.map(img => 
+          activityMediaService.getImageFileUrl(activityId, img.id)
+        );
+      }
+      return [];
+    } catch (error) {
+      console.error(`Error loading images for activity ${activityId}:`, error);
+      return [];
     }
   },
 

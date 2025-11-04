@@ -22,7 +22,12 @@ export default function ActivitiesPage() {
   const [showFilters, setShowFilters] = useState(false);
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 20; // Cargar 20 actividades por página
+  
   const [sortBy, setSortBy] = useState<
     'popular' | 'price-asc' | 'price-desc' | 'rating'
   >('popular');
@@ -35,18 +40,20 @@ export default function ActivitiesPage() {
     availability: null as Date | null,
   });
 
-  // Cargar actividades desde la API
+  // Cargar actividades desde la API con paginación
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    console.log('📍 Fetching activities from:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/activities`);
+    setPage(0);
+    console.log('📍 Fetching initial activities with pagination');
     
     activityService
-      .fetchAppActivities()
+      .fetchAppActivities(0, PAGE_SIZE)
       .then((data: AppActivity[]) => {
-        console.log('✅ Activities loaded:', data.length, 'activities');
+        console.log('✅ Initial activities loaded:', data.length);
         if (mounted) {
           setActivities(data);
+          setHasMore(data.length === PAGE_SIZE); // Si recibimos menos que PAGE_SIZE, no hay más
           setError(null);
         }
       })
@@ -65,6 +72,32 @@ export default function ActivitiesPage() {
       mounted = false;
     };
   }, []);
+
+  // Función para cargar más actividades
+  const loadMoreActivities = async () => {
+    if (loadingMore || !hasMore) return;
+    
+    setLoadingMore(true);
+    const nextPage = page + 1;
+    const skip = nextPage * PAGE_SIZE;
+    
+    console.log('📍 Loading more activities:', { page: nextPage, skip, limit: PAGE_SIZE });
+    
+    try {
+      const moreActivities = await activityService.fetchAppActivities(skip, PAGE_SIZE);
+      console.log('✅ More activities loaded:', moreActivities.length);
+      
+      setActivities(prev => [...prev, ...moreActivities]);
+      setPage(nextPage);
+      setHasMore(moreActivities.length === PAGE_SIZE);
+    } catch (err) {
+      console.error('❌ Error loading more activities:', err);
+      // No mostramos error fatal, solo dejamos de cargar más
+      setHasMore(false);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const filteredActivities = useMemo(() => {
     let filtered = activities.filter((activity) => {
@@ -656,7 +689,48 @@ export default function ActivitiesPage() {
               </div>
             </div>
           ) : filteredActivities.length > 0 ? (
-            <ActivityList activities={filteredActivities} viewMode={viewMode} />
+            <>
+              <ActivityList activities={filteredActivities} viewMode={viewMode} />
+              
+              {/* Botón "Cargar más" - Solo se muestra si hay más actividades disponibles */}
+              {!searchQuery && 
+                activeFiltersCount === 0 && 
+                hasMore && 
+                !loading && (
+                <div className="flex justify-center mt-12">
+                  <Button
+                    onClick={loadMoreActivities}
+                    disabled={loadingMore}
+                    size="lg"
+                    className="px-8 py-6 text-lg font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {loadingMore ? (
+                      <>
+                        <LoadingSpinner size="sm" color="white" />
+                        <span className="ml-2">Cargando más...</span>
+                      </>
+                    ) : (
+                      <>
+                        Cargar más actividades
+                        <svg
+                          className="w-5 h-5 ml-2"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M19 9l-7 7-7-7"
+                          />
+                        </svg>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+            </>
           ) : (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
               <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
