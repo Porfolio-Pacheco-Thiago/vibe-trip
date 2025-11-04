@@ -35,7 +35,6 @@ export default function ActivitiesPage() {
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [establishments, setEstablishments] = useState<EstablishmentOut[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 18; // 18 = 6 filas x 3 columnas (múltiplo perfecto de 3)
@@ -68,12 +67,11 @@ export default function ActivitiesPage() {
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
   const loadMoreButtonRef = useRef<HTMLDivElement>(null);
 
-  // Cargar actividades desde la API con paginación
+  // Cargar actividades desde la API
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    setPage(0);
-    console.log('📍 Fetching initial activities with pagination');
+    console.log('📍 Fetching activities from:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/activities`);
     
     // Cargar ambos en paralelo
     Promise.all([
@@ -269,40 +267,23 @@ export default function ActivitiesPage() {
       return true;
     });
 
-    // Ordenamiento - Solo aplicar si el usuario cambió explícitamente el criterio de ordenamiento
-    // o si hay filtros activos. De lo contrario, mantener el orden original del servidor (paginado)
-    const hasActiveFiltersOrSearch = 
-      searchQuery !== '' || 
-      filters.location.country !== '' ||
-      filters.location.city !== '' ||
-      filters.location.neighborhood !== '' ||
-      filters.types.length > 0 ||
-      filters.rating.min !== 1 ||
-      filters.rating.max !== 5 ||
-      filters.price.min !== 0 ||
-      filters.price.max !== 10000 ||
-      filters.availability !== null;
-
-    // Solo ordenar si hay filtros activos o el usuario cambió el sortBy
-    // Esto evita que se reordenen las actividades cuando simplemente se cargan más páginas
-    if (hasActiveFiltersOrSearch || sortBy !== 'popular') {
-      switch (sortBy) {
-        case 'popular':
-          filtered = filtered.sort((a, b) => {
-            if (b.rating !== a.rating) return b.rating - a.rating;
-            return b.reviews - a.reviews;
-          });
-          break;
-        case 'price-asc':
-          filtered = filtered.sort((a, b) => a.price - b.price);
-          break;
-        case 'price-desc':
-          filtered = filtered.sort((a, b) => b.price - a.price);
-          break;
-        case 'rating':
-          filtered = filtered.sort((a, b) => b.rating - a.rating);
-          break;
-      }
+    // Ordenamiento
+    switch (sortBy) {
+      case 'popular':
+        filtered = filtered.sort((a, b) => {
+          if (b.rating !== a.rating) return b.rating - a.rating;
+          return b.reviews - a.reviews;
+        });
+        break;
+      case 'price-asc':
+        filtered = filtered.sort((a, b) => a.price - b.price);
+        break;
+      case 'price-desc':
+        filtered = filtered.sort((a, b) => b.price - a.price);
+        break;
+      case 'rating':
+        filtered = filtered.sort((a, b) => b.rating - a.rating);
+        break;
     }
 
     return filtered;
@@ -395,16 +376,6 @@ export default function ActivitiesPage() {
             opacity: 1;
           }
         }
-        @keyframes fadeInUp {
-          from {
-            opacity: 0;
-            transform: translateY(20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
         @keyframes pulse-subtle {
           0%,
           100% {
@@ -419,9 +390,6 @@ export default function ActivitiesPage() {
         }
         .animate-fadeIn {
           animation: fadeIn 0.5s ease-out;
-        }
-        .animate-fadeInUp {
-          animation: fadeInUp 0.6s ease-out;
         }
       `}</style>
 
@@ -899,69 +867,7 @@ export default function ActivitiesPage() {
               </div>
             </div>
           ) : filteredActivities.length > 0 ? (
-            <>
-              <div className="animate-fadeIn">
-                <ActivityList activities={filteredActivities} viewMode={viewMode} />
-              </div>
-              
-              {/* Botón "Cargar más" - Solo se muestra si hay más actividades disponibles */}
-              {!searchQuery && 
-                activeFiltersCount === 0 && 
-                hasMore && 
-                !loading && (
-                <div className="flex justify-center mt-16 pb-8">
-                  <Button
-                    onClick={loadMoreActivities}
-                    disabled={loadingMore}
-                    size="lg"
-                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
-                  >
-                    {loadingMore ? (
-                      <>
-                        <svg
-                          className="w-5 h-5 animate-spin mr-2 inline"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            fill="none"
-                            opacity="0.3"
-                          />
-                          <path
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                          />
-                        </svg>
-                        <span>Cargando más actividades...</span>
-                      </>
-                    ) : (
-                      <>
-                        <svg
-                          className="w-5 h-5 ml-2 inline"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M19 9l-7 7-7-7"
-                          />
-                        </svg>
-                        <span>Cargar más actividades</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-              )}
-            </>
+            <ActivityList activities={filteredActivities} viewMode={viewMode} />
           ) : (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
               <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
