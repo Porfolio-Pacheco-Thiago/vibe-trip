@@ -769,18 +769,6 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                 </span>
               </div>
 
-              <div className="mb-6 p-5 rounded-2xl bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 border border-cyan-200 dark:border-cyan-800 shadow-md">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Precio por persona</span>
-                  <div className="p-1.5 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-lg">
-                    <DollarSign className="h-4 w-4 text-white" />
-                  </div>
-                </div>
-                <p className="text-3xl font-bold text-gray-900 dark:text-white">
-                  ${activity.price.toLocaleString()}
-                </p>
-              </div>
-
               <Button
                 onClick={handleReserve}
                 disabled={isReserving}
