@@ -31,6 +31,17 @@ import { authService } from '@/services/authService';
 import { establishmentService } from "@/services/establishmentService";
 import { establishmentMediaService } from "@/services/establishmentMediaService";
 
+// --- Validador de URLs tipo Google (debe empezar con http:// o https://) ---
+function isValidUrl(url: string): boolean {
+  if (!url) return true; // Campo vacío es válido (no obligatorio)
+  try {
+    const u = new URL(url);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 interface BusinessProfile {
   name: string;
   type: string;
@@ -84,6 +95,42 @@ export default function BusinessProfileEditor() {
     horarios: [],
   })
 
+  // --- Estados de error para los campos de URL ---
+  const [urlErrors, setUrlErrors] = useState({
+    website: "",
+    facebook: "",
+    instagram: "",
+    twitter: "",
+  });
+
+  const [linkErrors, setLinkErrors] = useState({
+    website: "",
+    facebook: "",
+    instagram: "",
+    twitter: "",
+  });
+
+  // Validación de URL: debe empezar con http:// o https:// y ser válida
+  function isValidUrl(url: string) {
+    if (!url) return true; // Campo vacío es válido (no obligatorio)
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }
+
+  // Validar links cada vez que cambian
+  useEffect(() => {
+    setLinkErrors({
+      website: profile.website && !isValidUrl(profile.website) ? "Debe ser un link válido que comience con http:// o https://" : "",
+      facebook: profile.socialMedia.facebook && !isValidUrl(profile.socialMedia.facebook) ? "Debe ser un link válido que comience con http:// o https://" : "",
+      instagram: profile.socialMedia.instagram && !isValidUrl(profile.socialMedia.instagram) ? "Debe ser un link válido que comience con http:// o https://" : "",
+      twitter: profile.socialMedia.twitter && !isValidUrl(profile.socialMedia.twitter) ? "Debe ser un link válido que comience con http:// o https://" : "",
+    });
+  }, [profile.website, profile.socialMedia.facebook, profile.socialMedia.instagram, profile.socialMedia.twitter]);
+
   useEffect(() => {
     setIsClient(true);
   }, []);
@@ -100,6 +147,25 @@ export default function BusinessProfileEditor() {
         // Usar el authService para obtener el perfil
         const dataRaw = await authService.getCurrentProfile(jwt);
         const data = dataRaw as Record<string, any>;
+        // --- Precarga debug id ---
+        // Mapear social_networks array a objeto { facebook, instagram, twitter }
+        let socialMedia = { facebook: "", instagram: "", twitter: "" };
+        if (Array.isArray(data.social_networks)) {
+          data.social_networks.forEach((url: string) => {
+            if (typeof url === "string") {
+              if (url.includes("facebook.com")) socialMedia.facebook = url;
+              else if (url.includes("instagram.com")) socialMedia.instagram = url;
+              else if (url.includes("twitter.com")) socialMedia.twitter = url;
+            }
+          });
+        } else if (typeof data.social_networks === "object" && data.social_networks !== null) {
+          // fallback por si algún backend devuelve objeto
+          socialMedia = {
+            facebook: data.social_networks.facebook || "",
+            instagram: data.social_networks.instagram || "",
+            twitter: data.social_networks.twitter || "",
+          };
+        }
         setProfile((prev) => ({
           ...prev,
           name: data.name || "",
@@ -110,14 +176,9 @@ export default function BusinessProfileEditor() {
           address: data.formatted_address || data.address || "",
           coordinates: (typeof data.latitude === "number" && typeof data.longitude === "number")
             ? { lat: data.latitude, lng: data.longitude }
-            : { lat: -34.6037, lng: -58.3816 }, // 🏷️ MAQUETADO (default location - Obelisco)
-          // El backend ya devuelve el type en español, solo asignar directo
+            : { lat: -34.6037, lng: -58.3816 },
           type: data.type || "",
-          socialMedia: {
-            facebook: data.social_networks?.facebook || "",
-            instagram: data.social_networks?.instagram || "",
-            twitter: data.social_networks?.twitter || "",
-          },
+          socialMedia,
         }));
         // --- Precarga debug id ---
         const estId = Number(data.id);
@@ -224,6 +285,16 @@ export default function BusinessProfileEditor() {
     fetchProfile();
   }, [isClient]);
 
+  // --- Validación de URLs en cada cambio ---
+  useEffect(() => {
+    setUrlErrors({
+      website: profile.website && !isValidUrl(profile.website) ? "Debe ser un enlace válido que comience con http:// o https://" : "",
+      facebook: profile.socialMedia.facebook && !isValidUrl(profile.socialMedia.facebook) ? "Debe ser un enlace válido que comience con http:// o https://" : "",
+      instagram: profile.socialMedia.instagram && !isValidUrl(profile.socialMedia.instagram) ? "Debe ser un enlace válido que comience con http:// o https://" : "",
+      twitter: profile.socialMedia.twitter && !isValidUrl(profile.socialMedia.twitter) ? "Debe ser un enlace válido que comience con http:// o https://" : "",
+    });
+  }, [profile.website, profile.socialMedia.facebook, profile.socialMedia.instagram, profile.socialMedia.twitter]);
+
   // Validación para habilitar el botón de guardar cambios
   const isProfileValid =
     profile.name.trim().length > 0 &&
@@ -232,7 +303,10 @@ export default function BusinessProfileEditor() {
     (profile.phone.trim().length > 0 || profile.email.trim().length > 0) &&
     profile.address.trim().length > 0 &&
     (profile.coordinates.lat !== 0 || profile.coordinates.lng !== 0) &&
-    (profile.media.photos.length > 0 || profile.media.videos.length > 0)
+    (profile.media.photos.length > 0 || profile.media.videos.length > 0) &&
+    // --- URLs válidas ---
+    !urlErrors.website && !urlErrors.facebook && !urlErrors.instagram && !urlErrors.twitter &&
+    Object.values(linkErrors).every((err) => !err);
 
   const handleInputChange = (field: string, value: string) => {
     setProfile((prev) => ({ ...prev, [field]: value }))
@@ -298,8 +372,61 @@ export default function BusinessProfileEditor() {
   }
 
   const handleSave = async () => {
+    // --- Validar URLs antes de guardar ---
+    if (urlErrors.website || urlErrors.facebook || urlErrors.instagram || urlErrors.twitter) {
+      // Mostrar toast de error
+      if (typeof window !== 'undefined') {
+        const toast = document.createElement('div');
+        toast.innerText = 'Corrige los enlaces inválidos antes de guardar.';
+        toast.style.position = 'fixed';
+        toast.style.top = '32px';
+        toast.style.right = '32px';
+        toast.style.zIndex = '9999';
+        toast.style.background = 'linear-gradient(90deg, #ef4444 0%, #f59e42 100%)'; // rojo a naranja
+        toast.style.color = '#fff';
+        toast.style.fontWeight = 'bold';
+        toast.style.fontSize = '1.1rem';
+        toast.style.padding = '16px 32px';
+        toast.style.borderRadius = '12px';
+        toast.style.boxShadow = '0 4px 24px 0 rgba(0,0,0,0.10)';
+        toast.style.transition = 'opacity 0.3s';
+        toast.style.opacity = '1';
+        document.body.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => document.body.removeChild(toast), 400);
+        }, 2200);
+      }
+      return;
+    }
     if (!isClient) {
       setErrorMessage("La aplicación aún se está inicializando. Intenta de nuevo en un momento.");
+      return;
+    }
+    // Bloquear guardado si hay links inválidos
+    if (Object.values(linkErrors).some((err) => err)) {
+      if (typeof window !== 'undefined') {
+        const toast = document.createElement('div');
+        toast.innerText = 'Corrige los links inválidos antes de guardar.';
+        toast.style.position = 'fixed';
+        toast.style.top = '32px';
+        toast.style.right = '32px';
+        toast.style.zIndex = '9999';
+        toast.style.background = 'linear-gradient(90deg, #ef4444 0%, #818cf8 100%)'; // rojo a violeta
+        toast.style.color = '#fff';
+        toast.style.fontWeight = 'bold';
+        toast.style.fontSize = '1.1rem';
+        toast.style.padding = '16px 32px';
+        toast.style.borderRadius = '12px';
+        toast.style.boxShadow = '0 4px 24px 0 rgba(0,0,0,0.10)';
+        toast.style.transition = 'opacity 0.3s';
+        toast.style.opacity = '1';
+        document.body.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          setTimeout(() => document.body.removeChild(toast), 400);
+        }, 2200);
+      }
       return;
     }
     setHasChanges(false);
@@ -645,6 +772,10 @@ export default function BusinessProfileEditor() {
                   placeholder="www.turestaurante.com"
                   className="mt-1.5"
                 />
+                {urlErrors.website && <p className="text-xs text-red-600 mt-1">{urlErrors.website}</p>}
+                {linkErrors.website && (
+                  <p className="text-xs text-destructive mt-1">{linkErrors.website}</p>
+                )}
               </div>
 
               <div>
@@ -728,6 +859,10 @@ export default function BusinessProfileEditor() {
                       placeholder="facebook.com/tunegocio"
                     />
                   </div>
+                  {urlErrors.facebook && <p className="text-xs text-red-600 ml-8 mt-1">{urlErrors.facebook}</p>}
+                  {linkErrors.facebook && (
+                    <p className="text-xs text-destructive ml-8 mt-1">{linkErrors.facebook}</p>
+                  )}
                   <div className="flex items-center gap-2">
                     <Instagram className="h-5 w-5 text-pink-500" />
                     <Input
@@ -736,6 +871,10 @@ export default function BusinessProfileEditor() {
                       placeholder="@tunegocio"
                     />
                   </div>
+                  {urlErrors.instagram && <p className="text-xs text-red-600 ml-8 mt-1">{urlErrors.instagram}</p>}
+                  {linkErrors.instagram && (
+                    <p className="text-xs text-destructive ml-8 mt-1">{linkErrors.instagram}</p>
+                  )}
                   <div className="flex items-center gap-2">
                     <Twitter className="h-5 w-5 text-sky-400" />
                     <Input
@@ -744,6 +883,10 @@ export default function BusinessProfileEditor() {
                       placeholder="@tunegocio"
                     />
                   </div>
+                  {urlErrors.twitter && <p className="text-xs text-red-600 ml-8 mt-1">{urlErrors.twitter}</p>}
+                  {linkErrors.twitter && (
+                    <p className="text-xs text-destructive ml-8 mt-1">{linkErrors.twitter}</p>
+                  )}
                 </div>
               </div>
             </div>

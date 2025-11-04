@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { activityService, type AppActivity } from '@/services/activityService';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { getErrorMessage } from '@/lib/error-handler';
+import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
@@ -13,13 +13,23 @@ import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
 import { Button } from '@/components/ui/button';
-import { SlidersHorizontal, X, MapPin, Star, TrendingUp } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Map, Navigation, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
+
+// Importar el mapa de forma dinámica para evitar problemas con SSR
+const InteractiveSearchMap = dynamic(
+  () => import('@/components/map/interactive-search-map'),
+  { ssr: false }
+);
+
+// Constante de paginación
+const PAGE_SIZE = 18;
 
 export default function ActivitiesPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [activities, setActivities] = useState<AppActivity[]>([]);
+  const [establishments, setEstablishments] = useState<EstablishmentOut[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,26 +48,47 @@ export default function ActivitiesPage() {
     price: { min: 0, max: 10000 },
     availability: null as Date | null,
   });
+  
+  // Estados para mapa y geolocalización
+  const [showMap, setShowMap] = useState(false);
+  const [mapBounds, setMapBounds] = useState<{
+    north: number;
+    south: number;
+    east: number;
+    west: number;
+  } | null>(null);
+  const [selectedEstablishmentIds, setSelectedEstablishmentIds] = useState<number[]>([]);
+  const [activitiesFromEstablishments, setActivitiesFromEstablishments] = useState<AppActivity[]>([]);
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  
+  // Estados para paginación
+  const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadMoreButtonRef = useRef<HTMLDivElement>(null);
 
-  // Cargar actividades desde la API con paginación
+  // Cargar actividades y establecimientos desde la API
   useEffect(() => {
     let mounted = true;
     setLoading(true);
     setPage(0);
     console.log('📍 Fetching initial activities with pagination');
     
-    activityService
-      .fetchAppActivities(0, PAGE_SIZE)
-      .then((data: AppActivity[]) => {
-        console.log('✅ Initial activities loaded:', data.length);
+    // Cargar ambos en paralelo
+    Promise.all([
+      activityService.fetchAppActivities(),
+      establishmentService.getPublicEstablishments()
+    ])
+      .then(([activitiesData, establishmentsData]) => {
+        console.log('✅ Activities loaded:', activitiesData.length, 'activities');
+        console.log('✅ Establishments loaded:', establishmentsData.length, 'establishments');
         if (mounted) {
-          setActivities(data);
-          setHasMore(data.length === PAGE_SIZE); // Si recibimos menos que PAGE_SIZE, no hay más
+          setActivities(activitiesData);
+          setEstablishments(establishmentsData);
           setError(null);
         }
       })
       .catch((err: unknown) => {
-        console.error('❌ Error al cargar actividades:', err);
+        console.error('❌ Error al cargar datos:', err);
         if (mounted) {
           setError(getErrorMessage(err));
         }
@@ -72,53 +103,73 @@ export default function ActivitiesPage() {
     };
   }, []);
 
-  // Función para cargar más actividades
-  const loadMoreActivities = async () => {
-    if (loadingMore || !hasMore) return;
-    
-    // Guardamos la cantidad actual de actividades ANTES de cargar más
-    const currentActivityCount = filteredActivities.length;
-    
-    setLoadingMore(true);
-    const nextPage = page + 1;
-    const skip = nextPage * PAGE_SIZE;
-    
-    console.log('📍 Loading more activities:', { page: nextPage, skip, limit: PAGE_SIZE, currentCount: currentActivityCount });
-    
-    try {
-      const moreActivities = await activityService.fetchAppActivities(skip, PAGE_SIZE);
-      console.log('✅ More activities loaded:', moreActivities.length);
-      
-      setActivities(prev => [...prev, ...moreActivities]);
-      setPage(nextPage);
-      setHasMore(moreActivities.length === PAGE_SIZE);
-      
-      // Scroll hacia la primera actividad nueva después de que React renderice
-      setTimeout(() => {
-        // En un grid de 3 columnas, la primera nueva tarjeta está en la posición currentActivityCount
-        const activityCards = document.querySelectorAll('[data-activity-card]');
-        const firstNewCard = activityCards[currentActivityCount];
+  // Cargar actividades de los establecimientos seleccionados
+  useEffect(() => {
+    if (selectedEstablishmentIds.length === 0) {
+      setActivitiesFromEstablishments([]);
+      return;
+    }
+
+    let mounted = true;
+    console.log('📍 Cargando actividades de', selectedEstablishmentIds.length, 'establecimientos...');
+
+    // Cargar actividades de todos los establecimientos seleccionados en paralelo
+    Promise.all(
+      selectedEstablishmentIds.map(id => 
+        establishmentService.getEstablishmentActivities(id)
+          .catch(err => {
+            console.error(`Error cargando actividades del establecimiento ${id}:`, err);
+            return []; // Retornar array vacío en caso de error
+          })
+      )
+    )
+      .then(results => {
+        // results es un array de arrays, necesitamos aplanarlo
+        const allActivities = results.flat();
+        console.log('✅ Actividades de establecimientos cargadas:', allActivities.length);
         
-        if (firstNewCard) {
-          // Hacemos scroll para que la primera tarjeta nueva esté visible en la parte superior
-          const offsetTop = firstNewCard.getBoundingClientRect().top + window.scrollY - 120;
-          window.scrollTo({
-            top: offsetTop,
-            behavior: 'smooth'
-          });
+        if (mounted) {
+          // TODO: Convertir las actividades del backend al formato AppActivity
+          // Por ahora, asumimos que vienen en el formato correcto
+          setActivitiesFromEstablishments(allActivities as AppActivity[]);
         }
-      }, 400);
-    } catch (err) {
-      console.error('❌ Error loading more activities:', err);
-      // No mostramos error fatal, solo dejamos de cargar más
-      setHasMore(false);
-    } finally {
-      setLoadingMore(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [selectedEstablishmentIds]);
+
+  // Función para obtener ubicación del usuario
+  const getUserLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const location = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          };
+          setUserLocation(location);
+          // Opcional: filtrar por proximidad
+          console.log('Ubicación del usuario:', location);
+        },
+        (error) => {
+          console.error('Error obteniendo ubicación:', error);
+          alert('No se pudo obtener tu ubicación. Verifica los permisos del navegador.');
+        }
+      );
+    } else {
+      alert('Tu navegador no soporta geolocalización');
     }
   };
 
   const filteredActivities = useMemo(() => {
-    let filtered = activities.filter((activity) => {
+    // Si hay un área seleccionada en el mapa, usar solo las actividades de esos establecimientos
+    const sourceActivities = mapBounds && activitiesFromEstablishments.length > 0 
+      ? activitiesFromEstablishments 
+      : activities;
+
+    let filtered = sourceActivities.filter((activity) => {
       // Search
       if (
         searchQuery &&
@@ -127,6 +178,10 @@ export default function ActivitiesPage() {
       ) {
         return false;
       }
+      
+      // Nota: El filtro por área del mapa ya está aplicado al usar activitiesFromEstablishments
+      // No necesitamos filtrar nuevamente aquí
+      
       // Location
       if (
         filters.location.neighborhood &&
@@ -211,7 +266,33 @@ export default function ActivitiesPage() {
     }
 
     return filtered;
-  }, [searchQuery, filters, activities, sortBy]);
+  }, [searchQuery, filters, activities, activitiesFromEstablishments, sortBy, mapBounds]);
+
+  // Actividades paginadas para mostrar
+  const paginatedActivities = useMemo(() => {
+    return filteredActivities.slice(0, displayedCount);
+  }, [filteredActivities, displayedCount]);
+
+  // Verificar si hay más actividades para mostrar
+  const hasMore = displayedCount < filteredActivities.length;
+
+  // Resetear paginación cuando cambien los filtros
+  useEffect(() => {
+    setDisplayedCount(PAGE_SIZE);
+  }, [searchQuery, filters, sortBy, mapBounds, selectedEstablishmentIds]);
+
+  // Función para cargar más actividades
+  const loadMoreActivities = useCallback(() => {
+    if (loadingMore || !hasMore) return;
+    
+    setLoadingMore(true);
+    
+    // Simular un pequeño delay para mejor UX
+    setTimeout(() => {
+      setDisplayedCount(prev => Math.min(prev + PAGE_SIZE, filteredActivities.length));
+      setLoadingMore(false);
+    }, 300);
+  }, [loadingMore, hasMore, filteredActivities.length]);
 
   // Top 10 más populares (basado en rating y reviews)
   const topPopular = useMemo(() => {
@@ -235,8 +316,9 @@ export default function ActivitiesPage() {
     if (filters.rating.min !== 1 || filters.rating.max !== 5) count++;
     if (filters.price.min !== 0 || filters.price.max !== 10000) count++;
     if (filters.availability) count++;
+    if (mapBounds) count++;
     return count;
-  }, [filters]);
+  }, [filters, mapBounds]);
 
   const clearAllFilters = () => {
     setSearchQuery('');
@@ -247,6 +329,9 @@ export default function ActivitiesPage() {
       price: { min: 0, max: 10000 },
       availability: null,
     });
+    setMapBounds(null);
+    setSelectedEstablishmentIds([]);
+    setDisplayedCount(PAGE_SIZE);
   };
 
   return (
@@ -311,23 +396,48 @@ export default function ActivitiesPage() {
           {/* Buscador y filtros */}
           <div className="max-w-4xl mx-auto">
             <div className="flex flex-col md:flex-row gap-3">
-              <div className="flex-1">
+              <div className="flex-1 flex gap-2">
                 <SearchBar value={searchQuery} onChange={setSearchQuery} />
+                <Button
+                  onClick={getUserLocation}
+                  size="lg"
+                  variant="outline"
+                  className="px-4"
+                  title="Usar mi ubicación"
+                >
+                  <Navigation className="w-5 h-5" />
+                </Button>
               </div>
-              <Button
-                onClick={() => setShowFilters(!showFilters)}
-                size="lg"
-                variant="default"
-                className="px-6 py-6"
-              >
-                <SlidersHorizontal className="w-5 h-5 mr-2" />
-                Filtros
-                {activeFiltersCount > 0 && (
-                  <span className="ml-2 px-2 py-0.5 bg-primary text-primary-foreground text-xs rounded-full font-bold">
-                    {activeFiltersCount}
-                  </span>
-                )}
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => setShowMap(true)}
+                  size="lg"
+                  variant="secondary"
+                  className="px-6 py-6 gap-2"
+                >
+                  <Map className="w-5 h-5" />
+                  Mapa
+                  {mapBounds && (
+                    <span className="ml-1 px-2 py-0.5 bg-blue-600 text-white text-xs rounded-full font-bold">
+                      ●
+                    </span>
+                  )}
+                </Button>
+                <Button
+                  onClick={() => setShowFilters(!showFilters)}
+                  size="lg"
+                  variant="default"
+                  className="px-6 py-6"
+                >
+                  <SlidersHorizontal className="w-5 h-5 mr-2" />
+                  Filtros
+                  {activeFiltersCount > 0 && (
+                    <span className="ml-2 px-2 py-0.5 bg-primary text-primary-foreground text-xs rounded-full font-bold">
+                      {activeFiltersCount}
+                    </span>
+                  )}
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -510,6 +620,18 @@ export default function ActivitiesPage() {
                       setFilters((f) => ({ ...f, rating: { min: 1, max: 5 } }))
                     }
                     className="ml-1 hover:text-yellow-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {mapBounds && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm font-medium">
+                  <Map className="w-3 h-3" />
+                  Área seleccionada en mapa
+                  <button
+                    onClick={() => setMapBounds(null)}
+                    className="ml-1 hover:text-blue-600"
                   >
                     <X className="w-3 h-3" />
                   </button>
@@ -743,65 +865,40 @@ export default function ActivitiesPage() {
             </div>
           ) : filteredActivities.length > 0 ? (
             <>
-              <div className="animate-fadeIn">
-                <ActivityList activities={filteredActivities} viewMode={viewMode} />
-              </div>
+              <ActivityList activities={paginatedActivities} viewMode={viewMode} />
               
-              {/* Botón "Cargar más" - Solo se muestra si hay más actividades disponibles */}
-              {!searchQuery && 
-                activeFiltersCount === 0 && 
-                hasMore && 
-                !loading && (
-                <div className="flex justify-center mt-16 pb-8">
+              {/* Botón Cargar Más */}
+              {hasMore && (
+                <div ref={loadMoreButtonRef} className="mt-12 flex justify-center">
                   <Button
                     onClick={loadMoreActivities}
                     disabled={loadingMore}
                     size="lg"
-                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
+                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-8 py-6 text-lg font-semibold rounded-xl shadow-lg transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                   >
                     {loadingMore ? (
                       <>
-                        <svg
-                          className="w-5 h-5 animate-spin mr-2 inline"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            fill="none"
-                            opacity="0.3"
-                          />
-                          <path
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                          />
-                        </svg>
-                        <span>Cargando más actividades...</span>
+                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                        Cargando...
                       </>
                     ) : (
                       <>
-                        <svg
-                          className="w-5 h-5 ml-2 inline"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M19 9l-7 7-7-7"
-                          />
-                        </svg>
-                        <span>Cargar más actividades</span>
+                        Cargar más actividades
+                        <span className="ml-2 px-2 py-1 bg-white/20 rounded-full text-sm">
+                          {filteredActivities.length - displayedCount} restantes
+                        </span>
                       </>
                     )}
                   </Button>
+                </div>
+              )}
+              
+              {/* Indicador de todas cargadas */}
+              {!hasMore && filteredActivities.length > PAGE_SIZE && (
+                <div className="mt-12 text-center">
+                  <p className="text-gray-600 dark:text-gray-400 text-lg">
+                    ✨ Has visto todas las actividades disponibles
+                  </p>
                 </div>
               )}
             </>
@@ -840,6 +937,41 @@ export default function ActivitiesPage() {
           )}
         </div>
       </section>
+
+      {/* Mapa interactivo */}
+      {showMap && (
+        <InteractiveSearchMap
+          establishments={establishments}
+          activities={activities}
+          onBoundsChange={(bounds) => {
+            setMapBounds(bounds);
+            
+            if (bounds) {
+              // Identificar establecimientos dentro del área seleccionada
+              const establishmentsInArea = establishments.filter(e => {
+                if (!e.latitude || !e.longitude) return false;
+                return (
+                  e.latitude >= bounds.south &&
+                  e.latitude <= bounds.north &&
+                  e.longitude >= bounds.west &&
+                  e.longitude <= bounds.east
+                );
+              });
+              
+              console.log('🗺️ Establecimientos en el área seleccionada:', establishmentsInArea.length);
+              
+              // Guardar los IDs para cargar sus actividades
+              setSelectedEstablishmentIds(establishmentsInArea.map(e => e.id));
+              
+              setShowMap(false); // Cerrar el mapa después de seleccionar
+            } else {
+              // Si se limpia la selección, limpiar también los establecimientos seleccionados
+              setSelectedEstablishmentIds([]);
+            }
+          }}
+          onClose={() => setShowMap(false)}
+        />
+      )}
     </main>
   );
 }
