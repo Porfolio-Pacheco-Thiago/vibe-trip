@@ -32,9 +32,9 @@ export default function HomePage() {
     }
 
     console.log('📍 Fetching activities from home page with pagination...');
-    // Para la home, solo cargamos las primeras 18 actividades (6 filas x 3 columnas, bonito visualmente)
+    // Para la home, solo cargamos las primeras 6 actividades (más eficiente)
     activityService
-      .fetchAppActivities(0, 18)
+      .fetchAppActivities(0, 6)
       .then((data) => {
         console.log('✅ Activities loaded:', data.length, 'activities');
         console.log('📊 Sample activity:', data[0]);
