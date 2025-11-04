@@ -591,7 +591,7 @@ export default function HomePage() {
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
-            {[
+            {[ // 🏷️ MAQUETADO - Testimonios de ejemplo
               {
                 name: 'María González',
                 role: 'Viajera frecuente',

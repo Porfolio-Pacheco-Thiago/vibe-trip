@@ -36,7 +36,7 @@ function LocationMarker({ coordinates, onCoordinatesChange }: LocationMapProps) 
 
 export default function LeafletMap({ coordinates, onCoordinatesChange, onAddressChange, addressInput, addressInputActive, onAddressInputActiveChange }: LocationMapProps) {
   // Coordenada por defecto: Obelisco de Buenos Aires
-  const OBELISCO = { lat: -34.6037389, lng: -58.3815704 };
+  const OBELISCO = { lat: -34.6037389, lng: -58.3815704 }; // 🏷️ MAQUETADO (default location)
 
   // Si las coordenadas son (0,0), usar Obelisco SOLO para el mapa, pero mantener el valor original en el estado
   const getMapCoords = (coords: { lat: number; lng: number }) =>

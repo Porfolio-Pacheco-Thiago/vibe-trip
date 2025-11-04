@@ -110,7 +110,7 @@ export default function BusinessProfileEditor() {
           address: data.formatted_address || data.address || "",
           coordinates: (typeof data.latitude === "number" && typeof data.longitude === "number")
             ? { lat: data.latitude, lng: data.longitude }
-            : { lat: -34.6037, lng: -58.3816 },
+            : { lat: -34.6037, lng: -58.3816 }, // 🏷️ MAQUETADO (default location - Obelisco)
           // El backend ya devuelve el type en español, solo asignar directo
           type: data.type || "",
           socialMedia: {
