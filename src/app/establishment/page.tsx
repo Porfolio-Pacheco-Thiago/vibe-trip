@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { PageLoading } from '@/components/shared/loading-wrappers';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,

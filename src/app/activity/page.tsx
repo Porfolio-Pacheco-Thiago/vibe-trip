@@ -14,7 +14,6 @@ import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
 import { ActivityListLoading } from '@/components/activities/shared/activity-loading-states';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Navigation } from 'lucide-react';
@@ -37,7 +36,6 @@ export default function ActivitiesPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 18; // 18 = 6 filas x 3 columnas (múltiplo perfecto de 3)
   
@@ -69,20 +67,21 @@ export default function ActivitiesPage() {
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
   const loadMoreButtonRef = useRef<HTMLDivElement>(null);
 
-  // Cargar actividades desde la API
+  // Cargar actividades (con paginación) y establecimientos desde la API
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    console.log('📍 Fetching activities from:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/activities`);
-    
-    // Cargar ambos en paralelo
+    setPage(0);
+    console.log('📍 Fetching initial activities and establishments with pagination');
+
     Promise.all([
       activityService.fetchAppActivities(0, PAGE_SIZE),
       establishmentService.getPublicEstablishments()
     ])
       .then(([activitiesData, establishmentsData]) => {
-        console.log('✅ Activities loaded:', activitiesData.length, 'activities');
-        console.log('✅ Establishments loaded:', establishmentsData.length, 'establishments');
+        console.log('✅ Activities loaded:', activitiesData.length);
+        console.log('✅ Establishments loaded:', establishmentsData.length);
+        
         if (mounted) {
           setActivities(activitiesData);
           setEstablishments(establishmentsData);
@@ -106,43 +105,6 @@ export default function ActivitiesPage() {
     };
   }, []);
 
-  // Cargar actividades de los establecimientos seleccionados
-  useEffect(() => {
-    if (selectedEstablishmentIds.length === 0) {
-      setActivitiesFromEstablishments([]);
-      return;
-    }
-
-    let mounted = true;
-    console.log('📍 Cargando actividades de', selectedEstablishmentIds.length, 'establecimientos...');
-
-    // Cargar actividades de todos los establecimientos seleccionados en paralelo
-    Promise.all(
-      selectedEstablishmentIds.map(id => 
-        establishmentService.getEstablishmentActivities(id)
-          .catch(err => {
-            console.error(`Error cargando actividades del establecimiento ${id}:`, err);
-            return []; // Retornar array vacío en caso de error
-          })
-      )
-    )
-      .then(results => {
-        // results es un array de arrays, necesitamos aplanarlo
-        const allActivities = results.flat();
-        console.log('✅ Actividades de establecimientos cargadas:', allActivities.length);
-        
-        if (mounted) {
-          // TODO: Convertir las actividades del backend al formato AppActivity
-          // Por ahora, asumimos que vienen en el formato correcto
-          setActivitiesFromEstablishments(allActivities as AppActivity[]);
-        }
-      }, 400);
-    } catch (err) {
-      console.error('❌ Error loading more activities:', err);
-      // No mostramos error fatal, solo dejamos de cargar más
-      setHasMore(false);
-    } finally {
-      setLoadingMore(false);
   // Cargar actividades de los establecimientos seleccionados
   useEffect(() => {
     if (selectedEstablishmentIds.length === 0) {
@@ -200,48 +162,6 @@ export default function ActivitiesPage() {
       );
     } else {
       alert('Tu navegador no soporta geolocalización');
-  // Función para cargar más actividades
-  const loadMoreActivities = async () => {
-    if (loadingMore || !hasMore) return;
-    
-    // Guardamos la cantidad actual de actividades ANTES de cargar más
-    const currentActivityCount = filteredActivities.length;
-    
-    setLoadingMore(true);
-    const nextPage = page + 1;
-    const skip = nextPage * PAGE_SIZE;
-    
-    console.log('📍 Loading more activities:', { page: nextPage, skip, limit: PAGE_SIZE, currentCount: currentActivityCount });
-    
-    try {
-      const moreActivities = await activityService.fetchAppActivities(skip, PAGE_SIZE);
-      console.log('✅ More activities loaded:', moreActivities.length);
-      
-      setActivities(prev => [...prev, ...moreActivities]);
-      setPage(nextPage);
-      setHasMore(moreActivities.length === PAGE_SIZE);
-      
-      // Scroll hacia la primera actividad nueva después de que React renderice
-      setTimeout(() => {
-        // En un grid de 3 columnas, la primera nueva tarjeta está en la posición currentActivityCount
-        const activityCards = document.querySelectorAll('[data-activity-card]');
-        const firstNewCard = activityCards[currentActivityCount];
-        
-        if (firstNewCard) {
-          // Hacemos scroll para que la primera tarjeta nueva esté visible en la parte superior
-          const offsetTop = firstNewCard.getBoundingClientRect().top + window.scrollY - 120;
-          window.scrollTo({
-            top: offsetTop,
-            behavior: 'smooth'
-          });
-        }
-      }, 400);
-    } catch (err) {
-      console.error('❌ Error loading more activities:', err);
-      // No mostramos error fatal, solo dejamos de cargar más
-      setHasMore(false);
-    } finally {
-      setLoadingMore(false);
     }
   };
 

@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertIcon, AlertTitle, AlertContent } from '@/components/ui/alert-1';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   CircleAlert, 
   Clock, 
@@ -27,9 +28,7 @@ import {
   Youtube,
   Info,
   Check,
-  X
-} from 'lucide-react';
-import {
+  X,
   Store,
   Mail,
   Phone,
@@ -38,13 +37,9 @@ import {
   Edit2,
   Users,
   TrendingUp,
-  Clock,
   Image as ImageIcon,
   Video,
-  Facebook,
-  Instagram,
-  Twitter,
-  Building2,
+  Hash,
 } from 'lucide-react';
 import {
   establishmentService,
@@ -157,6 +152,8 @@ interface EstablishmentProfile {
   totalActivities: number;
   totalReviews: number;
   averageRating: number;
+  place_id?: string;
+  openingHours?: OpeningHoursOut | null;
 }
 
 const INITIAL_PROFILE: EstablishmentProfile = {
@@ -353,6 +350,7 @@ export default function EstablishmentProfilePage() {
                 <Button onClick={handleRetry}>Reintentar</Button>
               </div>
             </div>
+          ) : (
             <Tabs defaultValue="info" className="space-y-6">
               <TabsList>
                 <TabsTrigger value="info">Informacion</TabsTrigger>
@@ -419,28 +417,9 @@ export default function EstablishmentProfilePage() {
                           {profile.description}
                         </p>
                       </div>
-                      
-                      {profile.type && (
-                        <div className="flex items-start gap-3">
-                          <Building2 className="h-5 w-5 text-primary mt-1" />
-                          <div className="flex-1">
-                            <p className="text-sm text-muted-foreground">Tipo de establecimiento</p>
-                            <Badge variant="secondary" className="mt-1">
-                              {profile.type}
-                            </Badge>
-                          </div>
-                        </div>
-                      )}
-
-                      {profile.description && (
-                        <div className="pt-2">
-                          <p className="text-sm text-muted-foreground mb-2">Descripción</p>
-                          <p className="text-sm leading-relaxed">{profile.description}</p>
-                        </div>
-                      )}
-                    </div>
-                  </CardContent>
-                </Card>
+                    </CardContent>
+                  </Card>
+                )}
 
                 {/* Contacto */}
                 <Card>
@@ -816,7 +795,8 @@ export default function EstablishmentProfilePage() {
                   </CardContent>
                 </Card>
               </div>
-            </>
+              </TabsContent>
+            </Tabs>
           )}
         </div>
       </div>
