@@ -46,3 +46,5 @@ RUN mkdir -p /app/data /app/uploads/establishments /app/uploads/activities && \
 # Start the application
 CMD ["bash", "/app/start.sh"]
 
+# Force Dokploy rebuild
+ARG BUILD_VERSION=1
