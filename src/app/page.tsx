@@ -31,13 +31,14 @@ export default function HomePage() {
       return;
     }
 
-    console.log('📍 Fetching activities from home page...');
+    console.log('📍 Fetching activities from home page with pagination...');
+    // Para la home, solo cargamos las primeras 6 actividades (más eficiente)
     activityService
-      .fetchAppActivities()
+      .fetchAppActivities(0, 6)
       .then((data) => {
         console.log('✅ Activities loaded:', data.length, 'activities');
         console.log('📊 Sample activity:', data[0]);
-        const withTrending = data.slice(0, 6).map((act, idx) => ({
+        const withTrending = data.map((act, idx) => ({
           ...act,
           trending: idx < 3,
           rating: Math.round((3 + Math.random() * 2) * 10) / 10,
