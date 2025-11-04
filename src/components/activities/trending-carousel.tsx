@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import type { Activity } from '@/lib/activities-data';
 import Link from 'next/link';
 import Image from 'next/image';
+import { activityService } from '@/services/activityService';
 
 interface TrendingCarouselProps {
   activities: Activity[];
@@ -21,23 +22,63 @@ export default function TrendingCarousel({
   activities,
 }: TrendingCarouselProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [activitiesWithImages, setActivitiesWithImages] = useState<Activity[]>(activities);
+  const [loadingImages, setLoadingImages] = useState(false);
+
+  // Cargar imágenes para las actividades trending
+  useEffect(() => {
+    const loadImages = async () => {
+      if (loadingImages || activities.length === 0) return;
+      
+      setLoadingImages(true);
+      
+      const updatedActivities = await Promise.all(
+        activities.map(async (activity) => {
+          // Si ya tiene imágenes cargadas (no placeholder), no volver a cargar
+          if (activity.media?.photos && activity.media.photos.length > 0 && !activity.media.photos[0].includes('placeholder')) {
+            return activity;
+          }
+
+          try {
+            const images = await activityService.loadActivityImages(activity.id);
+            if (images.length > 0) {
+              return {
+                ...activity,
+                media: { photos: images },
+                image: images[0],
+              };
+            }
+          } catch (error) {
+            console.error(`Error loading images for trending activity ${activity.id}:`, error);
+          }
+          
+          return activity;
+        })
+      );
+
+      setActivitiesWithImages(updatedActivities);
+      setLoadingImages(false);
+    };
+
+    loadImages();
+  }, [activities]);
 
   // Auto-rotate carousel every 5 seconds
   useEffect(() => {
-    if (activities.length === 0) return;
+    if (activitiesWithImages.length === 0) return;
 
     const interval = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % activities.length);
+      setCurrentIndex((prev) => (prev + 1) % activitiesWithImages.length);
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [activities.length]);
+  }, [activitiesWithImages.length]);
 
   // Show 3 items at a time, rotating through all activities
   const getVisibleActivities = () => {
     const visible = [];
     for (let i = 0; i < 3; i++) {
-      visible.push(activities[(currentIndex + i) % activities.length]);
+      visible.push(activitiesWithImages[(currentIndex + i) % activitiesWithImages.length]);
     }
     return visible;
   };
