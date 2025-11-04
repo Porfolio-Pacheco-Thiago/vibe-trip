@@ -1,7 +1,7 @@
 import re
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -195,6 +195,125 @@ async def update_establishment_location(
     await db.commit()
     await db.refresh(establishment)
     return establishment
+
+
+# Fields that are always included in responses
+ALWAYS_INCLUDED_FIELDS = {"id", "email"}
+
+
+def _get_establishment_dict(establishment: Establishment) -> dict:
+    """Extract establishment fields into a dictionary.
+    
+    Args:
+        establishment: Establishment model instance
+        
+    Returns:
+        Dictionary with all establishment fields
+    """
+    return {
+        "id": establishment.id,
+        "email": establishment.email,
+        "name": establishment.name,
+        "contact_phone": establishment.contact_phone,
+        "contact_email": establishment.contact_email,
+        "social_networks": establishment.social_networks,
+        "website": establishment.website,
+        "description": establishment.description,
+        "place_id": establishment.place_id,
+        "formatted_address": establishment.formatted_address,
+        "latitude": establishment.latitude,
+        "longitude": establishment.longitude,
+        "country": establishment.country,
+        "locality": establishment.locality,
+        "postal_code": establishment.postal_code,
+        "additional_info": establishment.additional_info,
+        "type": establishment.type,
+    }
+
+
+def _filter_establishment_fields(establishment_dict: dict, fields: List[str]) -> dict:
+    """Filter establishment fields based on requested fields.
+    
+    Always includes fields defined in ALWAYS_INCLUDED_FIELDS.
+    
+    Args:
+        establishment_dict: Dictionary with all establishment fields
+        fields: List of field names to include
+        
+    Returns:
+        Filtered dictionary with only requested fields (plus always-included fields)
+    """
+    requested_fields = set(fields) | ALWAYS_INCLUDED_FIELDS
+    return {k: v for k, v in establishment_dict.items() if k in requested_fields}
+
+
+@router.get("/{establishment_id}", response_model=EstablishmentOut)
+async def get_establishment(
+    establishment_id: int,
+    fields: Optional[List[str]] = Query(None),
+    db: AsyncSession = Depends(get_session),
+):
+    """Get a specific establishment by ID.
+    
+    This endpoint is public and does not require authentication.
+    
+    Args:
+        establishment_id: The ID of the establishment
+        fields: Optional list of fields to return. If not provided, all fields are returned.
+        db: Database session
+        
+    Returns:
+        Establishment data with all or specified fields
+    """
+    # Get the establishment
+    result = await db.execute(
+        select(Establishment).where(Establishment.id == establishment_id)
+    )
+    establishment = result.scalar_one_or_none()
+    
+    if not establishment:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Establecimiento no encontrado",
+        )
+    
+    # If specific fields are requested, filter the response
+    if fields:
+        establishment_dict = _get_establishment_dict(establishment)
+        filtered_dict = _filter_establishment_fields(establishment_dict, fields)
+        return EstablishmentOut(**filtered_dict)
+    
+    return establishment
+
+
+@router.get("", response_model=List[EstablishmentOut])
+async def list_establishments(
+    fields: Optional[List[str]] = Query(None),
+    db: AsyncSession = Depends(get_session),
+):
+    """Get all establishments from the database.
+    
+    This endpoint is public and does not require authentication.
+    
+    Args:
+        fields: Optional list of fields to return. If not provided, all fields are returned.
+        db: Database session
+        
+    Returns:
+        List of establishments with all or specified fields
+    """
+    # Get all establishments
+    result = await db.execute(select(Establishment))
+    establishments = result.scalars().all()
+    
+    # If specific fields are requested, filter the response
+    if fields:
+        return [
+            EstablishmentOut(**_filter_establishment_fields(_get_establishment_dict(est), fields))
+            for est in establishments
+        ]
+    
+    return establishments
 
 
 @router.get("/{establishment_id}/activities", response_model=List[EstablishmentActivityOut])
