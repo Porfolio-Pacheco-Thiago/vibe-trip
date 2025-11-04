@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
@@ -13,7 +13,7 @@ import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
 import { Button } from '@/components/ui/button';
-import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Map, Navigation } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Map, Navigation, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
@@ -21,6 +21,9 @@ const InteractiveSearchMap = dynamic(
   () => import('@/components/map/interactive-search-map'),
   { ssr: false }
 );
+
+// Constante de paginación
+const PAGE_SIZE = 18;
 
 export default function ActivitiesPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -52,6 +55,11 @@ export default function ActivitiesPage() {
   const [selectedEstablishmentIds, setSelectedEstablishmentIds] = useState<number[]>([]);
   const [activitiesFromEstablishments, setActivitiesFromEstablishments] = useState<AppActivity[]>([]);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  
+  // Estados para paginación
+  const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const loadMoreButtonRef = useRef<HTMLDivElement>(null);
 
   // Cargar actividades y establecimientos desde la API
   useEffect(() => {
@@ -237,6 +245,32 @@ export default function ActivitiesPage() {
     return filtered;
   }, [searchQuery, filters, activities, activitiesFromEstablishments, sortBy, mapBounds]);
 
+  // Actividades paginadas para mostrar
+  const paginatedActivities = useMemo(() => {
+    return filteredActivities.slice(0, displayedCount);
+  }, [filteredActivities, displayedCount]);
+
+  // Verificar si hay más actividades para mostrar
+  const hasMore = displayedCount < filteredActivities.length;
+
+  // Resetear paginación cuando cambien los filtros
+  useEffect(() => {
+    setDisplayedCount(PAGE_SIZE);
+  }, [searchQuery, filters, sortBy, mapBounds, selectedEstablishmentIds]);
+
+  // Función para cargar más actividades
+  const loadMoreActivities = useCallback(() => {
+    if (loadingMore || !hasMore) return;
+    
+    setLoadingMore(true);
+    
+    // Simular un pequeño delay para mejor UX
+    setTimeout(() => {
+      setDisplayedCount(prev => Math.min(prev + PAGE_SIZE, filteredActivities.length));
+      setLoadingMore(false);
+    }, 300);
+  }, [loadingMore, hasMore, filteredActivities.length]);
+
   // Top 10 más populares (basado en rating y reviews)
   const topPopular = useMemo(() => {
     return [...activities]
@@ -273,6 +307,8 @@ export default function ActivitiesPage() {
       availability: null,
     });
     setMapBounds(null);
+    setSelectedEstablishmentIds([]);
+    setDisplayedCount(PAGE_SIZE);
   };
 
   return (
@@ -798,7 +834,44 @@ export default function ActivitiesPage() {
               </div>
             </div>
           ) : filteredActivities.length > 0 ? (
-            <ActivityList activities={filteredActivities} viewMode={viewMode} />
+            <>
+              <ActivityList activities={paginatedActivities} viewMode={viewMode} />
+              
+              {/* Botón Cargar Más */}
+              {hasMore && (
+                <div ref={loadMoreButtonRef} className="mt-12 flex justify-center">
+                  <Button
+                    onClick={loadMoreActivities}
+                    disabled={loadingMore}
+                    size="lg"
+                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-8 py-6 text-lg font-semibold rounded-xl shadow-lg transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  >
+                    {loadingMore ? (
+                      <>
+                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                        Cargando...
+                      </>
+                    ) : (
+                      <>
+                        Cargar más actividades
+                        <span className="ml-2 px-2 py-1 bg-white/20 rounded-full text-sm">
+                          {filteredActivities.length - displayedCount} restantes
+                        </span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+              
+              {/* Indicador de todas cargadas */}
+              {!hasMore && filteredActivities.length > PAGE_SIZE && (
+                <div className="mt-12 text-center">
+                  <p className="text-gray-600 dark:text-gray-400 text-lg">
+                    ✨ Has visto todas las actividades disponibles
+                  </p>
+                </div>
+              )}
+            </>
           ) : (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
               <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">

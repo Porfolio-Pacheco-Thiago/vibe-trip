@@ -124,7 +124,7 @@ export default function EstablishmentProfilePage() {
         throw new Error('El usuario autenticado no es un establecimiento.');
       }
 
-      const establishment = await establishmentService.getEstablishment(currentUser.id, token);
+      const establishment = currentUser;
       const estId = establishment.id ?? currentUser.id;
       setEstablishmentId(estId);
 
