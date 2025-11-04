@@ -7,10 +7,13 @@ import Image from 'next/image';
 interface ActivityListProps {
   activities: Activity[];
   viewMode?: 'grid' | 'list';
+  showEditButton?: boolean;
+  currentEstablishmentId?: number;
 }
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Edit2 } from 'lucide-react';
 import {
   Carousel,
   CarouselContent,
@@ -19,7 +22,12 @@ import {
   CarouselPrevious,
 } from '@/components/ui/carousel';
 
-export default function ActivityList({ activities, viewMode = 'grid' }: ActivityListProps) {
+export default function ActivityList({ 
+  activities, 
+  viewMode = 'grid',
+  showEditButton = false,
+  currentEstablishmentId,
+}: ActivityListProps) {
   const PAGE_SIZE = 9; // 3 filas de 3 columnas
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
@@ -80,12 +88,23 @@ export default function ActivityList({ activities, viewMode = 'grid' }: Activity
                         ${activity.price.toLocaleString()}
                       </div>
                     </div>
-                    <Link
-                      href={`/activity/${activity.id}`}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white"
-                    >
-                      Ver detalles
-                    </Link>
+                    <div className="flex gap-2">
+                      {showEditButton && (
+                        <Link
+                          href={`/activity/${activity.id}/edit`}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-secondary/10 text-secondary font-medium text-sm transition-all duration-200 hover:bg-secondary hover:text-white"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                          Editar
+                        </Link>
+                      )}
+                      <Link
+                        href={`/activity/${activity.id}`}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white"
+                      >
+                        Ver detalles
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -153,25 +172,36 @@ export default function ActivityList({ activities, viewMode = 'grid' }: Activity
                     ${activity.price.toLocaleString()} USD
                   </div>
                 </div>
-                <Link
-                  href={`/activity/${activity.id}`}
-                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white shadow-sm group/details"
-                >
-                  <span>Ver detalles</span>
-                  <svg
-                    className="w-4 h-4 transition-transform duration-200 group-hover/details:translate-x-1"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
+                <div className="mt-4 flex flex-col gap-2">
+                  {showEditButton && (
+                    <Link
+                      href={`/activity/${activity.id}/edit`}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-secondary/10 text-secondary font-medium text-sm transition-all duration-200 hover:bg-secondary hover:text-white shadow-sm group/edit"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                      <span>Editar</span>
+                    </Link>
+                  )}
+                  <Link
+                    href={`/activity/${activity.id}`}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white shadow-sm group/details"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M9 5l7 7-7 7"
-                    />
-                  </svg>
-                </Link>
+                    <span>Ver detalles</span>
+                    <svg
+                      className="w-4 h-4 transition-transform duration-200 group-hover/details:translate-x-1"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M9 5l7 7-7 7"
+                      />
+                    </svg>
+                  </Link>
+                </div>
               </div>
             </div>
           );
