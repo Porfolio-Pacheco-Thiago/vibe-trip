@@ -40,18 +40,20 @@ export default function ActivitiesPage() {
     availability: null as Date | null,
   });
 
-  // Cargar actividades desde la API
+  // Cargar actividades desde la API con paginación
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    console.log('📍 Fetching activities from:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/activities`);
+    setPage(0);
+    console.log('📍 Fetching initial activities with pagination');
     
     activityService
-      .fetchAppActivities()
+      .fetchAppActivities(0, PAGE_SIZE)
       .then((data: AppActivity[]) => {
-        console.log('✅ Activities loaded:', data.length, 'activities');
+        console.log('✅ Initial activities loaded:', data.length);
         if (mounted) {
           setActivities(data);
+          setHasMore(data.length === PAGE_SIZE); // Si recibimos menos que PAGE_SIZE, no hay más
           setError(null);
         }
       })

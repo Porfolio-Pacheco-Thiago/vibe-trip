@@ -296,8 +296,12 @@ export default function EstablishmentDashboard() {
           <div className="lg:col-span-2">
             <Card>
               <CardHeader>
-                <CardTitle>Actividades</CardTitle>
-                <CardDescription>Tus actividades más recientes</CardDescription>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <CardTitle>Actividades</CardTitle>
+                    <CardDescription>Tus actividades más recientes</CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent>
                 {activitiesLoading ? (
