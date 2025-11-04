@@ -9,7 +9,7 @@ import vibetrip_backend.core.security as security
 from vibetrip_backend.core.activity_types import ActivityType
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models import Establishment
-from vibetrip_backend.models.activity import Activity
+from vibetrip_backend.models.activity import Activity, ActivityType
 from vibetrip_backend.schemas.activity import (
     ActivityAttributes,
     ActivityIn,
@@ -26,6 +26,8 @@ async def list_activities(
     db: AsyncSession = Depends(get_session),
     search: Optional[str] = Query(None, description="Buscar actividades por nombre (búsqueda parcial)"),
     tipo: Optional[str] = Query(None, description="Filtrar por tipo de actividad"),
+    min_precio: Optional[float] = Query(None, description="Precio mínimo"),
+    max_precio: Optional[float] = Query(None, description="Precio máximo")
 ):
     query = select(Activity).offset(skip).limit(limit)
     
@@ -47,6 +49,11 @@ async def list_activities(
                 detail=f"Tipo inválido. Debe ser uno de: {', '.join(valid_types)}"
             )
         query = query.where(Activity.tipo == tipo)
+
+    if min_precio is not None:
+        query = query.where(Activity.precio >= min_precio)
+    if max_precio is not None:
+        query = query.where(Activity.precio <= max_precio)
 
     q = await db.execute(query)
     activities = q.scalars().all()
