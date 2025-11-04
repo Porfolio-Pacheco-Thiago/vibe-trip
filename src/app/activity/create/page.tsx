@@ -3,7 +3,7 @@
 import { useAuthToken } from '@/hooks/use-auth-token';
 import ActivityForm from '@/components/activities/activity-form';
 import ActivityFormPageLayout from '@/components/activities/activity-form-page-layout';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { PageLoading } from '@/components/shared/loading-wrappers';
 
 /**
  * Create Activity Page
@@ -16,11 +16,7 @@ export default function CreateActivityPage() {
   });
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <LoadingSpinner size="md" color="#30CFCF" showText text="Verificando autenticación..." />
-      </div>
-    );
+    return <PageLoading message="Verificando autenticación..." size="md" />;
   }
 
   if (!token) {

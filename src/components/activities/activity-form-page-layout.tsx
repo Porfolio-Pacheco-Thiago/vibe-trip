@@ -1,9 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { ArrowLeft } from 'lucide-react';
+import { BackButton } from '@/components/shared';
 
 interface ActivityFormPageLayoutProps {
   title: string;
@@ -31,12 +29,13 @@ export default function ActivityFormPageLayout({
       <div className="container mx-auto px-4 py-8 max-w-3xl">
         {/* Back Button */}
         {showBackButton && (
-          <Link href={backButtonHref}>
-            <Button variant="ghost" size="sm" className="gap-2 mb-6 hover:bg-muted">
-              <ArrowLeft className="w-4 h-4" />
-              {backButtonLabel}
-            </Button>
-          </Link>
+          <BackButton 
+            to={backButtonHref}
+            label={backButtonLabel}
+            variant="ghost"
+            iconSize="sm"
+            withMarginBottom={true}
+          />
         )}
 
         {/* Header */}

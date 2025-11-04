@@ -2,7 +2,6 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { activityService, type AppActivity } from '@/services/activityService';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { getErrorMessage } from '@/lib/error-handler';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
@@ -12,7 +11,9 @@ import TypeFilter from '@/components/filters/type-filter';
 import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
+import { ActivityListLoading } from '@/components/activities/shared/activity-loading-states';
 import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/shared';
 import { SlidersHorizontal, X, MapPin, Star, TrendingUp } from 'lucide-react';
 import { format } from 'date-fns';
 
@@ -615,9 +616,7 @@ export default function ActivitiesPage() {
 
           {/* Contenido */}
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-20">
-              <LoadingSpinner size="lg" color="#30CFCF" showText text="Cargando experiencias increíbles..." />
-            </div>
+            <ActivityListLoading viewMode={viewMode} count={9} />
           ) : error ? (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
               <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
@@ -650,13 +649,10 @@ export default function ActivitiesPage() {
                 >
                   Reintentar
                 </Button>
-                <Button
-                  onClick={() => window.history.back()}
-                  variant="outline"
-                  className="border-gray-300 text-gray-700 hover:bg-gray-50"
-                >
-                  Volver atrás
-                </Button>
+                <BackButton 
+                  label="Volver"
+                  variant="ghost"
+                />
               </div>
             </div>
           ) : filteredActivities.length > 0 ? (

@@ -3,6 +3,10 @@
 import type { Activity } from '@/lib/activities-data';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Edit2 } from 'lucide-react';
+import ActivityCardGrid from './shared/activity-card-grid';
 
 interface ActivityListProps {
   activities: Activity[];
@@ -10,17 +14,6 @@ interface ActivityListProps {
   showEditButton?: boolean;
   currentEstablishmentId?: number;
 }
-
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Edit2 } from 'lucide-react';
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from '@/components/ui/carousel';
 
 export default function ActivityList({ 
   activities, 
@@ -112,98 +105,13 @@ export default function ActivityList({
           }
 
           return (
-            <div
+            <ActivityCardGrid
               key={activity.id}
-              className="group flex flex-col rounded-xl border border-border bg-card p-5 shadow-md transition-shadow hover:shadow-lg min-h-[340px]"
-            >
-              <Carousel className="w-full mb-4 relative">
-                <CarouselContent>
-                  {images.slice(0, 3).map((img, idx) => (
-                    <CarouselItem
-                      key={img + idx}
-                      className="flex justify-center"
-                    >
-                      <div className="relative w-full h-56 overflow-hidden rounded-xl">
-                        <Image
-                          src={img}
-                          alt={activity.name}
-                          fill
-                          className="object-cover"
-                          sizes="(max-width: 768px) 100vw, 384px"
-                        />
-                      </div>
-                    </CarouselItem>
-                  ))}
-                  {images.length > 3 && (
-                    <CarouselItem key="ver-mas" className="flex justify-center">
-                      <button
-                        className="relative w-full h-56 overflow-hidden rounded-xl flex items-center justify-center bg-black/60 text-white text-lg font-semibold hover:bg-black/80 transition"
-                        onClick={() =>
-                          (window.location.href = `/activity/${activity.id}`)
-                        }
-                        tabIndex={0}
-                        aria-label="Ver más imágenes"
-                      >
-                        Ver más imágenes
-                      </button>
-                    </CarouselItem>
-                  )}
-                </CarouselContent>
-                <CarouselPrevious className="left-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none group-hover:pointer-events-auto z-10 bg-white/80 hover:bg-primary text-primary hover:text-white border-none shadow-sm backdrop-blur-sm disabled:opacity-0 disabled:pointer-events-none" />
-                <CarouselNext className="right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none group-hover:pointer-events-auto z-10 bg-white/80 hover:bg-primary text-primary hover:text-white border-none shadow-sm backdrop-blur-sm" />
-              </Carousel>
-              <div className="flex flex-1 flex-col justify-between">
-                <div>
-                  <h3 className="mb-2 font-semibold text-lg text-foreground line-clamp-1">
-                    {activity.name}
-                  </h3>
-                  <p className="text-base text-muted-foreground">
-                    {activity.type} • {activity.location.city}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between mt-2">
-                  <div className="flex items-center gap-1 text-base">
-                    <span className="font-semibold text-foreground">
-                      {activity.rating}
-                    </span>
-                    <span className="text-secondary">★</span>
-                  </div>
-                  <div className="font-bold text-primary text-lg">
-                    ${activity.price.toLocaleString()} USD
-                  </div>
-                </div>
-                <div className="mt-4 flex flex-col gap-2">
-                  {showEditButton && (
-                    <Link
-                      href={`/activity/${activity.id}/edit`}
-                      className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-secondary/10 text-secondary font-medium text-sm transition-all duration-200 hover:bg-secondary hover:text-white shadow-sm group/edit"
-                    >
-                      <Edit2 className="w-4 h-4" />
-                      <span>Editar</span>
-                    </Link>
-                  )}
-                  <Link
-                    href={`/activity/${activity.id}`}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white shadow-sm group/details"
-                  >
-                    <span>Ver detalles</span>
-                    <svg
-                      className="w-4 h-4 transition-transform duration-200 group-hover/details:translate-x-1"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M9 5l7 7-7 7"
-                      />
-                    </svg>
-                  </Link>
-                </div>
-              </div>
-            </div>
+              activity={activity}
+              images={images}
+              showEditButton={showEditButton}
+              showDetailsButton={true}
+            />
           );
         })}
       </div>

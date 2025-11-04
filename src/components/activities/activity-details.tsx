@@ -5,12 +5,13 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { useBooking } from '@/contexts/booking-context';
-import { ArrowLeft, MapPin, Phone, Mail, Star, Clock, DollarSign, Calendar, Play, ChevronLeft, ChevronRight } from 'lucide-react';
+import { MapPin, Phone, Mail, Star, Clock, DollarSign, Calendar, Play, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { activityMediaService, type ActivityImageOut, type ActivityVideoOut } from '@/services/activityMediaService';
+import { BackButton } from '@/components/shared';
 
 interface ActivityDetailsProps {
   activity: Activity;
@@ -175,13 +176,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
       {/* Mobile Layout */}
       <div className="lg:hidden">
-        <button
-          onClick={() => router.back()}
-          className="flex items-center gap-2 p-4 text-[#333333] transition-all duration-200 hover:text-[#30CFCF] hover:gap-3 active:scale-95"
-        >
-          <ArrowLeft className="h-5 w-5 transition-transform" />
-          <span className="font-medium">Volver</span>
-        </button>
+        <BackButton className="p-4" />
 
         {hasMedia && (
           <div className="relative animate-fadeIn">
@@ -485,13 +480,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
   {/* Desktop Layout */}
   <div className="hidden lg:block">
         <div className="mx-auto max-w-7xl px-8 py-8">
-          <button
-            onClick={() => router.back()}
-            className="mb-8 flex items-center gap-2 text-[#333333] hover:text-[#30CFCF] transition-all duration-200 hover:gap-3 group active:scale-95"
-          >
-            <ArrowLeft className="h-5 w-5 transition-transform group-hover:-translate-x-1" />
-            <span className="font-semibold">Volver</span>
-          </button>
+          <BackButton className="mb-8" />
 
           <div className="grid grid-cols-[60%_40%] gap-8">
             {/* Left Column */}
