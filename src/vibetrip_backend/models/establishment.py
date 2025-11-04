@@ -22,8 +22,8 @@ class Establishment(Base):
     postal_code: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     additional_info: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     formatted_address: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True, index=True)
-    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True, index=True)
+    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
     # Contact and profile fields
     name: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
