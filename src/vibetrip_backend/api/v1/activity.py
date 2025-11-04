@@ -98,6 +98,7 @@ async def get_activity(
         "precio": activity.precio,
         "telefono": activity.telefono,
         "email": activity.email,
+        "calificacion": activity.calificacion,
     }
 
 
