@@ -25,16 +25,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { authService } from '@/services/authService';
-import { Badge } from '@/components/ui/badge';
 import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
 import { CircleAlert } from 'lucide-react';
-
-// Componente helper para badge de maquetado
-const renderMockBadge = (label = 'Maquetado') => (
-  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-    {label}
-  </Badge>
-);
 
 export default function EstablishmentDashboard() {
   const { user, isLoggedIn, loading, logout, token } = useAuth();
@@ -292,13 +284,8 @@ export default function EstablishmentDashboard() {
           <div className="lg:col-span-2">
             <Card>
               <CardHeader>
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <CardTitle>Actividades</CardTitle>
-                    <CardDescription>Tus actividades más recientes</CardDescription>
-                  </div>
-                  {renderMockBadge()}
-                </div>
+                <CardTitle>Actividades</CardTitle>
+                <CardDescription>Tus actividades más recientes</CardDescription>
               </CardHeader>
               <CardContent>
                 {activitiesLoading ? (
