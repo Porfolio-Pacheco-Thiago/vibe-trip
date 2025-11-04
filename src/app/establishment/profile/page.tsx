@@ -104,7 +104,7 @@ interface EstablishmentProfile {
   averageRating: number;
 }
 
-const INITIAL_PROFILE: EstablishmentProfile = {
+const INITIAL_PROFILE: EstablishmentProfile = { // 🏷️ MAQUETADO
   name: 'Tours Aventura Madrid',
   email: 'info@touraventura.com',
   type: 'Actividad',
@@ -125,9 +125,9 @@ const INITIAL_PROFILE: EstablishmentProfile = {
   photos: [],
   videos: [],
   since: '2014-03-15',
-  totalActivities: 8,
-  totalReviews: 156,
-  averageRating: 4.8,
+  totalActivities: 8, // 🏷️ MAQUETADO
+  totalReviews: 156, // 🏷️ MAQUETADO
+  averageRating: 4.8, // 🏷️ MAQUETADO
 };
 
 export default function EstablishmentProfilePage() {
