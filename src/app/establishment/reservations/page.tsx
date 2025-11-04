@@ -29,9 +29,9 @@ const renderMockBadge = (label = 'Maquetado') => (
   </Badge>
 );
 
-// Datos de ejemplo - reemplazar con llamada a API
+// Datos de ejemplo - reemplazar con llamada a API 🏷️ MAQUETADO
 const mockReservations = {
-  pending: [
+  pending: [ // 🏷️ MAQUETADO
     {
       id: '1',
       activityName: 'City Tour Guiado',
@@ -57,7 +57,7 @@ const mockReservations = {
       totalPrice: 120.0,
     },
   ],
-  confirmed: [
+  confirmed: [ // 🏷️ MAQUETADO
     {
       id: '3',
       activityName: 'Tour Gastronómico',
@@ -71,7 +71,7 @@ const mockReservations = {
       totalPrice: 90.0,
     },
   ],
-  completed: [
+  completed: [ // 🏷️ MAQUETADO
     {
       id: '4',
       activityName: 'Senderismo en la Montaña',

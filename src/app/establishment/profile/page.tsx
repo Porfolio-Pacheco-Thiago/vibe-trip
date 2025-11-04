@@ -52,7 +52,7 @@ interface EstablishmentProfile {
   averageRating: number;
 }
 
-const INITIAL_PROFILE: EstablishmentProfile = {
+const INITIAL_PROFILE: EstablishmentProfile = { // 🏷️ MAQUETADO
   name: 'Tours Aventura Madrid',
   email: 'info@touraventura.com',
   phone: '+34 91 234 5678',
@@ -61,9 +61,9 @@ const INITIAL_PROFILE: EstablishmentProfile = {
   description: 'Especialistas en tours guiados por Madrid con mas de 10 anos de experiencia',
   socialLinks: ['instagram.com/touraventura', 'facebook.com/touraventura'],
   since: '2014-03-15',
-  totalActivities: 8,
-  totalReviews: 156,
-  averageRating: 4.8,
+  totalActivities: 8, // 🏷️ MAQUETADO
+  totalReviews: 156, // 🏷️ MAQUETADO
+  averageRating: 4.8, // 🏷️ MAQUETADO
 };
 
 function normalizeSocialLinks(links?: string[]): string[] {

@@ -88,6 +88,15 @@ export default function EstablishmentDashboard() {
     router.push('/auth/login');
   };
 
+  // Helper function to render mock data badge
+  const renderMockBadge = () => {
+    return (
+      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400">
+        Mock
+      </span>
+    );
+  };
+
   if (!mounted || loading) {
     return <PageLoading />;
   }
@@ -98,12 +107,12 @@ export default function EstablishmentDashboard() {
 
   // Mock data - reemplazar con llamada a API
   const dashboardStats = {
-    totalRevenue: 12500.0,
-    totalBookings: 145,
-    averageRating: 4.7,
-    activeActivities: 8,
-    pendingReservations: 12,
-    upcomingBookings: 24,
+    totalRevenue: 12500.0, // 🏷️ MAQUETADO
+    totalBookings: 145, // 🏷️ MAQUETADO
+    averageRating: 4.7, // 🏷️ MAQUETADO
+    activeActivities: 8, // 🏷️ MAQUETADO
+    pendingReservations: 12, // 🏷️ MAQUETADO
+    upcomingBookings: 24, // 🏷️ MAQUETADO
   };
 
   return (
@@ -171,11 +180,14 @@ export default function EstablishmentDashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                ${dashboardStats.totalRevenue.toLocaleString('es-AR')} USD
+              <div className="flex items-center gap-2">
+                <div className="text-3xl font-bold text-gray-900 dark:text-white">
+                  ${dashboardStats.totalRevenue.toLocaleString('es-AR')} USD
+                </div>
+                {renderMockBadge()}
               </div>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                Este mes
+                Este mes {renderMockBadge()}
               </p>
             </CardContent>
           </Card>
@@ -193,11 +205,14 @@ export default function EstablishmentDashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                {dashboardStats.totalBookings}
+              <div className="flex items-center gap-2">
+                <div className="text-3xl font-bold text-gray-900 dark:text-white">
+                  {dashboardStats.totalBookings}
+                </div>
+                {renderMockBadge()}
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {dashboardStats.pendingReservations} pendientes
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                {dashboardStats.pendingReservations} pendientes {renderMockBadge()}
               </p>
             </CardContent>
           </Card>
@@ -222,9 +237,10 @@ export default function EstablishmentDashboard() {
                 <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
                   / 5.0
                 </div>
+                {renderMockBadge()}
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                Excelente desempeño
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                Excelente desempeño {renderMockBadge()}
               </p>
             </CardContent>
           </Card>

@@ -29,16 +29,16 @@ const renderMockBadge = (label = 'Maquetado') => (
 // Datos de ejemplo - reemplazar con llamada a API
 const stats = {
   overview: {
-    totalRevenue: 12500.0,
-    revenueChange: 12.5,
-    totalBookings: 145,
-    bookingsChange: 8.3,
-    averageRating: 4.7,
-    ratingChange: 0.2,
-    totalCustomers: 98,
-    customersChange: -2.1,
+    totalRevenue: 12500.0, // 🏷️ MAQUETADO
+    revenueChange: 12.5, // 🏷️ MAQUETADO
+    totalBookings: 145, // 🏷️ MAQUETADO
+    bookingsChange: 8.3, // 🏷️ MAQUETADO
+    averageRating: 4.7, // 🏷️ MAQUETADO
+    ratingChange: 0.2, // 🏷️ MAQUETADO
+    totalCustomers: 98, // 🏷️ MAQUETADO
+    customersChange: -2.1, // 🏷️ MAQUETADO
   },
-  topActivities: [
+  topActivities: [ // 🏷️ MAQUETADO
     { name: 'City Tour Guiado', bookings: 45, revenue: 3600, rating: 4.8 },
     { name: 'Degustación de Vinos', bookings: 38, revenue: 4560, rating: 4.9 },
     { name: 'Tour Gastronómico', bookings: 32, revenue: 2880, rating: 4.6 },
@@ -49,7 +49,7 @@ const stats = {
       rating: 4.7,
     },
   ],
-  monthlyRevenue: [
+  monthlyRevenue: [ // 🏷️ MAQUETADO
     { month: 'Ene', revenue: 8200 },
     { month: 'Feb', revenue: 9100 },
     { month: 'Mar', revenue: 10500 },
