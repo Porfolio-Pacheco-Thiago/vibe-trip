@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import vibetrip_backend.core.security as security
+from vibetrip_backend.core.activity_types import ActivityType
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models import Establishment
 from vibetrip_backend.models.activity import Activity
@@ -24,6 +25,7 @@ async def list_activities(
     limit: int = Query(default=20, ge=1, le=100),
     db: AsyncSession = Depends(get_session),
     search: Optional[str] = Query(None, description="Buscar actividades por nombre (búsqueda parcial)"),
+    tipo: Optional[str] = Query(None, description="Filtrar por tipo de actividad"),
 ):
     query = select(Activity).offset(skip).limit(limit)
     
@@ -35,7 +37,17 @@ async def list_activities(
         # Use case-insensitive partial match with escape character
         search_pattern = f"%{escaped_search}%"
         query = query.where(Activity.titulo.ilike(search_pattern, escape="\\"))
-    
+
+    # Validar que el tipo sea correcto
+    if tipo:
+        valid_types = {activity_type.value for activity_type in ActivityType}
+        if tipo not in valid_types:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Tipo inválido. Debe ser uno de: {', '.join(valid_types)}"
+            )
+        query = query.where(Activity.tipo == tipo)
+
     q = await db.execute(query)
     activities = q.scalars().all()
     return [
@@ -50,6 +62,7 @@ async def list_activities(
         }
         for a in activities
     ]
+
 
 
 @router.get("/{activity_id}", response_model=ActivityOut)
