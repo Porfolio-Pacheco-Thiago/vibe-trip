@@ -306,7 +306,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
               Descripción
             </h2>
-            <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+            <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400 whitespace-pre-wrap">
               {activity.description}
             </p>
           </div>
@@ -588,7 +588,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
                   Descripción
                 </h2>
-                <p className="text-base leading-relaxed text-gray-600 dark:text-gray-400">
+                <p className="text-base leading-relaxed text-gray-600 dark:text-gray-400 whitespace-pre-wrap">
                   {activity.description}
                 </p>
               </div>
