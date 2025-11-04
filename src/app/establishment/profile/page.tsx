@@ -50,16 +50,11 @@ import {
 import { useAuth } from '@/contexts/auth-context';
 import LocationMap from '@/components/business/location-map';
 
-// Helper para detectar tipo de red social
-const getSocialIcon = (url: string) => {
-  const lower = url.toLowerCase();
-  if (lower.includes('instagram')) return <Instagram className="h-4 w-4" />;
-  if (lower.includes('facebook')) return <Facebook className="h-4 w-4" />;
-  if (lower.includes('twitter') || lower.includes('x.com')) return <Twitter className="h-4 w-4" />;
-  if (lower.includes('linkedin')) return <Linkedin className="h-4 w-4" />;
-  if (lower.includes('youtube')) return <Youtube className="h-4 w-4" />;
-  return <Globe className="h-4 w-4" />;
-};
+const renderMockBadge = (label = 'Maquetado') => (
+  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+    {label}
+  </Badge>
+);
 
 // Helper para formatear horarios
 const formatSchedule = (openingHours: OpeningHoursOut | null) => {
@@ -132,6 +127,17 @@ interface EstablishmentProfile extends EstablishmentOut {
 }
 
 const INITIAL_PROFILE: Partial<EstablishmentProfile> = {};
+
+// Helper para obtener el ícono de red social según la URL
+const getSocialIcon = (url: string) => {
+  const lowerUrl = url.toLowerCase();
+  if (lowerUrl.includes('instagram')) return <Instagram className="h-4 w-4" />;
+  if (lowerUrl.includes('facebook')) return <Facebook className="h-4 w-4" />;
+  if (lowerUrl.includes('twitter') || lowerUrl.includes('x.com')) return <Twitter className="h-4 w-4" />;
+  if (lowerUrl.includes('linkedin')) return <Linkedin className="h-4 w-4" />;
+  if (lowerUrl.includes('youtube')) return <Youtube className="h-4 w-4" />;
+  return <Globe className="h-4 w-4" />;
+};
 
 export default function EstablishmentProfilePage() {
   const { token } = useAuth();
