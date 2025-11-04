@@ -5,12 +5,13 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { useBooking } from '@/contexts/booking-context';
-import { ArrowLeft, MapPin, Phone, Mail, Star, Clock, DollarSign, Calendar, Play, ChevronLeft, ChevronRight } from 'lucide-react';
+import { MapPin, Phone, Mail, Star, Clock, DollarSign, Calendar, Play, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { activityMediaService, type ActivityImageOut, type ActivityVideoOut } from '@/services/activityMediaService';
+import { BackButton } from '@/components/shared';
 
 interface ActivityDetailsProps {
   activity: Activity;
@@ -94,6 +95,18 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
         ...(activity.media?.videos || []).map(url => ({ type: 'video' as const, url })),
       ];
 
+  // Determine if the activity actually has meaningful media to show.
+  // Treat single placeholder images as no-media so the media box hides.
+  const hasMedia = (() => {
+    if (!allMedia || allMedia.length === 0) return false;
+    if (allMedia.length === 1) {
+      const u = allMedia[0].url || '';
+      if (u === '/placeholder.svg' || u.includes('placeholder.svg')) return false;
+      if (u.trim() === '') return false;
+    }
+    return true;
+  })();
+
   // Navigation functions for carousel
   const scrollToCurrentImage = (index: number) => {
     // Scroll mobile carousel
@@ -163,15 +176,10 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
       {/* Mobile Layout */}
       <div className="lg:hidden">
-        <button
-          onClick={() => router.back()}
-          className="flex items-center gap-2 p-4 text-[#333333] transition-all duration-200 hover:text-[#30CFCF] hover:gap-3 active:scale-95"
-        >
-          <ArrowLeft className="h-5 w-5 transition-transform" />
-          <span className="font-medium">Volver</span>
-        </button>
+        <BackButton className="p-4" />
 
-        <div className="relative animate-fadeIn">
+        {hasMedia && (
+          <div className="relative animate-fadeIn">
           <div className="relative h-[300px] w-full overflow-hidden rounded-b-2xl">
             {loadingMedia && !imageLoaded && (
               <div className="absolute inset-0 skeleton" />
@@ -208,7 +216,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
             )}
           </div>
 
-          {allMedia.length > 1 && (
+            {allMedia.length > 1 && (
             <div className="relative px-4 pb-4 pt-2">
               {/* Left Arrow */}
               <button
@@ -263,12 +271,13 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                 </button>
               ))}
               </div>
-            </div>
-          )}
-        </div>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="p-6 space-y-6">
-          <div className="animate-fadeIn">
+              <div className="animate-fadeIn">
             <h1 className="mb-4 text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white leading-tight">
               {activity.name}
             </h1>
@@ -297,7 +306,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
               Descripción
             </h2>
-            <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+            <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400 whitespace-pre-wrap">
               {activity.description}
             </p>
           </div>
@@ -468,122 +477,118 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
         </div>
       </div>
 
-      {/* Desktop Layout */}
-      <div className="hidden lg:block">
+  {/* Desktop Layout */}
+  <div className="hidden lg:block">
         <div className="mx-auto max-w-7xl px-8 py-8">
-          <button
-            onClick={() => router.back()}
-            className="mb-8 flex items-center gap-2 text-[#333333] hover:text-[#30CFCF] transition-all duration-200 hover:gap-3 group active:scale-95"
-          >
-            <ArrowLeft className="h-5 w-5 transition-transform group-hover:-translate-x-1" />
-            <span className="font-semibold">Volver</span>
-          </button>
+          <BackButton className="mb-8" />
 
           <div className="grid grid-cols-[60%_40%] gap-8">
             {/* Left Column */}
             <div className="space-y-8">
-              <div className="animate-fadeIn">
-                <div className="relative mb-5 h-[500px] overflow-hidden rounded-2xl shadow-xl">
-                  {loadingMedia && !imageLoaded && (
-                    <div className="absolute inset-0 skeleton" />
-                  )}
-                  {allMedia[currentImageIndex]?.type === 'video' ? (
-                    <div className="relative h-full w-full group">
-                      <video
-                        src={allMedia[currentImageIndex]?.url || ''}
-                        controls
-                        className="h-full w-full object-cover transition-opacity duration-500"
-                        onLoadedData={() => setImageLoaded(true)}
-                      />
-                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition-opacity duration-300">
-                        <div className="bg-black/50 backdrop-blur-sm rounded-full p-6">
-                          <Play className="h-12 w-12 text-white" />
+              {hasMedia && (
+                <div className="animate-fadeIn">
+                  <div className="relative mb-5 h-[500px] overflow-hidden rounded-2xl shadow-xl">
+                    {loadingMedia && !imageLoaded && (
+                      <div className="absolute inset-0 skeleton" />
+                    )}
+                    {allMedia[currentImageIndex]?.type === 'video' ? (
+                      <div className="relative h-full w-full group">
+                        <video
+                          src={allMedia[currentImageIndex]?.url || ''}
+                          controls
+                          className="h-full w-full object-cover transition-opacity duration-500"
+                          onLoadedData={() => setImageLoaded(true)}
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition-opacity duration-300">
+                          <div className="bg-black/50 backdrop-blur-sm rounded-full p-6">
+                            <Play className="h-12 w-12 text-white" />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ) : (
-                    <Image
-                      src={allMedia[currentImageIndex]?.url || '/placeholder.svg'}
-                      alt={activity.name}
-                      fill
-                      className={`object-cover transition-all duration-500 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
-                      onLoad={() => setImageLoaded(true)}
-                      priority={currentImageIndex === 0}
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
-                  {activity.trending && (
-                    <div className="absolute right-6 top-6 rounded-xl bg-[#FFD166] px-6 py-3 font-bold text-[#333333] shadow-2xl animate-scaleIn backdrop-blur-sm border border-[#FFD166]/50">
-                      ✨ TRENDING
+                    ) : (
+                      <Image
+                        src={allMedia[currentImageIndex]?.url || '/placeholder.svg'}
+                        alt={activity.name}
+                        fill
+                        className={`object-cover transition-all duration-500 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+                        onLoad={() => setImageLoaded(true)}
+                        priority={currentImageIndex === 0}
+                      />
+                    )}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
+                    {activity.trending && (
+                      <div className="absolute right-6 top-6 rounded-xl bg-[#FFD166] px-6 py-3 font-bold text-[#333333] shadow-2xl animate-scaleIn backdrop-blur-sm border border-[#FFD166]/50">
+                        ✨ TRENDING
+                      </div>
+                    )}
+                  </div>
+
+                  {allMedia.length > 1 && (
+                    <div className="relative pl-6 pr-6 pb-3 pt-2">
+                      {/* Left Arrow */}
+                      <button
+                        onClick={handlePrevious}
+                        className="absolute left-2 top-1/2 -translate-y-1/2 z-20 bg-gray-800/70 hover:bg-gray-800 rounded-full p-2 transition-all duration-200"
+                        aria-label="Previous image"
+                      >
+                        <ChevronLeft className="h-5 w-5 text-white" />
+                      </button>
+
+                      {/* Right Arrow */}
+                      <button
+                        onClick={handleNext}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 z-20 bg-gray-800/70 hover:bg-gray-800 rounded-full p-2 transition-all duration-200"
+                        aria-label="Next image"
+                      >
+                        <ChevronRight className="h-5 w-5 text-white" />
+                      </button>
+
+                      <div ref={carouselRefDesktop} className="flex gap-4 overflow-x-auto scrollbar-hide p-1">
+                        {allMedia.map((media, index) => (
+                        <button
+                          key={index}
+                          onClick={() => {
+                            setImageLoaded(false);
+                            setCurrentImageIndex(index);
+                          }}
+                          className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg transition-all duration-200 ${
+                            currentImageIndex === index
+                              ? 'ring-2 ring-cyan-500 opacity-100'
+                              : 'ring-1 ring-gray-300 dark:ring-gray-600 opacity-70 hover:opacity-100'
+                          }`}
+                        >
+                          {media.type === 'video' ? (
+                            <>
+                              <video
+                                src={media.url}
+                                className="h-full w-full object-cover"
+                              />
+                              <div className="absolute bottom-1.5 right-1.5 bg-black/70 rounded p-0.5">
+                                <Play className="h-3 w-3 text-white fill-white" />
+                              </div>
+                            </>
+                          ) : (
+                            <Image
+                              src={media.url || '/placeholder.svg'}
+                              alt={`Media ${index + 1}`}
+                              fill
+                              className="object-cover"
+                            />
+                          )}
+                        </button>
+                      ))}
+                      </div>
                     </div>
                   )}
                 </div>
-
-                {allMedia.length > 1 && (
-                  <div className="relative pl-6 pr-6 pb-3 pt-2">
-                    {/* Left Arrow */}
-                    <button
-                      onClick={handlePrevious}
-                      className="absolute left-2 top-1/2 -translate-y-1/2 z-20 bg-gray-800/70 hover:bg-gray-800 rounded-full p-2 transition-all duration-200"
-                      aria-label="Previous image"
-                    >
-                      <ChevronLeft className="h-5 w-5 text-white" />
-                    </button>
-
-                    {/* Right Arrow */}
-                    <button
-                      onClick={handleNext}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 z-20 bg-gray-800/70 hover:bg-gray-800 rounded-full p-2 transition-all duration-200"
-                      aria-label="Next image"
-                    >
-                      <ChevronRight className="h-5 w-5 text-white" />
-                    </button>
-
-                    <div ref={carouselRefDesktop} className="flex gap-4 overflow-x-auto scrollbar-hide p-1">
-                      {allMedia.map((media, index) => (
-                      <button
-                        key={index}
-                        onClick={() => {
-                          setImageLoaded(false);
-                          setCurrentImageIndex(index);
-                        }}
-                        className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg transition-all duration-200 ${
-                          currentImageIndex === index
-                            ? 'ring-2 ring-cyan-500 opacity-100'
-                            : 'ring-1 ring-gray-300 dark:ring-gray-600 opacity-70 hover:opacity-100'
-                        }`}
-                      >
-                        {media.type === 'video' ? (
-                          <>
-                            <video
-                              src={media.url}
-                              className="h-full w-full object-cover"
-                            />
-                            <div className="absolute bottom-1.5 right-1.5 bg-black/70 rounded p-0.5">
-                              <Play className="h-3 w-3 text-white fill-white" />
-                            </div>
-                          </>
-                        ) : (
-                          <Image
-                            src={media.url || '/placeholder.svg'}
-                            alt={`Media ${index + 1}`}
-                            fill
-                            className="object-cover"
-                          />
-                        )}
-                      </button>
-                    ))}
-                    </div>
-                  </div>
-                )}
-              </div>
+              )}
 
               <div className="animate-fadeIn delay-100 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-md hover:shadow-xl transition-all duration-300">
                 <h2 className="mb-4 text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
                   Descripción
                 </h2>
-                <p className="text-base leading-relaxed text-gray-600 dark:text-gray-400">
+                <p className="text-base leading-relaxed text-gray-600 dark:text-gray-400 whitespace-pre-wrap">
                   {activity.description}
                 </p>
               </div>
@@ -762,18 +767,6 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500"></span>
                   {activity.type}
                 </span>
-              </div>
-
-              <div className="mb-6 p-5 rounded-2xl bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 border border-cyan-200 dark:border-cyan-800 shadow-md">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Precio por persona</span>
-                  <div className="p-1.5 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-lg">
-                    <DollarSign className="h-4 w-4 text-white" />
-                  </div>
-                </div>
-                <p className="text-3xl font-bold text-gray-900 dark:text-white">
-                  ${activity.price.toLocaleString()}
-                </p>
               </div>
 
               <Button

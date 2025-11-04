@@ -19,6 +19,7 @@ import { CircleAlert, CircleCheck } from 'lucide-react';
 import { getErrorMessage } from '@/lib/error-handler';
 import { activityService, type ActivityIn, type AppActivity } from '@/services/activityService';
 import ActivityMediaUpload from '@/components/activities/activity-media-upload';
+import ActivityMediaManager from '@/components/activities/activity-media-manager';
 import type { ActivityImageOut } from '@/services/activityMediaService';
 
 interface ActivityFormProps {
@@ -27,6 +28,13 @@ interface ActivityFormProps {
   activityId?: number;
   onSuccess?: (activity: AppActivity) => void;
 }
+
+/**
+ * Reusable Activity Form Component
+ * Handles both Create and Edit modes:
+ * - Create mode: empty fields, uploads queued until activity is created
+ * - Edit mode: pre-filled fields, can manage existing media immediately
+ */
 
 export default function ActivityForm({ token, initialData, activityId, onSuccess }: ActivityFormProps) {
   const router = useRouter();
@@ -266,14 +274,27 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         )}
       </div>
 
-      {/* Media Upload Section */}
+      {/* Media Management Section */}
       <div className="pt-4 border-t border-border">
-        <ActivityMediaUpload
-          activityId={createdActivityId}
-          token={token}
-          onImagesChange={setActivityImages}
-          disabled={loading}
-        />
+        {activityId ? (
+          // Edit mode: Use ActivityMediaManager for existing activities
+          <>
+            <h3 className="text-lg font-semibold mb-4">Gestión de Imágenes y Videos</h3>
+            <ActivityMediaManager
+              activityId={activityId}
+              token={token}
+              disabled={loading}
+            />
+          </>
+        ) : (
+          // Create mode: Use ActivityMediaUpload that queues uploads
+          <ActivityMediaUpload
+            activityId={createdActivityId}
+            token={token}
+            onImagesChange={setActivityImages}
+            disabled={loading}
+          />
+        )}
       </div>
 
       <div className="flex gap-4">

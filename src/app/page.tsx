@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import TrendingCarousel from '@/components/activities/trending-carousel';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { CenteredLoading } from '@/components/shared/loading-wrappers';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
@@ -533,9 +533,7 @@ export default function HomePage() {
           </div>
 
           {loading ? (
-            <div className="flex justify-center items-center py-20">
-              <LoadingSpinner size="lg" color="#30CFCF" />
-            </div>
+            <CenteredLoading size="lg" showText={false} />
           ) : activities.length > 0 ? (
             <TrendingCarousel
               activities={activities.filter((a) => a.trending).slice(0, 3)}

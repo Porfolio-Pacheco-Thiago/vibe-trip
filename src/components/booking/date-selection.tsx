@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { type Activity, getAvailableDates } from '@/lib/activities-data';
 import { useBooking } from '@/contexts/booking-context';
 import Image from 'next/image';
-import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/shared';
 
 interface DateSelectionProps {
   activity: Activity;
@@ -99,13 +100,7 @@ export default function DateSelection({ activity }: DateSelectionProps) {
   return (
     <main className="min-h-screen bg-background">
       <div className="mx-auto max-w-4xl px-4 py-6 lg:py-8">
-        <button
-          onClick={() => router.back()}
-          className="mb-6 flex items-center gap-2 text-foreground hover:text-primary"
-        >
-          <ArrowLeft className="h-5 w-5" />
-          <span className="font-medium">Volver</span>
-        </button>
+        <BackButton variant="minimal" className="mb-6" />
 
         <h1 className="mb-6 text-2xl font-bold text-foreground lg:text-3xl">
           Seleccionar Fecha

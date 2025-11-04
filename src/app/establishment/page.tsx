@@ -13,8 +13,9 @@ import {
   LogOut,
   Plus,
 } from 'lucide-react';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { PageLoading } from '@/components/shared/loading-wrappers';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
@@ -25,16 +26,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { authService } from '@/services/authService';
-import { Badge } from '@/components/ui/badge';
 import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
 import { CircleAlert } from 'lucide-react';
-
-// Componente helper para badge de maquetado
-const renderMockBadge = (label = 'Maquetado') => (
-  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-    {label}
-  </Badge>
-);
 
 export default function EstablishmentDashboard() {
   const { user, isLoggedIn, loading, logout, token } = useAuth();
@@ -96,12 +89,14 @@ export default function EstablishmentDashboard() {
     router.push('/auth/login');
   };
 
+  const renderMockBadge = (label = 'Maquetado') => (
+    <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+      {label}
+    </Badge>
+  );
+
   if (!mounted || loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <LoadingSpinner size="lg" color="#30CFCF" />
-      </div>
-    );
+    return <PageLoading />;
   }
 
   if (!isLoggedIn || user?.role !== 'establishment') {

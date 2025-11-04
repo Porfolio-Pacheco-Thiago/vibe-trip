@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
+import { getErrorMessage } from '@/lib/error-handler';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
@@ -12,8 +13,10 @@ import TypeFilter from '@/components/filters/type-filter';
 import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
 import AvailabilityFilter from '@/components/filters/availability-filter';
+import { ActivityListLoading } from '@/components/activities/shared/activity-loading-states';
 import { Button } from '@/components/ui/button';
-import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Map, Navigation, Loader2 } from 'lucide-react';
+import { BackButton } from '@/components/shared';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Navigation } from 'lucide-react';
 import { format } from 'date-fns';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
@@ -33,7 +36,6 @@ export default function ActivitiesPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 18; // 18 = 6 filas x 3 columnas (múltiplo perfecto de 3)
   
@@ -63,24 +65,23 @@ export default function ActivitiesPage() {
   
   // Estados para paginación
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
-  const [loadingMore, setLoadingMore] = useState(false);
   const loadMoreButtonRef = useRef<HTMLDivElement>(null);
 
-  // Cargar actividades y establecimientos desde la API
+  // Cargar actividades (con paginación) y establecimientos desde la API
   useEffect(() => {
     let mounted = true;
     setLoading(true);
     setPage(0);
-    console.log('📍 Fetching initial activities with pagination');
-    
-    // Cargar ambos en paralelo
+    console.log('📍 Fetching initial activities and establishments with pagination');
+
     Promise.all([
-      activityService.fetchAppActivities(),
+      activityService.fetchAppActivities(0, PAGE_SIZE),
       establishmentService.getPublicEstablishments()
     ])
       .then(([activitiesData, establishmentsData]) => {
-        console.log('✅ Activities loaded:', activitiesData.length, 'activities');
-        console.log('✅ Establishments loaded:', establishmentsData.length, 'establishments');
+        console.log('✅ Activities loaded:', activitiesData.length);
+        console.log('✅ Establishments loaded:', establishmentsData.length);
+        
         if (mounted) {
           setActivities(activitiesData);
           setEstablishments(establishmentsData);
@@ -98,6 +99,7 @@ export default function ActivitiesPage() {
           setLoading(false);
         }
       });
+      
     return () => {
       mounted = false;
     };
@@ -415,7 +417,7 @@ export default function ActivitiesPage() {
                   variant="secondary"
                   className="px-6 py-6 gap-2"
                 >
-                  <Map className="w-5 h-5" />
+                  <MapPin className="w-5 h-5" />
                   Mapa
                   {mapBounds && (
                     <span className="ml-1 px-2 py-0.5 bg-blue-600 text-white text-xs rounded-full font-bold">
@@ -627,7 +629,7 @@ export default function ActivitiesPage() {
               )}
               {mapBounds && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm font-medium">
-                  <Map className="w-3 h-3" />
+                  <MapPin className="w-3 h-3" />
                   Área seleccionada en mapa
                   <button
                     onClick={() => setMapBounds(null)}
@@ -819,9 +821,7 @@ export default function ActivitiesPage() {
 
           {/* Contenido */}
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-20">
-              <LoadingSpinner size="lg" color="#30CFCF" showText text="Cargando experiencias increíbles..." />
-            </div>
+            <ActivityListLoading viewMode={viewMode} count={9} />
           ) : error ? (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
               <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
@@ -854,51 +854,73 @@ export default function ActivitiesPage() {
                 >
                   Reintentar
                 </Button>
-                <Button
-                  onClick={() => window.history.back()}
-                  variant="outline"
-                  className="border-gray-300 text-gray-700 hover:bg-gray-50"
-                >
-                  Volver atrás
-                </Button>
+                <BackButton 
+                  label="Volver"
+                  variant="ghost"
+                />
               </div>
             </div>
           ) : filteredActivities.length > 0 ? (
             <>
-              <ActivityList activities={paginatedActivities} viewMode={viewMode} />
+              <div className="animate-fadeIn">
+                <ActivityList activities={filteredActivities} viewMode={viewMode} />
+              </div>
               
-              {/* Botón Cargar Más */}
-              {hasMore && (
-                <div ref={loadMoreButtonRef} className="mt-12 flex justify-center">
+              {/* Botón "Cargar más" - Solo se muestra si hay más actividades disponibles */}
+              {!searchQuery && 
+                activeFiltersCount === 0 && 
+                hasMore && 
+                !loading && (
+                <div className="flex justify-center mt-16 pb-8">
                   <Button
                     onClick={loadMoreActivities}
                     disabled={loadingMore}
                     size="lg"
-                    className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-8 py-6 text-lg font-semibold rounded-xl shadow-lg transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
                   >
                     {loadingMore ? (
                       <>
-                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                        Cargando...
+                        <svg
+                          className="w-5 h-5 animate-spin mr-2 inline"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            fill="none"
+                            opacity="0.3"
+                          />
+                          <path
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          />
+                        </svg>
+                        <span>Cargando más actividades...</span>
                       </>
                     ) : (
                       <>
-                        Cargar más actividades
-                        <span className="ml-2 px-2 py-1 bg-white/20 rounded-full text-sm">
-                          {filteredActivities.length - displayedCount} restantes
-                        </span>
+                        <svg
+                          className="w-5 h-5 ml-2 inline"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M19 9l-7 7-7-7"
+                          />
+                        </svg>
+                        <span>Cargar más actividades</span>
                       </>
                     )}
                   </Button>
-                </div>
-              )}
-              
-              {/* Indicador de todas cargadas */}
-              {!hasMore && filteredActivities.length > PAGE_SIZE && (
-                <div className="mt-12 text-center">
-                  <p className="text-gray-600 dark:text-gray-400 text-lg">
-                    ✨ Has visto todas las actividades disponibles
-                  </p>
                 </div>
               )}
             </>
