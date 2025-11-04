@@ -8,7 +8,8 @@ import { RouteGuard } from '@/components/auth/route-guard';
 import { useAuth } from '@/contexts/auth-context';
 import { useActivityOwnership } from '@/hooks/use-activity-ownership';
 import ActivityForm from '@/components/activities/activity-form';
-import { PageLoading, BackButton } from '@/components/shared';
+import ActivityFormPageLayout from '@/components/activities/activity-form-page-layout';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert-1';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -50,7 +51,11 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
   if (loading || activityId === null) {
     return (
       <RouteGuard requiredRole="establishment">
-        <PageLoading message="Cargando actividad..." size="md" />
+        <div className="min-h-screen bg-background flex items-center justify-center">
+          <div className="flex flex-col items-center gap-4">
+            <LoadingSpinner size="md" color="#30CFCF" showText text="Cargando actividad..." />
+          </div>
+        </div>
       </RouteGuard>
     );
   }
@@ -77,12 +82,9 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
                   Ir a Mis Actividades
                 </Button>
               </Link>
-              <BackButton 
-                to={handleGoBack} 
-                label="Volver"
-                variant="ghost"
-                className="flex-1"
-              />
+              <Button variant="outline" onClick={handleGoBack} className="flex-1">
+                Volver
+              </Button>
             </div>
           </div>
         </div>
@@ -98,34 +100,22 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
   // Success state - render the form
   return (
     <RouteGuard requiredRole="establishment">
-      <main className="min-h-screen bg-background">
-        <div className="container mx-auto px-4 py-8 max-w-3xl">
-          {/* Back Button */}
-          <BackButton className="mb-8" />
-
-          {/* Header */}
-          <div className="mb-8">
-            <h1 className="text-3xl md:text-4xl font-extrabold text-primary mb-2">
-              Editar Actividad
-            </h1>
-            <p className="text-lg text-muted-foreground">
-              Modifica los detalles de tu actividad en VibeTrip
-            </p>
-          </div>
-
-          {/* Form Container */}
-          <div className="bg-card border border-border rounded-xl p-6 shadow-lg">
-            <ActivityForm 
-              token={token} 
-              initialData={activity}
-              activityId={activityId}
-              onSuccess={() => {
-                router.push('/establishment/activities');
-              }}
-            />
-          </div>
-        </div>
-      </main>
+      <ActivityFormPageLayout
+        title="Editar Actividad"
+        subtitle="Modifica los detalles de tu actividad en VibeTrip"
+        showBackButton={true}
+        backButtonHref="/establishment/activities"
+        backButtonLabel="Volver a Mis Actividades"
+      >
+        <ActivityForm 
+          token={token} 
+          initialData={activity}
+          activityId={activityId}
+          onSuccess={() => {
+            router.push('/establishment/activities');
+          }}
+        />
+      </ActivityFormPageLayout>
     </RouteGuard>
   );
 }
