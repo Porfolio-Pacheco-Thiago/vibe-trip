@@ -14,6 +14,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { PageLoading } from '@/components/shared/loading-wrappers';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -88,14 +89,11 @@ export default function EstablishmentDashboard() {
     router.push('/auth/login');
   };
 
-  // Helper function to render mock data badge
-  const renderMockBadge = () => {
-    return (
-      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400">
-        Mock
-      </span>
-    );
-  };
+  const renderMockBadge = (label = 'Maquetado') => (
+    <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+      {label}
+    </Badge>
+  );
 
   if (!mounted || loading) {
     return <PageLoading />;
