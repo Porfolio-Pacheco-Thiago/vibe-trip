@@ -36,19 +36,25 @@ import {
   MapPin,
   Globe,
   Edit2,
-  Hash,
-  MapPinned,
+  Users,
+  TrendingUp,
+  Clock,
   Image as ImageIcon,
   Video,
-  Trash2,
+  Facebook,
+  Instagram,
+  Twitter,
+  Building2,
 } from 'lucide-react';
 import {
   establishmentService,
   type EstablishmentOut,
   type OpeningHoursOut,
 } from '@/services/establishmentService';
+import { establishmentMediaService } from '@/services/establishmentMediaService';
 import { useAuth } from '@/contexts/auth-context';
-import LocationMap from '@/components/business/location-map';
+import Image from 'next/image';
+import ReadOnlyMap from '@/components/business/read-only-map';
 
 const renderMockBadge = (label = 'Maquetado') => (
   <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
@@ -67,77 +73,62 @@ const getSocialIcon = (url: string) => {
   return <Globe className="h-4 w-4" />;
 };
 
-// Helper para formatear horarios
-const formatSchedule = (openingHours: OpeningHoursOut | null) => {
-  if (!openingHours) return null;
-  
-  const days = [
-    { name: 'Lunes', open: openingHours.monday_open_hour, close: openingHours.monday_close_hour },
-    { name: 'Martes', open: openingHours.tuesday_open_hour, close: openingHours.tuesday_close_hour },
-    { name: 'Miércoles', open: openingHours.wednesday_open_hour, close: openingHours.wednesday_close_hour },
-    { name: 'Jueves', open: openingHours.thursday_open_hour, close: openingHours.thursday_close_hour },
-    { name: 'Viernes', open: openingHours.friday_open_hour, close: openingHours.friday_close_hour },
-    { name: 'Sábado', open: openingHours.saturday_open_hour, close: openingHours.saturday_close_hour },
-    { name: 'Domingo', open: openingHours.sunday_open_hour, close: openingHours.sunday_close_hour },
-  ];
-  
-  return days;
-};
-
-// Componente para mostrar un campo de datos
-const DataField = ({ 
-  icon: Icon, 
-  label, 
-  value, 
-  empty = 'No definido',
-  href,
-  isMultiline = false
-}: { 
-  icon: any, 
-  label: string, 
-  value?: string | null, 
-  empty?: string,
-  href?: string,
-  isMultiline?: boolean
-}) => (
-  <div className="group">
-    <div className="flex items-start gap-3 p-4 rounded-lg border border-border/50 bg-card hover:border-primary/30 hover:shadow-sm transition-all">
-      <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary mt-0.5">
-        <Icon className="h-5 w-5" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
-          {label}
-        </p>
-        {href && value ? (
-          <a
-            href={href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-base font-medium text-primary hover:underline break-all"
-          >
-            {value}
-          </a>
-        ) : (
-          <p className={`text-base font-medium ${value ? 'text-foreground' : 'text-muted-foreground italic'} ${isMultiline ? '' : 'truncate'}`}>
-            {value || empty}
-          </p>
-        )}
-      </div>
-      {value ? (
-        <Check className="h-4 w-4 text-green-500 flex-shrink-0 mt-1.5" />
-      ) : (
-        <X className="h-4 w-4 text-muted-foreground/40 flex-shrink-0 mt-1.5" />
-      )}
-    </div>
-  </div>
-);
-
-interface EstablishmentProfile extends EstablishmentOut {
-  openingHours?: OpeningHoursOut | null;
+interface SocialMedia {
+  facebook?: string;
+  instagram?: string;
+  twitter?: string;
 }
 
-const INITIAL_PROFILE: Partial<EstablishmentProfile> = {};
+interface HorarioBloque {
+  dias: string[];
+  inicio: string;
+  fin: string;
+}
+
+interface EstablishmentProfile {
+  name: string;
+  email: string;
+  type?: string;
+  phone?: string;
+  address?: string;
+  website?: string;
+  description?: string;
+  socialMedia: SocialMedia;
+  coordinates?: { lat: number; lng: number };
+  horarios: HorarioBloque[];
+  photos: string[];
+  videos: string[];
+  since: string;
+  totalActivities: number;
+  totalReviews: number;
+  averageRating: number;
+}
+
+const INITIAL_PROFILE: EstablishmentProfile = {
+  name: 'Tours Aventura Madrid',
+  email: 'info@touraventura.com',
+  type: 'Actividad',
+  phone: '+34 91 234 5678',
+  address: 'Calle Mayor, 100 - 28001 Madrid',
+  website: 'https://www.touraventura.com',
+  description: 'Especialistas en tours guiados por Madrid con mas de 10 anos de experiencia',
+  socialMedia: {
+    facebook: 'https://facebook.com/touraventura',
+    instagram: 'https://instagram.com/touraventura',
+    twitter: 'https://twitter.com/touraventura',
+  },
+  coordinates: { lat: 40.4168, lng: -3.7038 }, // Madrid, España
+  horarios: [
+    { dias: ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'], inicio: '09:00', fin: '18:00' },
+    { dias: ['Sábado'], inicio: '10:00', fin: '14:00' },
+  ],
+  photos: [],
+  videos: [],
+  since: '2014-03-15',
+  totalActivities: 8,
+  totalReviews: 156,
+  averageRating: 4.8,
+};
 
 export default function EstablishmentProfilePage() {
   const { token } = useAuth();
@@ -161,23 +152,93 @@ export default function EstablishmentProfilePage() {
         throw new Error('El usuario autenticado no es un establecimiento.');
       }
 
-      const establishment = await establishmentService.getEstablishment(currentUser.id, token);
-      setEstablishmentId(establishment.id ?? currentUser.id);
+      const establishment = currentUser;
+      const estId = establishment.id ?? currentUser.id;
+      setEstablishmentId(estId);
 
-      // Cargar horarios de apertura
-      let openingHours: OpeningHoursOut | null = null;
-      try {
-        openingHours = await establishmentService.getOpeningHours(establishment.id ?? currentUser.id);
-      } catch (error) {
-        console.warn('No se pudieron cargar los horarios:', error);
+      // Mapear social_networks array a objeto { facebook, instagram, twitter }
+      let socialMedia: SocialMedia = { facebook: '', instagram: '', twitter: '' };
+      if (Array.isArray(establishment.social_networks)) {
+        establishment.social_networks.forEach((url: string) => {
+          if (typeof url === 'string') {
+            if (url.includes('facebook.com')) socialMedia.facebook = url;
+            else if (url.includes('instagram.com')) socialMedia.instagram = url;
+            else if (url.includes('twitter.com')) socialMedia.twitter = url;
+          }
+        });
       }
 
-      const loadedProfile: EstablishmentProfile = {
-        ...establishment,
-        openingHours,
+      // Cargar horarios
+      let horarios: HorarioBloque[] = [];
+      try {
+        const horariosData = await establishmentService.getOpeningHours(estId);
+        const diasSemana = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+        const diasMap = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
+        const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
+        
+        diasMap.forEach((dia, idx) => {
+          const openKey = `${dia}_open_hour` as keyof typeof horariosData;
+          const closeKey = `${dia}_close_hour` as keyof typeof horariosData;
+          const open = horariosData[openKey];
+          const close = horariosData[closeKey];
+          if (open && close && typeof open === 'string' && typeof close === 'string') {
+            const inicio = open.length >= 5 ? open.slice(0,5) : '';
+            const fin = close.length >= 5 ? close.slice(0,5) : '';
+            const key = `${inicio}-${fin}`;
+            if (!bloques[key]) {
+              bloques[key] = { dias: [diasSemana[idx]], inicio, fin };
+            } else {
+              bloques[key].dias.push(diasSemana[idx]);
+            }
+          }
+        });
+        horarios = Object.values(bloques);
+      } catch (e) {
+        console.error('Error al cargar horarios:', e);
+      }
+
+      // Cargar imágenes
+      let photos: string[] = [];
+      try {
+        const imagesList = await establishmentMediaService.getImages(estId);
+        photos = imagesList.map(img => 
+          establishmentMediaService.getImageFileUrl(estId, img.id)
+        );
+      } catch (e) {
+        console.error('Error al cargar imágenes:', e);
+      }
+
+      // Cargar videos
+      let videos: string[] = [];
+      try {
+        const videosList = await establishmentMediaService.getVideos(estId);
+        videos = videosList.map(vid => 
+          establishmentMediaService.getVideoFileUrl(estId, vid.id)
+        );
+      } catch (e) {
+        console.error('Error al cargar videos:', e);
+      }
+
+      const sanitizedProfile: EstablishmentProfile = {
+        ...INITIAL_PROFILE,
+        name: (establishment.name ?? currentUser.name ?? '').trim(),
+        email: establishment.email ?? currentUser.email ?? '',
+        type: establishment.type ?? '',
+        phone: establishment.contact_phone ?? establishment.phone ?? '',
+        address: establishment.formatted_address ?? establishment.address ?? '',
+        website: establishment.website ?? '',
+        description: establishment.description ?? '',
+        socialMedia,
+        coordinates: (typeof establishment.latitude === 'number' && typeof establishment.longitude === 'number')
+          ? { lat: establishment.latitude, lng: establishment.longitude }
+          : undefined,
+        horarios,
+        photos,
+        videos,
       };
 
-      setProfile(loadedProfile);
+      setProfile(sanitizedProfile);
+      setIsMockData(false);
     } catch (error) {
       const message =
         error instanceof Error
@@ -226,40 +287,24 @@ export default function EstablishmentProfilePage() {
                 <Button onClick={handleRetry}>Reintentar</Button>
               </div>
             </div>
-          ) : (
-            <>
-              {/* Header Simple */}
-              <div className="flex items-center justify-between mb-8">
-                <div>
-                  <h1 className="text-3xl font-bold text-foreground mb-2">
-                    Mis Datos de Establecimiento
-                  </h1>
-                  <p className="text-muted-foreground">
-                    Información completa de tu establecimiento registrado en VibeTrip
-                  </p>
-                </div>
-                <Button 
-                  onClick={() => router.push('/establishment/profile/edit')} 
-                  size="lg"
-                  className="gap-2"
-                >
-                  <Edit2 className="h-4 w-4" />
-                  Editar Datos
-                </Button>
-              </div>
-
-              <div className="space-y-6">
-                {/* Información Básica - Card con gradiente sutil */}
-                <Card className="border-2 border-primary/20 bg-gradient-to-br from-primary/5 via-background to-background">
-                  <CardHeader className="border-b bg-gradient-to-r from-primary/10 to-transparent">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shadow-lg">
-                        <Building2 className="h-6 w-6 text-primary-foreground" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-xl">Información Básica</CardTitle>
-                        <CardDescription>Datos principales del establecimiento</CardDescription>
-                      </div>
+            <Tabs defaultValue="info" className="space-y-6">
+              <TabsList>
+                <TabsTrigger value="info">Informacion</TabsTrigger>
+                <TabsTrigger value="analytics">Analitica</TabsTrigger>
+              </TabsList>
+              <TabsContent value="info" className="space-y-6">
+                {/* Información Básica */}
+                <Card className="relative">
+                  {isMockData && (
+                    <div className="absolute top-4 right-4 z-10">{renderMockBadge()}</div>
+                  )}
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle>Información Básica</CardTitle>
+                      <Button onClick={() => router.push('/establishment/profile/edit')} variant="outline" size="sm" className="gap-2">
+                        <Edit2 className="h-4 w-4" />
+                        Editar
+                      </Button>
                     </div>
                   </CardHeader>
                   <CardContent className="pt-6">
@@ -308,195 +353,264 @@ export default function EstablishmentProfilePage() {
                           {profile.description}
                         </p>
                       </div>
-                    </CardContent>
-                  </Card>
-                )}
-
-                {/* Grid de 2 columnas para Contacto y Redes Sociales */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* Información de Contacto - Card con icono destacado */}
-                  <Card className="border-2 hover:shadow-lg transition-shadow">
-                    <CardHeader className="bg-gradient-to-r from-cyan-50 to-sky-50 dark:from-cyan-950/20 dark:to-sky-950/20 border-b">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-sky-500 flex items-center justify-center shadow-md">
-                          <Phone className="h-5 w-5 text-white" />
-                        </div>
-                        <div>
-                          <CardTitle>Contacto</CardTitle>
-                          <CardDescription>Información de contacto</CardDescription>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="pt-6">
-                      <div className="space-y-3">
-                        <DataField 
-                          icon={Mail} 
-                          label="Email Principal" 
-                          value={profile.email}
-                          href={profile.email ? `mailto:${profile.email}` : undefined}
-                        />
-                        <DataField 
-                          icon={Mail} 
-                          label="Email de Contacto" 
-                          value={profile.contact_email}
-                          href={profile.contact_email ? `mailto:${profile.contact_email}` : undefined}
-                        />
-                        <DataField 
-                          icon={Phone} 
-                          label="Teléfono de Contacto" 
-                          value={profile.contact_phone || profile.phone}
-                          href={profile.contact_phone || profile.phone ? `tel:${profile.contact_phone || profile.phone}` : undefined}
-                        />
-                        <DataField 
-                          icon={Globe} 
-                          label="Sitio Web" 
-                          value={profile.website}
-                          href={profile.website ? (profile.website.startsWith('http') ? profile.website : `https://${profile.website}`) : undefined}
-                        />
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  {/* Redes Sociales - Card con diseño especial */}
-                  <Card className="border-2 hover:shadow-lg transition-shadow">
-                    <CardHeader className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20 border-b">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-md">
-                          <Globe className="h-5 w-5 text-white" />
-                        </div>
-                        <div>
-                          <CardTitle>Redes Sociales</CardTitle>
-                          <CardDescription>Enlaces a redes sociales</CardDescription>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="pt-6">
-                      {profile.social_networks && profile.social_networks.length > 0 ? (
-                        <div className="space-y-2">
-                          {profile.social_networks.map((link, index) => {
-                            const href = link.startsWith('http') ? link : `https://${link}`;
-                            return (
-                              <a
-                                key={`social-${index}`}
-                                href={href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="flex items-center gap-3 p-3 rounded-lg border border-border/50 bg-gradient-to-r from-card to-card/50 hover:from-primary/5 hover:to-primary/10 hover:border-primary/30 hover:shadow-sm transition-all group"
-                              >
-                                <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-gradient-to-br from-primary/20 to-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
-                                  {getSocialIcon(link)}
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium truncate group-hover:text-primary transition-colors">
-                                    {link.replace(/^(https?:\/\/)?(www\.)?/, '')}
-                                  </p>
-                                </div>
-                                <Check className="h-4 w-4 text-green-500 flex-shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
-                              </a>
-                            );
-                          })}
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-3 p-4 rounded-lg border border-dashed border-border/50 bg-muted/30">
-                          <X className="h-4 w-4 text-muted-foreground/40 flex-shrink-0" />
-                          <p className="text-muted-foreground italic text-sm">No hay redes sociales configuradas</p>
+                      
+                      {profile.type && (
+                        <div className="flex items-start gap-3">
+                          <Building2 className="h-5 w-5 text-primary mt-1" />
+                          <div className="flex-1">
+                            <p className="text-sm text-muted-foreground">Tipo de establecimiento</p>
+                            <Badge variant="secondary" className="mt-1">
+                              {profile.type}
+                            </Badge>
+                          </div>
                         </div>
                       )}
-                    </CardContent>
-                  </Card>
-                </div>
 
-                {/* Ubicación - Card expandido con grid interno */}
-                <Card className="border-2 border-emerald-200/50 dark:border-emerald-900/30">
-                  <CardHeader className="bg-gradient-to-r from-emerald-50 via-teal-50 to-cyan-50 dark:from-emerald-950/20 dark:via-teal-950/20 dark:to-cyan-950/20 border-b">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 flex items-center justify-center shadow-lg">
-                        <MapPin className="h-6 w-6 text-white" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-xl">Ubicación</CardTitle>
-                        <CardDescription>Dirección y datos de ubicación completos</CardDescription>
-                      </div>
+                      {profile.description && (
+                        <div className="pt-2">
+                          <p className="text-sm text-muted-foreground mb-2">Descripción</p>
+                          <p className="text-sm leading-relaxed">{profile.description}</p>
+                        </div>
+                      )}
                     </div>
+                  </CardContent>
+                </Card>
+
+                {/* Contacto */}
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Datos de Contacto</CardTitle>
                   </CardHeader>
-                  <CardContent className="pt-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                      <DataField 
-                        icon={MapPin} 
-                        label="Dirección" 
-                        value={profile.address}
-                      />
-                      <DataField 
-                        icon={Building2} 
-                        label="Ciudad" 
-                        value={profile.city}
-                      />
-                      <DataField 
-                        icon={Globe} 
-                        label="País" 
-                        value={profile.country}
-                      />
-                      <DataField 
-                        icon={Hash} 
-                        label="Código Postal" 
-                        value={profile.postal_code}
-                      />
-                      <DataField 
-                        icon={MapPin} 
-                        label="Localidad" 
-                        value={profile.locality}
-                      />
-                      <DataField 
-                        icon={MapPinned} 
-                        label="Dirección Formateada (Google)" 
-                        value={profile.formatted_address}
-                      />
-                      {(profile.latitude || profile.longitude) && (
-                        <>
-                          <DataField 
-                            icon={MapPin} 
-                            label="Latitud" 
-                            value={profile.latitude?.toString()}
-                          />
-                          <DataField 
-                            icon={MapPin} 
-                            label="Longitud" 
-                            value={profile.longitude?.toString()}
-                          />
-                        </>
-                      )}
-                      <DataField 
-                        icon={Info} 
-                        label="Información Adicional" 
-                        value={profile.additional_info}
-                      />
+                  <CardContent className="space-y-4">
+                    <div className="flex items-start gap-3">
+                      <Mail className="h-5 w-5 text-primary mt-1" />
+                      <div className="flex-1">
+                        <p className="text-sm text-muted-foreground">Email</p>
+                        <p className="font-medium">{profile.email}</p>
+                      </div>
                     </div>
-                    
-                    {/* Mapa de ubicación */}
-                    {profile.latitude && profile.longitude && (
-                      <div className="mt-6 pt-6 border-t border-border/50">
-                        <div className="mb-4">
-                          <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                            <MapPin className="h-4 w-4 text-primary" />
-                            Ubicación en el Mapa
-                          </h3>
-                          <p className="text-xs text-muted-foreground mt-1">
-                            Vista del mapa con la ubicación exacta del establecimiento
-                          </p>
+                    {profile.phone && (
+                      <div className="flex items-start gap-3">
+                        <Phone className="h-5 w-5 text-primary mt-1" />
+                        <div className="flex-1">
+                          <p className="text-sm text-muted-foreground">Teléfono</p>
+                          <p className="font-medium">{profile.phone}</p>
                         </div>
-                        <div className="rounded-lg overflow-hidden border-2 border-border shadow-md">
-                          <LocationMap
-                            coordinates={{
-                              lat: profile.latitude,
-                              lng: profile.longitude,
-                            }}
-                            onCoordinatesChange={() => {}} // Read-only en vista
-                          />
+                      </div>
+                    )}
+                    {profile.website && (
+                      <div className="flex items-start gap-3">
+                        <Globe className="h-5 w-5 text-primary mt-1" />
+                        <div className="flex-1">
+                          <p className="text-sm text-muted-foreground">Sitio web</p>
+                          <a
+                            href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-medium text-primary hover:underline"
+                          >
+                            {profile.website}
+                          </a>
                         </div>
                       </div>
                     )}
                   </CardContent>
                 </Card>
+
+                {/* Redes Sociales */}
+                {(profile.socialMedia.facebook || profile.socialMedia.instagram || profile.socialMedia.twitter) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle>Redes Sociales</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {profile.socialMedia.facebook && (
+                          <a
+                            href={profile.socialMedia.facebook.startsWith('http') ? profile.socialMedia.facebook : `https://${profile.socialMedia.facebook}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-3 rounded-lg border border-border p-3 hover:bg-accent transition-colors group"
+                          >
+                            <Facebook className="h-6 w-6 text-[#1877F2] flex-shrink-0" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs text-muted-foreground">Facebook</p>
+                              <p className="text-sm font-medium truncate group-hover:text-primary">
+                                {profile.socialMedia.facebook.replace(/^https?:\/\/(www\.)?/, '')}
+                              </p>
+                            </div>
+                          </a>
+                        )}
+                        {profile.socialMedia.instagram && (
+                          <a
+                            href={profile.socialMedia.instagram.startsWith('http') ? profile.socialMedia.instagram : `https://${profile.socialMedia.instagram}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-3 rounded-lg border border-border p-3 hover:bg-accent transition-colors group"
+                          >
+                            <Instagram className="h-6 w-6 text-[#E4405F] flex-shrink-0" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs text-muted-foreground">Instagram</p>
+                              <p className="text-sm font-medium truncate group-hover:text-primary">
+                                {profile.socialMedia.instagram.replace(/^https?:\/\/(www\.)?/, '')}
+                              </p>
+                            </div>
+                          </a>
+                        )}
+                        {profile.socialMedia.twitter && (
+                          <a
+                            href={profile.socialMedia.twitter.startsWith('http') ? profile.socialMedia.twitter : `https://${profile.socialMedia.twitter}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-3 rounded-lg border border-border p-3 hover:bg-accent transition-colors group"
+                          >
+                            <Twitter className="h-6 w-6 text-[#1DA1F2] flex-shrink-0" />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-xs text-muted-foreground">Twitter</p>
+                              <p className="text-sm font-medium truncate group-hover:text-primary">
+                                {profile.socialMedia.twitter.replace(/^https?:\/\/(www\.)?/, '')}
+                              </p>
+                            </div>
+                          </a>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Ubicación */}
+                {(profile.address || profile.coordinates) && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <MapPin className="h-5 w-5" />
+                        Ubicación
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      {profile.address && (
+                        <div className="flex items-start gap-3">
+                          <MapPin className="h-5 w-5 text-primary mt-1" />
+                          <div className="flex-1">
+                            <p className="text-sm text-muted-foreground">Dirección</p>
+                            <p className="font-medium">{profile.address}</p>
+                          </div>
+                        </div>
+                      )}
+                      {profile.coordinates && profile.coordinates.lat !== 0 && profile.coordinates.lng !== 0 && (
+                        <div className="mt-4">
+                          <ReadOnlyMap 
+                            coordinates={profile.coordinates}
+                            address={profile.address}
+                          />
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Horarios */}
+                {profile.horarios.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Clock className="h-5 w-5" />
+                        Horarios de Atención
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-3">
+                        {profile.horarios.map((horario, idx) => (
+                          <div key={idx} className="flex justify-between items-start py-2 border-b last:border-0">
+                            <div className="flex-1">
+                              <p className="font-medium text-sm">
+                                {horario.dias.join(', ')}
+                              </p>
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {horario.inicio} - {horario.fin}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Galería de Fotos */}
+                {profile.photos.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <ImageIcon className="h-5 w-5" />
+                        Galería de Fotos ({profile.photos.length})
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                        {profile.photos.map((photo, idx) => (
+                          <div key={idx} className="relative aspect-square rounded-lg overflow-hidden bg-muted">
+                            <Image
+                              src={photo}
+                              alt={`Foto ${idx + 1}`}
+                              fill
+                              className="object-cover hover:scale-105 transition-transform duration-300"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Galería de Videos */}
+                {profile.videos.length > 0 && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Video className="h-5 w-5" />
+                        Videos ({profile.videos.length})
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {profile.videos.map((video, idx) => (
+                          <div key={idx} className="relative aspect-video rounded-lg overflow-hidden bg-muted">
+                            <video
+                              src={video}
+                              controls
+                              className="w-full h-full object-cover"
+                            >
+                              Tu navegador no soporta el elemento de video.
+                            </video>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </TabsContent>
+              <TabsContent value="analytics" className="space-y-6">
+                <div className="grid gap-4 md:grid-cols-3">
+                  <Card className="relative">
+                    <div className="absolute top-2 right-2 z-10">{renderMockBadge()}</div>
+                    <CardHeader className="pb-2">
+                      <CardDescription>Miembro desde</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-2xl font-bold">
+                        {profile.since ? new Date(profile.since).getFullYear() : '-'}
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {profile.since
+                          ? new Date(profile.since).toLocaleDateString('es-ES', {
+                              month: 'long',
+                              day: 'numeric',
+                            })
+                          : 'Sin informacion'}
+                      </p>
+                    </CardContent>
+                  </Card>
 
                 {/* Grid de 2 columnas para Fotos y Videos */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
