@@ -197,6 +197,10 @@ async def update_establishment_location(
     return establishment
 
 
+# Fields that are always included in responses
+ALWAYS_INCLUDED_FIELDS = {"id", "email"}
+
+
 def _get_establishment_dict(establishment: Establishment) -> dict:
     """Extract establishment fields into a dictionary.
     
@@ -230,16 +234,17 @@ def _get_establishment_dict(establishment: Establishment) -> dict:
 def _filter_establishment_fields(establishment_dict: dict, fields: List[str]) -> dict:
     """Filter establishment fields based on requested fields.
     
-    Always includes 'id' and 'email' fields.
+    Always includes fields defined in ALWAYS_INCLUDED_FIELDS.
     
     Args:
         establishment_dict: Dictionary with all establishment fields
         fields: List of field names to include
         
     Returns:
-        Filtered dictionary with only requested fields (plus id and email)
+        Filtered dictionary with only requested fields (plus always-included fields)
     """
-    return {k: v for k, v in establishment_dict.items() if k in fields or k == "id" or k == "email"}
+    requested_fields = set(fields) | ALWAYS_INCLUDED_FIELDS
+    return {k: v for k, v in establishment_dict.items() if k in requested_fields}
 
 
 @router.get("/{establishment_id}", response_model=EstablishmentOut)
@@ -303,12 +308,10 @@ async def list_establishments(
     
     # If specific fields are requested, filter the response
     if fields:
-        filtered_establishments = []
-        for establishment in establishments:
-            establishment_dict = _get_establishment_dict(establishment)
-            filtered_dict = _filter_establishment_fields(establishment_dict, fields)
-            filtered_establishments.append(EstablishmentOut(**filtered_dict))
-        return filtered_establishments
+        return [
+            EstablishmentOut(**_filter_establishment_fields(_get_establishment_dict(est), fields))
+            for est in establishments
+        ]
     
     return establishments
 
