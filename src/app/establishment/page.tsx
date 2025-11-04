@@ -14,7 +14,6 @@ import {
   Plus,
 } from 'lucide-react';
 import { PageLoading } from '@/components/shared/loading-wrappers';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   Card,

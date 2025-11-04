@@ -4,7 +4,6 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { getErrorMessage } from '@/lib/error-handler';
-import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
@@ -17,8 +16,6 @@ import { ActivityListLoading } from '@/components/activities/shared/activity-loa
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { SlidersHorizontal, X, MapPin, Star, TrendingUp } from 'lucide-react';
-import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Map, Navigation } from 'lucide-react';
-import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Map, Navigation, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
