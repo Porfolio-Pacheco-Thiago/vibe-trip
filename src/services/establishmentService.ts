@@ -497,6 +497,42 @@ export const establishmentService = {
     } as EstablishmentOut;
   },
 
+  // GET /api/v1/establishments/{establishment_id} - Vista pública (sin autenticación)
+  getPublicEstablishment: async (establishmentId: number): Promise<EstablishmentOut> => {
+    const res = await safeFetch(
+      buildApiUrl(`/establishments/${establishmentId}`),
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        throw new Error('Establecimiento no encontrado');
+      }
+      let msg = res.statusText || 'Error al obtener establecimiento';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+
+    return responseData as EstablishmentOut;
+  },
+
   // ===================== USUARIO ACTUAL =====================
   // GET /api/v1/auth/me
   getCurrentUser: async (token: string): Promise<{
