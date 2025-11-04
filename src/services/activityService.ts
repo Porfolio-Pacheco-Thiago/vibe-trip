@@ -1,5 +1,6 @@
 // Servicio de actividades para VibeTripFront
 import { buildApiUrl } from '@/lib/api-config';
+import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
 export interface ActivityIn {
   titulo: string;
@@ -73,13 +74,17 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
 };
 
 export const activityService = {
-  // GET /api/v1/activities/ - Lista todas las actividades (sin autenticación)
-  getActivities: async (): Promise<ActivityOut[]> => {
+  // GET /api/v1/activities/ - Lista todas las actividades (sin autenticación) con paginación
+  getActivities: async (skip: number = 0, limit: number = 20): Promise<ActivityOut[]> => {
     try {
-      const listUrl = buildApiUrl('/activities/');
-      console.log('🔍 Fetching activities from:', listUrl);
+      // Construir URL con parámetros de paginación
+      const url = new URL(buildApiUrl('/activities/'));
+      url.searchParams.append('skip', skip.toString());
+      url.searchParams.append('limit', limit.toString());
       
-      const res = await fetch(listUrl, {
+      console.log('🔍 Fetching activities from:', url.toString());
+      
+      const res = await fetch(url.toString(), {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
       });
@@ -99,15 +104,10 @@ export const activityService = {
         if (res.status === 404) {
           throw new Error('No se encontraron actividades');
         }
-        let msg = res.statusText || 'Error al obtener actividades';
-        if (responseData && typeof responseData === 'object') {
-          const data = responseData as Record<string, unknown>;
-          msg =
-            (data.detail as string) ||
-            (data.error as string) ||
-            (data.message as string) ||
-            msg;
-        }
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener actividades'
+        );
         throw new Error(msg);
       }
 
@@ -171,15 +171,10 @@ export const activityService = {
         if (res.status === 401 || res.status === 403) {
           throw new Error('No autorizado. Debes iniciar sesión como establecimiento.');
         }
-        let msg = res.statusText || 'Error al obtener actividades';
-        if (responseData && typeof responseData === 'object') {
-          const data = responseData as Record<string, unknown>;
-          msg =
-            (data.detail as string) ||
-            (data.error as string) ||
-            (data.message as string) ||
-            msg;
-        }
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener actividades'
+        );
         throw new Error(msg);
       }
 
@@ -227,15 +222,10 @@ export const activityService = {
       if (res.status === 404) {
         throw new Error('Actividad no encontrada');
       }
-      let msg = res.statusText || 'Error al obtener actividad';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener actividad'
+      );
       throw new Error(msg);
     }
 
@@ -270,15 +260,10 @@ export const activityService = {
           'No autorizado. Debes iniciar sesión como establecimiento.'
         );
       }
-      let msg = res.statusText || 'Error al crear actividad';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al crear actividad'
+      );
       throw new Error(msg);
     }
 
@@ -317,15 +302,10 @@ export const activityService = {
       if (res.status === 404) {
         throw new Error('Actividad no encontrada');
       }
-      let msg = res.statusText || 'Error al actualizar actividad';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al actualizar actividad'
+      );
       throw new Error(msg);
     }
 
@@ -333,12 +313,18 @@ export const activityService = {
   },
 
   // Helper: obtiene actividades y las mapea al formato de la app
-  fetchAppActivities: async (): Promise<AppActivity[]> => {
-    console.log('🎬 fetchAppActivities started');
+  // OPTIMIZADO: Ya no carga todas las imágenes de golpe para mejorar rendimiento
+  fetchAppActivities: async (skip: number = 0, limit: number = 20): Promise<AppActivity[]> => {
+    console.log('🎬 fetchAppActivities started with pagination:', { skip, limit });
     try {
-      const activities = await activityService.getActivities();
+      const activities = await activityService.getActivities(skip, limit);
       console.log('🔄 Mapping activities:', activities.length);
       const mapped = activities.map(mapActivityOutToApp);
+      
+      // IMPORTANTE: NO cargamos las imágenes aquí para mejorar el rendimiento inicial
+      // Las imágenes se cargarán bajo demanda cuando se necesiten (lazy loading)
+      // Esto reduce drásticamente el tiempo de carga inicial de la página
+      
       console.log('✅ fetchAppActivities completed:', mapped.length);
       return mapped;
     } catch (error) {
@@ -347,10 +333,47 @@ export const activityService = {
     }
   },
 
+  // Helper: Carga imágenes para una actividad específica (lazy loading)
+  loadActivityImages: async (activityId: number): Promise<string[]> => {
+    try {
+      const { activityMediaService } = await import('./activityMediaService');
+      const images = await activityMediaService.getImages(activityId);
+      if (images.length > 0) {
+        return images.map(img => 
+          activityMediaService.getImageFileUrl(activityId, img.id)
+        );
+      }
+      return [];
+    } catch (error) {
+      console.error(`Error loading images for activity ${activityId}:`, error);
+      return [];
+    }
+  },
+
   // Helper: obtiene una actividad por ID y la mapea al formato de la app
   fetchAppActivityById: async (id: number): Promise<AppActivity> => {
     const activity = await activityService.getActivityById(id);
-    return mapActivityOutToApp(activity);
+    const appActivity = mapActivityOutToApp(activity);
+    
+    // Intentar cargar imágenes de la API
+    try {
+      const { activityMediaService } = await import('./activityMediaService');
+      const images = await activityMediaService.getImages(id);
+      if (images.length > 0) {
+        const imageUrls = images.map(img => 
+          activityMediaService.getImageFileUrl(id, img.id)
+        );
+        appActivity.media = { 
+          photos: imageUrls 
+        };
+        appActivity.image = imageUrls[0]; // Primera imagen como principal
+      }
+    } catch (error) {
+      console.error('Error loading activity images:', error);
+      // Continuar con la imagen placeholder si hay error
+    }
+    
+    return appActivity;
   },
 
   // Helper: obtiene actividades del establecimiento autenticado y las mapea al formato de la app

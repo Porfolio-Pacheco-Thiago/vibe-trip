@@ -1,5 +1,6 @@
 // Servicio de autenticación para VibeTripFront
 import { buildApiUrl } from '@/lib/api-config';
+import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
 // Helper to wrap fetch and normalize network errors to user-friendly messages
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -32,15 +33,10 @@ export const authService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Registro turista fallido';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Registro turista fallido'
+      );
       throw new Error(msg);
     }
     return responseData;
@@ -68,15 +64,10 @@ export const authService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Registro establecimiento fallido';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Registro establecimiento fallido'
+      );
       throw new Error(msg);
     }
     return responseData;
@@ -98,15 +89,10 @@ export const authService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Login fallido';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Login fallido'
+      );
       throw new Error(msg);
     }
     // La respuesta debe incluir access_token y token_type
@@ -139,15 +125,10 @@ export const authService = {
     } catch {}
 
     if (!res.ok) {
-      let msg = res.statusText || 'Error al obtener perfil';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener perfil'
+      );
       console.error('❌ getCurrentProfile failed:', msg);
       throw new Error(msg);
     }
@@ -200,5 +181,58 @@ export const authService = {
 
     console.log('⚠️ Could not detect role - defaulting to tourist');
     return 'tourist';
+  },
+
+  // POST /api/v1/verify/email - Verificar código de email
+  verifyEmailCode: async (data: { email: string; code: string }) => {
+    console.log('📧 verifyEmailCode - verifying code for:', data.email);
+    
+    const res = await safeFetch(
+      buildApiUrl(`/auth/verify/email?email=${encodeURIComponent(data.email)}&code=${encodeURIComponent(data.code)}`),
+      { method: 'POST' }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Verificación fallida'
+      );
+      console.error('❌ Email verification failed:', msg);
+      throw new Error(msg);
+    }
+    
+    console.log('✅ Email verified successfully');
+    return responseData;
+  },
+
+  // POST /api/v1/auth/verify/resend - Reenviar código de verificación
+  resendVerificationCode: async (email: string) => {
+    console.log('📧 resendVerificationCode - resending code to:', email);
+
+    const res = await safeFetch(buildApiUrl(`/auth/verify/resend?email=${encodeURIComponent(email)}`),
+      { method: 'POST' }
+    );
+    
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+    
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al reenviar código'
+      );
+      console.error('❌ Resend verification code failed:', msg);
+      throw new Error(msg);
+    }
+    
+    console.log('✅ Verification code resent successfully');
+    return responseData;
   },
 };

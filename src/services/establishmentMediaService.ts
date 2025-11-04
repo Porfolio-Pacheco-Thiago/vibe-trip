@@ -1,5 +1,6 @@
 // Servicio para imágenes y videos de establecimientos en VibeTripFront
 import { buildApiUrl } from '@/lib/api-config';
+import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
 // Helper para normalizar errores de red
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -62,15 +63,10 @@ export const establishmentMediaService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Error al subir imagen';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al subir imagen'
+      );
       throw new Error(msg);
     }
     return responseData as EstablishmentImageUploadResponse;
@@ -91,15 +87,10 @@ export const establishmentMediaService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Error al obtener imágenes';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener imágenes'
+      );
       throw new Error(msg);
     }
     return responseData as EstablishmentImage[];
@@ -125,15 +116,10 @@ export const establishmentMediaService = {
       try {
         responseData = await res.json();
       } catch {}
-      let msg = res.statusText || 'Error al eliminar imagen';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al eliminar imagen'
+      );
       throw new Error(msg);
     }
   },
@@ -196,15 +182,10 @@ export const establishmentMediaService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Error al subir video';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al subir video'
+      );
       throw new Error(msg);
     }
     return responseData as EstablishmentVideoUploadResponse;
@@ -225,15 +206,10 @@ export const establishmentMediaService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Error al obtener videos';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener videos'
+      );
       throw new Error(msg);
     }
     return responseData as EstablishmentVideo[];
@@ -259,15 +235,10 @@ export const establishmentMediaService = {
       try {
         responseData = await res.json();
       } catch {}
-      let msg = res.statusText || 'Error al eliminar video';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al eliminar video'
+      );
       throw new Error(msg);
     }
   },

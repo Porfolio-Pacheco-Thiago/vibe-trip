@@ -5,142 +5,343 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { useBooking } from '@/contexts/booking-context';
-import { ArrowLeft, MapPin, Phone, Mail } from 'lucide-react';
+import { ArrowLeft, MapPin, Phone, Mail, Star, Clock, DollarSign, Calendar, Play, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { activityMediaService, type ActivityImageOut, type ActivityVideoOut } from '@/services/activityMediaService';
 
 interface ActivityDetailsProps {
   activity: Activity;
 }
+
+type MediaItem = {
+  type: 'image' | 'video';
+  url: string;
+  id?: number;
+};
 
 export default function ActivityDetails({ activity }: ActivityDetailsProps) {
   const router = useRouter();
   const { isLoggedIn } = useAuth();
   const { setSelectedActivity } = useBooking();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [activityImages, setActivityImages] = useState<ActivityImageOut[]>([]);
+  const [activityVideos, setActivityVideos] = useState<ActivityVideoOut[]>([]);
+  const [loadingMedia, setLoadingMedia] = useState(true);
+  const [isReserving, setIsReserving] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const carouselRefMobile = useRef<HTMLDivElement>(null);
+  const carouselRefDesktop = useRef<HTMLDivElement>(null);
+
+  // Fetch activity images and videos
+  useEffect(() => {
+    const fetchMedia = async () => {
+      try {
+        const [images, videos] = await Promise.all([
+          activityMediaService.getImages(activity.id),
+          activityMediaService.getVideos(activity.id),
+        ]);
+        setActivityImages(images);
+        setActivityVideos(videos);
+      } catch (error) {
+        console.error('Error fetching activity media:', error);
+        // Continue with default image if there's an error
+      } finally {
+        setLoadingMedia(false);
+      }
+    };
+
+    fetchMedia();
+  }, [activity.id]);
 
   const handleReserve = () => {
+    setIsReserving(true);
     setSelectedActivity(activity);
 
-    if (isLoggedIn) {
-      router.push(`/booking/date/${activity.id}`);
-    } else {
-      router.push('/register');
+    // Simulate loading state for smooth transition
+    setTimeout(() => {
+      if (isLoggedIn) {
+        router.push(`/booking/date/${activity.id}`);
+      } else {
+        router.push('/register');
+      }
+    }, 300);
+  };
+
+  // Prepare media array with both images and videos
+  const mediaItems: MediaItem[] = [
+    // Add API images
+    ...activityImages.map((img) => ({
+      type: 'image' as const,
+      url: activityMediaService.getImageFileUrl(activity.id, img.id),
+      id: img.id,
+    })),
+    // Add API videos
+    ...activityVideos.map((vid) => ({
+      type: 'video' as const,
+      url: activityMediaService.getVideoFileUrl(activity.id, vid.id),
+      id: vid.id,
+    })),
+  ];
+  
+  // If no API media, use fallback from activity object
+  const allMedia = mediaItems.length > 0 
+    ? mediaItems
+    : [
+        ...(activity.media?.photos || [activity.image]).map(url => ({ type: 'image' as const, url })),
+        ...(activity.media?.videos || []).map(url => ({ type: 'video' as const, url })),
+      ];
+
+  // Navigation functions for carousel
+  const scrollToCurrentImage = (index: number) => {
+    // Scroll mobile carousel
+    if (carouselRefMobile.current) {
+      const thumbnails = carouselRefMobile.current.querySelectorAll('button');
+      if (thumbnails[index]) {
+        thumbnails[index].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+    }
+    // Scroll desktop carousel
+    if (carouselRefDesktop.current) {
+      const thumbnails = carouselRefDesktop.current.querySelectorAll('button');
+      if (thumbnails[index]) {
+        thumbnails[index].scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
     }
   };
 
-  const allMedia = [
-    ...(activity.media?.photos || [activity.image]),
-    ...(activity.media?.videos || []),
-  ];
+  const handlePrevious = () => {
+    setImageLoaded(false);
+    const newIndex = currentImageIndex === 0 ? allMedia.length - 1 : currentImageIndex - 1;
+    setCurrentImageIndex(newIndex);
+    scrollToCurrentImage(newIndex);
+  };
+
+  const handleNext = () => {
+    setImageLoaded(false);
+    const newIndex = currentImageIndex === allMedia.length - 1 ? 0 : currentImageIndex + 1;
+    setCurrentImageIndex(newIndex);
+    scrollToCurrentImage(newIndex);
+  };
 
   return (
-    <main className="min-h-screen bg-white">
+    <main className="min-h-screen bg-background">
+      <style jsx global>{`
+        @keyframes fadeIn {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes shimmer {
+          0% { background-position: -1000px 0; }
+          100% { background-position: 1000px 0; }
+        }
+        @keyframes scaleIn {
+          from { opacity: 0; transform: scale(0.95); }
+          to { opacity: 1; transform: scale(1); }
+        }
+        @keyframes pulseIcon {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.1); }
+        }
+        .animate-fadeIn {
+          animation: fadeIn 0.6s ease-out forwards;
+        }
+        .animate-scaleIn {
+          animation: scaleIn 0.4s ease-out forwards;
+        }
+        .skeleton {
+          background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+          background-size: 1000px 100%;
+          animation: shimmer 2s infinite;
+        }
+        .delay-100 { animation-delay: 0.1s; }
+        .delay-200 { animation-delay: 0.2s; }
+        .delay-300 { animation-delay: 0.3s; }
+      `}</style>
+
       {/* Mobile Layout */}
       <div className="lg:hidden">
         <button
           onClick={() => router.back()}
-          className="flex items-center gap-2 p-4 text-[#333333]"
+          className="flex items-center gap-2 p-4 text-[#333333] transition-all duration-200 hover:text-[#30CFCF] hover:gap-3 active:scale-95"
         >
-          <ArrowLeft className="h-5 w-5" />
+          <ArrowLeft className="h-5 w-5 transition-transform" />
           <span className="font-medium">Volver</span>
         </button>
 
-        <div className="relative">
-          <div className="relative h-[300px] w-full">
-            <Image
-              src={allMedia[currentImageIndex] || '/placeholder.svg'}
-              alt={activity.name}
-              fill
-              className="object-cover"
-            />
+        <div className="relative animate-fadeIn">
+          <div className="relative h-[300px] w-full overflow-hidden rounded-b-2xl">
+            {loadingMedia && !imageLoaded && (
+              <div className="absolute inset-0 skeleton" />
+            )}
+            {allMedia[currentImageIndex]?.type === 'video' ? (
+              <div className="relative h-full w-full group">
+                <video
+                  src={allMedia[currentImageIndex]?.url || ''}
+                  controls
+                  className="h-full w-full object-cover transition-opacity duration-500"
+                  onLoadedData={() => setImageLoaded(true)}
+                />
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition-opacity duration-300">
+                  <div className="bg-black/50 backdrop-blur-sm rounded-full p-4">
+                    <Play className="h-8 w-8 text-white" />
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <Image
+                src={allMedia[currentImageIndex]?.url || '/placeholder.svg'}
+                alt={activity.name}
+                fill
+                className={`object-cover transition-opacity duration-500 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+                onLoad={() => setImageLoaded(true)}
+                priority={currentImageIndex === 0}
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
             {activity.trending && (
-              <div className="absolute right-4 top-4 rounded bg-[#FFD166] px-4 py-2 text-sm font-bold text-[#333333]">
-                TRENDING
+              <div className="absolute right-4 top-4 rounded-lg bg-[#FFD166] px-4 py-2 text-sm font-bold text-[#333333] shadow-lg animate-scaleIn backdrop-blur-sm">
+                ✨ TRENDING
               </div>
             )}
           </div>
 
           {allMedia.length > 1 && (
-            <div className="flex gap-2 overflow-x-auto p-2">
-              {allMedia.map((media, index) => (
+            <div className="relative px-4 pb-4 pt-2">
+              {/* Left Arrow */}
+              <button
+                onClick={handlePrevious}
+                className="absolute left-2 top-1/2 -translate-y-1/2 z-20 bg-gray-800/70 hover:bg-gray-800 rounded-full p-1.5 transition-all duration-200"
+                aria-label="Previous image"
+              >
+                <ChevronLeft className="h-4 w-4 text-white" />
+              </button>
+
+              {/* Right Arrow */}
+              <button
+                onClick={handleNext}
+                className="absolute right-2 top-1/2 -translate-y-1/2 z-20 bg-gray-800/70 hover:bg-gray-800 rounded-full p-1.5 transition-all duration-200"
+                aria-label="Next image"
+              >
+                <ChevronRight className="h-4 w-4 text-white" />
+              </button>
+
+              <div ref={carouselRefMobile} className="flex gap-3 overflow-x-auto scrollbar-hide p-1">
+                {allMedia.map((media, index) => (
                 <button
                   key={index}
-                  onClick={() => setCurrentImageIndex(index)}
-                  className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded border-2 ${
+                  onClick={() => {
+                    setImageLoaded(false);
+                    setCurrentImageIndex(index);
+                  }}
+                  className={`relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg transition-all duration-200 ${
                     currentImageIndex === index
-                      ? 'border-[#30CFCF]'
-                      : 'border-gray-300'
+                      ? 'ring-2 ring-cyan-500 opacity-100'
+                      : 'ring-1 ring-gray-300 dark:ring-gray-600 opacity-70 hover:opacity-100'
                   }`}
                 >
-                  <Image
-                    src={media || '/placeholder.svg'}
-                    alt={`Media ${index + 1}`}
-                    fill
-                    className="object-cover"
-                  />
+                  {media.type === 'video' ? (
+                    <>
+                      <video
+                        src={media.url}
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="absolute bottom-1 right-1 bg-black/70 rounded p-0.5">
+                        <Play className="h-2.5 w-2.5 text-white fill-white" />
+                      </div>
+                    </>
+                  ) : (
+                    <Image
+                      src={media.url || '/placeholder.svg'}
+                      alt={`Media ${index + 1}`}
+                      fill
+                      className="object-cover"
+                    />
+                  )}
                 </button>
               ))}
+              </div>
             </div>
           )}
         </div>
 
-        <div className="p-4">
-          <h1 className="mb-2 text-2xl font-bold text-[#333333]">
-            {activity.name}
-          </h1>
+        <div className="p-6 space-y-6">
+          <div className="animate-fadeIn">
+            <h1 className="mb-4 text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white leading-tight">
+              {activity.name}
+            </h1>
 
-          <div className="mb-4 flex items-center gap-4">
-            <div className="flex items-center gap-1">
-              <span className="text-lg font-semibold text-[#333333]">
-                {activity.rating}
-              </span>
-              <span className="text-lg text-[#FFD166]">★</span>
-              <span className="text-sm text-[#666666]">
-                ({activity.reviews} reseñas)
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl px-3 py-2 shadow-sm hover:shadow-md transition-all duration-200">
+                <div className="p-1 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg">
+                  <Star className="h-3.5 w-3.5 text-white fill-white" />
+                </div>
+                <span className="text-sm font-bold text-gray-900 dark:text-white">
+                  {activity.rating}
+                </span>
+                <span className="text-xs text-gray-600 dark:text-gray-400">
+                  ({activity.reviews} reseñas)
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-gray-900 dark:text-white shadow-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500"></span>
+                {activity.type}
               </span>
             </div>
-            <span className="rounded-full bg-[#BFA2FF] px-3 py-1 text-sm font-medium text-[#333333]">
-              {activity.type}
-            </span>
           </div>
 
-          <div className="mb-6">
-            <h2 className="mb-2 text-lg font-bold text-[#333333]">
+          <div className="animate-fadeIn delay-100 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-lg transition-all duration-300">
+            <h2 className="mb-3 text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
               Descripción
             </h2>
-            <p className="leading-relaxed text-[#666666]">
+            <p className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
               {activity.description}
             </p>
           </div>
 
-          <div className="mb-6">
-            <h2 className="mb-2 text-lg font-bold text-[#333333]">Precio</h2>
-            <p className="text-2xl font-bold text-[#30CFCF]">
-              ${activity.price.toLocaleString()}
-            </p>
-            <p className="text-sm text-[#666666]">por persona</p>
+          <div className="grid grid-cols-2 gap-3 animate-fadeIn delay-200">
+            <div className="relative overflow-hidden bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-xl border border-cyan-200 dark:border-cyan-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Precio</h2>
+                <div className="p-1.5 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-lg">
+                  <DollarSign className="h-4 w-4 text-white" />
+                </div>
+              </div>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white">
+                ${activity.price.toLocaleString()}
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">por persona</p>
+            </div>
+
+            <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-xl border border-orange-200 dark:border-orange-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
+              <div className="flex items-center justify-between mb-2">
+                <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
+                <div className="p-1.5 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                  <Clock className="h-4 w-4 text-white" />
+                </div>
+              </div>
+              <p className="text-xs text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
+            </div>
           </div>
 
-          <div className="mb-6">
-            <h2 className="mb-2 text-lg font-bold text-[#333333]">Horarios</h2>
-            <p className="text-[#666666]">{activity.schedule}</p>
-          </div>
-
-          <div className="mb-6">
-            <h2 className="mb-3 text-lg font-bold text-[#333333]">Ubicación</h2>
-            <div className="space-y-2">
-              <div className="flex items-start gap-2">
-                <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-[#30CFCF]" />
+          <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-lg transition-all duration-300">
+            <h2 className="mb-4 text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+              <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
+              Ubicación
+            </h2>
+            <div className="space-y-2.5">
+              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800">
+                <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-cyan-600 dark:text-cyan-400 transition-transform duration-300 hover:scale-110" />
                 <div>
-                  <p className="text-[#666666]">{activity.location.address}</p>
-                  <p className="text-sm text-[#666666]">
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">{activity.location.address}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
                     {activity.location.neighborhood}, {activity.location.city}
                   </p>
                   {activity.location.reference && (
-                    <p className="mt-1 text-sm italic text-[#999999]">
+                    <p className="mt-1 text-xs italic text-gray-500 dark:text-gray-500">
                       {activity.location.reference}
                     </p>
                   )}
@@ -148,74 +349,84 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               </div>
 
               {activity.location.phone && (
-                <div className="flex items-center gap-2">
-                  <Phone className="h-5 w-5 text-[#30CFCF]" />
-                  <a
-                    href={`tel:${activity.location.phone}`}
-                    className="text-[#666666] hover:text-[#30CFCF]"
-                  >
+                <a
+                  href={`tel:${activity.location.phone}`}
+                  className="flex items-center gap-2.5 p-3 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800 group active:scale-98"
+                >
+                  <Phone className="h-4 w-4 text-cyan-600 dark:text-cyan-400 group-hover:scale-110 group-hover:rotate-12 transition-transform duration-300" />
+                  <span className="text-sm text-gray-700 dark:text-gray-300 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
                     {activity.location.phone}
-                  </a>
-                </div>
+                  </span>
+                </a>
               )}
 
               {activity.location.email && (
-                <div className="flex items-center gap-2">
-                  <Mail className="h-5 w-5 text-[#30CFCF]" />
-                  <a
-                    href={`mailto:${activity.location.email}`}
-                    className="text-[#666666] hover:text-[#30CFCF]"
-                  >
+                <a
+                  href={`mailto:${activity.location.email}`}
+                  className="flex items-center gap-2.5 p-3 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800 group active:scale-98"
+                >
+                  <Mail className="h-4 w-4 text-cyan-600 dark:text-cyan-400 group-hover:scale-110 transition-transform duration-300" />
+                  <span className="text-sm text-gray-700 dark:text-gray-300 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
                     {activity.location.email}
-                  </a>
-                </div>
+                  </span>
+                </a>
               )}
             </div>
           </div>
 
           {activity.reviewsList && activity.reviewsList.length > 0 && (
-            <div className="mb-6">
-              <h2 className="mb-3 text-lg font-bold text-[#333333]">Reseñas</h2>
+            <div className="animate-fadeIn delay-300">
+              <h2 className="mb-4 text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
+                Reseñas
+              </h2>
 
-              <div className="mb-4 flex items-center gap-2">
-                <span className="text-3xl font-bold text-[#333333]">
-                  {activity.rating}
-                </span>
-                <span className="text-3xl text-[#FFD166]">★</span>
-                <span className="text-[#666666]">
-                  ({activity.reviews} reseñas)
-                </span>
+              <div className="mb-4 flex items-center gap-3 p-4 rounded-xl bg-gradient-to-br from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 shadow-sm">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-3xl font-bold text-gray-900 dark:text-white">
+                    {activity.rating}
+                  </span>
+                  <div className="p-1.5 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg">
+                    <Star className="h-4 w-4 text-white fill-white" />
+                  </div>
+                </div>
+                <div className="text-gray-600 dark:text-gray-400">
+                  <div className="text-sm font-bold text-gray-900 dark:text-white">Excelente</div>
+                  <div className="text-xs">{activity.reviews} reseñas</div>
+                </div>
               </div>
 
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {activity.reviewsList.slice(0, 3).map((review, index) => (
                   <div
                     key={index}
-                    className="rounded-lg border border-gray-200 p-4"
+                    className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-white dark:bg-gray-800 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.01] animate-fadeIn"
+                    style={{ animationDelay: `${index * 0.1}s` }}
                   >
-                    <div className="mb-2 flex items-center justify-between">
-                      <span className="font-semibold text-[#333333]">
+                    <div className="mb-2.5 flex items-center justify-between">
+                      <span className="text-sm font-bold text-gray-900 dark:text-white">
                         {review.userName}
                       </span>
-                      <div className="flex items-center gap-1">
-                        <span className="font-semibold text-[#333333]">
+                      <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-2 py-1 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                        <Star className="h-3 w-3 text-yellow-600 dark:text-yellow-400 fill-yellow-600 dark:fill-yellow-400" />
+                        <span className="text-xs font-bold text-gray-900 dark:text-white">
                           {review.rating}
                         </span>
-                        <span className="text-[#FFD166]">★</span>
                       </div>
                     </div>
 
                     {review.title && (
-                      <h3 className="mb-1 font-medium text-[#333333]">
+                      <h3 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">
                         {review.title}
                       </h3>
                     )}
 
-                    <p className="mb-2 text-sm leading-relaxed text-[#666666]">
+                    <p className="mb-2.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
                       {review.text}
                     </p>
 
-                    <p className="text-xs text-[#999999]">
+                    <p className="text-[10px] text-gray-500 dark:text-gray-500 flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
                       {formatDistanceToNow(new Date(review.date), {
                         addSuffix: true,
                         locale: es,
@@ -228,9 +439,9 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               {activity.reviewsList.length > 3 && (
                 <Button
                   variant="outline"
-                  className="mt-4 w-full bg-transparent"
+                  className="mt-4 w-full bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 hover:border-cyan-500 dark:hover:border-cyan-500 hover:bg-cyan-50 dark:hover:bg-cyan-950/20 transition-all duration-300 hover:scale-[1.02] active:scale-95 font-semibold text-sm"
                 >
-                  Ver todas las reseñas
+                  Ver todas las reseñas ({activity.reviewsList.length})
                 </Button>
               )}
             </div>
@@ -238,9 +449,21 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
           <Button
             onClick={handleReserve}
-            className="h-12 w-full rounded-md bg-[#30CFCF] text-base font-semibold text-white hover:bg-[#28b5b5]"
+            disabled={isReserving}
+            className="h-14 w-full rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-base font-bold text-white shadow-xl hover:shadow-2xl hover:scale-[1.03] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 group relative overflow-hidden"
           >
-            Reservar
+            <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0 translate-x-[-200%] group-hover:translate-x-[200%] transition-transform duration-700" />
+            {isReserving ? (
+              <div className="flex items-center gap-2.5 relative z-10">
+                <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />
+                <span>Procesando...</span>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2.5 relative z-10">
+                <Calendar className="h-5 w-5 group-hover:scale-110 transition-transform duration-300" />
+                <span>Reservar Ahora</span>
+              </div>
+            )}
           </Button>
         </div>
       </div>
@@ -250,97 +473,164 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
         <div className="mx-auto max-w-7xl px-8 py-8">
           <button
             onClick={() => router.back()}
-            className="mb-6 flex items-center gap-2 text-[#333333] hover:text-[#30CFCF]"
+            className="mb-8 flex items-center gap-2 text-[#333333] hover:text-[#30CFCF] transition-all duration-200 hover:gap-3 group active:scale-95"
           >
-            <ArrowLeft className="h-5 w-5" />
-            <span className="font-medium">Volver</span>
+            <ArrowLeft className="h-5 w-5 transition-transform group-hover:-translate-x-1" />
+            <span className="font-semibold">Volver</span>
           </button>
 
           <div className="grid grid-cols-[60%_40%] gap-8">
             {/* Left Column */}
-            <div>
-              <div className="mb-6">
-                <div className="relative mb-4 h-[400px] overflow-hidden rounded-lg">
-                  <Image
-                    src={allMedia[currentImageIndex] || '/placeholder.svg'}
-                    alt={activity.name}
-                    fill
-                    className="object-cover"
-                  />
+            <div className="space-y-8">
+              <div className="animate-fadeIn">
+                <div className="relative mb-5 h-[500px] overflow-hidden rounded-2xl shadow-xl">
+                  {loadingMedia && !imageLoaded && (
+                    <div className="absolute inset-0 skeleton" />
+                  )}
+                  {allMedia[currentImageIndex]?.type === 'video' ? (
+                    <div className="relative h-full w-full group">
+                      <video
+                        src={allMedia[currentImageIndex]?.url || ''}
+                        controls
+                        className="h-full w-full object-cover transition-opacity duration-500"
+                        onLoadedData={() => setImageLoaded(true)}
+                      />
+                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none group-hover:opacity-0 transition-opacity duration-300">
+                        <div className="bg-black/50 backdrop-blur-sm rounded-full p-6">
+                          <Play className="h-12 w-12 text-white" />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <Image
+                      src={allMedia[currentImageIndex]?.url || '/placeholder.svg'}
+                      alt={activity.name}
+                      fill
+                      className={`object-cover transition-all duration-500 ${imageLoaded ? 'opacity-100' : 'opacity-0'}`}
+                      onLoad={() => setImageLoaded(true)}
+                      priority={currentImageIndex === 0}
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none" />
                   {activity.trending && (
-                    <div className="absolute right-6 top-6 rounded bg-[#FFD166] px-4 py-2 font-bold text-[#333333]">
-                      TRENDING
+                    <div className="absolute right-6 top-6 rounded-xl bg-[#FFD166] px-6 py-3 font-bold text-[#333333] shadow-2xl animate-scaleIn backdrop-blur-sm border border-[#FFD166]/50">
+                      ✨ TRENDING
                     </div>
                   )}
                 </div>
 
                 {allMedia.length > 1 && (
-                  <div className="flex gap-3">
-                    {allMedia.map((media, index) => (
+                  <div className="relative pl-6 pr-6 pb-3 pt-2">
+                    {/* Left Arrow */}
+                    <button
+                      onClick={handlePrevious}
+                      className="absolute left-2 top-1/2 -translate-y-1/2 z-20 bg-gray-800/70 hover:bg-gray-800 rounded-full p-2 transition-all duration-200"
+                      aria-label="Previous image"
+                    >
+                      <ChevronLeft className="h-5 w-5 text-white" />
+                    </button>
+
+                    {/* Right Arrow */}
+                    <button
+                      onClick={handleNext}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 z-20 bg-gray-800/70 hover:bg-gray-800 rounded-full p-2 transition-all duration-200"
+                      aria-label="Next image"
+                    >
+                      <ChevronRight className="h-5 w-5 text-white" />
+                    </button>
+
+                    <div ref={carouselRefDesktop} className="flex gap-4 overflow-x-auto scrollbar-hide p-1">
+                      {allMedia.map((media, index) => (
                       <button
                         key={index}
-                        onClick={() => setCurrentImageIndex(index)}
-                        className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded border-2 ${
+                        onClick={() => {
+                          setImageLoaded(false);
+                          setCurrentImageIndex(index);
+                        }}
+                        className={`relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg transition-all duration-200 ${
                           currentImageIndex === index
-                            ? 'border-[#30CFCF]'
-                            : 'border-gray-300'
+                            ? 'ring-2 ring-cyan-500 opacity-100'
+                            : 'ring-1 ring-gray-300 dark:ring-gray-600 opacity-70 hover:opacity-100'
                         }`}
                       >
-                        <Image
-                          src={media || '/placeholder.svg'}
-                          alt={`Media ${index + 1}`}
-                          fill
-                          className="object-cover"
-                        />
+                        {media.type === 'video' ? (
+                          <>
+                            <video
+                              src={media.url}
+                              className="h-full w-full object-cover"
+                            />
+                            <div className="absolute bottom-1.5 right-1.5 bg-black/70 rounded p-0.5">
+                              <Play className="h-3 w-3 text-white fill-white" />
+                            </div>
+                          </>
+                        ) : (
+                          <Image
+                            src={media.url || '/placeholder.svg'}
+                            alt={`Media ${index + 1}`}
+                            fill
+                            className="object-cover"
+                          />
+                        )}
                       </button>
                     ))}
+                    </div>
                   </div>
                 )}
               </div>
 
-              <div className="mb-8">
-                <h2 className="mb-3 text-2xl font-bold text-[#333333]">
+              <div className="animate-fadeIn delay-100 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-md hover:shadow-xl transition-all duration-300">
+                <h2 className="mb-4 text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
                   Descripción
                 </h2>
-                <p className="text-lg leading-relaxed text-[#666666]">
+                <p className="text-base leading-relaxed text-gray-600 dark:text-gray-400">
                   {activity.description}
                 </p>
               </div>
 
-              <div className="mb-8">
-                <h2 className="mb-3 text-2xl font-bold text-[#333333]">
-                  Precio
-                </h2>
-                <p className="text-3xl font-bold text-[#30CFCF]">
-                  ${activity.price.toLocaleString()} USD
-                </p>
-                <p className="text-[#666666]">por persona</p>
+              <div className="grid grid-cols-2 gap-5 animate-fadeIn delay-200">
+                <div className="relative overflow-hidden bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-2xl border border-cyan-200 dark:border-cyan-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Precio</h2>
+                    <div className="p-2 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-lg">
+                      <DollarSign className="h-5 w-5 text-white" />
+                    </div>
+                  </div>
+                  <p className="text-3xl font-bold text-gray-900 dark:text-white mb-1">
+                    ${activity.price.toLocaleString()}
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">por persona</p>
+                </div>
+
+                <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-2xl border border-orange-200 dark:border-orange-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
+                  <div className="flex items-center justify-between mb-3">
+                    <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
+                    <div className="p-2 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                      <Clock className="h-5 w-5 text-white" />
+                    </div>
+                  </div>
+                  <p className="text-base text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
+                </div>
               </div>
 
-              <div className="mb-8">
-                <h2 className="mb-3 text-2xl font-bold text-[#333333]">
-                  Horarios
-                </h2>
-                <p className="text-lg text-[#666666]">{activity.schedule}</p>
-              </div>
-
-              <div className="mb-8">
-                <h2 className="mb-4 text-2xl font-bold text-[#333333]">
+              <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-md hover:shadow-xl transition-all duration-300">
+                <h2 className="mb-5 text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                  <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
                   Ubicación
                 </h2>
                 <div className="space-y-3">
-                  <div className="flex items-start gap-3">
-                    <MapPin className="mt-1 h-6 w-6 flex-shrink-0 text-[#30CFCF]" />
+                  <div className="flex items-start gap-3 p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800">
+                    <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-cyan-600 dark:text-cyan-400 hover:scale-110 transition-transform duration-300" />
                     <div>
-                      <p className="text-lg text-[#666666]">
+                      <p className="text-base font-semibold text-gray-900 dark:text-white">
                         {activity.location.address}
                       </p>
-                      <p className="text-[#666666]">
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
                         {activity.location.neighborhood},{' '}
                         {activity.location.city}
                       </p>
                       {activity.location.reference && (
-                        <p className="mt-1 italic text-[#999999]">
+                        <p className="mt-1 text-xs italic text-gray-500 dark:text-gray-500">
                           {activity.location.reference}
                         </p>
                       )}
@@ -348,76 +638,84 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   </div>
 
                   {activity.location.phone && (
-                    <div className="flex items-center gap-3">
-                      <Phone className="h-6 w-6 text-[#30CFCF]" />
-                      <a
-                        href={`tel:${activity.location.phone}`}
-                        className="text-lg text-[#666666] hover:text-[#30CFCF]"
-                      >
+                    <a
+                      href={`tel:${activity.location.phone}`}
+                      className="flex items-center gap-3 p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800 group active:scale-98"
+                    >
+                      <Phone className="h-5 w-5 text-cyan-600 dark:text-cyan-400 group-hover:scale-110 group-hover:rotate-12 transition-transform duration-300" />
+                      <span className="text-base text-gray-700 dark:text-gray-300 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
                         {activity.location.phone}
-                      </a>
-                    </div>
+                      </span>
+                    </a>
                   )}
 
                   {activity.location.email && (
-                    <div className="flex items-center gap-3">
-                      <Mail className="h-6 w-6 text-[#30CFCF]" />
-                      <a
-                        href={`mailto:${activity.location.email}`}
-                        className="text-lg text-[#666666] hover:text-[#30CFCF]"
-                      >
+                    <a
+                      href={`mailto:${activity.location.email}`}
+                      className="flex items-center gap-3 p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800 group active:scale-98"
+                    >
+                      <Mail className="h-5 w-5 text-cyan-600 dark:text-cyan-400 group-hover:scale-110 transition-transform duration-300" />
+                      <span className="text-base text-gray-700 dark:text-gray-300 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
                         {activity.location.email}
-                      </a>
-                    </div>
+                      </span>
+                    </a>
                   )}
                 </div>
               </div>
 
               {activity.reviewsList && activity.reviewsList.length > 0 && (
-                <div className="mb-8">
-                  <h2 className="mb-4 text-2xl font-bold text-[#333333]">
+                <div className="animate-fadeIn delay-300">
+                  <h2 className="mb-5 text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                    <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
                     Reseñas
                   </h2>
 
-                  <div className="mb-6 flex items-center gap-3">
-                    <span className="text-4xl font-bold text-[#333333]">
-                      {activity.rating}
-                    </span>
-                    <span className="text-4xl text-[#FFD166]">★</span>
-                    <span className="text-lg text-[#666666]">
-                      ({activity.reviews} reseñas)
-                    </span>
+                  <div className="mb-6 flex items-center gap-4 p-6 rounded-2xl bg-gradient-to-br from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 shadow-md">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-4xl font-bold text-gray-900 dark:text-white">
+                        {activity.rating}
+                      </span>
+                      <div className="p-2 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg">
+                        <Star className="h-5 w-5 text-white fill-white" />
+                      </div>
+                    </div>
+                    <div className="text-gray-600 dark:text-gray-400">
+                      <div className="text-base font-bold text-gray-900 dark:text-white">Excelente</div>
+                      <div className="text-xs">{activity.reviews} reseñas</div>
+                    </div>
                   </div>
 
                   <div className="space-y-4">
                     {activity.reviewsList.slice(0, 5).map((review, index) => (
                       <div
                         key={index}
-                        className="rounded-lg border border-gray-200 p-6"
+                        className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5 bg-white dark:bg-gray-800 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.01] animate-fadeIn"
+                        style={{ animationDelay: `${index * 0.1}s` }}
                       >
                         <div className="mb-3 flex items-center justify-between">
-                          <span className="text-lg font-semibold text-[#333333]">
+                          <span className="text-base font-bold text-gray-900 dark:text-white">
                             {review.userName}
                           </span>
-                          <div className="flex items-center gap-1">
-                            <span className="text-lg font-semibold text-[#333333]">
+                          <div className="flex items-center gap-1.5 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-3 py-1.5 rounded-lg border border-yellow-200 dark:border-yellow-800">
+                            <Star className="h-4 w-4 text-yellow-600 dark:text-yellow-400 fill-yellow-600 dark:fill-yellow-400" />
+                            <span className="text-sm font-bold text-gray-900 dark:text-white">
                               {review.rating}
                             </span>
-                            <span className="text-lg text-[#FFD166]">★</span>
                           </div>
                         </div>
 
                         {review.title && (
-                          <h3 className="mb-2 text-lg font-medium text-[#333333]">
+                          <h3 className="mb-2 text-base font-semibold text-gray-900 dark:text-white">
                             {review.title}
                           </h3>
                         )}
 
-                        <p className="mb-3 leading-relaxed text-[#666666]">
+                        <p className="mb-3 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
                           {review.text}
                         </p>
 
-                        <p className="text-sm text-[#999999]">
+                        <p className="text-xs text-gray-500 dark:text-gray-500 flex items-center gap-1.5">
+                          <Clock className="h-3.5 w-3.5" />
                           {formatDistanceToNow(new Date(review.date), {
                             addSuffix: true,
                             locale: es,
@@ -430,43 +728,87 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   {activity.reviewsList.length > 5 && (
                     <Button
                       variant="outline"
-                      className="mt-6 w-full bg-transparent"
+                      className="mt-6 w-full bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 hover:border-cyan-500 dark:hover:border-cyan-500 hover:bg-cyan-50 dark:hover:bg-cyan-950/20 transition-all duration-300 hover:scale-[1.02] active:scale-95 text-sm font-semibold"
                     >
-                      Ver todas las reseñas
+                      Ver todas las reseñas ({activity.reviewsList.length})
                     </Button>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Right Column */}
-            <div className="sticky top-8 h-fit rounded-lg border border-gray-200 p-6 shadow-lg">
-              <h1 className="mb-4 text-3xl font-bold text-[#333333]">
-                {activity.name}
-              </h1>
+            {/* Right Column - Sticky Sidebar */}
+            <div className="sticky top-8 h-fit rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-2xl bg-white dark:bg-gray-800 animate-fadeIn delay-100 transition-all duration-300 hover:shadow-3xl">
+              <div className="mb-6">
+                <h1 className="mb-4 text-2xl font-extrabold text-gray-900 dark:text-white leading-tight">
+                  {activity.name}
+                </h1>
 
-              <div className="mb-4 flex items-center gap-4">
-                <div className="flex items-center gap-1">
-                  <span className="text-xl font-semibold text-[#333333]">
-                    {activity.rating}
-                  </span>
-                  <span className="text-xl text-[#FFD166]">★</span>
-                  <span className="text-[#666666]">
-                    ({activity.reviews} reseñas)
-                  </span>
+                <div className="flex flex-wrap items-center gap-2.5 mb-5">
+                  <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl px-3 py-2 shadow-sm">
+                    <div className="p-1 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg">
+                      <Star className="h-4 w-4 text-white fill-white" />
+                    </div>
+                    <span className="text-base font-bold text-gray-900 dark:text-white">
+                      {activity.rating}
+                    </span>
+                    <span className="text-xs text-gray-600 dark:text-gray-400">
+                      ({activity.reviews})
+                    </span>
+                  </div>
                 </div>
+
+                <span className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 border border-purple-200 dark:border-purple-800 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm">
+                  <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500"></span>
+                  {activity.type}
+                </span>
               </div>
 
-              <span className="mb-6 inline-block rounded-full bg-[#BFA2FF] px-4 py-2 font-medium text-[#333333]">
-                {activity.type}
-              </span>
+              <div className="mb-6 p-5 rounded-2xl bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 border border-cyan-200 dark:border-cyan-800 shadow-md">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Precio por persona</span>
+                  <div className="p-1.5 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-lg">
+                    <DollarSign className="h-4 w-4 text-white" />
+                  </div>
+                </div>
+                <p className="text-3xl font-bold text-gray-900 dark:text-white">
+                  ${activity.price.toLocaleString()}
+                </p>
+              </div>
 
               <Button
                 onClick={handleReserve}
-                className="h-14 w-full rounded-md bg-[#30CFCF] text-lg font-semibold text-white hover:bg-[#28b5b5]"
+                disabled={isReserving}
+                className="h-14 w-full rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-lg font-bold text-white shadow-xl hover:shadow-2xl hover:scale-[1.03] active:scale-95 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 group relative overflow-hidden"
               >
-                Reservar
+                <div className="absolute inset-0 bg-gradient-to-r from-white/0 via-white/20 to-white/0 translate-x-[-200%] group-hover:translate-x-[200%] transition-transform duration-700" />
+                {isReserving ? (
+                  <div className="flex items-center gap-2.5 relative z-10">
+                    <div className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full" />
+                    <span>Procesando...</span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2.5 relative z-10">
+                    <Calendar className="h-5 w-5 group-hover:scale-110 transition-transform duration-300" />
+                    <span>Reservar Ahora</span>
+                  </div>
+                )}
               </Button>
+
+              <div className="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700 space-y-3">
+                <div className="flex items-center gap-2.5 text-xs text-gray-600 dark:text-gray-400">
+                  <div className="p-1.5 bg-cyan-100 dark:bg-cyan-900/30 rounded-lg">
+                    <Clock className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
+                  </div>
+                  <span className="font-medium">Confirmación instantánea</span>
+                </div>
+                <div className="flex items-center gap-2.5 text-xs text-gray-600 dark:text-gray-400">
+                  <div className="p-1.5 bg-cyan-100 dark:bg-cyan-900/30 rounded-lg">
+                    <Star className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
+                  </div>
+                  <span className="font-medium">Cancelación flexible</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>

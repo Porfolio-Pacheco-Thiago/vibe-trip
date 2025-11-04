@@ -13,6 +13,7 @@ import {
   LogOut,
   Plus,
 } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -25,6 +26,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { authService } from '@/services/authService';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
+import { CircleAlert } from 'lucide-react';
 
 // Componente helper para badge de maquetado
 const renderMockBadge = (label = 'Maquetado') => (
@@ -96,7 +99,7 @@ export default function EstablishmentDashboard() {
   if (!mounted || loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-cyan-500"></div>
+        <LoadingSpinner size="lg" color="#30CFCF" />
       </div>
     );
   }
@@ -107,12 +110,12 @@ export default function EstablishmentDashboard() {
 
   // Mock data - reemplazar con llamada a API
   const dashboardStats = {
-    totalRevenue: 12500.0,
-    totalBookings: 145,
-    averageRating: 4.7,
-    activeActivities: 8,
-    pendingReservations: 12,
-    upcomingBookings: 24,
+    totalRevenue: 12500.0, // 🏷️ MAQUETADO
+    totalBookings: 145, // 🏷️ MAQUETADO
+    averageRating: 4.7, // 🏷️ MAQUETADO
+    activeActivities: 8, // 🏷️ MAQUETADO
+    pendingReservations: 12, // 🏷️ MAQUETADO
+    upcomingBookings: 24, // 🏷️ MAQUETADO
   };
 
   return (
@@ -153,6 +156,18 @@ export default function EstablishmentDashboard() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Alerta de error al cargar actividades */}
+        {activitiesError && (
+          <div className="mb-6">
+            <Alert variant="destructive" appearance="light" close={true} onClose={() => setActivitiesError(null)}>
+              <AlertIcon>
+                <CircleAlert />
+              </AlertIcon>
+              <AlertTitle>{activitiesError}</AlertTitle>
+            </Alert>
+          </div>
+        )}
+
         {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           {/* Revenue Card */}
@@ -168,11 +183,14 @@ export default function EstablishmentDashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                ${dashboardStats.totalRevenue.toLocaleString('es-AR')} USD
+              <div className="flex items-center gap-2">
+                <div className="text-3xl font-bold text-gray-900 dark:text-white">
+                  ${dashboardStats.totalRevenue.toLocaleString('es-AR')} USD
+                </div>
+                {renderMockBadge()}
               </div>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                Este mes
+                Este mes {renderMockBadge()}
               </p>
             </CardContent>
           </Card>
@@ -190,11 +208,14 @@ export default function EstablishmentDashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                {dashboardStats.totalBookings}
+              <div className="flex items-center gap-2">
+                <div className="text-3xl font-bold text-gray-900 dark:text-white">
+                  {dashboardStats.totalBookings}
+                </div>
+                {renderMockBadge()}
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {dashboardStats.pendingReservations} pendientes
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                {dashboardStats.pendingReservations} pendientes {renderMockBadge()}
               </p>
             </CardContent>
           </Card>
@@ -219,9 +240,10 @@ export default function EstablishmentDashboard() {
                 <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
                   / 5.0
                 </div>
+                {renderMockBadge()}
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                Excelente desempeño
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                Excelente desempeño {renderMockBadge()}
               </p>
             </CardContent>
           </Card>
@@ -282,7 +304,6 @@ export default function EstablishmentDashboard() {
                     <CardTitle>Actividades</CardTitle>
                     <CardDescription>Tus actividades más recientes</CardDescription>
                   </div>
-                  {renderMockBadge()}
                 </div>
               </CardHeader>
               <CardContent>

@@ -7,6 +7,8 @@ import { useBooking } from '@/contexts/booking-context';
 import Image from 'next/image';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
+import { CircleCheck } from 'lucide-react';
 
 interface BookingConfirmationProps {
   activity: Activity;
@@ -70,8 +72,13 @@ export default function BookingConfirmation({
         </h1>
 
         {isBooked && (
-          <div className="mb-6 rounded-lg bg-success-muted p-4 text-center text-success">
-            ¡Reserva confirmada! Redirigiendo...
+          <div className="mb-6">
+            <Alert variant="success" appearance="light">
+              <AlertIcon>
+                <CircleCheck />
+              </AlertIcon>
+              <AlertTitle>¡Reserva confirmada! Redirigiendo...</AlertTitle>
+            </Alert>
           </div>
         )}
 

@@ -1,5 +1,6 @@
 // Servicio para establecimientos y gestión de horarios en VibeTripFront
 import { buildApiUrl } from '@/lib/api-config';
+import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
 // Helper para normalizar errores de red
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -158,15 +159,10 @@ export const establishmentService = {
     } catch {}
 
     if (!res.ok) {
-      let msg = res.statusText || 'Error al actualizar establecimiento';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al actualizar establecimiento'
+      );
       throw new Error(msg);
     }
 
@@ -268,15 +264,10 @@ export const establishmentService = {
           'No se encontraron horarios para este establecimiento. Usa POST para crearlos.'
         );
       }
-      let msg = res.statusText || 'Error al actualizar horarios';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al actualizar horarios'
+      );
       throw new Error(msg);
     }
 
@@ -308,15 +299,10 @@ export const establishmentService = {
           'No se encontraron horarios para este establecimiento.'
         );
       }
-      let msg = res.statusText || 'Error al obtener horarios';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener horarios'
+      );
       throw new Error(msg);
     }
 
@@ -330,11 +316,10 @@ export const establishmentService = {
     let data: unknown = null;
     try { data = await res.json(); } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Error al obtener imágenes';
-      if (data && typeof data === 'object') {
-        const d = data as Record<string, unknown>;
-        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        data,
+        res.statusText || 'Error al obtener imágenes'
+      );
       throw new Error(msg);
     }
     return data as EstablishmentImageOut[];
@@ -356,11 +341,10 @@ export const establishmentService = {
     let data: unknown = null;
     try { data = await res.json(); } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Error al subir imagen';
-      if (data && typeof data === 'object') {
-        const d = data as Record<string, unknown>;
-        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        data,
+        res.statusText || 'Error al subir imagen'
+      );
       throw new Error(msg);
     }
     return data as EstablishmentImageUploadResponse;
@@ -377,13 +361,12 @@ export const establishmentService = {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) {
-      let msg = res.statusText || 'Error al eliminar imagen';
       let data: unknown = null;
       try { data = await res.json(); } catch {}
-      if (data && typeof data === 'object') {
-        const d = data as Record<string, unknown>;
-        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        data,
+        res.statusText || 'Error al eliminar imagen'
+      );
       throw new Error(msg);
     }
   },

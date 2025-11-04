@@ -31,7 +31,12 @@ export default function ActivitiesPage() {
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [establishments, setEstablishments] = useState<EstablishmentOut[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [hasMore, setHasMore] = useState(true);
+  const [page, setPage] = useState(0);
+  const PAGE_SIZE = 18; // 18 = 6 filas x 3 columnas (múltiplo perfecto de 3)
+  
   const [sortBy, setSortBy] = useState<
     'popular' | 'price-asc' | 'price-desc' | 'rating'
   >('popular');
@@ -65,7 +70,8 @@ export default function ActivitiesPage() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    console.log('📍 Fetching activities from:', `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/activities`);
+    setPage(0);
+    console.log('📍 Fetching initial activities with pagination');
     
     // Cargar ambos en paralelo
     Promise.all([
@@ -84,7 +90,7 @@ export default function ActivitiesPage() {
       .catch((err: unknown) => {
         console.error('❌ Error al cargar datos:', err);
         if (mounted) {
-          setError(err instanceof Error ? err.message : 'Error desconocido');
+          setError(getErrorMessage(err));
         }
       })
       .finally(() => {
@@ -223,23 +229,40 @@ export default function ActivitiesPage() {
       return true;
     });
 
-    // Ordenamiento
-    switch (sortBy) {
-      case 'popular':
-        filtered = filtered.sort((a, b) => {
-          if (b.rating !== a.rating) return b.rating - a.rating;
-          return b.reviews - a.reviews;
-        });
-        break;
-      case 'price-asc':
-        filtered = filtered.sort((a, b) => a.price - b.price);
-        break;
-      case 'price-desc':
-        filtered = filtered.sort((a, b) => b.price - a.price);
-        break;
-      case 'rating':
-        filtered = filtered.sort((a, b) => b.rating - a.rating);
-        break;
+    // Ordenamiento - Solo aplicar si el usuario cambió explícitamente el criterio de ordenamiento
+    // o si hay filtros activos. De lo contrario, mantener el orden original del servidor (paginado)
+    const hasActiveFiltersOrSearch = 
+      searchQuery !== '' || 
+      filters.location.country !== '' ||
+      filters.location.city !== '' ||
+      filters.location.neighborhood !== '' ||
+      filters.types.length > 0 ||
+      filters.rating.min !== 1 ||
+      filters.rating.max !== 5 ||
+      filters.price.min !== 0 ||
+      filters.price.max !== 10000 ||
+      filters.availability !== null;
+
+    // Solo ordenar si hay filtros activos o el usuario cambió el sortBy
+    // Esto evita que se reordenen las actividades cuando simplemente se cargan más páginas
+    if (hasActiveFiltersOrSearch || sortBy !== 'popular') {
+      switch (sortBy) {
+        case 'popular':
+          filtered = filtered.sort((a, b) => {
+            if (b.rating !== a.rating) return b.rating - a.rating;
+            return b.reviews - a.reviews;
+          });
+          break;
+        case 'price-asc':
+          filtered = filtered.sort((a, b) => a.price - b.price);
+          break;
+        case 'price-desc':
+          filtered = filtered.sort((a, b) => b.price - a.price);
+          break;
+        case 'rating':
+          filtered = filtered.sort((a, b) => b.rating - a.rating);
+          break;
+      }
     }
 
     return filtered;
@@ -332,6 +355,16 @@ export default function ActivitiesPage() {
             opacity: 1;
           }
         }
+        @keyframes fadeInUp {
+          from {
+            opacity: 0;
+            transform: translateY(20px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
         @keyframes pulse-subtle {
           0%,
           100% {
@@ -346,6 +379,9 @@ export default function ActivitiesPage() {
         }
         .animate-fadeIn {
           animation: fadeIn 0.5s ease-out;
+        }
+        .animate-fadeInUp {
+          animation: fadeInUp 0.6s ease-out;
         }
       `}</style>
 
@@ -784,13 +820,7 @@ export default function ActivitiesPage() {
           {/* Contenido */}
           {loading ? (
             <div className="flex flex-col items-center justify-center py-20">
-              <div className="relative">
-                <div className="w-20 h-20 border-4 border-blue-200 dark:border-blue-900 rounded-full" />
-                <div className="absolute top-0 left-0 w-20 h-20 border-4 border-blue-600 rounded-full border-t-transparent animate-spin" />
-              </div>
-              <p className="mt-6 text-lg text-gray-600 dark:text-gray-400 font-medium">
-                Cargando experiencias increíbles...
-              </p>
+              <LoadingSpinner size="lg" color="#30CFCF" showText text="Cargando experiencias increíbles..." />
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">

@@ -21,8 +21,8 @@ const renderMockBadge = (label = 'Maquetado') => (
   </Badge>
 );
 
-// Datos de ejemplo - reemplazar con llamada a API
-const mockBookings = [
+// Datos de ejemplo - reemplazar con llamada a API 🏷️ MAQUETADO
+const mockBookings = [ // 🏷️ MAQUETADO
   {
     id: '1',
     activityName: 'City Tour por el Centro Histórico',
