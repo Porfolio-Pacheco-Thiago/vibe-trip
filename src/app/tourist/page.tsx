@@ -74,8 +74,8 @@ export default function TouristDashboard() {
     return null;
   }
 
-  // Mock data - reemplazar con llamada a API
-  const touristStats = {
+  // Mock data - reemplazar con llamada a API 🏷️ MAQUETADO
+  const touristStats = { // 🏷️ MAQUETADO
     upcomingBookings: 3,
     totalBookings: 12,
     benefitsAvailable: 5,
@@ -310,7 +310,7 @@ export default function TouristDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {[
+                  {[ // 🏷️ MAQUETADO - Reservas de ejemplo
                     {
                       date: '28/10/2025',
                       activity: 'City Tour Guiado',

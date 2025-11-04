@@ -53,8 +53,8 @@ interface BenefitTier {
   icon: React.ElementType;
 }
 
-// Datos de ejemplo - reemplazar con llamada a API
-const mockReviews: Review[] = [
+// Datos de ejemplo - reemplazar con llamada a API 🏷️ MAQUETADO
+const mockReviews: Review[] = [ // 🏷️ MAQUETADO
   {
     id: '1',
     activityName: 'City Tour Guiado',
@@ -89,8 +89,8 @@ const mockReviews: Review[] = [
   },
 ];
 
-// Sistema de beneficios progresivo basado en puntos
-const benefitTiers: BenefitTier[] = [
+// Sistema de beneficios progresivo basado en puntos 🏷️ MAQUETADO
+const benefitTiers: BenefitTier[] = [ // 🏷️ MAQUETADO
   {
     id: '1',
     title: '10% en cualquier actividad',

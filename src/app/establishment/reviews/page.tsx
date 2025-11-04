@@ -61,9 +61,9 @@ export default function ReviewsPage() {
     }
   }, [isLoggedIn, user, loading, router]);
 
-  // Mock data - reemplazar con API
+  // Mock data - reemplazar con API 🏷️ MAQUETADO
   useEffect(() => {
-    const mockReviews: Review[] = [
+    const mockReviews: Review[] = [ // 🏷️ MAQUETADO
       {
         id: 1,
         author: 'María González',

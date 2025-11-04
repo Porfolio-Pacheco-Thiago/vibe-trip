@@ -34,7 +34,7 @@ export default function ProfilePreview({ profile }: ProfilePreviewProps) {
           </div>
           <div className="flex items-center gap-1 rounded-lg bg-accent/10 px-3 py-1.5">
             <Star className="h-4 w-4 fill-accent text-accent" />
-            <span className="text-sm font-semibold text-foreground">4.8</span>
+            <span className="text-sm font-semibold text-foreground">4.8</span> {/* 🏷️ MAQUETADO */}
           </div>
         </div>
         {/* Descripción */}

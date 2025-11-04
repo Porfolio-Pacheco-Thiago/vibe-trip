@@ -182,9 +182,6 @@ export default function EstablishmentActivitiesPage() {
           <div className="space-y-4">
             {activities.map((activity) => (
               <Card key={activity.id} className="overflow-hidden shadow-sm">
-                <div className="absolute top-4 right-4 z-10">
-                  {renderMockBadge()}
-                </div>
                 <div className="md:flex">
                   <div className="md:w-48 h-48 relative bg-muted">
                     <Image
