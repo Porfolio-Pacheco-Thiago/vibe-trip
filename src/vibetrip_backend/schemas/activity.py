@@ -71,7 +71,7 @@ class ActivityAttributes(BaseModel):
         return v
     @field_validator("calificacion")
     @classmethod
-    def validate_calificacion(cls, v: Optional[Decimal]) -> Optional[Decimal]:
+    def validate_calificacion(cls, v: Optional[float]) -> Optional[float]:
         if v is not None:
             if v < 0:
                 raise ValueError("La calificacion no puede ser negativa")
