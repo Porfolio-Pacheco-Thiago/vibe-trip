@@ -38,6 +38,7 @@ export default function ActivitiesPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
+  const PAGE_SIZE = 18; // 18 = 6 filas x 3 columnas (múltiplo perfecto de 3)
   
   const [sortBy, setSortBy] = useState<
     'popular' | 'price-asc' | 'price-desc' | 'rating'
@@ -899,30 +900,50 @@ export default function ActivitiesPage() {
             </div>
           ) : filteredActivities.length > 0 ? (
             <>
-              <ActivityList activities={filteredActivities} viewMode={viewMode} />
+              <div className="animate-fadeIn">
+                <ActivityList activities={filteredActivities} viewMode={viewMode} />
+              </div>
               
               {/* Botón "Cargar más" - Solo se muestra si hay más actividades disponibles */}
               {!searchQuery && 
                 activeFiltersCount === 0 && 
                 hasMore && 
                 !loading && (
-                <div className="flex justify-center mt-12">
+                <div className="flex justify-center mt-16 pb-8">
                   <Button
                     onClick={loadMoreActivities}
                     disabled={loadingMore}
                     size="lg"
-                    className="px-8 py-6 text-lg font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
                   >
                     {loadingMore ? (
                       <>
-                        <LoadingSpinner size="sm" color="white" />
-                        <span className="ml-2">Cargando más...</span>
+                        <svg
+                          className="w-5 h-5 animate-spin mr-2 inline"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            fill="none"
+                            opacity="0.3"
+                          />
+                          <path
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          />
+                        </svg>
+                        <span>Cargando más actividades...</span>
                       </>
                     ) : (
                       <>
-                        Cargar más actividades
                         <svg
-                          className="w-5 h-5 ml-2"
+                          className="w-5 h-5 ml-2 inline"
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
@@ -934,6 +955,7 @@ export default function ActivitiesPage() {
                             d="M19 9l-7 7-7-7"
                           />
                         </svg>
+                        <span>Cargar más actividades</span>
                       </>
                     )}
                   </Button>
