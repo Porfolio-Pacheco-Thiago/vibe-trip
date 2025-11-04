@@ -9,6 +9,14 @@ interface TrendingCarouselProps {
   activities: Activity[];
 }
 
+// Helper para capitalizar el tipo de actividad
+const capitalizeActivityType = (type: string): string => {
+  return type
+    .split('-')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join('-');
+};
+
 export default function TrendingCarousel({
   activities,
 }: TrendingCarouselProps) {
