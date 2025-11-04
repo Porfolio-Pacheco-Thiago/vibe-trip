@@ -2,8 +2,8 @@ from typing import List, Optional
 import math
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select, and_, func, or_
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy import select, and_, false
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import vibetrip_backend.core.security as security
@@ -56,11 +56,15 @@ async def list_activities(
     # Radius filter parameters
     lat: Optional[float] = Query(None, ge=-90, le=90, description="Latitud del centro para filtro de radio"),
     lng: Optional[float] = Query(None, ge=-180, le=180, description="Longitud del centro para filtro de radio"),
-    radius: Optional[float] = Query(5, ge=0, description="Radio en kilómetros (por defecto 5)")
+    radius: Optional[float] = Query(None, ge=0, description="Radio en kilómetros (por defecto 5)")
 ):
     # Check if both location filter types are provided (not allowed)
     has_bbox = any([min_lat is not None, max_lat is not None, min_lng is not None, max_lng is not None])
     has_radius = lat is not None or lng is not None
+    
+    # Set default radius if not provided but lat/lng are
+    if has_radius and radius is None:
+        radius = 5
     
     if has_bbox and has_radius:
         raise HTTPException(
@@ -138,7 +142,7 @@ async def list_activities(
             query = select(Activity).where(Activity.establishment_id.in_(establishment_ids))
         else:
             # No establishments match, return empty result
-            query = select(Activity).where(Activity.id == None)
+            query = select(Activity).where(false())
     else:
         # No location filter, start with all activities
         query = select(Activity)

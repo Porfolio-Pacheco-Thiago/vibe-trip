@@ -2,7 +2,7 @@ from typing import List, Optional
 
 from sqlalchemy import JSON
 from sqlalchemy import Enum as SQLEnum
-from sqlalchemy import Boolean, DateTime, Float, String, Text
+from sqlalchemy import Boolean, DateTime, Float, String, Text, Index
 from datetime import datetime
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -22,8 +22,8 @@ class Establishment(Base):
     postal_code: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
     additional_info: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     formatted_address: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
-    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
-    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True, index=True)
+    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True, index=True)
 
     # Contact and profile fields
     name: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
@@ -38,3 +38,7 @@ class Establishment(Base):
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="0")
     verification_code: Mapped[Optional[str]] = mapped_column(nullable=True)
     code_expiration: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    
+    __table_args__ = (
+        Index('idx_establishments_lat_lng', 'latitude', 'longitude'),
+    )
