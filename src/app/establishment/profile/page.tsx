@@ -62,16 +62,71 @@ const renderMockBadge = (label = 'Maquetado') => (
   </Badge>
 );
 
-// Helper para detectar tipo de red social
-const getSocialIcon = (url: string) => {
-  const lower = url.toLowerCase();
-  if (lower.includes('instagram')) return <Instagram className="h-4 w-4" />;
-  if (lower.includes('facebook')) return <Facebook className="h-4 w-4" />;
-  if (lower.includes('twitter') || lower.includes('x.com')) return <Twitter className="h-4 w-4" />;
-  if (lower.includes('linkedin')) return <Linkedin className="h-4 w-4" />;
-  if (lower.includes('youtube')) return <Youtube className="h-4 w-4" />;
-  return <Globe className="h-4 w-4" />;
+// Helper para formatear horarios
+const formatSchedule = (openingHours: OpeningHoursOut | null) => {
+  if (!openingHours) return null;
+  
+  const days = [
+    { name: 'Lunes', open: openingHours.monday_open_hour, close: openingHours.monday_close_hour },
+    { name: 'Martes', open: openingHours.tuesday_open_hour, close: openingHours.tuesday_close_hour },
+    { name: 'Miércoles', open: openingHours.wednesday_open_hour, close: openingHours.wednesday_close_hour },
+    { name: 'Jueves', open: openingHours.thursday_open_hour, close: openingHours.thursday_close_hour },
+    { name: 'Viernes', open: openingHours.friday_open_hour, close: openingHours.friday_close_hour },
+    { name: 'Sábado', open: openingHours.saturday_open_hour, close: openingHours.saturday_close_hour },
+    { name: 'Domingo', open: openingHours.sunday_open_hour, close: openingHours.sunday_close_hour },
+  ];
+  
+  return days;
 };
+
+// Componente para mostrar un campo de datos
+const DataField = ({ 
+  icon: Icon, 
+  label, 
+  value, 
+  empty = 'No definido',
+  href,
+  isMultiline = false
+}: { 
+  icon: any, 
+  label: string, 
+  value?: string | null, 
+  empty?: string,
+  href?: string,
+  isMultiline?: boolean
+}) => (
+  <div className="group">
+    <div className="flex items-start gap-3 p-4 rounded-lg border border-border/50 bg-card hover:border-primary/30 hover:shadow-sm transition-all">
+      <div className="flex-shrink-0 w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary mt-0.5">
+        <Icon className="h-5 w-5" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
+          {label}
+        </p>
+        {href && value ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-base font-medium text-primary hover:underline break-all"
+          >
+            {value}
+          </a>
+        ) : (
+          <p className={`text-base font-medium ${value ? 'text-foreground' : 'text-muted-foreground italic'} ${isMultiline ? '' : 'truncate'}`}>
+            {value || empty}
+          </p>
+        )}
+      </div>
+      {value ? (
+        <Check className="h-4 w-4 text-green-500 flex-shrink-0 mt-1.5" />
+      ) : (
+        <X className="h-4 w-4 text-muted-foreground/40 flex-shrink-0 mt-1.5" />
+      )}
+    </div>
+  </div>
+);
 
 interface SocialMedia {
   facebook?: string;
@@ -128,6 +183,17 @@ const INITIAL_PROFILE: EstablishmentProfile = {
   totalActivities: 8,
   totalReviews: 156,
   averageRating: 4.8,
+};
+
+// Helper para obtener el ícono de red social según la URL
+const getSocialIcon = (url: string) => {
+  const lowerUrl = url.toLowerCase();
+  if (lowerUrl.includes('instagram')) return <Instagram className="h-4 w-4" />;
+  if (lowerUrl.includes('facebook')) return <Facebook className="h-4 w-4" />;
+  if (lowerUrl.includes('twitter') || lowerUrl.includes('x.com')) return <Twitter className="h-4 w-4" />;
+  if (lowerUrl.includes('linkedin')) return <Linkedin className="h-4 w-4" />;
+  if (lowerUrl.includes('youtube')) return <Youtube className="h-4 w-4" />;
+  return <Globe className="h-4 w-4" />;
 };
 
 export default function EstablishmentProfilePage() {
