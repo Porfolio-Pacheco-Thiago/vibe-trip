@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { getErrorMessage } from '@/lib/error-handler';
+import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
@@ -16,6 +17,7 @@ import { ActivityListLoading } from '@/components/activities/shared/activity-loa
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { SlidersHorizontal, X, MapPin, Star, TrendingUp } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Map, Navigation } from 'lucide-react';
 import { format } from 'date-fns';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
@@ -23,9 +25,6 @@ const InteractiveSearchMap = dynamic(
   () => import('@/components/map/interactive-search-map'),
   { ssr: false }
 );
-
-// Constante de paginación
-const PAGE_SIZE = 18;
 
 export default function ActivitiesPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -62,11 +61,6 @@ export default function ActivitiesPage() {
   const [selectedEstablishmentIds, setSelectedEstablishmentIds] = useState<number[]>([]);
   const [activitiesFromEstablishments, setActivitiesFromEstablishments] = useState<AppActivity[]>([]);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
-  
-  // Estados para paginación
-  const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const loadMoreButtonRef = useRef<HTMLDivElement>(null);
 
   // Cargar actividades y establecimientos desde la API
   useEffect(() => {
@@ -105,6 +99,43 @@ export default function ActivitiesPage() {
     };
   }, []);
 
+  // Cargar actividades de los establecimientos seleccionados
+  useEffect(() => {
+    if (selectedEstablishmentIds.length === 0) {
+      setActivitiesFromEstablishments([]);
+      return;
+    }
+
+    let mounted = true;
+    console.log('📍 Cargando actividades de', selectedEstablishmentIds.length, 'establecimientos...');
+
+    // Cargar actividades de todos los establecimientos seleccionados en paralelo
+    Promise.all(
+      selectedEstablishmentIds.map(id => 
+        establishmentService.getEstablishmentActivities(id)
+          .catch(err => {
+            console.error(`Error cargando actividades del establecimiento ${id}:`, err);
+            return []; // Retornar array vacío en caso de error
+          })
+      )
+    )
+      .then(results => {
+        // results es un array de arrays, necesitamos aplanarlo
+        const allActivities = results.flat();
+        console.log('✅ Actividades de establecimientos cargadas:', allActivities.length);
+        
+        if (mounted) {
+          // TODO: Convertir las actividades del backend al formato AppActivity
+          // Por ahora, asumimos que vienen en el formato correcto
+          setActivitiesFromEstablishments(allActivities as AppActivity[]);
+        }
+      }, 400);
+    } catch (err) {
+      console.error('❌ Error loading more activities:', err);
+      // No mostramos error fatal, solo dejamos de cargar más
+      setHasMore(false);
+    } finally {
+      setLoadingMore(false);
   // Cargar actividades de los establecimientos seleccionados
   useEffect(() => {
     if (selectedEstablishmentIds.length === 0) {
@@ -270,32 +301,6 @@ export default function ActivitiesPage() {
     return filtered;
   }, [searchQuery, filters, activities, activitiesFromEstablishments, sortBy, mapBounds]);
 
-  // Actividades paginadas para mostrar
-  const paginatedActivities = useMemo(() => {
-    return filteredActivities.slice(0, displayedCount);
-  }, [filteredActivities, displayedCount]);
-
-  // Verificar si hay más actividades para mostrar
-  const hasMore = displayedCount < filteredActivities.length;
-
-  // Resetear paginación cuando cambien los filtros
-  useEffect(() => {
-    setDisplayedCount(PAGE_SIZE);
-  }, [searchQuery, filters, sortBy, mapBounds, selectedEstablishmentIds]);
-
-  // Función para cargar más actividades
-  const loadMoreActivities = useCallback(() => {
-    if (loadingMore || !hasMore) return;
-    
-    setLoadingMore(true);
-    
-    // Simular un pequeño delay para mejor UX
-    setTimeout(() => {
-      setDisplayedCount(prev => Math.min(prev + PAGE_SIZE, filteredActivities.length));
-      setLoadingMore(false);
-    }, 300);
-  }, [loadingMore, hasMore, filteredActivities.length]);
-
   // Top 10 más populares (basado en rating y reviews)
   const topPopular = useMemo(() => {
     return [...activities]
@@ -332,8 +337,6 @@ export default function ActivitiesPage() {
       availability: null,
     });
     setMapBounds(null);
-    setSelectedEstablishmentIds([]);
-    setDisplayedCount(PAGE_SIZE);
   };
 
   return (
