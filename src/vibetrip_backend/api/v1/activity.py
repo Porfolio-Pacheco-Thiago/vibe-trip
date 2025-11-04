@@ -27,7 +27,9 @@ async def list_activities(
     search: Optional[str] = Query(None, description="Buscar actividades por nombre (búsqueda parcial)"),
     tipo: Optional[str] = Query(None, description="Filtrar por tipo de actividad"),
     min_precio: Optional[float] = Query(None, description="Precio mínimo"),
-    max_precio: Optional[float] = Query(None, description="Precio máximo")
+    max_precio: Optional[float] = Query(None, description="Precio máximo"),
+    min_calificacion: Optional[float] = Query(None,ge=0,le=5,description="Calificacion mínima"),
+    max_calificacion: Optional[float] = Query(None, ge=0,le=5 ,description="Calificacion máxima")
 ):
     query = select(Activity).offset(skip).limit(limit)
     
@@ -55,6 +57,11 @@ async def list_activities(
     if max_precio is not None:
         query = query.where(Activity.precio <= max_precio)
 
+    if min_calificacion is not None:
+        query = query.where(Activity.calificacion >= min_calificacion)
+    if max_calificacion is not None:
+        query = query.where(Activity.calificacion <= max_calificacion)
+
     q = await db.execute(query)
     activities = q.scalars().all()
     return [
@@ -66,6 +73,7 @@ async def list_activities(
             "precio": a.precio,
             "telefono": a.telefono,
             "email": a.email,
+            "calificacion": a.calificacion
         }
         for a in activities
     ]
@@ -92,6 +100,7 @@ async def get_activity(
         "precio": activity.precio,
         "telefono": activity.telefono,
         "email": activity.email,
+        "calificacion": activity.calificacion,
     }
 
 

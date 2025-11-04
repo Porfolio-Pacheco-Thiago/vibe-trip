@@ -14,7 +14,7 @@ class ActivityOut(BaseModel):
     precio: Optional[Decimal]
     telefono: Optional[str]
     email: Optional[str]
-
+    calificacion: Optional[Decimal]
     # pydantic v2: usar from_attributes para leer modelos ORM
     model_config = {"from_attributes": True}
 
@@ -29,7 +29,7 @@ class EstablishmentActivityOut(BaseModel):
     telefono: Optional[str]
     email: Optional[str]
     establishment_id: Optional[int]
-
+    calificacion: Optional[float]
     # pydantic v2: usar from_attributes para leer modelos ORM
     model_config = {"from_attributes": True}
 
@@ -59,6 +59,7 @@ class ActivityAttributes(BaseModel):
     precio: Optional[Decimal] = None
     telefono: Optional[str] = None
     email: Optional[str] = None
+    calificacion: Optional[float] = None
 
     @field_validator("precio")
     @classmethod
@@ -67,4 +68,13 @@ class ActivityAttributes(BaseModel):
             raise ValueError("El precio no puede ser nulo")
         if v < 0:
             raise ValueError("El precio no puede ser negativo")
+        return v
+    @field_validator("calificacion")
+    @classmethod
+    def validate_calificacion(cls, v: Optional[float]) -> Optional[float]:
+        if v is not None:
+            if v < 0:
+                raise ValueError("La calificacion no puede ser negativa")
+            if v > 5:
+                raise ValueError("La calificacion no puede ser mayor que 5")
         return v
