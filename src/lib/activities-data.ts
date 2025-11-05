@@ -21,6 +21,7 @@ export interface Activity {
   schedule?: string;
   availableDates?: string[];
   capacity?: number;
+  establishmentId?: number; // ID del establecimiento que ofrece la actividad
   media?: {
     photos: string[];
     videos?: string[];

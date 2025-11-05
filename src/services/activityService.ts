@@ -17,6 +17,10 @@ export interface ActivityOut {
   tipo: 'alojamiento' | 'experiencia' | 'culinario';
   ubicacion?: string;
   precio?: number | string; // El backend puede devolver string
+  establishment_id?: number; // ID del establecimiento que creó la actividad
+  establecimiento_id?: number; // Variante alternativa del campo
+  owner_id?: number; // Otra posible variante
+  business_id?: number; // Otra posible variante
 }
 
 // Mapper: ActivityOut -> app's Activity shape
@@ -39,6 +43,7 @@ export type AppActivity = {
   description?: string;
   availableDates?: string[];
   media?: { photos: string[] };
+  establishmentId?: number; // ID del establecimiento
 };
 
 // Interfaz para filtros de actividades con soporte completo de la API
@@ -72,6 +77,16 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
   const rating = 3 + ((seed * 7) % 20) / 10; // Rating entre 3.0 y 5.0
   const reviews = 50 + ((seed * 13) % 450); // Reviews entre 50 y 500
 
+  // Intentar obtener el establishment_id de cualquier variante posible
+  const establishmentId = a.establishment_id ?? a.establecimiento_id ?? a.owner_id ?? a.business_id;
+  
+  // Debug: ver qué está llegando del backend
+  if (a.id) {
+    console.log('🔍 Activity ID:', a.id);
+    console.log('📦 Raw activity from backend:', JSON.stringify(a, null, 2));
+    console.log('🏪 Establishment ID found:', establishmentId);
+  }
+
   return {
     id: a.id,
     name: a.titulo,
@@ -91,6 +106,7 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
     description: a.descripcion,
     availableDates: [],
     media: { photos: ['/placeholder.svg'] },
+    establishmentId: establishmentId, // Usar la variante que exista
   };
 };
 
