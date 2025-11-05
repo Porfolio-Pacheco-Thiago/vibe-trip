@@ -687,9 +687,20 @@ export default function ActivitiesPage() {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
             <div>
               <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                {loading
-                  ? 'Cargando...'
-                  : `${filteredActivities.length} actividades`}
+                {loading ? (
+                  'Cargando...'
+                ) : filteredActivities.length === 0 ? (
+                  'No se encontraron actividades'
+                ) : (
+                  <>
+                    Mostrando {Math.min(displayedCount, filteredActivities.length)} actividades
+                    {hasMore && (
+                      <span className="text-lg font-normal text-gray-600 dark:text-gray-400 ml-2">
+                        (hay más disponibles)
+                      </span>
+                    )}
+                  </>
+                )}
               </h2>
               {searchQuery && (
                 <p className="text-gray-600 dark:text-gray-400">
