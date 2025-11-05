@@ -41,7 +41,7 @@ export type AppActivity = {
   media?: { photos: string[] };
 };
 
-// Interfaz para filtros de actividades con soporte de bounding box geográfico
+// Interfaz para filtros de actividades con soporte completo de la API
 export interface ActivityFilters {
   skip?: number;
   limit?: number;
@@ -51,10 +51,15 @@ export interface ActivityFilters {
   max_precio?: number;
   min_calificacion?: number;
   max_calificacion?: number;
+  // Filtros geográficos - Bounding box
   min_lat?: number;  // Latitud mínima del bounding box (-90 a 90)
   max_lat?: number;  // Latitud máxima del bounding box (-90 a 90)
   min_lng?: number;  // Longitud mínima del bounding box (-180 a 180)
   max_lng?: number;  // Longitud máxima del bounding box (-180 a 180)
+  // Filtros geográficos - Radio
+  lat?: number;      // Latitud del centro para filtro de radio (-90 a 90)
+  lng?: number;      // Longitud del centro para filtro de radio (-180 a 180)
+  radius?: number;   // Radio en kilómetros (por defecto 5)
 }
 
 const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
@@ -113,6 +118,11 @@ export const activityService = {
       if (filters.max_lat !== undefined) url.searchParams.append('max_lat', filters.max_lat.toString());
       if (filters.min_lng !== undefined) url.searchParams.append('min_lng', filters.min_lng.toString());
       if (filters.max_lng !== undefined) url.searchParams.append('max_lng', filters.max_lng.toString());
+      
+      // Filtros geográficos (radio)
+      if (filters.lat !== undefined) url.searchParams.append('lat', filters.lat.toString());
+      if (filters.lng !== undefined) url.searchParams.append('lng', filters.lng.toString());
+      if (filters.radius !== undefined) url.searchParams.append('radius', filters.radius.toString());
       
       console.log('🔍 Fetching activities from:', url.toString());
       

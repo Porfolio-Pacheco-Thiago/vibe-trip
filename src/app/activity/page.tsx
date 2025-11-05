@@ -67,26 +67,66 @@ export default function ActivitiesPage() {
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
   const loadMoreButtonRef = useRef<HTMLDivElement>(null);
 
-  // Cargar actividades con filtros (incluyendo bounding box si existe)
+  // Cargar actividades con TODOS los filtros aplicados en el backend
   useEffect(() => {
     let mounted = true;
     setLoading(true);
     setPage(0);
-    console.log('📍 Fetching activities with filters:', { mapBounds });
+    console.log('📍 Fetching activities with filters:', { 
+      searchQuery, 
+      filters, 
+      mapBounds,
+      userLocation 
+    });
 
-    // Construir filtros incluyendo el bounding box geográfico si existe
+    // Construir filtros completos para enviar al backend
     const activityFilters: Parameters<typeof activityService.fetchAppActivities>[0] = {
       skip: 0,
       limit: PAGE_SIZE,
     };
 
-    // Si hay un área seleccionada en el mapa, agregar filtros de bounding box
+    // Búsqueda por nombre
+    if (searchQuery) {
+      activityFilters.search = searchQuery;
+    }
+
+    // Filtro por tipo
+    if (filters.types.length > 0) {
+      // La API acepta un solo tipo, usar el primero seleccionado
+      activityFilters.tipo = filters.types[0];
+    }
+
+    // Filtros de precio
+    if (filters.price.min > 0) {
+      activityFilters.min_precio = filters.price.min;
+    }
+    if (filters.price.max < 10000) {
+      activityFilters.max_precio = filters.price.max;
+    }
+
+    // Filtros de calificación
+    if (filters.rating.min > 1) {
+      activityFilters.min_calificacion = filters.rating.min;
+    }
+    if (filters.rating.max < 5) {
+      activityFilters.max_calificacion = filters.rating.max;
+    }
+
+    // Filtros geográficos - Bounding Box del mapa (tiene prioridad)
     if (mapBounds) {
       activityFilters.min_lat = mapBounds.south;
       activityFilters.max_lat = mapBounds.north;
       activityFilters.min_lng = mapBounds.west;
       activityFilters.max_lng = mapBounds.east;
     }
+    // Si no hay bounding box pero hay ubicación del usuario, usar radio
+    else if (userLocation) {
+      activityFilters.lat = userLocation.lat;
+      activityFilters.lng = userLocation.lng;
+      activityFilters.radius = 10; // 10 km por defecto
+    }
+
+    console.log('🔍 Sending filters to API:', activityFilters);
 
     Promise.all([
       activityService.fetchAppActivities(activityFilters),
@@ -117,7 +157,7 @@ export default function ActivitiesPage() {
     return () => {
       mounted = false;
     };
-  }, [mapBounds]); // Re-cargar actividades cuando cambian los bounds del mapa
+  }, [searchQuery, filters, mapBounds, userLocation]); // Re-cargar cuando cambien los filtros
 
   // Función para obtener ubicación del usuario con alertas personalizadas
   const getUserLocation = () => {
@@ -177,107 +217,65 @@ export default function ActivitiesPage() {
     );
   };
 
+  // Las actividades ya vienen filtradas del backend, solo aplicamos ordenamiento local
   const filteredActivities = useMemo(() => {
-    // Las actividades ya vienen filtradas por el bounding box del servidor
-    // Solo necesitamos aplicar filtros adicionales del cliente
-    let filtered = activities.filter((activity) => {
-      // Search
-      if (
-        searchQuery &&
-        !activity.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !activity.description?.toLowerCase().includes(searchQuery.toLowerCase())
-      ) {
-        return false;
-      }
-      
-      // El filtro geográfico ya está aplicado por el servidor al cargar las actividades
-      // No necesitamos filtrar nuevamente aquí
-      
-      // Location
+    let result = [...activities];
+
+    // Aplicar solo filtros del cliente que no están en el backend
+    // (location.neighborhood, location.city, location.country, availability)
+    result = result.filter((activity) => {
+      // Location filters (ciudad/país si se seleccionan manualmente)
       if (
         filters.location.neighborhood &&
         activity.location.neighborhood !== filters.location.neighborhood
       ) {
         return false;
-      } else if (
+      }
+      if (
         filters.location.city &&
         activity.location.city !== filters.location.city
       ) {
         return false;
-      } else if (
+      }
+      if (
         filters.location.country &&
         activity.location.country !== filters.location.country
       ) {
         return false;
       }
-      // Type
-      if (filters.types.length > 0 && !filters.types.includes(activity.type)) {
-        return false;
-      }
-      // Rating - Solo filtrar si la actividad tiene rating asignado
-      if (activity.rating > 0) {
-        if (
-          activity.rating < filters.rating.min ||
-          activity.rating > filters.rating.max
-        ) {
-          return false;
-        }
-      }
-      // Price
-      if (
-        activity.price < filters.price.min ||
-        activity.price > filters.price.max
-      ) {
-        return false;
-      }
-      // Availability
+      
+      // Availability filter (fechas disponibles)
       if (filters.availability) {
         const dateStr = format(filters.availability, 'yyyy-MM-dd');
         if (!activity.availableDates?.includes(dateStr)) {
           return false;
         }
       }
+      
       return true;
     });
 
-    // Ordenamiento - Solo aplicar si el usuario cambió explícitamente el criterio de ordenamiento
-    // o si hay filtros activos. De lo contrario, mantener el orden original del servidor (paginado)
-    const hasActiveFiltersOrSearch = 
-      searchQuery !== '' || 
-      filters.location.country !== '' ||
-      filters.location.city !== '' ||
-      filters.location.neighborhood !== '' ||
-      filters.types.length > 0 ||
-      filters.rating.min !== 1 ||
-      filters.rating.max !== 5 ||
-      filters.price.min !== 0 ||
-      filters.price.max !== 10000 ||
-      filters.availability !== null;
-
-    // Solo ordenar si hay filtros activos o el usuario cambió el sortBy
-    // Esto evita que se reordenen las actividades cuando simplemente se cargan más páginas
-    if (hasActiveFiltersOrSearch || sortBy !== 'popular') {
-      switch (sortBy) {
-        case 'popular':
-          filtered = filtered.sort((a, b) => {
-            if (b.rating !== a.rating) return b.rating - a.rating;
-            return b.reviews - a.reviews;
-          });
-          break;
-        case 'price-asc':
-          filtered = filtered.sort((a, b) => a.price - b.price);
-          break;
-        case 'price-desc':
-          filtered = filtered.sort((a, b) => b.price - a.price);
-          break;
-        case 'rating':
-          filtered = filtered.sort((a, b) => b.rating - a.rating);
-          break;
-      }
+    // Ordenamiento local
+    switch (sortBy) {
+      case 'popular':
+        result.sort((a, b) => {
+          if (b.rating !== a.rating) return b.rating - a.rating;
+          return b.reviews - a.reviews;
+        });
+        break;
+      case 'price-asc':
+        result.sort((a, b) => a.price - b.price);
+        break;
+      case 'price-desc':
+        result.sort((a, b) => b.price - a.price);
+        break;
+      case 'rating':
+        result.sort((a, b) => b.rating - a.rating);
+        break;
     }
 
-    return filtered;
-  }, [searchQuery, filters, activities, sortBy, mapBounds]);
+    return result;
+  }, [activities, filters.location, filters.availability, sortBy]);
 
   // Actividades paginadas para mostrar
   const paginatedActivities = useMemo(() => {
