@@ -2,6 +2,7 @@
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from vibetrip_backend.core.roles import ROLES
@@ -132,6 +133,14 @@ class TestUserLogin:
         register_response = await client.post(endpoint, json=registration_data)
         assert register_response.status_code == 201
         user_data = register_response.json()
+
+        # Mark user as verified (email verification is tested separately)
+        result = await db_session.execute(
+            select(model_class).where(model_class.email == registration_data["email"])
+        )
+        user = result.scalar_one()
+        user.is_verified = True
+        await db_session.commit()
 
         # 2. Login
         login_data = {
