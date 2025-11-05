@@ -358,79 +358,85 @@ export default function ActivitiesPage() {
         }
       `}</style>
 
-      {/* HEADER SECTION - Simplificado */}
-      <section className="bg-background border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Título */}
-          <h1 className="text-3xl md:text-4xl font-bold text-center mb-6 text-gray-900 dark:text-white">
-            Explorá actividades
-          </h1>
+      {/* HEADER SECTION - Mejorado visualmente */}
+      <section className="bg-gradient-to-b from-white/80 to-white dark:from-gray-800/80 dark:to-gray-800 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700/50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          {/* Título principal */}
+          <div className="text-center">
+            <h1 className="text-4xl md:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 mb-2">
+              Explorá actividades
+            </h1>
+            <p className="text-gray-600 dark:text-gray-400 text-lg">
+              Descubrí las mejores experiencias para tu viaje
+            </p>
+          </div>
 
-          {/* Buscador y filtros */}
-          <div className="max-w-4xl mx-auto">
-            <div className="flex flex-col md:flex-row gap-3">
-              <div className="flex-1 flex gap-2">
-                <SearchBar value={searchQuery} onChange={setSearchQuery} />
-                <Button
-                  onClick={getUserLocation}
-                  size="lg"
-                  variant="outline"
-                  className="px-4"
-                  title="Usar mi ubicación"
-                >
-                  <Navigation className="w-5 h-5" />
-                </Button>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  onClick={() => setShowMap(true)}
-                  size="lg"
-                  variant="secondary"
-                  className="px-6 py-6 gap-2"
-                >
-                  <MapPin className="w-5 h-5" />
-                  Mapa
-                  {mapBounds && (
-                    <span className="ml-1 px-2 py-0.5 bg-blue-600 text-white text-xs rounded-full font-bold">
-                      ●
-                    </span>
-                  )}
-                </Button>
-                <Button
-                  onClick={() => setShowFilters(!showFilters)}
-                  size="lg"
-                  variant="default"
-                  className="px-6 py-6"
-                >
-                  <SlidersHorizontal className="w-5 h-5 mr-2" />
-                  Filtros
-                  {activeFiltersCount > 0 && (
-                    <span className="ml-2 px-2 py-0.5 bg-primary text-primary-foreground text-xs rounded-full font-bold">
-                      {activeFiltersCount}
-                    </span>
-                  )}
-                </Button>
-              </div>
+          {/* Buscador principal - Full width */}
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <SearchBar value={searchQuery} onChange={setSearchQuery} />
             </div>
+            <Button
+              onClick={getUserLocation}
+              size="lg"
+              variant="outline"
+              className="px-4 shrink-0"
+              title="Usar mi ubicación"
+            >
+              <Navigation className="w-5 h-5" />
+            </Button>
+          </div>
+
+          {/* Botones de Mapa y Filtros - Lado a lado */}
+          <div className="flex gap-3 flex-col sm:flex-row">
+            <Button
+              onClick={() => setShowMap(true)}
+              size="lg"
+              variant="secondary"
+              className="flex-1 gap-2 py-6 font-semibold"
+            >
+              <MapPin className="w-5 h-5" />
+              Mapa
+              {mapBounds && (
+                <span className="ml-auto px-2.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-bold animate-pulse">
+                  Activo
+                </span>
+              )}
+            </Button>
+            <Button
+              onClick={() => setShowFilters(!showFilters)}
+              size="lg"
+              variant={showFilters ? "default" : "outline"}
+              className="flex-1 gap-2 py-6 font-semibold"
+            >
+              <SlidersHorizontal className="w-5 h-5" />
+              Filtros
+              {activeFiltersCount > 0 && (
+                <span className="ml-auto px-2.5 py-0.5 bg-gradient-to-r from-blue-500 to-purple-500 text-white text-xs rounded-full font-bold shadow-md">
+                  {activeFiltersCount}
+                </span>
+              )}
+            </Button>
           </div>
         </div>
       </section>
 
-      {/* PANEL DE FILTROS - Mejorado */}
+      {/* PANEL DE FILTROS - Premium */}
       {showFilters && (
-        <section className="sticky top-16 z-40 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-xl animate-slideDown">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg">
-                  <SlidersHorizontal className="w-5 h-5 text-white" />
+        <section className="sticky top-16 z-40 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-xl shadow-blue-500/10 animate-slideDown">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            {/* Header del panel */}
+            <div className="flex items-center justify-between mb-8">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 rounded-xl shadow-lg">
+                  <SlidersHorizontal className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                    Filtros avanzados
+                  <h3 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white">
+                    Refina tu búsqueda
                   </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Personalizá tu búsqueda
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    Personaliza los filtros para encontrar la actividad perfecta
                   </p>
                 </div>
               </div>
@@ -440,23 +446,25 @@ export default function ActivitiesPage() {
                     variant="outline"
                     size="sm"
                     onClick={clearAllFilters}
-                    className="text-sm"
+                    className="text-sm font-semibold hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 border-red-200 dark:border-red-800"
                   >
-                    <X className="w-4 h-4 mr-1" />
-                    Limpiar todo
+                    <X className="w-4 h-4 mr-2" />
+                    Limpiar
                   </Button>
                 )}
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowFilters(false)}
+                  className="hover:bg-gray-100 dark:hover:bg-gray-700"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-6 h-6" />
                 </Button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+            {/* Grid de filtros */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
               <LocationFilter
                 country={filters.location.country}
                 city={filters.location.city}
