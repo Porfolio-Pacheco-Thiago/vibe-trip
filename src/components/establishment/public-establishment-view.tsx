@@ -426,6 +426,23 @@ export default function PublicEstablishmentView({
                       />
                     </div>
                   )}
+                  
+                  {/* Botón Ver en Google Maps - Siempre visible si hay dirección */}
+                  {profile.address && (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(profile.address || `${profile.coordinates?.lat},${profile.coordinates?.lng}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-4 flex items-center justify-center gap-2 w-full py-3 px-4 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white text-base font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 active:scale-95"
+                      style={{
+                        background: 'linear-gradient(to right, #06b6d4, #14b8a6)',
+                        color: 'white'
+                      }}
+                    >
+                      <MapPin className="h-5 w-5" />
+                      Ver en Google Maps
+                    </a>
+                  )}
                 </CardContent>
               </Card>
             )}
