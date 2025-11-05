@@ -1,5 +1,12 @@
 """Test configuration and fixtures for vibetrip-backend tests."""
 
+import os
+
+# Set environment variables BEFORE any imports
+# This ensures SUPPRESS_SEND is set when mailer.py is imported
+os.environ["SUPPRESS_SEND"] = "true"
+
+import pytest
 import pytest_asyncio
 from typing import AsyncGenerator
 from httpx import AsyncClient, ASGITransport
