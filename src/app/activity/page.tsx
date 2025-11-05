@@ -36,9 +36,9 @@ export default function ActivitiesPage() {
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [establishments, setEstablishments] = useState<EstablishmentOut[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
-  const PAGE_SIZE = 18; // 18 = 6 filas x 3 columnas (múltiplo perfecto de 3)
   
   const [sortBy, setSortBy] = useState<
     'popular' | 'price-asc' | 'price-desc' | 'rating'
@@ -64,6 +64,10 @@ export default function ActivitiesPage() {
   
   // Estados para paginación
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
+  const [backendPage, setBackendPage] = useState(0);
+  
+  // Ref para hacer scroll a las nuevas actividades
+  const newActivitiesRef = useRef<HTMLDivElement>(null);
 
   // Cargar actividades con TODOS los filtros aplicados en el backend
   useEffect(() => {
@@ -292,17 +296,71 @@ export default function ActivitiesPage() {
   }, [filteredActivities, displayedCount]);
 
   // Verificar si hay más actividades para mostrar
-  const hasMore = displayedCount < filteredActivities.length;
+  // Mostrar el botón si:
+  // 1. Ya hay más actividades cargadas que las mostradas, O
+  // 2. El último fetch del backend devolvió PAGE_SIZE completo (probablemente hay más)
+  const hasMore = displayedCount < filteredActivities.length || 
+                  (activities.length % PAGE_SIZE === 0 && activities.length > 0 && activities.length < 200);
+  
+  // Debug logs
+  console.log('📊 Pagination State:', {
+    displayedCount,
+    filteredActivitiesLength: filteredActivities.length,
+    activitiesLength: activities.length,
+    hasMore,
+    backendPage,
+    loadingMore,
+    calculation: `${displayedCount} < ${filteredActivities.length} = ${displayedCount < filteredActivities.length}`,
+    backendHasMore: activities.length % PAGE_SIZE === 0 && activities.length > 0
+  });
 
   // Resetear paginación cuando cambien los filtros
   useEffect(() => {
     setDisplayedCount(PAGE_SIZE);
+    setBackendPage(0);
   }, [searchQuery, filters, sortBy, mapBounds]);
 
   // Función para cargar más actividades
   const loadMoreActivities = useCallback(() => {
-    setDisplayedCount(prev => Math.min(prev + PAGE_SIZE, filteredActivities.length));
-  }, [filteredActivities.length]);
+    const oldDisplayedCount = displayedCount;
+    const newDisplayedCount = displayedCount + PAGE_SIZE;
+    setDisplayedCount(newDisplayedCount);
+    
+    // Hacer scroll a las nuevas actividades después de un pequeño delay
+    setTimeout(() => {
+      if (newActivitiesRef.current) {
+        const cardHeight = 400; // Altura aproximada de una card
+        const scrollPosition = oldDisplayedCount * (cardHeight / 3); // Dividir entre 3 por las columnas
+        window.scrollTo({
+          top: scrollPosition,
+          behavior: 'smooth'
+        });
+      }
+    }, 100);
+    
+    // Si nos acercamos al final de lo que tenemos cargado, traer más del backend
+    if (newDisplayedCount >= activities.length - 5 && activities.length < 200 && !loadingMore) {
+      // Cargar siguiente página del backend (máximo 200 actividades por seguridad)
+      setLoadingMore(true);
+      const nextPage = backendPage + 1;
+      const backendFilters: Parameters<typeof activityService.fetchAppActivities>[0] = {
+        skip: nextPage * PAGE_SIZE,
+        limit: PAGE_SIZE,
+      };
+      
+      activityService.fetchAppActivities(backendFilters)
+        .then((newActivities) => {
+          if (newActivities.length > 0) {
+            setActivities(prev => [...prev, ...newActivities]);
+            setBackendPage(nextPage);
+          }
+          setLoadingMore(false);
+        })
+        .catch(() => {
+          setLoadingMore(false);
+        });
+    }
+  }, [displayedCount, activities.length, backendPage, loadingMore]);
 
   // Top 10 más populares (basado en rating y reviews)
   const topPopular = useMemo(() => {
@@ -711,18 +769,6 @@ export default function ActivitiesPage() {
             </div>
 
             <div className="flex items-center gap-3 w-full md:w-auto">
-              {/* Selector de ordenamiento */}
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                className="flex-1 md:flex-initial px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-              >
-                <option value="popular">Más populares</option>
-                <option value="rating">Mejor valoradas</option>
-                <option value="price-asc">Precio: menor a mayor</option>
-                <option value="price-desc">Precio: mayor a menor</option>
-              </select>
-
               {/* Vista grid/list */}
               <div className="flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
                 <button
@@ -886,33 +932,61 @@ export default function ActivitiesPage() {
             </div>
           ) : filteredActivities.length > 0 ? (
             <>
-              <div className="animate-fadeIn">
-                <ActivityList activities={filteredActivities} viewMode={viewMode} />
+              <div className="animate-fadeIn" ref={newActivitiesRef}>
+                <ActivityList activities={paginatedActivities} viewMode={viewMode} />
               </div>
               
               {/* Botón "Cargar más" - Solo se muestra si hay más actividades disponibles */}
-              {hasMore && !loading && (
+              {hasMore && (
                 <div className="flex justify-center mt-16 pb-8">
                   <Button
                     onClick={loadMoreActivities}
-                    disabled={false}
+                    disabled={loadingMore}
                     size="lg"
-                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95"
+                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                   >
-                    <svg
-                      className="w-5 h-5 ml-2 inline"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M19 9l-7 7-7-7"
-                      />
-                    </svg>
-                    <span>Cargar más actividades</span>
+                    {loadingMore ? (
+                      <>
+                        <svg
+                          className="w-5 h-5 animate-spin mr-2 inline"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <circle
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            fill="none"
+                            opacity="0.3"
+                          />
+                          <path
+                            fill="currentColor"
+                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                          />
+                        </svg>
+                        <span>Cargando más...</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          className="w-5 h-5 ml-2 inline"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M19 9l-7 7-7-7"
+                          />
+                        </svg>
+                        <span>Cargar más actividades</span>
+                      </>
+                    )}
                   </Button>
                 </div>
               )}

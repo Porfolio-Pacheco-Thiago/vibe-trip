@@ -22,8 +22,6 @@ export default function ActivityList({
   showEditButton = false,
   currentEstablishmentId,
 }: ActivityListProps) {
-  const PAGE_SIZE = 9; // 3 filas de 3 columnas
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [activitiesWithImages, setActivitiesWithImages] = useState<Activity[]>(activities);
   const [loadingImages, setLoadingImages] = useState(false);
 
@@ -33,10 +31,9 @@ export default function ActivityList({
       if (loadingImages) return;
       
       setLoadingImages(true);
-      const visibleActivities = activities.slice(0, visibleCount);
       
       const updatedActivities = await Promise.all(
-        visibleActivities.map(async (activity) => {
+        activities.map(async (activity) => {
           // Si ya tiene imágenes cargadas (no placeholder), no volver a cargar
           if (activity.media?.photos && activity.media.photos.length > 0 && !activity.media.photos[0].includes('placeholder')) {
             return activity;
@@ -64,7 +61,7 @@ export default function ActivityList({
     };
 
     loadImages();
-  }, [activities, visibleCount]);
+  }, [activities, loadingImages]);
 
   if (activities.length === 0) {
     return (
@@ -160,16 +157,6 @@ export default function ActivityList({
           );
         })}
       </div>
-      {visibleCount < activities.length && (
-        <div className="flex justify-center mt-8">
-          <Button
-            onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-            size="lg"
-          >
-            Mostrar más
-          </Button>
-        </div>
-      )}
     </>
   );
 }
