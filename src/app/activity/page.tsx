@@ -59,23 +59,35 @@ export default function ActivitiesPage() {
     east: number;
     west: number;
   } | null>(null);
-  const [selectedEstablishmentIds, setSelectedEstablishmentIds] = useState<number[]>([]);
-  const [activitiesFromEstablishments, setActivitiesFromEstablishments] = useState<AppActivity[]>([]);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   
   // Estados para paginación
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
   const loadMoreButtonRef = useRef<HTMLDivElement>(null);
 
-  // Cargar actividades (con paginación) y establecimientos desde la API
+  // Cargar actividades con filtros (incluyendo bounding box si existe)
   useEffect(() => {
     let mounted = true;
     setLoading(true);
     setPage(0);
-    console.log('📍 Fetching initial activities and establishments with pagination');
+    console.log('📍 Fetching activities with filters:', { mapBounds });
+
+    // Construir filtros incluyendo el bounding box geográfico si existe
+    const activityFilters: Parameters<typeof activityService.fetchAppActivities>[0] = {
+      skip: 0,
+      limit: PAGE_SIZE,
+    };
+
+    // Si hay un área seleccionada en el mapa, agregar filtros de bounding box
+    if (mapBounds) {
+      activityFilters.min_lat = mapBounds.south;
+      activityFilters.max_lat = mapBounds.north;
+      activityFilters.min_lng = mapBounds.west;
+      activityFilters.max_lng = mapBounds.east;
+    }
 
     Promise.all([
-      activityService.fetchAppActivities(0, PAGE_SIZE),
+      activityService.fetchAppActivities(activityFilters),
       establishmentService.getPublicEstablishments()
     ])
       .then(([activitiesData, establishmentsData]) => {
@@ -103,44 +115,7 @@ export default function ActivitiesPage() {
     return () => {
       mounted = false;
     };
-  }, []);
-
-  // Cargar actividades de los establecimientos seleccionados
-  useEffect(() => {
-    if (selectedEstablishmentIds.length === 0) {
-      setActivitiesFromEstablishments([]);
-      return;
-    }
-
-    let mounted = true;
-    console.log('📍 Cargando actividades de', selectedEstablishmentIds.length, 'establecimientos...');
-
-    // Cargar actividades de todos los establecimientos seleccionados en paralelo
-    Promise.all(
-      selectedEstablishmentIds.map(id => 
-        establishmentService.getEstablishmentActivities(id)
-          .catch(err => {
-            console.error(`Error cargando actividades del establecimiento ${id}:`, err);
-            return []; // Retornar array vacío en caso de error
-          })
-      )
-    )
-      .then(results => {
-        // results es un array de arrays, necesitamos aplanarlo
-        const allActivities = results.flat();
-        console.log('✅ Actividades de establecimientos cargadas:', allActivities.length);
-        
-        if (mounted) {
-          // TODO: Convertir las actividades del backend al formato AppActivity
-          // Por ahora, asumimos que vienen en el formato correcto
-          setActivitiesFromEstablishments(allActivities as AppActivity[]);
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, [selectedEstablishmentIds]);
+  }, [mapBounds]); // Re-cargar actividades cuando cambian los bounds del mapa
 
   // Función para obtener ubicación del usuario
   const getUserLocation = () => {
@@ -166,12 +141,9 @@ export default function ActivitiesPage() {
   };
 
   const filteredActivities = useMemo(() => {
-    // Si hay un área seleccionada en el mapa, usar solo las actividades de esos establecimientos
-    const sourceActivities = mapBounds && activitiesFromEstablishments.length > 0 
-      ? activitiesFromEstablishments 
-      : activities;
-
-    let filtered = sourceActivities.filter((activity) => {
+    // Las actividades ya vienen filtradas por el bounding box del servidor
+    // Solo necesitamos aplicar filtros adicionales del cliente
+    let filtered = activities.filter((activity) => {
       // Search
       if (
         searchQuery &&
@@ -181,7 +153,7 @@ export default function ActivitiesPage() {
         return false;
       }
       
-      // Nota: El filtro por área del mapa ya está aplicado al usar activitiesFromEstablishments
+      // El filtro geográfico ya está aplicado por el servidor al cargar las actividades
       // No necesitamos filtrar nuevamente aquí
       
       // Location
@@ -268,7 +240,7 @@ export default function ActivitiesPage() {
     }
 
     return filtered;
-  }, [searchQuery, filters, activities, activitiesFromEstablishments, sortBy, mapBounds]);
+  }, [searchQuery, filters, activities, sortBy, mapBounds]);
 
   // Actividades paginadas para mostrar
   const paginatedActivities = useMemo(() => {
@@ -281,7 +253,7 @@ export default function ActivitiesPage() {
   // Resetear paginación cuando cambien los filtros
   useEffect(() => {
     setDisplayedCount(PAGE_SIZE);
-  }, [searchQuery, filters, sortBy, mapBounds, selectedEstablishmentIds]);
+  }, [searchQuery, filters, sortBy, mapBounds]);
 
   // Función para cargar más actividades
   const loadMoreActivities = useCallback(() => {
@@ -332,7 +304,6 @@ export default function ActivitiesPage() {
       availability: null,
     });
     setMapBounds(null);
-    setSelectedEstablishmentIds([]);
     setDisplayedCount(PAGE_SIZE);
   };
 
@@ -966,30 +937,12 @@ export default function ActivitiesPage() {
           establishments={establishments}
           activities={activities}
           onBoundsChange={(bounds) => {
+            console.log('🗺️ Área seleccionada en el mapa:', bounds);
             setMapBounds(bounds);
+            setShowMap(false); // Cerrar el mapa después de seleccionar
             
-            if (bounds) {
-              // Identificar establecimientos dentro del área seleccionada
-              const establishmentsInArea = establishments.filter(e => {
-                if (!e.latitude || !e.longitude) return false;
-                return (
-                  e.latitude >= bounds.south &&
-                  e.latitude <= bounds.north &&
-                  e.longitude >= bounds.west &&
-                  e.longitude <= bounds.east
-                );
-              });
-              
-              console.log('🗺️ Establecimientos en el área seleccionada:', establishmentsInArea.length);
-              
-              // Guardar los IDs para cargar sus actividades
-              setSelectedEstablishmentIds(establishmentsInArea.map(e => e.id));
-              
-              setShowMap(false); // Cerrar el mapa después de seleccionar
-            } else {
-              // Si se limpia la selección, limpiar también los establecimientos seleccionados
-              setSelectedEstablishmentIds([]);
-            }
+            // Las actividades se recargarán automáticamente con el nuevo bounding box
+            // gracias al useEffect que escucha cambios en mapBounds
           }}
           onClose={() => setShowMap(false)}
         />
