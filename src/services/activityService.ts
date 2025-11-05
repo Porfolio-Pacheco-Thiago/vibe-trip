@@ -79,13 +79,6 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
 
   // Intentar obtener el establishment_id de cualquier variante posible
   const establishmentId = a.establishment_id ?? a.establecimiento_id ?? a.owner_id ?? a.business_id;
-  
-  // Debug: ver qué está llegando del backend
-  if (a.id) {
-    console.log('🔍 Activity ID:', a.id);
-    console.log('📦 Raw activity from backend:', JSON.stringify(a, null, 2));
-    console.log('🏪 Establishment ID found:', establishmentId);
-  }
 
   return {
     id: a.id,

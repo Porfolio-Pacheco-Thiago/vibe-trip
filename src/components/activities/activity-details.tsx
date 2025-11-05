@@ -62,30 +62,24 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
   // Fetch establishment info
   useEffect(() => {
-    console.log('🎯 Activity object in component:', activity);
-    console.log('🏪 establishmentId:', activity.establishmentId);
-    
     const fetchEstablishment = async () => {
       if (!activity.establishmentId) {
-        console.warn('⚠️ No establishment ID found - card will not be shown');
         return;
       }
       
-      console.log('✅ Fetching establishment with ID:', activity.establishmentId);
       setLoadingEstablishment(true);
       try {
         const data = await establishmentService.getPublicEstablishment(activity.establishmentId);
-        console.log('✅ Establishment data loaded:', data);
         setEstablishment(data);
       } catch (error) {
-        console.error('❌ Error fetching establishment:', error);
+        console.error('Error fetching establishment:', error);
       } finally {
         setLoadingEstablishment(false);
       }
     };
 
     fetchEstablishment();
-  }, [activity.establishmentId, activity]);
+  }, [activity.establishmentId]);
 
   const handleReserve = () => {
     setIsReserving(true);
@@ -341,85 +335,60 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
             </p>
           </div>
 
-          {/* DEBUG: Mostrar info de establishment */}
-          <div className="bg-yellow-100 dark:bg-yellow-900/20 border-2 border-yellow-500 rounded-xl p-4">
-            <h3 className="font-bold text-yellow-900 dark:text-yellow-200 mb-2">
-              🔧 DEBUG - Información del Establecimiento
-            </h3>
-            <div className="text-xs space-y-1 text-yellow-900 dark:text-yellow-200">
-              <p><strong>Activity ID:</strong> {activity.id}</p>
-              <p><strong>Establishment ID:</strong> {activity.establishmentId ? activity.establishmentId : '❌ NO EXISTE'}</p>
-              <p><strong>Estado:</strong> {loadingEstablishment ? '⏳ Cargando...' : establishment ? '✅ Cargado' : '❌ No cargado'}</p>
-              {establishment && <p><strong>Nombre:</strong> {establishment.name}</p>}
-            </div>
-          </div>
-
           {/* Establishment Info Card */}
-          {activity.establishmentId && (
-            <div className="animate-fadeIn delay-150">
-              {loadingEstablishment ? (
-                <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm">
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-lg bg-gray-200 dark:bg-gray-700 animate-pulse"></div>
-                    <div className="flex-1 space-y-2">
-                      <div className="h-4 w-32 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
-                      <div className="h-3 w-48 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
+          {activity.establishmentId && establishment && (
+            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-lg transition-all duration-300 animate-fadeIn">
+              <button
+                onClick={() => router.push(`/establishment/${activity.establishmentId}`)}
+                className="w-full p-5 text-left hover:bg-gray-50 dark:hover:bg-gray-750 rounded-xl transition-all duration-300 group"
+              >
+                <div className="flex items-center gap-4">
+                  {/* Icon or Image placeholder */}
+                  <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900 dark:to-teal-900 flex items-center justify-center flex-shrink-0">
+                    <Store className="h-8 w-8 text-cyan-600 dark:text-cyan-400" />
+                  </div>
+                  
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <h3 className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                        {establishment.name}
+                      </h3>
+                      {establishment.rating && (
+                        <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-2 py-0.5 rounded-lg flex-shrink-0">
+                          <Star className="h-3 w-3 text-yellow-600 dark:text-yellow-400 fill-current" />
+                          <span className="text-xs font-semibold text-gray-900 dark:text-white">
+                            {establishment.rating}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    
+                    <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 mb-2">
+                      <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
+                        {establishment.type}
+                      </span>
+                    </div>
+
+                    {establishment.description && (
+                      <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                        {establishment.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex-shrink-0 ml-2">
+                    <div className="p-2 rounded-lg bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 group-hover:from-cyan-100 group-hover:to-teal-100 dark:group-hover:from-cyan-900/30 dark:group-hover:to-teal-900/30 transition-all duration-300">
+                      <ArrowRight className="h-5 w-5 text-cyan-600 dark:text-cyan-400 group-hover:translate-x-1 transition-transform duration-300" />
                     </div>
                   </div>
                 </div>
-              ) : establishment ? (
-                <button
-                  onClick={() => router.push(`/establishment/${activity.establishmentId}`)}
-                  className="w-full bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-xl transition-all duration-300 hover:border-cyan-300 dark:hover:border-cyan-700 group cursor-pointer"
-                >
-                  <div className="flex items-center gap-4">
-                    {/* Icon or Image placeholder */}
-                    <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900 dark:to-teal-900 flex items-center justify-center flex-shrink-0">
-                      <Store className="h-8 w-8 text-cyan-600 dark:text-cyan-400" />
-                    </div>
-                    
-                    <div className="flex-1 text-left min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                          {establishment.name}
-                        </h3>
-                        {establishment.rating && (
-                          <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-2 py-0.5 rounded-lg flex-shrink-0">
-                            <Star className="h-3 w-3 text-yellow-600 dark:text-yellow-400 fill-current" />
-                            <span className="text-xs font-semibold text-gray-900 dark:text-white">
-                              {establishment.rating}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 mb-2">
-                        <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
-                          {establishment.type}
-                        </span>
-                      </div>
-
-                      {establishment.description && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
-                          {establishment.description}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex-shrink-0 ml-2">
-                      <div className="p-2 rounded-lg bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 group-hover:from-cyan-100 group-hover:to-teal-100 dark:group-hover:from-cyan-900/30 dark:group-hover:to-teal-900/30 transition-all duration-300">
-                        <ArrowRight className="h-5 w-5 text-cyan-600 dark:text-cyan-400 group-hover:translate-x-1 transition-transform duration-300" />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
-                    <p className="text-xs text-center text-gray-500 dark:text-gray-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
-                      Ver perfil del establecimiento
-                    </p>
-                  </div>
-                </button>
-              ) : null}
+                
+                <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                  <p className="text-xs text-center text-gray-500 dark:text-gray-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
+                    Ver perfil del establecimiento
+                  </p>
+                </div>
+              </button>
             </div>
           )}
 
@@ -721,6 +690,63 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   {activity.description}
                 </p>
               </div>
+
+              {/* Establishment Info Card - DESKTOP */}
+              {activity.establishmentId && establishment && (
+                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-md hover:shadow-xl transition-all duration-300 animate-fadeIn delay-150">
+                  <button
+                    onClick={() => router.push(`/establishment/${activity.establishmentId}`)}
+                    className="w-full p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-750 rounded-2xl transition-all duration-300 group"
+                  >
+                    <div className="flex items-center gap-5">
+                      {/* Icon or Image placeholder */}
+                      <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900 dark:to-teal-900 flex items-center justify-center flex-shrink-0">
+                        <Store className="h-10 w-10 text-cyan-600 dark:text-cyan-400" />
+                      </div>
+                      
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-2">
+                          <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
+                            {establishment.name}
+                          </h3>
+                          {establishment.rating && (
+                            <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-2 py-1 rounded-lg flex-shrink-0">
+                              <Star className="h-4 w-4 text-yellow-600 dark:text-yellow-400 fill-current" />
+                              <span className="text-sm font-semibold text-gray-900 dark:text-white">
+                                {establishment.rating}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-2">
+                          <span className="px-2 py-1 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
+                            {establishment.type}
+                          </span>
+                        </div>
+
+                        {establishment.description && (
+                          <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                            {establishment.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex-shrink-0 ml-2">
+                        <div className="p-3 rounded-xl bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 group-hover:from-cyan-100 group-hover:to-teal-100 dark:group-hover:from-cyan-900/30 dark:group-hover:to-teal-900/30 transition-all duration-300">
+                          <ArrowRight className="h-6 w-6 text-cyan-600 dark:text-cyan-400 group-hover:translate-x-1 transition-transform duration-300" />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                      <p className="text-sm text-center text-gray-500 dark:text-gray-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
+                        Ver perfil del establecimiento
+                      </p>
+                    </div>
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-5 animate-fadeIn delay-200">
                 <div className="relative overflow-hidden bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-2xl border border-cyan-200 dark:border-cyan-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
