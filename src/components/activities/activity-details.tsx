@@ -339,8 +339,11 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
           <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-lg transition-all duration-300">
             <h2 className="mb-4 text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
               <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
-              Ubicación
+              Ubicación del Establecimiento
             </h2>
+            <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+              Esta actividad se realiza en la ubicación del establecimiento
+            </p>
             <div className="space-y-2.5">
               <div className="flex items-start gap-2.5 p-3 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800">
                 <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-cyan-600 dark:text-cyan-400 transition-transform duration-300 hover:scale-110" />
@@ -621,8 +624,11 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-md hover:shadow-xl transition-all duration-300">
                 <h2 className="mb-5 text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
-                  Ubicación
+                  Ubicación del Establecimiento
                 </h2>
+                <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
+                  Esta actividad se realiza en la ubicación del establecimiento
+                </p>
                 <div className="space-y-3">
                   <div className="flex items-start gap-3 p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800">
                     <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-cyan-600 dark:text-cyan-400 hover:scale-110 transition-transform duration-300" />
