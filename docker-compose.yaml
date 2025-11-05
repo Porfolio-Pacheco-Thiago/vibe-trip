@@ -13,4 +13,5 @@ services:
       - SUPPRESS_SEND=${SUPPRESS_SEND:-false} 
     volumes:
       - ./data:/app/data  # Persist database data
+      - ./uploads:/app/uploads  # Persist uploaded images
     restart: unless-stopped

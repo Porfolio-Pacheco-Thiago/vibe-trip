@@ -22,14 +22,23 @@ router = APIRouter()
 
 async def delete_expired_tourists(db: AsyncSession):
     """
-    Borra todos los turistas cuyo código de verificación ya expiró.
+    Borra turistas no verificados cuyo código de verificación ya expiró.
     """
-    now = datetime.now(timezone.utc)
-    await db.execute(
-        delete(Tourist)
-        .where(Tourist.code_expiration <= now)
-    )
-    await db.commit()
+    try:
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+        # Solo borramos turistas NO verificados con código expirado
+        await db.execute(
+            delete(Tourist)
+            .where(Tourist.code_expiration <= now)
+            .where(Tourist.is_verified == False)
+        )
+        await db.commit()
+    except Exception as e:
+        # No fallar el registro si la limpieza falla
+        await db.rollback()
+        # Log el error pero continuar
+        pass
 
 def generate_verification_code(length: int = 6) -> str:
     """Genera un código alfanumérico aleatorio"""
@@ -64,7 +73,7 @@ async def create_tourist(
 
     # Crear código de verificación y expiración
     code = generate_verification_code()
-    expiration = datetime.now(timezone.utc) + timedelta(minutes=10)
+    expiration = (datetime.now(timezone.utc) + timedelta(minutes=5)).replace(tzinfo=None)
 
     obj = Tourist(
         email=data.email,

@@ -38,9 +38,13 @@ ENV PYTHONUNBUFFERED=1
 HEALTHCHECK --interval=10m --timeout=30m --start-period=5m --retries=3 \
     CMD curl -f http://localhost:8000/api/v1/health || exit 1
 
-# Create data directory and make startup script executable
-RUN mkdir -p /app/data && chmod +x /app/start.sh && chown app:app /app/start.sh
+# Create data and uploads directories and make startup script executable
+RUN mkdir -p /app/data /app/uploads/establishments /app/uploads/activities && \
+    chmod +x /app/start.sh && \
+    chown -R app:app /app/data /app/uploads
 
 # Start the application
 CMD ["bash", "/app/start.sh"]
 
+# Force Dokploy rebuild
+ARG BUILD_VERSION=1

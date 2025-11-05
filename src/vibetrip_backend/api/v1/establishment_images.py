@@ -1,6 +1,5 @@
 """API endpoints for establishment image management."""
 
-from pathlib import Path
 from typing import List
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
@@ -12,6 +11,7 @@ from vibetrip_backend.core.security import get_current_establishment
 from vibetrip_backend.core.storage import (
     MAX_IMAGES_PER_ESTABLISHMENT,
     delete_image_file,
+    resolve_image_path,
     save_upload_file,
     validate_image_file,
 )
@@ -234,15 +234,16 @@ async def get_establishment_image_file(
             detail="Imagen no encontrada",
         )
     
-    # Check if file exists
-    file_path = Path(image.image_url)
+    # Resolve image path (handles both relative and absolute paths)
+    file_path = resolve_image_path(image.image_url)
+    
     if not file_path.exists():
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Archivo de imagen no encontrado",
         )
     
-    # Return the file
+    # Return the file (use absolute path for FileResponse)
     return FileResponse(
         path=str(file_path),
         media_type=image.mime_type,

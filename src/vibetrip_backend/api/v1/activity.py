@@ -1,14 +1,15 @@
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import vibetrip_backend.core.security as security
+from vibetrip_backend.core.activity_types import ActivityType
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models import Establishment
-from vibetrip_backend.models.activity import Activity
+from vibetrip_backend.models.activity import Activity, ActivityType
 from vibetrip_backend.schemas.activity import (
     ActivityAttributes,
     ActivityIn,
@@ -20,9 +21,48 @@ router = APIRouter()
 
 @router.get("/", response_model=List[ActivityOut])
 async def list_activities(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
     db: AsyncSession = Depends(get_session),
+    search: Optional[str] = Query(None, description="Buscar actividades por nombre (búsqueda parcial)"),
+    tipo: Optional[str] = Query(None, description="Filtrar por tipo de actividad"),
+    min_precio: Optional[float] = Query(None, description="Precio mínimo"),
+    max_precio: Optional[float] = Query(None, description="Precio máximo"),
+    min_calificacion: Optional[float] = Query(None,ge=0,le=5,description="Calificacion mínima"),
+    max_calificacion: Optional[float] = Query(None, ge=0,le=5 ,description="Calificacion máxima")
 ):
-    q = await db.execute(select(Activity))
+    query = select(Activity).offset(skip).limit(limit)
+    
+    # Apply search filter if provided
+    if search:
+        # Escape special SQL wildcard characters to prevent unintended pattern matching
+        # Replace '%' and '_' with escaped versions
+        escaped_search = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        # Use case-insensitive partial match with escape character
+        search_pattern = f"%{escaped_search}%"
+        query = query.where(Activity.titulo.ilike(search_pattern, escape="\\"))
+
+    # Validar que el tipo sea correcto
+    if tipo:
+        valid_types = {activity_type.value for activity_type in ActivityType}
+        if tipo not in valid_types:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Tipo inválido. Debe ser uno de: {', '.join(valid_types)}"
+            )
+        query = query.where(Activity.tipo == tipo)
+
+    if min_precio is not None:
+        query = query.where(Activity.precio >= min_precio)
+    if max_precio is not None:
+        query = query.where(Activity.precio <= max_precio)
+
+    if min_calificacion is not None:
+        query = query.where(Activity.calificacion >= min_calificacion)
+    if max_calificacion is not None:
+        query = query.where(Activity.calificacion <= max_calificacion)
+
+    q = await db.execute(query)
     activities = q.scalars().all()
     return [
         {
@@ -33,9 +73,11 @@ async def list_activities(
             "precio": a.precio,
             "telefono": a.telefono,
             "email": a.email,
+            "calificacion": a.calificacion
         }
         for a in activities
     ]
+
 
 
 @router.get("/{activity_id}", response_model=ActivityOut)
@@ -58,6 +100,7 @@ async def get_activity(
         "precio": activity.precio,
         "telefono": activity.telefono,
         "email": activity.email,
+        "calificacion": activity.calificacion,
     }
 
 

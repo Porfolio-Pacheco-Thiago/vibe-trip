@@ -26,20 +26,34 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 
-# Create uploads directory if it doesn't exist
+# Create uploads directory structure if it doesn't exist
+# Note: These directories are NOT in git (.gitignore) and must be created at runtime
 UPLOADS_DIR = "uploads"
 os.makedirs(UPLOADS_DIR, exist_ok=True)
+os.makedirs(f"{UPLOADS_DIR}/establishments", exist_ok=True)
+os.makedirs(f"{UPLOADS_DIR}/activities", exist_ok=True)
 
 # Mount uploads directory to serve static files
 app.mount(f"/{UPLOADS_DIR}", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
-# Middleware CORS para permitir peticiones desde el frontend
+# Configure CORS based on environment
+if settings.CORS_ORIGINS:
+    # Use specific origins from environment variable
+    # Split by comma and strip whitespace
+    allowed_origins = [origin.strip() for origin in settings.CORS_ORIGINS.split(",") if origin.strip()]
+    allow_credentials = settings.CORS_ALLOW_CREDENTIALS
+else:
+    # Allow all origins (development mode)
+    allowed_origins = ["*"]
+    allow_credentials = False  # Must be False with wildcard
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # O reemplaza por ["http://localhost:3000"] si quieres restringir
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=allowed_origins,
+    allow_credentials=allow_credentials,
+    allow_methods=["*"],  # Allow all HTTP methods (GET, POST, PUT, DELETE, etc.)
+    allow_headers=["*"],  # Allow all headers
+    expose_headers=["*"],  # Expose all headers to the frontend
 )
 
 app.include_router(api_router, prefix=settings.API_PREFIX)
