@@ -91,7 +91,7 @@ async def logged_in_user(request: pytest.FixtureRequest, client: AsyncClient, db
     password = "Password123!"
 
     if role == "tourist":
-        user = Tourist(email=email, hashed_password=hash_password(password))
+        user = Tourist(email=email, hashed_password=hash_password(password), is_verified=True)
         db_session.add(user)
         await db_session.commit()
         await db_session.refresh(user)
@@ -100,6 +100,7 @@ async def logged_in_user(request: pytest.FixtureRequest, client: AsyncClient, db
             email=email,
             hashed_password=hash_password(password),
             name="Test Restaurant",
+            is_verified=True,
         )
         db_session.add(user)
         await db_session.commit()
