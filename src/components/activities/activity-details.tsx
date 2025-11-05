@@ -325,15 +325,27 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">por persona</p>
             </div>
 
-            <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-xl border border-orange-200 dark:border-orange-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
-              <div className="flex items-center justify-between mb-2">
-                <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
-                <div className="p-1.5 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
-                  <Clock className="h-4 w-4 text-white" />
+            {activity.schedule ? (
+              <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-xl border border-orange-200 dark:border-orange-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
+                <div className="flex items-center justify-between mb-2">
+                  <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
+                  <div className="p-1.5 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                    <Clock className="h-4 w-4 text-white" />
+                  </div>
                 </div>
+                <p className="text-xs text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
               </div>
-              <p className="text-xs text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
-            </div>
+            ) : (
+              <div className="relative overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/20 dark:to-gray-900/20 rounded-xl border border-gray-300 dark:border-gray-700 p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-2">
+                  <h2 className="text-sm font-medium text-gray-400 dark:text-gray-500">Horarios</h2>
+                  <div className="p-1.5 bg-gray-300 dark:bg-gray-700 rounded-lg">
+                    <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                  </div>
+                </div>
+                <p className="text-xs text-gray-400 dark:text-gray-500 font-medium">🏷️ No especificado</p>
+              </div>
+            )}
           </div>
 
           <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-lg transition-all duration-300">
@@ -349,9 +361,11 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                 <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-cyan-600 dark:text-cyan-400 transition-transform duration-300 hover:scale-110" />
                 <div>
                   <p className="text-sm font-semibold text-gray-900 dark:text-white">{activity.location.address}</p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
-                    {activity.location.neighborhood}, {activity.location.city}
-                  </p>
+                  {(activity.location.neighborhood || activity.location.city) && (
+                    <p className="text-xs text-gray-600 dark:text-gray-400">
+                      {[activity.location.neighborhood, activity.location.city].filter(Boolean).join(', ')}
+                    </p>
+                  )}
                   {activity.location.reference && (
                     <p className="mt-1 text-xs italic text-gray-500 dark:text-gray-500">
                       {activity.location.reference}
@@ -610,15 +624,27 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   <p className="text-xs text-gray-500 dark:text-gray-400">por persona</p>
                 </div>
 
-                <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-2xl border border-orange-200 dark:border-orange-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
-                    <div className="p-2 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
-                      <Clock className="h-5 w-5 text-white" />
+                {activity.schedule ? (
+                  <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-2xl border border-orange-200 dark:border-orange-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
+                    <div className="flex items-center justify-between mb-3">
+                      <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
+                      <div className="p-2 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                        <Clock className="h-5 w-5 text-white" />
+                      </div>
                     </div>
+                    <p className="text-base text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
                   </div>
-                  <p className="text-base text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
-                </div>
+                ) : (
+                  <div className="relative overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/20 dark:to-gray-900/20 rounded-2xl border border-gray-300 dark:border-gray-700 p-6 shadow-md">
+                    <div className="flex items-center justify-between mb-3">
+                      <h2 className="text-sm font-medium text-gray-400 dark:text-gray-500">Horarios</h2>
+                      <div className="p-2 bg-gray-300 dark:bg-gray-700 rounded-lg">
+                        <Clock className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                      </div>
+                    </div>
+                    <p className="text-base text-gray-400 dark:text-gray-500 font-medium">🏷️ No especificado</p>
+                  </div>
+                )}
               </div>
 
               <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-md hover:shadow-xl transition-all duration-300">
@@ -636,10 +662,11 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                       <p className="text-base font-semibold text-gray-900 dark:text-white">
                         {activity.location.address}
                       </p>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        {activity.location.neighborhood},{' '}
-                        {activity.location.city}
-                      </p>
+                      {(activity.location.neighborhood || activity.location.city) && (
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                          {[activity.location.neighborhood, activity.location.city].filter(Boolean).join(', ')}
+                        </p>
+                      )}
                       {activity.location.reference && (
                         <p className="mt-1 text-xs italic text-gray-500 dark:text-gray-500">
                           {activity.location.reference}
