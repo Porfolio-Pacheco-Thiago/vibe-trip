@@ -394,14 +394,14 @@ export default function ActivitiesPage() {
       `}</style>
 
       {/* HEADER SECTION - Mejorado visualmente */}
-      <section className="bg-gradient-to-b from-white/80 to-white dark:from-gray-800/80 dark:to-gray-800 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700/50">
+      <section className="relative bg-gradient-to-b from-white/95 to-white dark:from-gray-800/95 dark:to-gray-800 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
           {/* Título principal */}
           <div className="text-center">
             <h1 className="text-4xl md:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-teal-500 via-cyan-500 to-teal-600 dark:from-teal-400 dark:via-cyan-400 dark:to-teal-500 mb-2 animate-fadeIn">
               Explorá actividades
             </h1>
-            <p className="text-gray-600 dark:text-gray-400 text-lg">
+            <p className="text-gray-600 dark:text-gray-300 text-lg">
               Descubrí las mejores experiencias para tu viaje
             </p>
           </div>
@@ -415,7 +415,7 @@ export default function ActivitiesPage() {
               onClick={getUserLocation}
               size="lg"
               variant="outline"
-              className="shrink-0 h-12 px-4 sm:px-6 font-semibold hover:bg-teal-50 dark:hover:bg-teal-950/30 hover:text-teal-600 dark:hover:text-teal-400 hover:border-teal-400 dark:hover:border-teal-500 transition-all duration-200 group"
+              className="shrink-0 h-12 px-4 sm:px-6 font-semibold border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-teal-50 dark:hover:bg-gray-600 hover:text-teal-600 dark:hover:text-teal-400 hover:border-teal-400 dark:hover:border-teal-500 transition-all duration-200 group"
               title="Detectar mi ubicación actual"
             >
               <Navigation className="w-5 h-5 group-hover:scale-110 transition-transform duration-200" />
@@ -429,7 +429,7 @@ export default function ActivitiesPage() {
               onClick={() => setShowMap(true)}
               size="lg"
               variant="secondary"
-              className="flex-1 gap-2 py-6 font-semibold"
+              className="flex-1 gap-2 py-6 font-semibold bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600"
             >
               <MapPin className="w-5 h-5" />
               Mapa
@@ -443,7 +443,11 @@ export default function ActivitiesPage() {
               onClick={() => setShowFilters(!showFilters)}
               size="lg"
               variant={showFilters ? "default" : "outline"}
-              className="flex-1 gap-2 py-6 font-semibold"
+              className={`flex-1 gap-2 py-6 font-semibold transition-all ${
+                showFilters
+                  ? 'bg-teal-600 dark:bg-teal-600 text-white'
+                  : 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600'
+              }`}
             >
               <SlidersHorizontal className="w-5 h-5" />
               Filtros
