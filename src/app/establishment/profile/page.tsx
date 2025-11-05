@@ -537,6 +537,7 @@ export default function EstablishmentProfilePage() {
                         icon={MapPinned} 
                         label="Dirección Formateada (Google)" 
                         value={profile.formatted_address}
+                        href={profile.formatted_address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(profile.formatted_address)}` : undefined}
                       />
                     </div>
                     
