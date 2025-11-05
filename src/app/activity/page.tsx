@@ -663,8 +663,8 @@ export default function ActivitiesPage() {
         </section>
       )}
 
-      {/* TOP 10 MÁS POPULARES */}
-      {!loading && !error && topPopular.length > 0 && (
+      {/* TOP 10 MÁS POPULARES - Solo se muestra sin filtros ni búsqueda */}
+      {!loading && !error && topPopular.length > 0 && !searchQuery && activeFiltersCount === 0 && (
         <section className="py-12 bg-gradient-to-r from-orange-50/50 via-yellow-50/50 to-pink-50/50 dark:from-orange-950/20 dark:via-yellow-950/20 dark:to-pink-950/20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="mb-8 text-center">
