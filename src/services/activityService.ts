@@ -41,6 +41,22 @@ export type AppActivity = {
   media?: { photos: string[] };
 };
 
+// Interfaz para filtros de actividades con soporte de bounding box geográfico
+export interface ActivityFilters {
+  skip?: number;
+  limit?: number;
+  search?: string;
+  tipo?: string;
+  min_precio?: number;
+  max_precio?: number;
+  min_calificacion?: number;
+  max_calificacion?: number;
+  min_lat?: number;  // Latitud mínima del bounding box (-90 a 90)
+  max_lat?: number;  // Latitud máxima del bounding box (-90 a 90)
+  min_lng?: number;  // Longitud mínima del bounding box (-180 a 180)
+  max_lng?: number;  // Longitud máxima del bounding box (-180 a 180)
+}
+
 const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
   // Convertir precio a número si viene como string
   const precio =
@@ -74,13 +90,29 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
 };
 
 export const activityService = {
-  // GET /api/v1/activities/ - Lista todas las actividades (sin autenticación) con paginación
-  getActivities: async (skip: number = 0, limit: number = 20): Promise<ActivityOut[]> => {
+  // GET /api/v1/activities/ - Lista actividades con filtros opcionales incluyendo bounding box geográfico
+  getActivities: async (filters: ActivityFilters = {}): Promise<ActivityOut[]> => {
     try {
-      // Construir URL con parámetros de paginación
+      // Construir URL con todos los parámetros de filtrado
       const url = new URL(buildApiUrl('/activities/'));
-      url.searchParams.append('skip', skip.toString());
-      url.searchParams.append('limit', limit.toString());
+      
+      // Paginación
+      if (filters.skip !== undefined) url.searchParams.append('skip', filters.skip.toString());
+      if (filters.limit !== undefined) url.searchParams.append('limit', filters.limit.toString());
+      
+      // Filtros generales
+      if (filters.search) url.searchParams.append('search', filters.search);
+      if (filters.tipo) url.searchParams.append('tipo', filters.tipo);
+      if (filters.min_precio !== undefined) url.searchParams.append('min_precio', filters.min_precio.toString());
+      if (filters.max_precio !== undefined) url.searchParams.append('max_precio', filters.max_precio.toString());
+      if (filters.min_calificacion !== undefined) url.searchParams.append('min_calificacion', filters.min_calificacion.toString());
+      if (filters.max_calificacion !== undefined) url.searchParams.append('max_calificacion', filters.max_calificacion.toString());
+      
+      // Filtros geográficos (bounding box)
+      if (filters.min_lat !== undefined) url.searchParams.append('min_lat', filters.min_lat.toString());
+      if (filters.max_lat !== undefined) url.searchParams.append('max_lat', filters.max_lat.toString());
+      if (filters.min_lng !== undefined) url.searchParams.append('min_lng', filters.min_lng.toString());
+      if (filters.max_lng !== undefined) url.searchParams.append('max_lng', filters.max_lng.toString());
       
       console.log('🔍 Fetching activities from:', url.toString());
       
@@ -312,12 +344,12 @@ export const activityService = {
     return responseData as ActivityOut;
   },
 
-  // Helper: obtiene actividades y las mapea al formato de la app
+  // Helper: obtiene actividades con filtros opcionales y las mapea al formato de la app
   // OPTIMIZADO: Ya no carga todas las imágenes de golpe para mejorar rendimiento
-  fetchAppActivities: async (skip: number = 0, limit: number = 20): Promise<AppActivity[]> => {
-    console.log('🎬 fetchAppActivities started with pagination:', { skip, limit });
+  fetchAppActivities: async (filters: ActivityFilters = {}): Promise<AppActivity[]> => {
+    console.log('🎬 fetchAppActivities started with filters:', filters);
     try {
-      const activities = await activityService.getActivities(skip, limit);
+      const activities = await activityService.getActivities(filters);
       console.log('🔄 Mapping activities:', activities.length);
       const mapped = activities.map(mapActivityOutToApp);
       
