@@ -266,13 +266,13 @@ export default function EstablishmentProfilePage() {
               <div className="space-y-6">
                 {/* Información Básica - Card con gradiente sutil */}
                 <Card className="border-2 border-primary/20 bg-gradient-to-br from-primary/5 via-background to-background">
-                  <CardHeader className="border-b bg-gradient-to-r from-primary/10 to-transparent">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shadow-lg">
+                  <CardHeader className="border-b bg-gradient-to-r from-primary/10 to-transparent py-6">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-primary/70 flex items-center justify-center shadow-lg flex-shrink-0">
                         <Building2 className="h-6 w-6 text-primary-foreground" />
                       </div>
-                      <div>
-                        <CardTitle className="text-xl">Información Básica</CardTitle>
+                      <div className="flex-1">
+                        <CardTitle className="text-xl mb-1">Información Básica</CardTitle>
                         <CardDescription>Datos principales del establecimiento</CardDescription>
                       </div>
                     </div>
@@ -309,12 +309,15 @@ export default function EstablishmentProfilePage() {
                 {/* Descripción - Card simple con borde colorido */}
                 {profile.description && (
                   <Card className="border-l-4 border-l-blue-500 shadow-md">
-                    <CardHeader className="bg-blue-50/50 dark:bg-blue-950/10">
+                    <CardHeader className="bg-blue-50/50 dark:bg-blue-950/10 py-5">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-lg bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center flex-shrink-0">
                           <FileText className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                         </div>
-                        <CardTitle>Descripción</CardTitle>
+                        <div>
+                          <CardTitle className="mb-0.5">Descripción</CardTitle>
+                          <CardDescription className="text-xs">Información sobre el establecimiento</CardDescription>
+                        </div>
                       </div>
                     </CardHeader>
                     <CardContent className="pt-6">
@@ -331,14 +334,14 @@ export default function EstablishmentProfilePage() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Información de Contacto - Card con icono destacado */}
                   <Card className="border-2 hover:shadow-lg transition-shadow">
-                    <CardHeader className="bg-gradient-to-r from-cyan-50 to-sky-50 dark:from-cyan-950/20 dark:to-sky-950/20 border-b">
+                    <CardHeader className="bg-gradient-to-r from-cyan-50 to-sky-50 dark:from-cyan-950/20 dark:to-sky-950/20 border-b py-5">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-sky-500 flex items-center justify-center shadow-md">
+                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-sky-500 flex items-center justify-center shadow-md flex-shrink-0">
                           <Phone className="h-5 w-5 text-white" />
                         </div>
                         <div>
-                          <CardTitle>Contacto</CardTitle>
-                          <CardDescription>Información de contacto</CardDescription>
+                          <CardTitle className="mb-0.5">Contacto</CardTitle>
+                          <CardDescription className="text-xs">Información de contacto</CardDescription>
                         </div>
                       </div>
                     </CardHeader>
@@ -374,14 +377,14 @@ export default function EstablishmentProfilePage() {
 
                   {/* Redes Sociales - Card con diseño especial */}
                   <Card className="border-2 hover:shadow-lg transition-shadow">
-                    <CardHeader className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20 border-b">
+                    <CardHeader className="bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20 border-b py-5">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-md">
+                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center shadow-md flex-shrink-0">
                           <Globe className="h-5 w-5 text-white" />
                         </div>
                         <div>
-                          <CardTitle>Redes Sociales</CardTitle>
-                          <CardDescription>Enlaces a redes sociales</CardDescription>
+                          <CardTitle className="mb-0.5">Redes Sociales</CardTitle>
+                          <CardDescription className="text-xs">Enlaces a redes sociales</CardDescription>
                         </div>
                       </div>
                     </CardHeader>
@@ -423,13 +426,13 @@ export default function EstablishmentProfilePage() {
 
                 {/* Ubicación - Card expandido con grid interno */}
                 <Card className="border-2 border-emerald-200/50 dark:border-emerald-900/30">
-                  <CardHeader className="bg-gradient-to-r from-emerald-50 via-teal-50 to-cyan-50 dark:from-emerald-950/20 dark:via-teal-950/20 dark:to-cyan-950/20 border-b">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 flex items-center justify-center shadow-lg">
+                  <CardHeader className="bg-gradient-to-r from-emerald-50 via-teal-50 to-cyan-50 dark:from-emerald-950/20 dark:via-teal-950/20 dark:to-cyan-950/20 border-b py-6">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 flex items-center justify-center shadow-lg flex-shrink-0">
                         <MapPin className="h-6 w-6 text-white" />
                       </div>
-                      <div>
-                        <CardTitle className="text-xl">Ubicación</CardTitle>
+                      <div className="flex-1">
+                        <CardTitle className="text-xl mb-1">Ubicación</CardTitle>
                         <CardDescription>Dirección y datos de ubicación completos</CardDescription>
                       </div>
                     </div>
@@ -514,14 +517,14 @@ export default function EstablishmentProfilePage() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Fotos */}
                   <Card className="border-2 hover:shadow-lg transition-shadow">
-                    <CardHeader className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20 border-b">
+                    <CardHeader className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20 border-b py-5">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-md">
+                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-md flex-shrink-0">
                           <ImageIcon className="h-5 w-5 text-white" />
                         </div>
                         <div>
-                          <CardTitle>Fotos ({profile.photos.length})</CardTitle>
-                          <CardDescription>Galería de imágenes</CardDescription>
+                          <CardTitle className="mb-0.5">Fotos ({profile.photos.length})</CardTitle>
+                          <CardDescription className="text-xs">Galería de imágenes</CardDescription>
                         </div>
                       </div>
                     </CardHeader>
@@ -554,14 +557,14 @@ export default function EstablishmentProfilePage() {
 
                   {/* Videos */}
                   <Card className="border-2 hover:shadow-lg transition-shadow">
-                    <CardHeader className="bg-gradient-to-r from-rose-50 to-red-50 dark:from-rose-950/20 dark:to-red-950/20 border-b">
+                    <CardHeader className="bg-gradient-to-r from-rose-50 to-red-50 dark:from-rose-950/20 dark:to-red-950/20 border-b py-5">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-rose-500 to-red-500 flex items-center justify-center shadow-md">
+                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-rose-500 to-red-500 flex items-center justify-center shadow-md flex-shrink-0">
                           <Video className="h-5 w-5 text-white" />
                         </div>
                         <div>
-                          <CardTitle>Videos ({profile.videos.length})</CardTitle>
-                          <CardDescription>Contenido multimedia</CardDescription>
+                          <CardTitle className="mb-0.5">Videos ({profile.videos.length})</CardTitle>
+                          <CardDescription className="text-xs">Contenido multimedia</CardDescription>
                         </div>
                       </div>
                     </CardHeader>
@@ -595,13 +598,13 @@ export default function EstablishmentProfilePage() {
 
                 {/* Horarios de Atención - Card destacado al final */}
                 <Card className="border-2 border-green-200/50 dark:border-green-900/30 shadow-lg">
-                  <CardHeader className="bg-gradient-to-r from-green-50 via-emerald-50 to-teal-50 dark:from-green-950/20 dark:via-emerald-950/20 dark:to-teal-950/20 border-b">
-                    <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500 via-emerald-500 to-teal-500 flex items-center justify-center shadow-lg">
+                  <CardHeader className="bg-gradient-to-r from-green-50 via-emerald-50 to-teal-50 dark:from-green-950/20 dark:via-emerald-950/20 dark:to-teal-950/20 border-b py-6">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500 via-emerald-500 to-teal-500 flex items-center justify-center shadow-lg flex-shrink-0">
                         <Clock className="h-6 w-6 text-white" />
                       </div>
-                      <div>
-                        <CardTitle className="text-xl">Horarios de Atención</CardTitle>
+                      <div className="flex-1">
+                        <CardTitle className="text-xl mb-1">Horarios de Atención</CardTitle>
                         <CardDescription>Horarios de apertura y cierre por día</CardDescription>
                       </div>
                     </div>

@@ -115,7 +115,7 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
           <DropdownMenuItem asChild>
             <Link href="/establishment/activities" className="cursor-pointer">
               <Settings className="mr-2 h-4 w-4" />
-              Mi Actividad
+              Mis Actividades
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -327,7 +327,7 @@ export function Navbar() {
                                   className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent"
                                 >
                                   <Settings className="h-4 w-4" />
-                                  Mi Actividad
+                                  Mis Actividades
                                 </Link>
                               </>
                             )}
