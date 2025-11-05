@@ -5,12 +5,13 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { useBooking } from '@/contexts/booking-context';
-import { MapPin, Phone, Mail, Star, Clock, DollarSign, Calendar, Play, ChevronLeft, ChevronRight } from 'lucide-react';
+import { MapPin, Phone, Mail, Star, Clock, DollarSign, Calendar, Play, ChevronLeft, ChevronRight, Store, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { activityMediaService, type ActivityImageOut, type ActivityVideoOut } from '@/services/activityMediaService';
+import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
 import { BackButton } from '@/components/shared';
 
 interface ActivityDetailsProps {
@@ -33,6 +34,8 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
   const [loadingMedia, setLoadingMedia] = useState(true);
   const [isReserving, setIsReserving] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
+  const [establishment, setEstablishment] = useState<EstablishmentOut | null>(null);
+  const [loadingEstablishment, setLoadingEstablishment] = useState(false);
   const carouselRefMobile = useRef<HTMLDivElement>(null);
   const carouselRefDesktop = useRef<HTMLDivElement>(null);
 
@@ -56,6 +59,33 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
     fetchMedia();
   }, [activity.id]);
+
+  // Fetch establishment info
+  useEffect(() => {
+    console.log('🎯 Activity object in component:', activity);
+    console.log('🏪 establishmentId:', activity.establishmentId);
+    
+    const fetchEstablishment = async () => {
+      if (!activity.establishmentId) {
+        console.warn('⚠️ No establishment ID found - card will not be shown');
+        return;
+      }
+      
+      console.log('✅ Fetching establishment with ID:', activity.establishmentId);
+      setLoadingEstablishment(true);
+      try {
+        const data = await establishmentService.getPublicEstablishment(activity.establishmentId);
+        console.log('✅ Establishment data loaded:', data);
+        setEstablishment(data);
+      } catch (error) {
+        console.error('❌ Error fetching establishment:', error);
+      } finally {
+        setLoadingEstablishment(false);
+      }
+    };
+
+    fetchEstablishment();
+  }, [activity.establishmentId, activity]);
 
   const handleReserve = () => {
     setIsReserving(true);
@@ -311,6 +341,88 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
             </p>
           </div>
 
+          {/* DEBUG: Mostrar info de establishment */}
+          <div className="bg-yellow-100 dark:bg-yellow-900/20 border-2 border-yellow-500 rounded-xl p-4">
+            <h3 className="font-bold text-yellow-900 dark:text-yellow-200 mb-2">
+              🔧 DEBUG - Información del Establecimiento
+            </h3>
+            <div className="text-xs space-y-1 text-yellow-900 dark:text-yellow-200">
+              <p><strong>Activity ID:</strong> {activity.id}</p>
+              <p><strong>Establishment ID:</strong> {activity.establishmentId ? activity.establishmentId : '❌ NO EXISTE'}</p>
+              <p><strong>Estado:</strong> {loadingEstablishment ? '⏳ Cargando...' : establishment ? '✅ Cargado' : '❌ No cargado'}</p>
+              {establishment && <p><strong>Nombre:</strong> {establishment.name}</p>}
+            </div>
+          </div>
+
+          {/* Establishment Info Card */}
+          {activity.establishmentId && (
+            <div className="animate-fadeIn delay-150">
+              {loadingEstablishment ? (
+                <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm">
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-16 rounded-lg bg-gray-200 dark:bg-gray-700 animate-pulse"></div>
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 w-32 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
+                      <div className="h-3 w-48 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
+                    </div>
+                  </div>
+                </div>
+              ) : establishment ? (
+                <button
+                  onClick={() => router.push(`/establishment/${activity.establishmentId}`)}
+                  className="w-full bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-xl transition-all duration-300 hover:border-cyan-300 dark:hover:border-cyan-700 group cursor-pointer"
+                >
+                  <div className="flex items-center gap-4">
+                    {/* Icon or Image placeholder */}
+                    <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900 dark:to-teal-900 flex items-center justify-center flex-shrink-0">
+                      <Store className="h-8 w-8 text-cyan-600 dark:text-cyan-400" />
+                    </div>
+                    
+                    <div className="flex-1 text-left min-w-0">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h3 className="text-sm font-bold text-gray-900 dark:text-white truncate">
+                          {establishment.name}
+                        </h3>
+                        {establishment.rating && (
+                          <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-2 py-0.5 rounded-lg flex-shrink-0">
+                            <Star className="h-3 w-3 text-yellow-600 dark:text-yellow-400 fill-current" />
+                            <span className="text-xs font-semibold text-gray-900 dark:text-white">
+                              {establishment.rating}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 mb-2">
+                        <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
+                          {establishment.type}
+                        </span>
+                      </div>
+
+                      {establishment.description && (
+                        <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                          {establishment.description}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex-shrink-0 ml-2">
+                      <div className="p-2 rounded-lg bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 group-hover:from-cyan-100 group-hover:to-teal-100 dark:group-hover:from-cyan-900/30 dark:group-hover:to-teal-900/30 transition-all duration-300">
+                        <ArrowRight className="h-5 w-5 text-cyan-600 dark:text-cyan-400 group-hover:translate-x-1 transition-transform duration-300" />
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                    <p className="text-xs text-center text-gray-500 dark:text-gray-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
+                      Ver perfil del establecimiento
+                    </p>
+                  </div>
+                </button>
+              ) : null}
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3 animate-fadeIn delay-200">
             <div className="relative overflow-hidden bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-xl border border-cyan-200 dark:border-cyan-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
               <div className="flex items-center justify-between mb-2">
@@ -325,30 +437,47 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">por persona</p>
             </div>
 
-            <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-xl border border-orange-200 dark:border-orange-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
-              <div className="flex items-center justify-between mb-2">
-                <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
-                <div className="p-1.5 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
-                  <Clock className="h-4 w-4 text-white" />
+            {activity.schedule ? (
+              <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-xl border border-orange-200 dark:border-orange-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
+                <div className="flex items-center justify-between mb-2">
+                  <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
+                  <div className="p-1.5 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                    <Clock className="h-4 w-4 text-white" />
+                  </div>
                 </div>
+                <p className="text-xs text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
               </div>
-              <p className="text-xs text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
-            </div>
+            ) : (
+              <div className="relative overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/20 dark:to-gray-900/20 rounded-xl border border-gray-300 dark:border-gray-700 p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-2">
+                  <h2 className="text-sm font-medium text-gray-400 dark:text-gray-500">Horarios</h2>
+                  <div className="p-1.5 bg-gray-300 dark:bg-gray-700 rounded-lg">
+                    <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                  </div>
+                </div>
+                <p className="text-xs text-gray-400 dark:text-gray-500 font-medium">🏷️ No especificado</p>
+              </div>
+            )}
           </div>
 
           <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-lg transition-all duration-300">
             <h2 className="mb-4 text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
               <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
-              Ubicación
+              Ubicación del Establecimiento
             </h2>
+            <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+              Esta actividad se realiza en la ubicación del establecimiento
+            </p>
             <div className="space-y-2.5">
               <div className="flex items-start gap-2.5 p-3 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800">
                 <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-cyan-600 dark:text-cyan-400 transition-transform duration-300 hover:scale-110" />
                 <div>
                   <p className="text-sm font-semibold text-gray-900 dark:text-white">{activity.location.address}</p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">
-                    {activity.location.neighborhood}, {activity.location.city}
-                  </p>
+                  {(activity.location.neighborhood || activity.location.city) && (
+                    <p className="text-xs text-gray-600 dark:text-gray-400">
+                      {[activity.location.neighborhood, activity.location.city].filter(Boolean).join(', ')}
+                    </p>
+                  )}
                   {activity.location.reference && (
                     <p className="mt-1 text-xs italic text-gray-500 dark:text-gray-500">
                       {activity.location.reference}
@@ -607,22 +736,37 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   <p className="text-xs text-gray-500 dark:text-gray-400">por persona</p>
                 </div>
 
-                <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-2xl border border-orange-200 dark:border-orange-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
-                  <div className="flex items-center justify-between mb-3">
-                    <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
-                    <div className="p-2 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
-                      <Clock className="h-5 w-5 text-white" />
+                {activity.schedule ? (
+                  <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-2xl border border-orange-200 dark:border-orange-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
+                    <div className="flex items-center justify-between mb-3">
+                      <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
+                      <div className="p-2 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                        <Clock className="h-5 w-5 text-white" />
+                      </div>
                     </div>
+                    <p className="text-base text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
                   </div>
-                  <p className="text-base text-gray-900 dark:text-white font-semibold">{activity.schedule}</p>
-                </div>
+                ) : (
+                  <div className="relative overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/20 dark:to-gray-900/20 rounded-2xl border border-gray-300 dark:border-gray-700 p-6 shadow-md">
+                    <div className="flex items-center justify-between mb-3">
+                      <h2 className="text-sm font-medium text-gray-400 dark:text-gray-500">Horarios</h2>
+                      <div className="p-2 bg-gray-300 dark:bg-gray-700 rounded-lg">
+                        <Clock className="h-5 w-5 text-gray-500 dark:text-gray-400" />
+                      </div>
+                    </div>
+                    <p className="text-base text-gray-400 dark:text-gray-500 font-medium">🏷️ No especificado</p>
+                  </div>
+                )}
               </div>
 
               <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-md hover:shadow-xl transition-all duration-300">
                 <h2 className="mb-5 text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
-                  Ubicación
+                  Ubicación del Establecimiento
                 </h2>
+                <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
+                  Esta actividad se realiza en la ubicación del establecimiento
+                </p>
                 <div className="space-y-3">
                   <div className="flex items-start gap-3 p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800">
                     <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-cyan-600 dark:text-cyan-400 hover:scale-110 transition-transform duration-300" />
@@ -630,10 +774,11 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                       <p className="text-base font-semibold text-gray-900 dark:text-white">
                         {activity.location.address}
                       </p>
-                      <p className="text-sm text-gray-600 dark:text-gray-400">
-                        {activity.location.neighborhood},{' '}
-                        {activity.location.city}
-                      </p>
+                      {(activity.location.neighborhood || activity.location.city) && (
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                          {[activity.location.neighborhood, activity.location.city].filter(Boolean).join(', ')}
+                        </p>
+                      )}
                       {activity.location.reference && (
                         <p className="mt-1 text-xs italic text-gray-500 dark:text-gray-500">
                           {activity.location.reference}

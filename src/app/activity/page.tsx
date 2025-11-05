@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
 import { getErrorMessage } from '@/lib/error-handler';
+import { useAlert } from '@/hooks/use-alert';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
@@ -16,7 +17,7 @@ import AvailabilityFilter from '@/components/filters/availability-filter';
 import { ActivityListLoading } from '@/components/activities/shared/activity-loading-states';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
-import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Navigation } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Navigation, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
@@ -29,6 +30,7 @@ const InteractiveSearchMap = dynamic(
 const PAGE_SIZE = 18;
 
 export default function ActivitiesPage() {
+  const { showAlert } = useAlert();
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [activities, setActivities] = useState<AppActivity[]>([]);
@@ -37,11 +39,7 @@ export default function ActivitiesPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
-  const PAGE_SIZE = 18; // 18 = 6 filas x 3 columnas (múltiplo perfecto de 3)
   
-  const [sortBy, setSortBy] = useState<
-    'popular' | 'price-asc' | 'price-desc' | 'rating'
-  >('popular');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [filters, setFilters] = useState({
     location: { country: '', city: '', neighborhood: '' },
@@ -63,28 +61,71 @@ export default function ActivitiesPage() {
   
   // Estados para paginación
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
-  const loadMoreButtonRef = useRef<HTMLDivElement>(null);
+  const [backendPage, setBackendPage] = useState(0);
+  
+  // Ref para hacer scroll a las nuevas actividades
+  const newActivitiesRef = useRef<HTMLDivElement>(null);
 
-  // Cargar actividades con filtros (incluyendo bounding box si existe)
+  // Cargar actividades con TODOS los filtros aplicados en el backend
   useEffect(() => {
     let mounted = true;
     setLoading(true);
     setPage(0);
-    console.log('📍 Fetching activities with filters:', { mapBounds });
+    console.log('📍 Fetching activities with filters:', { 
+      searchQuery, 
+      filters, 
+      mapBounds,
+      userLocation 
+    });
 
-    // Construir filtros incluyendo el bounding box geográfico si existe
+    // Construir filtros completos para enviar al backend
     const activityFilters: Parameters<typeof activityService.fetchAppActivities>[0] = {
       skip: 0,
       limit: PAGE_SIZE,
     };
 
-    // Si hay un área seleccionada en el mapa, agregar filtros de bounding box
+    // Búsqueda por nombre
+    if (searchQuery) {
+      activityFilters.search = searchQuery;
+    }
+
+    // Filtro por tipo
+    if (filters.types.length > 0) {
+      // La API acepta un solo tipo, usar el primero seleccionado (convertir a minúsculas)
+      activityFilters.tipo = filters.types[0].toLowerCase();
+    }
+
+    // Filtros de precio
+    if (filters.price.min > 0) {
+      activityFilters.min_precio = filters.price.min;
+    }
+    if (filters.price.max < 10000) {
+      activityFilters.max_precio = filters.price.max;
+    }
+
+    // Filtros de calificación
+    if (filters.rating.min > 1) {
+      activityFilters.min_calificacion = filters.rating.min;
+    }
+    if (filters.rating.max < 5) {
+      activityFilters.max_calificacion = filters.rating.max;
+    }
+
+    // Filtros geográficos - Bounding Box del mapa (tiene prioridad)
     if (mapBounds) {
       activityFilters.min_lat = mapBounds.south;
       activityFilters.max_lat = mapBounds.north;
       activityFilters.min_lng = mapBounds.west;
       activityFilters.max_lng = mapBounds.east;
     }
+    // Si no hay bounding box pero hay ubicación del usuario, usar radio
+    else if (userLocation) {
+      activityFilters.lat = userLocation.lat;
+      activityFilters.lng = userLocation.lng;
+      activityFilters.radius = 10; // 10 km por defecto
+    }
+
+    console.log('🔍 Sending filters to API:', activityFilters);
 
     Promise.all([
       activityService.fetchAppActivities(activityFilters),
@@ -115,132 +156,118 @@ export default function ActivitiesPage() {
     return () => {
       mounted = false;
     };
-  }, [mapBounds]); // Re-cargar actividades cuando cambian los bounds del mapa
+  }, [searchQuery, filters, mapBounds, userLocation]); // Re-cargar cuando cambien los filtros
 
-  // Función para obtener ubicación del usuario
+  // Función para obtener ubicación del usuario con alertas personalizadas
   const getUserLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const location = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          };
-          setUserLocation(location);
-          // Opcional: filtrar por proximidad
-          console.log('Ubicación del usuario:', location);
-        },
-        (error) => {
-          console.error('Error obteniendo ubicación:', error);
-          alert('No se pudo obtener tu ubicación. Verifica los permisos del navegador.');
-        }
-      );
-    } else {
-      alert('Tu navegador no soporta geolocalización');
+    if (!navigator.geolocation) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Geolocalización no disponible',
+        description: 'Tu navegador no soporta geolocalización. Por favor, intenta en otro navegador.',
+      });
+      return;
     }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const location = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        setUserLocation(location);
+        showAlert({
+          variant: 'success',
+          appearance: 'light',
+          title: 'Ubicación obtenida',
+          description: `Latitud: ${location.lat.toFixed(4)}°, Longitud: ${location.lng.toFixed(4)}°`,
+        });
+        console.log('✅ Ubicación del usuario:', location);
+      },
+      (error) => {
+        console.error('❌ Error obteniendo ubicación:', error);
+        
+        let errorMessage = 'No se pudo obtener tu ubicación';
+        let errorTitle = 'Error de ubicación';
+
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            errorTitle = 'Permiso denegado';
+            errorMessage = 'Has rechazado el acceso a tu ubicación. Verifica los permisos en la configuración de tu navegador.';
+            break;
+          case error.POSITION_UNAVAILABLE:
+            errorTitle = 'Ubicación no disponible';
+            errorMessage = 'La información de ubicación no está disponible en este momento.';
+            break;
+          case error.TIMEOUT:
+            errorTitle = 'Tiempo agotado';
+            errorMessage = 'La solicitud de ubicación tardó demasiado. Intenta nuevamente.';
+            break;
+        }
+
+        showAlert({
+          variant: 'destructive',
+          appearance: 'light',
+          title: errorTitle,
+          description: errorMessage,
+        });
+      }
+    );
   };
 
+  // Las actividades ya vienen filtradas del backend, solo aplicamos ordenamiento local
   const filteredActivities = useMemo(() => {
-    // Las actividades ya vienen filtradas por el bounding box del servidor
-    // Solo necesitamos aplicar filtros adicionales del cliente
-    let filtered = activities.filter((activity) => {
-      // Search
-      if (
-        searchQuery &&
-        !activity.name.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !activity.description?.toLowerCase().includes(searchQuery.toLowerCase())
-      ) {
+    let result = [...activities];
+
+    // Aplicar filtros del cliente
+    result = result.filter((activity) => {
+      // Type filter (convertir a minúsculas para comparación)
+      if (filters.types.length > 0) {
+        if (!filters.types.map(t => t.toLowerCase()).includes(activity.type.toLowerCase())) {
+          return false;
+        }
+      }
+
+      // Rating filter
+      if (activity.rating < filters.rating.min || activity.rating > filters.rating.max) {
         return false;
       }
-      
-      // El filtro geográfico ya está aplicado por el servidor al cargar las actividades
-      // No necesitamos filtrar nuevamente aquí
-      
-      // Location
+
+      // Location filters (ciudad/país si se seleccionan manualmente)
       if (
         filters.location.neighborhood &&
         activity.location.neighborhood !== filters.location.neighborhood
       ) {
         return false;
-      } else if (
+      }
+      if (
         filters.location.city &&
         activity.location.city !== filters.location.city
       ) {
         return false;
-      } else if (
+      }
+      if (
         filters.location.country &&
         activity.location.country !== filters.location.country
       ) {
         return false;
       }
-      // Type
-      if (filters.types.length > 0 && !filters.types.includes(activity.type)) {
-        return false;
-      }
-      // Rating - Solo filtrar si la actividad tiene rating asignado
-      if (activity.rating > 0) {
-        if (
-          activity.rating < filters.rating.min ||
-          activity.rating > filters.rating.max
-        ) {
-          return false;
-        }
-      }
-      // Price
-      if (
-        activity.price < filters.price.min ||
-        activity.price > filters.price.max
-      ) {
-        return false;
-      }
-      // Availability
+      
+      // Availability filter (fechas disponibles)
       if (filters.availability) {
         const dateStr = format(filters.availability, 'yyyy-MM-dd');
         if (!activity.availableDates?.includes(dateStr)) {
           return false;
         }
       }
+      
       return true;
     });
 
-    // Ordenamiento - Solo aplicar si el usuario cambió explícitamente el criterio de ordenamiento
-    // o si hay filtros activos. De lo contrario, mantener el orden original del servidor (paginado)
-    const hasActiveFiltersOrSearch = 
-      searchQuery !== '' || 
-      filters.location.country !== '' ||
-      filters.location.city !== '' ||
-      filters.location.neighborhood !== '' ||
-      filters.types.length > 0 ||
-      filters.rating.min !== 1 ||
-      filters.rating.max !== 5 ||
-      filters.price.min !== 0 ||
-      filters.price.max !== 10000 ||
-      filters.availability !== null;
-
-    // Solo ordenar si hay filtros activos o el usuario cambió el sortBy
-    // Esto evita que se reordenen las actividades cuando simplemente se cargan más páginas
-    if (hasActiveFiltersOrSearch || sortBy !== 'popular') {
-      switch (sortBy) {
-        case 'popular':
-          filtered = filtered.sort((a, b) => {
-            if (b.rating !== a.rating) return b.rating - a.rating;
-            return b.reviews - a.reviews;
-          });
-          break;
-        case 'price-asc':
-          filtered = filtered.sort((a, b) => a.price - b.price);
-          break;
-        case 'price-desc':
-          filtered = filtered.sort((a, b) => b.price - a.price);
-          break;
-        case 'rating':
-          filtered = filtered.sort((a, b) => b.rating - a.rating);
-          break;
-      }
-    }
-
-    return filtered;
-  }, [searchQuery, filters, activities, sortBy, mapBounds]);
+    // NO ordenar - mantener el orden original del backend
+    return result;
+  }, [activities, filters.location, filters.availability, filters.types, filters.rating]);
 
   // Actividades paginadas para mostrar
   const paginatedActivities = useMemo(() => {
@@ -248,25 +275,80 @@ export default function ActivitiesPage() {
   }, [filteredActivities, displayedCount]);
 
   // Verificar si hay más actividades para mostrar
-  const hasMore = displayedCount < filteredActivities.length;
+  // Mostrar el botón si:
+  // 1. Ya hay más actividades cargadas que las mostradas, O
+  // 2. El último fetch del backend devolvió PAGE_SIZE completo (probablemente hay más)
+  const hasMore = displayedCount < filteredActivities.length || 
+                  (activities.length % PAGE_SIZE === 0 && activities.length > 0 && activities.length < 200);
+  
+  // Debug logs
+  console.log('📊 Pagination State:', {
+    displayedCount,
+    filteredActivitiesLength: filteredActivities.length,
+    activitiesLength: activities.length,
+    hasMore,
+    backendPage,
+    loadingMore,
+    calculation: `${displayedCount} < ${filteredActivities.length} = ${displayedCount < filteredActivities.length}`,
+    backendHasMore: activities.length % PAGE_SIZE === 0 && activities.length > 0
+  });
 
   // Resetear paginación cuando cambien los filtros
   useEffect(() => {
     setDisplayedCount(PAGE_SIZE);
-  }, [searchQuery, filters, sortBy, mapBounds]);
+    setBackendPage(0);
+  }, [searchQuery, filters, mapBounds]);
 
   // Función para cargar más actividades
   const loadMoreActivities = useCallback(() => {
-    if (loadingMore || !hasMore) return;
+    const oldDisplayedCount = displayedCount;
+    const newDisplayedCount = displayedCount + PAGE_SIZE;
+    setDisplayedCount(newDisplayedCount);
     
-    setLoadingMore(true);
-    
-    // Simular un pequeño delay para mejor UX
+    // Hacer scroll a las nuevas actividades después de un pequeño delay
     setTimeout(() => {
-      setDisplayedCount(prev => Math.min(prev + PAGE_SIZE, filteredActivities.length));
-      setLoadingMore(false);
-    }, 300);
-  }, [loadingMore, hasMore, filteredActivities.length]);
+      // Calcular la posición de la primera actividad nueva
+      // Buscar el elemento de la grid y hacer scroll a la posición aproximada
+      const activityGrid = document.querySelector('.animate-fadeIn');
+      if (activityGrid) {
+        const cards = activityGrid.querySelectorAll('a, div[class*="card"]');
+        if (cards.length > oldDisplayedCount) {
+          const firstNewCard = cards[oldDisplayedCount] as HTMLElement;
+          if (firstNewCard) {
+            const offset = 100; // Offset para dejar espacio arriba
+            const elementPosition = firstNewCard.getBoundingClientRect().top + window.pageYOffset;
+            window.scrollTo({
+              top: elementPosition - offset,
+              behavior: 'smooth'
+            });
+          }
+        }
+      }
+    }, 200);
+    
+    // Si nos acercamos al final de lo que tenemos cargado, traer más del backend
+    if (newDisplayedCount >= activities.length - 5 && activities.length < 200 && !loadingMore) {
+      // Cargar siguiente página del backend (máximo 200 actividades por seguridad)
+      setLoadingMore(true);
+      const nextPage = backendPage + 1;
+      const backendFilters: Parameters<typeof activityService.fetchAppActivities>[0] = {
+        skip: nextPage * PAGE_SIZE,
+        limit: PAGE_SIZE,
+      };
+      
+      activityService.fetchAppActivities(backendFilters)
+        .then((newActivities) => {
+          if (newActivities.length > 0) {
+            setActivities(prev => [...prev, ...newActivities]);
+            setBackendPage(nextPage);
+          }
+          setLoadingMore(false);
+        })
+        .catch(() => {
+          setLoadingMore(false);
+        });
+    }
+  }, [displayedCount, activities.length, backendPage, loadingMore]);
 
   // Top 10 más populares (basado en rating y reviews)
   const topPopular = useMemo(() => {
@@ -358,79 +440,90 @@ export default function ActivitiesPage() {
         }
       `}</style>
 
-      {/* HEADER SECTION - Simplificado */}
-      <section className="bg-background border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          {/* Título */}
-          <h1 className="text-3xl md:text-4xl font-bold text-center mb-6 text-gray-900 dark:text-white">
-            Explorá actividades
-          </h1>
+      {/* HEADER SECTION - Mejorado visualmente */}
+      <section className="relative bg-gradient-to-b from-white/95 to-white dark:from-gray-800/95 dark:to-gray-800 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+          {/* Título principal */}
+          <div className="text-center">
+            <h1 className="text-4xl md:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-teal-500 via-cyan-500 to-teal-600 dark:from-teal-400 dark:via-cyan-400 dark:to-teal-500 mb-2 animate-fadeIn">
+              Explorá actividades
+            </h1>
+            <p className="text-gray-600 dark:text-gray-300 text-lg">
+              Descubrí las mejores experiencias para tu viaje
+            </p>
+          </div>
 
-          {/* Buscador y filtros */}
-          <div className="max-w-4xl mx-auto">
-            <div className="flex flex-col md:flex-row gap-3">
-              <div className="flex-1 flex gap-2">
-                <SearchBar value={searchQuery} onChange={setSearchQuery} />
-                <Button
-                  onClick={getUserLocation}
-                  size="lg"
-                  variant="outline"
-                  className="px-4"
-                  title="Usar mi ubicación"
-                >
-                  <Navigation className="w-5 h-5" />
-                </Button>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  onClick={() => setShowMap(true)}
-                  size="lg"
-                  variant="secondary"
-                  className="px-6 py-6 gap-2"
-                >
-                  <MapPin className="w-5 h-5" />
-                  Mapa
-                  {mapBounds && (
-                    <span className="ml-1 px-2 py-0.5 bg-blue-600 text-white text-xs rounded-full font-bold">
-                      ●
-                    </span>
-                  )}
-                </Button>
-                <Button
-                  onClick={() => setShowFilters(!showFilters)}
-                  size="lg"
-                  variant="default"
-                  className="px-6 py-6"
-                >
-                  <SlidersHorizontal className="w-5 h-5 mr-2" />
-                  Filtros
-                  {activeFiltersCount > 0 && (
-                    <span className="ml-2 px-2 py-0.5 bg-primary text-primary-foreground text-xs rounded-full font-bold">
-                      {activeFiltersCount}
-                    </span>
-                  )}
-                </Button>
-              </div>
+          {/* Buscador principal - Full width */}
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <SearchBar value={searchQuery} onChange={setSearchQuery} />
             </div>
+            <Button
+              onClick={getUserLocation}
+              size="lg"
+              variant="outline"
+              className="shrink-0 h-12 px-4 sm:px-6 font-semibold border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-teal-50 dark:hover:bg-gray-600 hover:text-teal-600 dark:hover:text-teal-400 hover:border-teal-400 dark:hover:border-teal-500 transition-all duration-200 group"
+              title="Detectar mi ubicación actual"
+            >
+              <Navigation className="w-5 h-5 group-hover:scale-110 transition-transform duration-200" />
+              <span className="hidden sm:inline ml-2">Mi ubicación</span>
+            </Button>
+          </div>
+
+          {/* Botones de Mapa y Filtros - Lado a lado */}
+          <div className="flex gap-3 flex-col sm:flex-row">
+            <Button
+              onClick={() => setShowMap(true)}
+              size="lg"
+              variant="secondary"
+              className="flex-1 gap-2 py-6 font-semibold bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600"
+            >
+              <MapPin className="w-5 h-5" />
+              Mapa
+              {mapBounds && (
+                <span className="ml-auto px-2.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-bold animate-pulse">
+                  Activo
+                </span>
+              )}
+            </Button>
+            <Button
+              onClick={() => setShowFilters(!showFilters)}
+              size="lg"
+              variant={showFilters ? "default" : "outline"}
+              className={`flex-1 gap-2 py-6 font-semibold transition-all ${
+                showFilters
+                  ? 'bg-teal-600 dark:bg-teal-600 text-white'
+                  : 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600'
+              }`}
+            >
+              <SlidersHorizontal className="w-5 h-5" />
+              Filtros
+              {activeFiltersCount > 0 && (
+                <span className="ml-auto px-2.5 py-0.5 bg-gradient-to-r from-blue-500 to-purple-500 text-white text-xs rounded-full font-bold shadow-md">
+                  {activeFiltersCount}
+                </span>
+              )}
+            </Button>
           </div>
         </div>
       </section>
 
-      {/* PANEL DE FILTROS - Mejorado */}
+      {/* PANEL DE FILTROS - Premium */}
       {showFilters && (
-        <section className="sticky top-16 z-40 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-xl animate-slideDown">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-            <div className="flex items-center justify-between mb-6">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-gradient-to-r from-blue-500 to-purple-500 rounded-lg">
-                  <SlidersHorizontal className="w-5 h-5 text-white" />
+        <section className="sticky top-16 z-40 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-xl shadow-blue-500/10 animate-slideDown">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            {/* Header del panel */}
+            <div className="flex items-center justify-between mb-8">
+              <div className="flex items-center gap-4">
+                <div className="p-3 bg-gradient-to-br from-blue-500 via-purple-500 to-pink-500 rounded-xl shadow-lg">
+                  <SlidersHorizontal className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-gray-900 dark:text-white">
-                    Filtros avanzados
+                  <h3 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white">
+                    Refina tu búsqueda
                   </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400">
-                    Personalizá tu búsqueda
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                    Personaliza los filtros para encontrar la actividad perfecta
                   </p>
                 </div>
               </div>
@@ -440,23 +533,25 @@ export default function ActivitiesPage() {
                     variant="outline"
                     size="sm"
                     onClick={clearAllFilters}
-                    className="text-sm"
+                    className="text-sm font-semibold hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-red-600 dark:hover:text-red-400 border-red-200 dark:border-red-800"
                   >
-                    <X className="w-4 h-4 mr-1" />
-                    Limpiar todo
+                    <X className="w-4 h-4 mr-2" />
+                    Limpiar
                   </Button>
                 )}
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => setShowFilters(false)}
+                  className="hover:bg-gray-100 dark:hover:bg-gray-700"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-6 h-6" />
                 </Button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+            {/* Grid de filtros */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
               <LocationFilter
                 country={filters.location.country}
                 city={filters.location.city}
@@ -615,8 +710,8 @@ export default function ActivitiesPage() {
         </section>
       )}
 
-      {/* TOP 10 MÁS POPULARES */}
-      {!loading && !error && topPopular.length > 0 && (
+      {/* TOP 10 MÁS POPULARES - Solo se muestra sin filtros ni búsqueda */}
+      {!loading && !error && topPopular.length > 0 && !searchQuery && activeFiltersCount === 0 && (
         <section className="py-12 bg-gradient-to-r from-orange-50/50 via-yellow-50/50 to-pink-50/50 dark:from-orange-950/20 dark:via-yellow-950/20 dark:to-pink-950/20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="mb-8 text-center">
@@ -643,9 +738,13 @@ export default function ActivitiesPage() {
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-8">
             <div>
               <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">
-                {loading
-                  ? 'Cargando...'
-                  : `${filteredActivities.length} actividades`}
+                {loading ? (
+                  'Cargando...'
+                ) : filteredActivities.length === 0 ? (
+                  'No se encontraron actividades'
+                ) : (
+                  'Actividades'
+                )}
               </h2>
               {searchQuery && (
                 <p className="text-gray-600 dark:text-gray-400">
@@ -658,18 +757,6 @@ export default function ActivitiesPage() {
             </div>
 
             <div className="flex items-center gap-3 w-full md:w-auto">
-              {/* Selector de ordenamiento */}
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-                className="flex-1 md:flex-initial px-4 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all"
-              >
-                <option value="popular">Más populares</option>
-                <option value="rating">Mejor valoradas</option>
-                <option value="price-asc">Precio: menor a mayor</option>
-                <option value="price-desc">Precio: mayor a menor</option>
-              </select>
-
               {/* Vista grid/list */}
               <div className="flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
                 <button
@@ -833,21 +920,18 @@ export default function ActivitiesPage() {
             </div>
           ) : filteredActivities.length > 0 ? (
             <>
-              <div className="animate-fadeIn">
-                <ActivityList activities={filteredActivities} viewMode={viewMode} />
+              <div className="animate-fadeIn" ref={newActivitiesRef}>
+                <ActivityList activities={paginatedActivities} viewMode={viewMode} />
               </div>
               
               {/* Botón "Cargar más" - Solo se muestra si hay más actividades disponibles */}
-              {!searchQuery && 
-                activeFiltersCount === 0 && 
-                hasMore && 
-                !loading && (
+              {hasMore && (
                 <div className="flex justify-center mt-16 pb-8">
                   <Button
                     onClick={loadMoreActivities}
                     disabled={loadingMore}
                     size="lg"
-                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
+                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {loadingMore ? (
                       <>
@@ -871,7 +955,7 @@ export default function ActivitiesPage() {
                             d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
                           />
                         </svg>
-                        <span>Cargando más actividades...</span>
+                        <span>Cargando más...</span>
                       </>
                     ) : (
                       <>

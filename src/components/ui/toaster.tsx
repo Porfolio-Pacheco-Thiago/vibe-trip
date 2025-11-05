@@ -9,6 +9,7 @@ import {
   ToastTitle,
   ToastViewport,
 } from '@/components/ui/toast';
+import { CheckCircle2, AlertCircle, Info, AlertTriangle } from 'lucide-react';
 
 export function Toaster() {
   const { toasts } = useToast();
@@ -16,13 +17,27 @@ export function Toaster() {
   return (
     <ToastProvider>
       {toasts.map(function ({ id, title, description, action, ...props }) {
+        const isDestructive = props.variant === 'destructive';
+        
         return (
           <Toast key={id} {...props}>
-            <div className="grid gap-1">
-              {title && <ToastTitle>{title}</ToastTitle>}
-              {description && (
-                <ToastDescription>{description}</ToastDescription>
-              )}
+            <div className="flex items-start gap-3 w-full">
+              {/* Ícono según el tipo de toast */}
+              <div className="shrink-0 mt-0.5">
+                {isDestructive ? (
+                  <AlertCircle className="w-5 h-5 text-red-500" />
+                ) : (
+                  <CheckCircle2 className="w-5 h-5 text-green-500" />
+                )}
+              </div>
+              
+              {/* Contenido */}
+              <div className="grid gap-1 flex-1">
+                {title && <ToastTitle>{title}</ToastTitle>}
+                {description && (
+                  <ToastDescription>{description}</ToastDescription>
+                )}
+              </div>
             </div>
             {action}
             <ToastClose />
