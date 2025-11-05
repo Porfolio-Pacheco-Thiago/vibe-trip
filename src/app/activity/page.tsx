@@ -40,9 +40,6 @@ export default function ActivitiesPage() {
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   
-  const [sortBy, setSortBy] = useState<
-    'popular' | 'price-asc' | 'price-desc' | 'rating'
-  >('popular');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [filters, setFilters] = useState({
     location: { country: '', city: '', neighborhood: '' },
@@ -268,27 +265,9 @@ export default function ActivitiesPage() {
       return true;
     });
 
-    // Ordenamiento local
-    switch (sortBy) {
-      case 'popular':
-        result.sort((a, b) => {
-          if (b.rating !== a.rating) return b.rating - a.rating;
-          return b.reviews - a.reviews;
-        });
-        break;
-      case 'price-asc':
-        result.sort((a, b) => a.price - b.price);
-        break;
-      case 'price-desc':
-        result.sort((a, b) => b.price - a.price);
-        break;
-      case 'rating':
-        result.sort((a, b) => b.rating - a.rating);
-        break;
-    }
-
+    // NO ordenar - mantener el orden original del backend
     return result;
-  }, [activities, filters.location, filters.availability, filters.types, filters.rating, sortBy]);
+  }, [activities, filters.location, filters.availability, filters.types, filters.rating]);
 
   // Actividades paginadas para mostrar
   const paginatedActivities = useMemo(() => {
@@ -318,7 +297,7 @@ export default function ActivitiesPage() {
   useEffect(() => {
     setDisplayedCount(PAGE_SIZE);
     setBackendPage(0);
-  }, [searchQuery, filters, sortBy, mapBounds]);
+  }, [searchQuery, filters, mapBounds]);
 
   // Función para cargar más actividades
   const loadMoreActivities = useCallback(() => {
@@ -328,15 +307,24 @@ export default function ActivitiesPage() {
     
     // Hacer scroll a las nuevas actividades después de un pequeño delay
     setTimeout(() => {
-      if (newActivitiesRef.current) {
-        const cardHeight = 400; // Altura aproximada de una card
-        const scrollPosition = oldDisplayedCount * (cardHeight / 3); // Dividir entre 3 por las columnas
-        window.scrollTo({
-          top: scrollPosition,
-          behavior: 'smooth'
-        });
+      // Calcular la posición de la primera actividad nueva
+      // Buscar el elemento de la grid y hacer scroll a la posición aproximada
+      const activityGrid = document.querySelector('.animate-fadeIn');
+      if (activityGrid) {
+        const cards = activityGrid.querySelectorAll('a, div[class*="card"]');
+        if (cards.length > oldDisplayedCount) {
+          const firstNewCard = cards[oldDisplayedCount] as HTMLElement;
+          if (firstNewCard) {
+            const offset = 100; // Offset para dejar espacio arriba
+            const elementPosition = firstNewCard.getBoundingClientRect().top + window.pageYOffset;
+            window.scrollTo({
+              top: elementPosition - offset,
+              behavior: 'smooth'
+            });
+          }
+        }
       }
-    }, 100);
+    }, 200);
     
     // Si nos acercamos al final de lo que tenemos cargado, traer más del backend
     if (newDisplayedCount >= activities.length - 5 && activities.length < 200 && !loadingMore) {
