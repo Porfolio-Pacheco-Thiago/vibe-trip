@@ -245,53 +245,9 @@ export default function EstablishmentDashboard() {
         </div>
 
         {/* Actions and Info Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Quick Actions */}
-          <div className="lg:col-span-1">
-            <Card>
-              <CardHeader>
-                <CardTitle>Acciones Rápidas</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Link href="/activity/create" className="block">
-                  <Button className="w-full justify-start gap-2 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600">
-                    <Plus className="w-4 h-4" />
-                    Crear Actividad
-                  </Button>
-                </Link>
-                <Link href="/establishment/reservations" className="block">
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start gap-2"
-                  >
-                    <Calendar className="w-4 h-4" />
-                    Ver Reservaciones
-                  </Button>
-                </Link>
-                <Link href="/establishment/statistics" className="block">
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start gap-2"
-                  >
-                    <TrendingUp className="w-4 h-4" />
-                    Ver Estadísticas
-                  </Button>
-                </Link>
-                <Link href="/establishment/profile" className="block">
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start gap-2"
-                  >
-                    <Settings className="w-4 h-4" />
-                    Mi Perfil
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          </div>
-
+        <div className="grid grid-cols-1 gap-8">
           {/* Recent Activity */}
-          <div className="lg:col-span-2">
+          <div>
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between gap-3">
@@ -399,14 +355,13 @@ export default function EstablishmentDashboard() {
             </Card>
           </div>
         </div>
-
-        {/* Upcoming Bookings */}
         <div className="mt-8">
           <Card>
             <CardHeader>
               <CardTitle>Próximas Reservaciones</CardTitle>
-              <CardDescription>
+              <CardDescription className="flex items-center gap-2 mt-1">
                 {dashboardStats.upcomingBookings} reservaciones próximas
+                {renderMockBadge()}
               </CardDescription>
             </CardHeader>
             <CardContent>
