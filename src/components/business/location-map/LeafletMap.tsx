@@ -16,10 +16,14 @@ if (typeof window !== "undefined" && L.Icon.Default) {
   });
 }
 
+// Importar el tipo desde el archivo padre
+import type { LocationData } from '../location-map';
+
 interface LocationMapProps {
   coordinates: { lat: number; lng: number };
   onCoordinatesChange: (coords: { lat: number; lng: number }) => void;
   onAddressChange?: (address: string) => void;
+  onLocationDataChange?: (data: LocationData) => void;
   addressInput?: string;
   addressInputActive?: boolean;
   onAddressInputActiveChange?: (active: boolean) => void;
@@ -34,7 +38,7 @@ function LocationMarker({ coordinates, onCoordinatesChange }: LocationMapProps) 
   return <Marker position={[coordinates.lat, coordinates.lng]} />;
 }
 
-export default function LeafletMap({ coordinates, onCoordinatesChange, onAddressChange, addressInput, addressInputActive, onAddressInputActiveChange }: LocationMapProps) {
+export default function LeafletMap({ coordinates, onCoordinatesChange, onAddressChange, onLocationDataChange, addressInput, addressInputActive, onAddressInputActiveChange }: LocationMapProps) {
   // Coordenada por defecto: Obelisco de Buenos Aires
   const OBELISCO = { lat: -34.6037389, lng: -58.3815704 }; // 🏷️ MAQUETADO (default location)
 
@@ -57,19 +61,35 @@ export default function LeafletMap({ coordinates, onCoordinatesChange, onAddress
       // Buscar dirección solo si el usuario está escribiendo
       const timeoutId = setTimeout(async () => {
         try {
-          const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(addressInput)}&accept-language=es&limit=1`;
+          const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(addressInput)}&accept-language=es&limit=1&addressdetails=1`;
           const res = await fetch(url);
           if (!res.ok) return;
           const data = await res.json();
           if (data && data.length > 0) {
-            const { lat, lon } = data[0];
+            const result = data[0];
+            const { lat, lon, place_id, display_name, address } = result;
             onCoordinatesChange({ lat: parseFloat(lat), lng: parseFloat(lon) });
+            
+            // Enviar todos los datos de ubicación si hay callback
+            if (onLocationDataChange) {
+              const locationData: LocationData = {
+                place_id: place_id?.toString(),
+                formatted_address: display_name || addressInput,
+                latitude: parseFloat(lat),
+                longitude: parseFloat(lon),
+                country: address?.country,
+                locality: address?.city || address?.town || address?.village || address?.municipality,
+                postal_code: address?.postcode,
+                additional_info: address?.state || address?.suburb || address?.neighbourhood || address?.county,
+              };
+              onLocationDataChange(locationData);
+            }
           }
         } catch {}
       }, 700);
       return () => clearTimeout(timeoutId);
     }
-  }, [addressInput, addressInputActive, onCoordinatesChange]);
+  }, [addressInput, addressInputActive, onCoordinatesChange, onLocationDataChange]);
 
   // Evitar race conditions y flicker de dirección SOLO si el usuario NO está escribiendo
   useEffect(() => {
@@ -79,7 +99,7 @@ export default function LeafletMap({ coordinates, onCoordinatesChange, onAddress
     async function fetchAddress() {
       timeoutId = setTimeout(async () => {
         try {
-          const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coordinates.lat}&lon=${coordinates.lng}&accept-language=es`;
+          const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${coordinates.lat}&lon=${coordinates.lng}&accept-language=es&addressdetails=1`;
           const res = await fetch(url, {
             headers: {
               // El header User-Agent es ignorado por los navegadores, así que lo quitamos para evitar problemas CORS
@@ -102,6 +122,22 @@ export default function LeafletMap({ coordinates, onCoordinatesChange, onAddress
           }
           setAddress(direccion);
           if (onAddressChange) onAddressChange(direccion);
+          
+          // Enviar TODOS los datos de ubicación capturados de Nominatim
+          if (onLocationDataChange && data) {
+            const locationData: LocationData = {
+              place_id: data.place_id?.toString(),
+              formatted_address: data.display_name || direccion,
+              latitude: coordinates.lat,
+              longitude: coordinates.lng,
+              country: data.address?.country,
+              locality: data.address?.city || data.address?.town || data.address?.village || data.address?.municipality,
+              postal_code: data.address?.postcode,
+              additional_info: data.address?.state || data.address?.suburb || data.address?.neighbourhood || data.address?.county,
+            };
+            console.log('📍 Datos completos de ubicación capturados:', locationData);
+            onLocationDataChange(locationData);
+          }
         } catch {
           if (!cancelado) {
             setAddress("Dirección no encontrada");
@@ -115,7 +151,7 @@ export default function LeafletMap({ coordinates, onCoordinatesChange, onAddress
       cancelado = true;
       if (timeoutId) clearTimeout(timeoutId);
     };
-  }, [coordinates, onAddressChange, addressInputActive]);
+  }, [coordinates, onAddressChange, onLocationDataChange, addressInputActive]);
 
   // Mapa embebido
   const MapView = React.useMemo(() => {

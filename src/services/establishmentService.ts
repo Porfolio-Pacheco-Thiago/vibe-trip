@@ -172,7 +172,16 @@ export const establishmentService = {
   // PUT /api/v1/establishments/{establishment_id}/location - Actualizar ubicación del establecimiento
   updateEstablishmentLocation: async (
     establishmentId: number,
-    location: { formatted_address?: string; latitude?: number; longitude?: number },
+    location: { 
+      place_id?: string;
+      formatted_address?: string; 
+      latitude?: number; 
+      longitude?: number;
+      country?: string;
+      locality?: string;
+      postal_code?: string;
+      additional_info?: string;
+    },
     token: string
   ): Promise<any> => {
     const res = await safeFetch(

@@ -54,6 +54,15 @@ interface BusinessProfile {
   website: string;
   address: string;
   coordinates: { lat: number; lng: number };
+  // Datos adicionales de geolocalización (no visibles en UI, pero se envían al backend)
+  locationData?: {
+    place_id?: string;
+    formatted_address?: string;
+    country?: string;
+    locality?: string;
+    postal_code?: string;
+    additional_info?: string;
+  };
   socialMedia: {
     facebook: string;
     instagram: string;
@@ -527,11 +536,43 @@ export default function BusinessProfileEditor() {
       setIsSaving(false);
       return;
     }
-    // Guardar ubicación SIEMPRE al guardar cambios, solo con address y coordenadas
+    // Guardar ubicación con TODOS los campos disponibles de geolocalización
     const locationPayload: Record<string, any> = {};
-    if (profile.address) locationPayload.formatted_address = profile.address;
-    if (profile.coordinates && typeof profile.coordinates.lat === 'number') locationPayload.latitude = profile.coordinates.lat;
-    if (profile.coordinates && typeof profile.coordinates.lng === 'number') locationPayload.longitude = profile.coordinates.lng;
+    
+    // Datos básicos (siempre presentes)
+    if (profile.coordinates && typeof profile.coordinates.lat === 'number') {
+      locationPayload.latitude = profile.coordinates.lat;
+    }
+    if (profile.coordinates && typeof profile.coordinates.lng === 'number') {
+      locationPayload.longitude = profile.coordinates.lng;
+    }
+    
+    // Usar datos capturados del mapa (prioritario) o fallback al address manual
+    if (profile.locationData?.formatted_address) {
+      locationPayload.formatted_address = profile.locationData.formatted_address;
+    } else if (profile.address) {
+      locationPayload.formatted_address = profile.address;
+    }
+    
+    // Datos adicionales de Nominatim (capturados automáticamente)
+    if (profile.locationData?.place_id) {
+      locationPayload.place_id = profile.locationData.place_id;
+    }
+    if (profile.locationData?.country) {
+      locationPayload.country = profile.locationData.country;
+    }
+    if (profile.locationData?.locality) {
+      locationPayload.locality = profile.locationData.locality;
+    }
+    if (profile.locationData?.postal_code) {
+      locationPayload.postal_code = profile.locationData.postal_code;
+    }
+    if (profile.locationData?.additional_info) {
+      locationPayload.additional_info = profile.locationData.additional_info;
+    }
+    
+    console.log('📍 Enviando datos de ubicación al backend:', locationPayload);
+    
     try {
       await establishmentService.updateEstablishmentLocation(establishmentId, locationPayload, token);
     } catch (e) {
@@ -991,6 +1032,22 @@ export default function BusinessProfileEditor() {
                       setProfile((prev) => ({ ...prev, address }))
                       setHasChanges(true)
                     }
+                  }}
+                  onLocationDataChange={(locationData) => {
+                    // Capturar TODOS los datos de geolocalización de Nominatim
+                    console.log('📍 Datos de ubicación recibidos en editor:', locationData);
+                    setProfile((prev) => ({ 
+                      ...prev, 
+                      locationData: {
+                        place_id: locationData.place_id,
+                        formatted_address: locationData.formatted_address,
+                        country: locationData.country,
+                        locality: locationData.locality,
+                        postal_code: locationData.postal_code,
+                        additional_info: locationData.additional_info,
+                      }
+                    }));
+                    setHasChanges(true);
                   }}
                   addressInput={profile.address}
                   addressInputActive={addressInputActive}

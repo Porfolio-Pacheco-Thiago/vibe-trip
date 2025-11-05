@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 interface ReadOnlyMapProps {
   coordinates: { lat: number; lng: number };
   address?: string;
+  neighbourhood?: string;
+  country?: string;
 }
 
 const LeafletReadOnlyMap = dynamic<ReadOnlyMapProps>(

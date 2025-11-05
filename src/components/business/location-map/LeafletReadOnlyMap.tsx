@@ -20,9 +20,65 @@ if (typeof window !== "undefined" && L.Icon.Default) {
 interface ReadOnlyMapProps {
   coordinates: { lat: number; lng: number };
   address?: string;
+  neighbourhood?: string;
+  country?: string;
 }
 
-export default function LeafletReadOnlyMap({ coordinates, address }: ReadOnlyMapProps) {
+// Helper para formatear la dirección mostrando: calle altura, ciudad/provincia/localidad, país
+const formatDisplayAddress = (
+  fullAddress?: string,
+  neighbourhood?: string,
+  country?: string
+): string => {
+  let parts: string[] = [];
+  
+  // 1. Extraer calle + altura de la dirección completa
+  if (fullAddress) {
+    // Dividir por comas y limpiar espacios
+    const addressParts = fullAddress.split(',').map(p => p.trim());
+    
+    if (addressParts.length >= 2) {
+      const firstPart = addressParts[0];
+      const secondPart = addressParts[1];
+      
+      // Detectar si el primer elemento es solo un número (formato: "2383, Avenida Santa Fe, ...")
+      // Usar regex más estricto que solo detecte números puros
+      const isNumberFirst = /^\d+$/.test(firstPart);
+      
+      if (isNumberFirst && secondPart) {
+        // Formato Nominatim: "número, calle, ..."
+        // Convertir a: "calle número"
+        parts.push(`${secondPart} ${firstPart}`);
+      } else {
+        // Formato estándar: "Avenida Corrientes 1234, ..." o sin número
+        // También maneja casos donde la calle ya tiene el número incluido
+        parts.push(firstPart);
+      }
+    } else if (addressParts.length === 1) {
+      // Solo hay una parte, usarla tal cual
+      parts.push(addressParts[0]);
+    }
+  }
+  
+  // 2. Agregar ciudad/provincia/localidad (neighbourhood puede contener cualquiera de estos)
+  if (neighbourhood && neighbourhood.trim()) {
+    parts.push(neighbourhood);
+  }
+  
+  // 3. Agregar país
+  if (country && country.trim()) {
+    parts.push(country);
+  }
+  
+  return parts.length > 0 ? parts.join(', ') : 'Ubicación no especificada';
+};
+
+export default function LeafletReadOnlyMap({ 
+  coordinates, 
+  address, 
+  neighbourhood, 
+  country 
+}: ReadOnlyMapProps) {
   const [modalOpen, setModalOpen] = useState(false);
   
   // Coordenada por defecto: Obelisco de Buenos Aires
@@ -33,6 +89,9 @@ export default function LeafletReadOnlyMap({ coordinates, address }: ReadOnlyMap
     coords.lat === 0 && coords.lng === 0 ? OBELISCO : coords;
 
   const mapCoords = getMapCoords(coordinates);
+  
+  // Formatear dirección para mostrar solo calle + altura, barrio y país
+  const displayAddress = formatDisplayAddress(address, neighbourhood, country);
 
   // Componente de mapa reutilizable
   const MapView = React.useMemo(() => {
@@ -84,11 +143,9 @@ export default function LeafletReadOnlyMap({ coordinates, address }: ReadOnlyMap
               
               {/* Info overlay en modal */}
               <div className="absolute bottom-6 left-6 right-6 rounded-lg bg-background/95 px-4 py-3 backdrop-blur-sm z-[1000] shadow-xl border border-border">
-                {address && (
-                  <div className="font-semibold text-foreground mb-1.5 text-base">
-                    {address}
-                  </div>
-                )}
+                <div className="font-semibold text-foreground mb-1.5 text-base">
+                  {displayAddress}
+                </div>
                 <div className="text-sm text-muted-foreground font-mono">
                   Coordenadas: {mapCoords.lat.toFixed(6)}, {mapCoords.lng.toFixed(6)}
                 </div>
@@ -111,11 +168,9 @@ export default function LeafletReadOnlyMap({ coordinates, address }: ReadOnlyMap
         
         {/* Info overlay */}
         <div className="absolute bottom-4 left-4 right-4 rounded-lg bg-background/95 px-4 py-3 text-sm backdrop-blur-sm z-[1000] shadow-lg border border-border">
-          {address && (
-            <div className="font-medium text-foreground mb-1">
-              {address}
-            </div>
-          )}
+          <div className="font-medium text-foreground mb-1">
+            {displayAddress}
+          </div>
           <div className="text-xs text-muted-foreground font-mono">
             Coordenadas: {mapCoords.lat.toFixed(6)}, {mapCoords.lng.toFixed(6)}
           </div>

@@ -79,6 +79,75 @@ const getSocialIcon = (url: string) => {
   return <Globe className="h-5 w-5" />;
 };
 
+// Helper para parsear la dirección desde formatted_address
+// Ejemplo: "2383, Avenida Santa Fe, Barrio Norte..." -> "Avenida Santa Fe 2383"
+const parseStreetAddress = (formattedAddress?: string | null): string | null => {
+  if (!formattedAddress) return null;
+  
+  const parts = formattedAddress.split(',').map(p => p.trim());
+  
+  // Verificar si tiene al menos 2 partes
+  if (parts.length < 2) return parts[0] || null;
+  
+  const firstPart = parts[0];
+  const secondPart = parts[1];
+  
+  // Detectar si la primera parte es solo un número
+  const isNumberFirst = /^\d+$/.test(firstPart);
+  
+  if (isNumberFirst && secondPart) {
+    // Invertir: "número, calle" -> "calle número"
+    return `${secondPart} ${firstPart}`;
+  }
+  
+  // Si no es número primero, retornar las primeras 2 partes
+  return `${firstPart}, ${secondPart}`;
+};
+
+// Helper para parsear la ciudad desde formatted_address
+// Busca patrones comunes como "Ciudad Autónoma de Buenos Aires" o ciudades principales
+const parseCityName = (formattedAddress?: string | null): string | null => {
+  if (!formattedAddress) return null;
+  
+  const parts = formattedAddress.split(',').map(p => p.trim());
+  
+  // Buscar "Ciudad Autónoma" o "Ciudad de"
+  const cityPattern = parts.find(p => 
+    p.includes('Ciudad Autónoma') || 
+    p.includes('Ciudad de') ||
+    p.match(/^Ciudad\s+[A-Z]/)
+  );
+  
+  if (cityPattern) return cityPattern;
+  
+  // Si no encontró patrón especial, buscar en posiciones típicas
+  // Formato común: "número, calle, barrio, distrito, ciudad, comuna, provincia, código postal, país"
+  // La ciudad suele estar en las posiciones 4-6
+  if (parts.length >= 5) {
+    // Intentar encontrar la parte más relevante (generalmente la más larga o la que no es código postal)
+    const candidates = parts.slice(4, 7).filter(p => {
+      // Filtrar códigos postales y comunas
+      return !p.match(/^\d+$/) && 
+             !p.match(/^[A-Z]\d{4}[A-Z]{3}$/) && 
+             !p.toLowerCase().startsWith('comuna');
+    });
+    
+    if (candidates.length > 0) {
+      // Retornar el más largo o el primero
+      return candidates.reduce((longest, current) => 
+        current.length > longest.length ? current : longest
+      );
+    }
+  }
+  
+  // Si todo falla, retornar la penúltima parte (antes del país)
+  if (parts.length >= 2) {
+    return parts[parts.length - 2];
+  }
+  
+  return null;
+};
+
 // Componente para mostrar un campo de datos
 const DataField = ({ 
   icon: Icon, 
@@ -442,12 +511,12 @@ export default function EstablishmentProfilePage() {
                       <DataField 
                         icon={MapPin} 
                         label="Dirección" 
-                        value={profile.address}
+                        value={profile.address || parseStreetAddress(profile.formatted_address)}
                       />
                       <DataField 
                         icon={Building2} 
                         label="Ciudad" 
-                        value={profile.city}
+                        value={profile.city || parseCityName(profile.formatted_address)}
                       />
                       <DataField 
                         icon={Globe} 
@@ -469,25 +538,6 @@ export default function EstablishmentProfilePage() {
                         label="Dirección Formateada (Google)" 
                         value={profile.formatted_address}
                       />
-                      {(profile.latitude || profile.longitude) && (
-                        <>
-                          <DataField 
-                            icon={MapPin} 
-                            label="Latitud" 
-                            value={profile.latitude?.toString()}
-                          />
-                          <DataField 
-                            icon={MapPin} 
-                            label="Longitud" 
-                            value={profile.longitude?.toString()}
-                          />
-                        </>
-                      )}
-                      <DataField 
-                        icon={Info} 
-                        label="Información Adicional" 
-                        value={profile.additional_info}
-                      />
                     </div>
                     
                     {/* Mapa de ubicación */}
@@ -506,6 +556,8 @@ export default function EstablishmentProfilePage() {
                           <ReadOnlyMap 
                             coordinates={{ lat: profile.latitude, lng: profile.longitude }}
                             address={profile.formatted_address || profile.address}
+                            neighbourhood={profile.city || profile.locality || profile.additional_info}
+                            country={profile.country}
                           />
                         </div>
                       </div>
