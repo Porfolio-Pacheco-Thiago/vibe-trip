@@ -191,6 +191,7 @@ async def list_activities(
             "precio": a.precio,
             "telefono": a.telefono,
             "email": a.email,
+            "establishment_id": a.establishment_id,
             "calificacion": a.calificacion
         }
         for a in activities
@@ -218,6 +219,7 @@ async def get_activity(
         "precio": activity.precio,
         "telefono": activity.telefono,
         "email": activity.email,
+        "establishment_id": activity.establishment_id,
         "calificacion": activity.calificacion,
     }
 
