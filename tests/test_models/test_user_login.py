@@ -32,6 +32,7 @@ class TestUserLogin:
         user = model_class(
             email=email,
             hashed_password=hash_password(password),
+            is_verified=True,
             **extra_data
         )
         db_session.add(user)
@@ -62,6 +63,7 @@ class TestUserLogin:
         user = model_class(
             email=email,
             hashed_password=hash_password("correctpassword"),
+            is_verified=True,
             **extra_data
         )
         db_session.add(user)
@@ -89,6 +91,7 @@ class TestUserLogin:
         user = model_class(
             email=email,
             hashed_password=hash_password(password),
+            is_verified=True,
             **extra_data
         )
         db_session.add(user)
@@ -175,11 +178,12 @@ class TestLoginEdgeCases:
         email = "crossrole@example.com"
         password = "password123"
 
-        tourist = Tourist(email=email, hashed_password=hash_password(password))
+        tourist = Tourist(email=email, hashed_password=hash_password(password), is_verified=True)
         establishment = Establishment(
             email=email,
             hashed_password=hash_password(password),
             name="Cross Role Restaurant",
+            is_verified=True,
         )
 
         db_session.add(tourist)
@@ -212,6 +216,7 @@ class TestLoginEdgeCases:
         tourist = Tourist(
             email="expired@example.com",
             hashed_password=hash_password("password123"),
+            is_verified=True,
         )
         db_session.add(tourist)
         await db_session.commit()
