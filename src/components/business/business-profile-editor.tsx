@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useAlert } from "@/hooks/use-alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -68,6 +69,7 @@ interface BusinessProfile {
 }
 
 export default function BusinessProfileEditor() {
+  const { showAlert } = useAlert();
   const [showPreview, setShowPreview] = useState(false)
   const [hasChanges, setHasChanges] = useState(false)
   const [addressInputActive, setAddressInputActive] = useState(false)
@@ -375,29 +377,12 @@ export default function BusinessProfileEditor() {
   const handleSave = async () => {
     // --- Validar URLs antes de guardar ---
     if (urlErrors.website || urlErrors.facebook || urlErrors.instagram || urlErrors.twitter) {
-      // Mostrar toast de error
-      if (typeof window !== 'undefined') {
-        const toast = document.createElement('div');
-        toast.innerText = 'Corrige los enlaces inválidos antes de guardar.';
-        toast.style.position = 'fixed';
-        toast.style.top = '32px';
-        toast.style.right = '32px';
-        toast.style.zIndex = '9999';
-        toast.style.background = 'linear-gradient(90deg, #ef4444 0%, #f59e42 100%)'; // rojo a naranja
-        toast.style.color = '#fff';
-        toast.style.fontWeight = 'bold';
-        toast.style.fontSize = '1.1rem';
-        toast.style.padding = '16px 32px';
-        toast.style.borderRadius = '12px';
-        toast.style.boxShadow = '0 4px 24px 0 rgba(0,0,0,0.10)';
-        toast.style.transition = 'opacity 0.3s';
-        toast.style.opacity = '1';
-        document.body.appendChild(toast);
-        setTimeout(() => {
-          toast.style.opacity = '0';
-          setTimeout(() => document.body.removeChild(toast), 400);
-        }, 2200);
-      }
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Enlaces inválidos',
+        description: 'Corrige los enlaces inválidos antes de guardar.',
+      });
       return;
     }
     if (!isClient) {
@@ -406,28 +391,12 @@ export default function BusinessProfileEditor() {
     }
     // Bloquear guardado si hay links inválidos
     if (Object.values(linkErrors).some((err) => err)) {
-      if (typeof window !== 'undefined') {
-        const toast = document.createElement('div');
-        toast.innerText = 'Corrige los links inválidos antes de guardar.';
-        toast.style.position = 'fixed';
-        toast.style.top = '32px';
-        toast.style.right = '32px';
-        toast.style.zIndex = '9999';
-        toast.style.background = 'linear-gradient(90deg, #ef4444 0%, #818cf8 100%)'; // rojo a violeta
-        toast.style.color = '#fff';
-        toast.style.fontWeight = 'bold';
-        toast.style.fontSize = '1.1rem';
-        toast.style.padding = '16px 32px';
-        toast.style.borderRadius = '12px';
-        toast.style.boxShadow = '0 4px 24px 0 rgba(0,0,0,0.10)';
-        toast.style.transition = 'opacity 0.3s';
-        toast.style.opacity = '1';
-        document.body.appendChild(toast);
-        setTimeout(() => {
-          toast.style.opacity = '0';
-          setTimeout(() => document.body.removeChild(toast), 400);
-        }, 2200);
-      }
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Links inválidos',
+        description: 'Corrige los links inválidos antes de guardar.',
+      });
       return;
     }
     setHasChanges(false);

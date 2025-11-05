@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
 import { getErrorMessage } from '@/lib/error-handler';
+import { useAlert } from '@/hooks/use-alert';
 import TrendingCarousel from '@/components/activities/trending-carousel';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
@@ -16,7 +17,7 @@ import AvailabilityFilter from '@/components/filters/availability-filter';
 import { ActivityListLoading } from '@/components/activities/shared/activity-loading-states';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
-import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Navigation } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Navigation, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
@@ -29,6 +30,7 @@ const InteractiveSearchMap = dynamic(
 const PAGE_SIZE = 18;
 
 export default function ActivitiesPage() {
+  const { showAlert } = useAlert();
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [activities, setActivities] = useState<AppActivity[]>([]);
@@ -117,27 +119,62 @@ export default function ActivitiesPage() {
     };
   }, [mapBounds]); // Re-cargar actividades cuando cambian los bounds del mapa
 
-  // Función para obtener ubicación del usuario
+  // Función para obtener ubicación del usuario con alertas personalizadas
   const getUserLocation = () => {
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const location = {
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          };
-          setUserLocation(location);
-          // Opcional: filtrar por proximidad
-          console.log('Ubicación del usuario:', location);
-        },
-        (error) => {
-          console.error('Error obteniendo ubicación:', error);
-          alert('No se pudo obtener tu ubicación. Verifica los permisos del navegador.');
-        }
-      );
-    } else {
-      alert('Tu navegador no soporta geolocalización');
+    if (!navigator.geolocation) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Geolocalización no disponible',
+        description: 'Tu navegador no soporta geolocalización. Por favor, intenta en otro navegador.',
+      });
+      return;
     }
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const location = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        setUserLocation(location);
+        showAlert({
+          variant: 'success',
+          appearance: 'light',
+          title: 'Ubicación obtenida',
+          description: `Latitud: ${location.lat.toFixed(4)}°, Longitud: ${location.lng.toFixed(4)}°`,
+        });
+        console.log('✅ Ubicación del usuario:', location);
+      },
+      (error) => {
+        console.error('❌ Error obteniendo ubicación:', error);
+        
+        let errorMessage = 'No se pudo obtener tu ubicación';
+        let errorTitle = 'Error de ubicación';
+
+        switch (error.code) {
+          case error.PERMISSION_DENIED:
+            errorTitle = 'Permiso denegado';
+            errorMessage = 'Has rechazado el acceso a tu ubicación. Verifica los permisos en la configuración de tu navegador.';
+            break;
+          case error.POSITION_UNAVAILABLE:
+            errorTitle = 'Ubicación no disponible';
+            errorMessage = 'La información de ubicación no está disponible en este momento.';
+            break;
+          case error.TIMEOUT:
+            errorTitle = 'Tiempo agotado';
+            errorMessage = 'La solicitud de ubicación tardó demasiado. Intenta nuevamente.';
+            break;
+        }
+
+        showAlert({
+          variant: 'destructive',
+          appearance: 'light',
+          title: errorTitle,
+          description: errorMessage,
+        });
+      }
+    );
   };
 
   const filteredActivities = useMemo(() => {
@@ -363,7 +400,7 @@ export default function ActivitiesPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
           {/* Título principal */}
           <div className="text-center">
-            <h1 className="text-4xl md:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-purple-600 to-pink-600 mb-2">
+            <h1 className="text-4xl md:text-5xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-teal-500 via-cyan-500 to-teal-600 dark:from-teal-400 dark:via-cyan-400 dark:to-teal-500 mb-2 animate-fadeIn">
               Explorá actividades
             </h1>
             <p className="text-gray-600 dark:text-gray-400 text-lg">
@@ -380,10 +417,11 @@ export default function ActivitiesPage() {
               onClick={getUserLocation}
               size="lg"
               variant="outline"
-              className="px-4 shrink-0"
-              title="Usar mi ubicación"
+              className="shrink-0 h-12 px-4 sm:px-6 font-semibold hover:bg-teal-50 dark:hover:bg-teal-950/30 hover:text-teal-600 dark:hover:text-teal-400 hover:border-teal-400 dark:hover:border-teal-500 transition-all duration-200 group"
+              title="Detectar mi ubicación actual"
             >
-              <Navigation className="w-5 h-5" />
+              <Navigation className="w-5 h-5 group-hover:scale-110 transition-transform duration-200" />
+              <span className="hidden sm:inline ml-2">Mi ubicación</span>
             </Button>
           </div>
 
