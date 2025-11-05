@@ -1,12 +1,17 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { useAuthToken } from "@/hooks/use-auth-token"
+import { useAlert } from "@/hooks/use-alert"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card } from "@/components/ui/card"
+import { Alert, AlertIcon, AlertTitle } from "@/components/ui/alert-1"
+import { CircleAlert, CircleCheck } from "lucide-react"
 import {
   Upload,
   MapPin,
@@ -28,6 +33,17 @@ import ProfilePreview from "./profile-preview"
 import { authService } from '@/services/authService';
 import { establishmentService } from "@/services/establishmentService";
 import { establishmentMediaService } from "@/services/establishmentMediaService";
+
+// --- Validador de URLs tipo Google (debe empezar con http:// o https://) ---
+function isValidUrl(url: string): boolean {
+  if (!url) return true; // Campo vacío es válido (no obligatorio)
+  try {
+    const u = new URL(url);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 interface BusinessProfile {
   name: string;
@@ -55,10 +71,19 @@ interface BusinessProfile {
 }
 
 export default function BusinessProfileEditor() {
+  const router = useRouter();
+  const { token, loading: tokenLoading } = useAuthToken({
+    redirectTo: '/auth/login',
+    required: true,
+  });
+  const { showAlert } = useAlert();
   const [showPreview, setShowPreview] = useState(false)
   const [hasChanges, setHasChanges] = useState(false)
   const [addressInputActive, setAddressInputActive] = useState(false)
   const [isClient, setIsClient] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [profile, setProfile] = useState<BusinessProfile>({
     name: "",
     type: "",
@@ -80,22 +105,73 @@ export default function BusinessProfileEditor() {
     horarios: [],
   })
 
+  // --- Estados de error para los campos de URL ---
+  const [urlErrors, setUrlErrors] = useState({
+    website: "",
+    facebook: "",
+    instagram: "",
+    twitter: "",
+  });
+
+  const [linkErrors, setLinkErrors] = useState({
+    website: "",
+    facebook: "",
+    instagram: "",
+    twitter: "",
+  });
+
+  // Validación de URL: debe empezar con http:// o https:// y ser válida
+  function isValidUrl(url: string) {
+    if (!url) return true; // Campo vacío es válido (no obligatorio)
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+      return false;
+    }
+  }
+
+  // Validar links cada vez que cambian
+  useEffect(() => {
+    setLinkErrors({
+      website: profile.website && !isValidUrl(profile.website) ? "Debe ser un link válido que comience con http:// o https://" : "",
+      facebook: profile.socialMedia.facebook && !isValidUrl(profile.socialMedia.facebook) ? "Debe ser un link válido que comience con http:// o https://" : "",
+      instagram: profile.socialMedia.instagram && !isValidUrl(profile.socialMedia.instagram) ? "Debe ser un link válido que comience con http:// o https://" : "",
+      twitter: profile.socialMedia.twitter && !isValidUrl(profile.socialMedia.twitter) ? "Debe ser un link válido que comience con http:// o https://" : "",
+    });
+  }, [profile.website, profile.socialMedia.facebook, profile.socialMedia.instagram, profile.socialMedia.twitter]);
+
   useEffect(() => {
     setIsClient(true);
   }, []);
 
   useEffect(() => {
-    if (!isClient) return;
-    let jwt = null;
-    try {
-      jwt = localStorage.getItem("access_token");
-    } catch {}
-    if (!jwt) return;
+    if (!isClient || !token) return;
+    
     const fetchProfile = async () => {
       try {
         // Usar el authService para obtener el perfil
-        const dataRaw = await authService.getCurrentProfile(jwt);
+        const dataRaw = await authService.getCurrentProfile(token);
         const data = dataRaw as Record<string, any>;
+        // --- Precarga debug id ---
+        // Mapear social_networks array a objeto { facebook, instagram, twitter }
+        let socialMedia = { facebook: "", instagram: "", twitter: "" };
+        if (Array.isArray(data.social_networks)) {
+          data.social_networks.forEach((url: string) => {
+            if (typeof url === "string") {
+              if (url.includes("facebook.com")) socialMedia.facebook = url;
+              else if (url.includes("instagram.com")) socialMedia.instagram = url;
+              else if (url.includes("twitter.com")) socialMedia.twitter = url;
+            }
+          });
+        } else if (typeof data.social_networks === "object" && data.social_networks !== null) {
+          // fallback por si algún backend devuelve objeto
+          socialMedia = {
+            facebook: data.social_networks.facebook || "",
+            instagram: data.social_networks.instagram || "",
+            twitter: data.social_networks.twitter || "",
+          };
+        }
         setProfile((prev) => ({
           ...prev,
           name: data.name || "",
@@ -106,14 +182,10 @@ export default function BusinessProfileEditor() {
           address: data.formatted_address || data.address || "",
           coordinates: (typeof data.latitude === "number" && typeof data.longitude === "number")
             ? { lat: data.latitude, lng: data.longitude }
-            : { lat: -34.6037, lng: -58.3816 },
+            : { lat: -34.6037, lng: -58.3816 }, // 🏷️ MAQUETADO (default location - Obelisco)
           // El backend ya devuelve el type en español, solo asignar directo
           type: data.type || "",
-          socialMedia: {
-            facebook: data.social_networks?.facebook || "",
-            instagram: data.social_networks?.instagram || "",
-            twitter: data.social_networks?.twitter || "",
-          },
+          socialMedia,
         }));
         // --- Precarga debug id ---
         const estId = Number(data.id);
@@ -160,7 +232,7 @@ export default function BusinessProfileEditor() {
               try {
                 const url = establishmentMediaService.getImageFileUrl(estId, img.id);
                 const fileRes = await fetch(url, {
-                  headers: { Authorization: `Bearer ${jwt}` },
+                  headers: { Authorization: `Bearer ${token}` },
                 });
                 if (fileRes.ok) {
                   const blob = await fileRes.blob();
@@ -188,7 +260,7 @@ export default function BusinessProfileEditor() {
               try {
                 const url = establishmentMediaService.getVideoFileUrl(estId, vid.id);
                 const fileRes = await fetch(url, {
-                  headers: { Authorization: `Bearer ${jwt}` },
+                  headers: { Authorization: `Bearer ${token}` },
                 });
                 if (fileRes.ok) {
                   const blob = await fileRes.blob();
@@ -209,16 +281,23 @@ export default function BusinessProfileEditor() {
             console.error('[precarga-videos] Error al precargar videos (mediaService):', e);
           }
         }
-        // Log después de precargar datos
-        try {
-          const jwtAfter = localStorage.getItem("access_token");
-        } catch {}
+        // Log después de precargar datos (ya no es necesario volver a obtener el token)
       } catch (e) {
         console.error("[fetchProfile] Error general en precarga:", e);
       }
     };
     fetchProfile();
-  }, [isClient]);
+  }, [isClient, token]);
+
+  // --- Validación de URLs en cada cambio ---
+  useEffect(() => {
+    setUrlErrors({
+      website: profile.website && !isValidUrl(profile.website) ? "Debe ser un enlace válido que comience con http:// o https://" : "",
+      facebook: profile.socialMedia.facebook && !isValidUrl(profile.socialMedia.facebook) ? "Debe ser un enlace válido que comience con http:// o https://" : "",
+      instagram: profile.socialMedia.instagram && !isValidUrl(profile.socialMedia.instagram) ? "Debe ser un enlace válido que comience con http:// o https://" : "",
+      twitter: profile.socialMedia.twitter && !isValidUrl(profile.socialMedia.twitter) ? "Debe ser un enlace válido que comience con http:// o https://" : "",
+    });
+  }, [profile.website, profile.socialMedia.facebook, profile.socialMedia.instagram, profile.socialMedia.twitter]);
 
   // Validación para habilitar el botón de guardar cambios
   const isProfileValid =
@@ -228,7 +307,10 @@ export default function BusinessProfileEditor() {
     (profile.phone.trim().length > 0 || profile.email.trim().length > 0) &&
     profile.address.trim().length > 0 &&
     (profile.coordinates.lat !== 0 || profile.coordinates.lng !== 0) &&
-    (profile.media.photos.length > 0 || profile.media.videos.length > 0)
+    (profile.media.photos.length > 0 || profile.media.videos.length > 0) &&
+    // --- URLs válidas ---
+    !urlErrors.website && !urlErrors.facebook && !urlErrors.instagram && !urlErrors.twitter &&
+    Object.values(linkErrors).every((err) => !err);
 
   const handleInputChange = (field: string, value: string) => {
     setProfile((prev) => ({ ...prev, [field]: value }))
@@ -294,32 +376,131 @@ export default function BusinessProfileEditor() {
   }
 
   const handleSave = async () => {
+    // --- Validar URLs antes de guardar ---
+    if (urlErrors.website || urlErrors.facebook || urlErrors.instagram || urlErrors.twitter) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Enlaces inválidos',
+        description: 'Corrige los enlaces inválidos antes de guardar.',
+      });
+      return;
+    }
+    
     if (!isClient) {
-      alert("La aplicación aún se está inicializando. Intenta de nuevo en un momento.");
+      setErrorMessage("La aplicación aún se está inicializando. Intenta de nuevo en un momento.");
       return;
     }
+    
+    // Bloquear guardado si hay links inválidos
+    if (Object.values(linkErrors).some((err) => err)) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Links inválidos',
+        description: 'Corrige los links inválidos antes de guardar.',
+      });
+      return;
+    }
+
+    // Validar campos obligatorios
+    if (!profile.name.trim()) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Nombre obligatorio',
+        description: 'Debes ingresar el nombre del establecimiento.',
+      });
+      return;
+    }
+
+    if (!profile.type) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Tipo obligatorio',
+        description: 'Debes seleccionar el tipo de establecimiento.',
+      });
+      return;
+    }
+
+    if (!profile.description.trim()) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Descripción obligatoria',
+        description: 'Debes ingresar una descripción del establecimiento.',
+      });
+      return;
+    }
+
+    if (!profile.phone.trim() && !profile.email.trim()) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Contacto obligatorio',
+        description: 'Debes ingresar al menos un teléfono o email de contacto.',
+      });
+      return;
+    }
+
+    if (!profile.address.trim()) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Dirección obligatoria',
+        description: 'Debes ingresar la dirección del establecimiento.',
+      });
+      return;
+    }
+
+    if (profile.coordinates.lat === 0 && profile.coordinates.lng === 0) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Ubicación obligatoria',
+        description: 'Debes marcar la ubicación en el mapa.',
+      });
+      return;
+    }
+
+    if (profile.media.photos.length === 0 && profile.media.videos.length === 0) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'Multimedia obligatoria',
+        description: 'Debes subir al menos una foto o video del establecimiento.',
+      });
+      return;
+    }
+    
     setHasChanges(false);
-    let jwt = null;
-    try {
-      jwt = localStorage.getItem("access_token");
-    } catch (e) {
-      console.error("[handleSave] Error accediendo a localStorage:", e);
-    }
-    if (!jwt) {
-      alert("No hay sesión activa");
+    setSuccessMessage(null);
+    setErrorMessage(null);
+    setIsSaving(true);
+
+    if (!token) {
+      setErrorMessage("No hay sesión activa. Por favor, inicia sesión nuevamente.");
+      setIsSaving(false);
       return;
     }
+    
     // Obtener el id del establecimiento como number
     let establishmentId: number | null = null;
     try {
       // Usar el servicio centralizado para obtener el usuario actual
-      const user = await authService.getCurrentProfile(jwt) as { id: number };
+      const user = await authService.getCurrentProfile(token) as { id: number };
       establishmentId = Number(user.id);
     } catch (e) {
       console.error("[handleSave] Error obteniendo perfil actual:", e);
+      setErrorMessage("Error al obtener información del usuario. Por favor, recarga la página.");
+      setIsSaving(false);
+      return;
     }
+    
     if (!establishmentId || isNaN(establishmentId)) {
-      alert("No se pudo obtener el ID del establecimiento");
+      setErrorMessage("No se pudo obtener el ID del establecimiento");
+      setIsSaving(false);
       return;
     }
     // Construir payload SOLO con campos con datos
@@ -339,10 +520,12 @@ export default function BusinessProfileEditor() {
     if (profile.socialMedia.twitter) social_networks.push(profile.socialMedia.twitter);
     if (social_networks.length > 0) payload.social_networks = social_networks;
     try {
-      await establishmentService.updateEstablishment(establishmentId, payload, jwt);
+      await establishmentService.updateEstablishment(establishmentId, payload, token);
     } catch (e) {
       console.error("[handleSave] Error en updateEstablishment:", e);
-      alert("Error al guardar el perfil");
+      setErrorMessage("Error al guardar el perfil");
+      setIsSaving(false);
+      return;
     }
     // Guardar ubicación SIEMPRE al guardar cambios, solo con address y coordenadas
     const locationPayload: Record<string, any> = {};
@@ -350,34 +533,40 @@ export default function BusinessProfileEditor() {
     if (profile.coordinates && typeof profile.coordinates.lat === 'number') locationPayload.latitude = profile.coordinates.lat;
     if (profile.coordinates && typeof profile.coordinates.lng === 'number') locationPayload.longitude = profile.coordinates.lng;
     try {
-      await establishmentService.updateEstablishmentLocation(establishmentId, locationPayload, jwt);
+      await establishmentService.updateEstablishmentLocation(establishmentId, locationPayload, token);
     } catch (e) {
       console.error("[handleSave] Error al actualizar ubicación:", e);
-      alert("Error al guardar la ubicación del establecimiento");
+      setErrorMessage("Error al guardar la ubicación del establecimiento");
+      setIsSaving(false);
+      return;
     }
     // Guardar imágenes: borrar todas y subir las nuevas
     try {
-      await establishmentMediaService.deleteAllImages(establishmentId, jwt);
+      await establishmentMediaService.deleteAllImages(establishmentId, token);
       if (profile.media.photos.length > 0) {
-        await establishmentMediaService.uploadImages(establishmentId, profile.media.photos, jwt);
+        await establishmentMediaService.uploadImages(establishmentId, profile.media.photos, token);
       }
     } catch (e) {
       console.error("[handleSave] Error al actualizar imágenes:", e);
-      alert("Error al guardar las imágenes del establecimiento");
+      setErrorMessage("Error al guardar las imágenes del establecimiento");
+      setIsSaving(false);
+      return;
     }
     // Guardar videos: borrar todos y subir los nuevos
     try {
-      await establishmentMediaService.deleteAllVideos(establishmentId, jwt);
+      await establishmentMediaService.deleteAllVideos(establishmentId, token);
       if (profile.media.videos.length > 0) {
-        await establishmentMediaService.uploadVideos(establishmentId, profile.media.videos, jwt);
+        await establishmentMediaService.uploadVideos(establishmentId, profile.media.videos, token);
       }
     } catch (e) {
       console.error("[handleSave] Error al actualizar videos:", e);
-      alert("Error al guardar los videos del establecimiento");
+      setErrorMessage("Error al guardar los videos del establecimiento");
+      setIsSaving(false);
+      return;
     }
     // Guardar horarios de apertura
     if (!establishmentId || isNaN(establishmentId) || establishmentId <= 0) {
-      alert("No se pudo obtener el ID del establecimiento para guardar los horarios de apertura.");
+      setErrorMessage("No se pudo obtener el ID del establecimiento para guardar los horarios de apertura.");
       return;
     }
     try {
@@ -429,49 +618,82 @@ export default function BusinessProfileEditor() {
           } catch (e2: any) {
             let msg2 = e2?.response?.data?.detail || e2?.response?.data?.message || e2?.message;
             if (!msg2 && e2?.response?.data) msg2 = JSON.stringify(e2.response.data);
-            alert("Error al crear los horarios de apertura: " + (msg2 || "Error desconocido"));
+            setErrorMessage("Error al crear los horarios de apertura: " + (msg2 || "Error desconocido"));
+            setIsSaving(false);
+            return;
           }
         } else {
-          alert("Error al guardar los horarios de apertura: " + (msg || ""));
+          setErrorMessage("Error al guardar los horarios de apertura: " + (msg || ""));
+          setIsSaving(false);
+          return;
         }
       }
     } catch (e: any) {
-      alert("Error al guardar los horarios de apertura: " + (e?.response?.data?.detail || e?.message || ""));
+      setErrorMessage("Error al guardar los horarios de apertura: " + (e?.response?.data?.detail || e?.message || ""));
+      setIsSaving(false);
+      return;
     }
-    // Mostrar toast de éxito estilizado
-    if (typeof window !== 'undefined') {
-      const toast = document.createElement('div');
-      toast.innerText = '¡Perfil guardado exitosamente!';
-      toast.style.position = 'fixed';
-      toast.style.top = '32px';
-      toast.style.right = '32px';
-      toast.style.zIndex = '9999';
-      toast.style.background = 'linear-gradient(90deg, #06b6d4 0%, #818cf8 100%)'; // cyan to violet
-      toast.style.color = '#fff';
-      toast.style.fontWeight = 'bold';
-      toast.style.fontSize = '1.1rem';
-      toast.style.padding = '16px 32px';
-      toast.style.borderRadius = '12px';
-      toast.style.boxShadow = '0 4px 24px 0 rgba(0,0,0,0.10)';
-      toast.style.transition = 'opacity 0.3s';
-      toast.style.opacity = '1';
-      document.body.appendChild(toast);
-      setTimeout(() => {
-        toast.style.opacity = '0';
-        setTimeout(() => document.body.removeChild(toast), 400);
-      }, 2200);
-    }
+    
+    // Mostrar mensaje de éxito
+    setSuccessMessage("¡Perfil guardado exitosamente!");
+    setIsSaving(false);
+    
+    // Scroll to top para ver el mensaje
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   const handleDiscard = () => {
-    if (hasChanges && confirm("¿Estás seguro de que deseas descartar los cambios?")) {
-      // Reset to original state
-      setHasChanges(false)
+    if (hasChanges) {
+      setProfile({
+        name: "",
+        type: "",
+        description: "",
+        phone: "",
+        email: "",
+        website: "",
+        address: "",
+        coordinates: { lat: 0, lng: 0 },
+        socialMedia: {
+          facebook: "",
+          instagram: "",
+          twitter: "",
+        },
+        media: {
+          photos: [],
+          videos: [],
+        },
+        horarios: [],
+      });
+      setHasChanges(false);
+      setErrorMessage("Cambios descartados");
     }
   }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+      {/* Alertas de éxito y error */}
+      {successMessage && (
+        <div className="mb-6">
+          <Alert variant="success" appearance="light" close={true} onClose={() => setSuccessMessage(null)}>
+            <AlertIcon>
+              <CircleCheck />
+            </AlertIcon>
+            <AlertTitle>{successMessage}</AlertTitle>
+          </Alert>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div className="mb-6">
+          <Alert variant="destructive" appearance="light" close={true} onClose={() => setErrorMessage(null)}>
+            <AlertIcon>
+              <CircleAlert />
+            </AlertIcon>
+            <AlertTitle>{errorMessage}</AlertTitle>
+          </Alert>
+        </div>
+      )}
+
       {/* Header */}
       <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
@@ -535,7 +757,7 @@ export default function BusinessProfileEditor() {
               </div>
 
               <div>
-                <Label htmlFor="description">Descripción</Label>
+                <Label htmlFor="description">Descripción *</Label>
                 <Textarea
                   id="description"
                   value={profile.description}
@@ -557,7 +779,7 @@ export default function BusinessProfileEditor() {
               </div>
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Datos de contacto</h2>
-                <p className="text-sm text-muted-foreground">Cómo pueden contactarte los clientes</p>
+                <p className="text-sm text-muted-foreground">Cómo pueden contactarte los clientes (al menos uno obligatorio)</p>
               </div>
             </div>
 
@@ -565,7 +787,7 @@ export default function BusinessProfileEditor() {
               <div>
                 <Label htmlFor="phone" className="flex items-center gap-2">
                   <Phone className="h-4 w-4 text-muted-foreground" />
-                  Teléfono
+                  Teléfono *
                 </Label>
                 <Input
                   id="phone"
@@ -580,7 +802,7 @@ export default function BusinessProfileEditor() {
               <div>
                 <Label htmlFor="email" className="flex items-center gap-2">
                   <Mail className="h-4 w-4 text-muted-foreground" />
-                  Correo electrónico
+                  Correo electrónico *
                 </Label>
                 <Input
                   id="email"
@@ -590,6 +812,7 @@ export default function BusinessProfileEditor() {
                   placeholder="info@turestaurante.com"
                   className="mt-1.5"
                 />
+                <p className="mt-1 text-xs text-muted-foreground">* Debes ingresar teléfono o email (o ambos)</p>
               </div>
 
               <div>
@@ -605,6 +828,10 @@ export default function BusinessProfileEditor() {
                   placeholder="www.turestaurante.com"
                   className="mt-1.5"
                 />
+                {urlErrors.website && <p className="text-xs text-red-600 mt-1">{urlErrors.website}</p>}
+                {linkErrors.website && (
+                  <p className="text-xs text-destructive mt-1">{linkErrors.website}</p>
+                )}
               </div>
 
               <div>
@@ -688,6 +915,10 @@ export default function BusinessProfileEditor() {
                       placeholder="facebook.com/tunegocio"
                     />
                   </div>
+                  {urlErrors.facebook && <p className="text-xs text-red-600 ml-8 mt-1">{urlErrors.facebook}</p>}
+                  {linkErrors.facebook && (
+                    <p className="text-xs text-destructive ml-8 mt-1">{linkErrors.facebook}</p>
+                  )}
                   <div className="flex items-center gap-2">
                     <Instagram className="h-5 w-5 text-pink-500" />
                     <Input
@@ -696,6 +927,10 @@ export default function BusinessProfileEditor() {
                       placeholder="@tunegocio"
                     />
                   </div>
+                  {urlErrors.instagram && <p className="text-xs text-red-600 ml-8 mt-1">{urlErrors.instagram}</p>}
+                  {linkErrors.instagram && (
+                    <p className="text-xs text-destructive ml-8 mt-1">{linkErrors.instagram}</p>
+                  )}
                   <div className="flex items-center gap-2">
                     <Twitter className="h-5 w-5 text-sky-400" />
                     <Input
@@ -704,6 +939,10 @@ export default function BusinessProfileEditor() {
                       placeholder="@tunegocio"
                     />
                   </div>
+                  {urlErrors.twitter && <p className="text-xs text-red-600 ml-8 mt-1">{urlErrors.twitter}</p>}
+                  {linkErrors.twitter && (
+                    <p className="text-xs text-destructive ml-8 mt-1">{linkErrors.twitter}</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -716,8 +955,8 @@ export default function BusinessProfileEditor() {
                 <MapPin className="h-5 w-5 text-secondary" />
               </div>
               <div>
-                <h2 className="text-xl font-semibold text-foreground">Ubicación</h2>
-                <p className="text-sm text-muted-foreground">Indicá la dirección de tu establecimiento</p>
+                <h2 className="text-xl font-semibold text-foreground">Ubicación *</h2>
+                <p className="text-sm text-muted-foreground">Indicá la dirección de tu establecimiento y marcá en el mapa</p>
               </div>
             </div>
 
@@ -736,6 +975,7 @@ export default function BusinessProfileEditor() {
                   placeholder="Ej: Av. Corrientes 1234, CABA"
                   className="mt-1.5"
                 />
+                <p className="mt-1 text-xs text-muted-foreground">* Campo obligatorio</p>
               </div>
 
               <div className="overflow-hidden rounded-lg border border-border">
@@ -757,7 +997,7 @@ export default function BusinessProfileEditor() {
                   onAddressInputActiveChange={setAddressInputActive}
                 />
               </div>
-              <p className="text-xs text-muted-foreground">Hacé click en el mapa para actualizar la ubicación</p>
+              <p className="text-xs text-muted-foreground">* Hacé click en el mapa para marcar la ubicación exacta (obligatorio)</p>
             </div>
           </Card>
 
@@ -768,8 +1008,8 @@ export default function BusinessProfileEditor() {
                 <Upload className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <h2 className="text-xl font-semibold text-foreground">Fotos y videos</h2>
-                <p className="text-sm text-muted-foreground">Subí imágenes y videos de tu establecimiento</p>
+                <h2 className="text-xl font-semibold text-foreground">Fotos y videos *</h2>
+                <p className="text-sm text-muted-foreground">Subí al menos una imagen o video de tu establecimiento</p>
               </div>
             </div>
 
@@ -796,15 +1036,24 @@ export default function BusinessProfileEditor() {
             <div className="space-y-3">
               <Button
                 onClick={handleSave}
-                disabled={!hasChanges || !isProfileValid}
-                className="w-full gap-2 bg-primary text-primary-foreground hover:bg-primary-hover"
+                disabled={!hasChanges || !isProfileValid || isSaving}
+                className="w-full gap-2 bg-primary text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
               >
-                <Save className="h-4 w-4 text-primary" />
-                Guardar cambios
+                {isSaving ? (
+                  <>
+                    <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                    Guardando...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Guardar cambios
+                  </>
+                )}
               </Button>
               <Button
                 onClick={handleDiscard}
-                disabled={!hasChanges}
+                disabled={!hasChanges || isSaving}
                 variant="outline"
                 className="w-full gap-2 bg-transparent"
               >
@@ -813,6 +1062,22 @@ export default function BusinessProfileEditor() {
               </Button>
             </div>
             {hasChanges && <p className="mt-4 text-xs text-muted-foreground">Tienes cambios sin guardar</p>}
+            {!isProfileValid && (
+              <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+                <p className="text-xs text-yellow-800 dark:text-yellow-200 font-medium mb-2">
+                  ⚠️ Campos obligatorios incompletos:
+                </p>
+                <ul className="text-xs text-yellow-700 dark:text-yellow-300 space-y-1 ml-4 list-disc">
+                  {!profile.name.trim() && <li>Nombre del establecimiento</li>}
+                  {!profile.type.trim() && <li>Tipo de establecimiento</li>}
+                  {!profile.description.trim() && <li>Descripción</li>}
+                  {!profile.phone.trim() && !profile.email.trim() && <li>Teléfono o email</li>}
+                  {!profile.address.trim() && <li>Dirección</li>}
+                  {(profile.coordinates.lat === 0 && profile.coordinates.lng === 0) && <li>Ubicación en el mapa</li>}
+                  {profile.media.photos.length === 0 && profile.media.videos.length === 0 && <li>Al menos una foto o video</li>}
+                </ul>
+              </div>
+            )}
           </Card>
 
           {/* Tips */}

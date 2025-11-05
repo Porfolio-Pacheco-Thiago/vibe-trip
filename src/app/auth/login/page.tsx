@@ -9,9 +9,13 @@ import {
   Mail,
   Lock,
   ArrowRight,
+  CircleAlert,
   // Sparkles,
 } from 'lucide-react';
 // import Image from 'next/image';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
+import { getErrorMessage } from '@/lib/error-handler';
 import { authService } from '@/services/authService';
 import { useAuth } from '@/contexts/auth-context';
 
@@ -37,6 +41,7 @@ export default function LoginPage() {
   const [errors, setErrors] = useState<LoginErrors>({});
   const [isLoading, setIsLoading] = useState(false);
   const [generalError, setGeneralError] = useState<string | null>(null);
+  const [isUnverified, setIsUnverified] = useState(false);
 
   const validateEmail = (email: string) =>
     /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -51,6 +56,7 @@ export default function LoginPage() {
     e.preventDefault();
     const newErrors: Partial<FormData> = {};
     setGeneralError(null);
+    setIsUnverified(false);
 
     if (!formData.email)
       newErrors.email = 'El correo electrónico es obligatorio';
@@ -132,10 +138,15 @@ export default function LoginPage() {
         }
       }
     } catch (err) {
-      const errorMsg =
-        typeof err === 'object' && err !== null && 'message' in err
-          ? (err as { message: string }).message
-          : 'We are experiencing technical difficulties. Please try again later.';
+      const errorMsg = getErrorMessage(err);
+      
+      // Check if error is about unverified email
+      if (errorMsg.toLowerCase().includes('no se ha verificado') || 
+          errorMsg.toLowerCase().includes('not verified') ||
+          errorMsg.toLowerCase().includes('verificar')) {
+        setIsUnverified(true);
+      }
+      
       setGeneralError(errorMsg);
     } finally {
       setIsLoading(false);
@@ -333,7 +344,7 @@ export default function LoginPage() {
               >
                 {isLoading ? (
                   <>
-                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <LoadingSpinner size="sm" color="white" />
                     <span>Iniciando sesión...</span>
                   </>
                 ) : (
@@ -346,23 +357,30 @@ export default function LoginPage() {
 
               {/* Mensaje de error general */}
               {generalError && (
-                <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-2xl p-4 text-red-700 dark:text-red-200 text-center">
-                  <div className="flex items-center justify-center space-x-2">
-                    <svg
-                      className="w-5 h-5"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
+                <div className="space-y-3">
+                  <Alert variant="destructive" appearance="light" close={true} onClose={() => { setGeneralError(null); setIsUnverified(false); }}>
+                    <AlertIcon>
+                      <CircleAlert />
+                    </AlertIcon>
+                    <AlertTitle>{generalError}</AlertTitle>
+                  </Alert>
+                  
+                  {/* Botón para verificar email si no está verificado */}
+                  {isUnverified && (
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/auth/verify-email?email=${encodeURIComponent(formData.email)}`)}
+                      className="w-full py-2.5 text-sm font-medium rounded-xl border-2 transition-all duration-300 hover:scale-[1.02] flex items-center justify-center space-x-2"
+                      style={{ 
+                        borderColor: 'transparent',
+                        color: '#30CFCF',
+                        backgroundColor: 'transparent'
+                      }}
                     >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
-                    </svg>
-                    <span className="font-medium">{generalError}</span>
-                  </div>
+                      <Mail className="w-4 h-4" />
+                      <span>Verificar mi email</span>
+                    </button>
+                  )}
                 </div>
               )}
             </form>

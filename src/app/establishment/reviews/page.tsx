@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Star, ThumbsUp, ThumbsDown, Filter, ArrowUpDown } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Button } from '@/components/ui/button';
 import {
   Select,
@@ -60,9 +61,9 @@ export default function ReviewsPage() {
     }
   }, [isLoggedIn, user, loading, router]);
 
-  // Mock data - reemplazar con API
+  // Mock data - reemplazar con API 🏷️ MAQUETADO
   useEffect(() => {
-    const mockReviews: Review[] = [
+    const mockReviews: Review[] = [ // 🏷️ MAQUETADO
       {
         id: 1,
         author: 'María González',
@@ -122,7 +123,7 @@ export default function ReviewsPage() {
   if (!mounted || loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-cyan-500"></div>
+        <LoadingSpinner size="lg" color="#30CFCF" />
       </div>
     );
   }

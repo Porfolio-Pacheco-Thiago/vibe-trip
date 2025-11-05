@@ -5,11 +5,13 @@ import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 import { BookingProvider } from '@/contexts/booking-context';
 import { AuthProvider } from '@/contexts/auth-context';
+import { AlertProvider } from '@/hooks/use-alert';
 import { Navbar } from '@/components/layout/navbar';
 import Footer from '@/components/layout/footer';
 import { Suspense } from 'react';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/toaster';
+import { AlertContainer } from '@/components/ui/alert-container';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
@@ -38,18 +40,21 @@ export default function RootLayout({
         <Suspense fallback={null}>
           <AuthProvider>
             <BookingProvider>
-              <ThemeProvider
-                attribute="class"
-                enableSystem
-                disableTransitionOnChange
-                storageKey="theme"
-                defaultTheme="system"
-              >
-                <Navbar />
-                {children}
-                <Footer />
-                <Toaster />
-              </ThemeProvider>
+              <AlertProvider>
+                <ThemeProvider
+                  attribute="class"
+                  enableSystem
+                  disableTransitionOnChange
+                  storageKey="theme"
+                  defaultTheme="system"
+                >
+                  <Navbar />
+                  {children}
+                  <Footer />
+                  <Toaster />
+                  <AlertContainer />
+                </ThemeProvider>
+              </AlertProvider>
             </BookingProvider>
           </AuthProvider>
           <Analytics />

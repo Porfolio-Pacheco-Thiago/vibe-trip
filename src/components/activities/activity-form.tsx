@@ -14,8 +14,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
-import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
+import { CircleAlert, CircleCheck } from 'lucide-react';
+import { getErrorMessage } from '@/lib/error-handler';
 import { activityService, type ActivityIn, type AppActivity } from '@/services/activityService';
+import ActivityMediaUpload from '@/components/activities/activity-media-upload';
+import ActivityMediaManager from '@/components/activities/activity-media-manager';
+import type { ActivityImageOut } from '@/services/activityMediaService';
 
 interface ActivityFormProps {
   token: string;
@@ -24,17 +29,26 @@ interface ActivityFormProps {
   onSuccess?: (activity: AppActivity) => void;
 }
 
+/**
+ * Reusable Activity Form Component
+ * Handles both Create and Edit modes:
+ * - Create mode: empty fields, uploads queued until activity is created
+ * - Edit mode: pre-filled fields, can manage existing media immediately
+ */
+
 export default function ActivityForm({ token, initialData, activityId, onSuccess }: ActivityFormProps) {
   const router = useRouter();
-  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [formData, setFormData] = useState<ActivityIn>({
     titulo: '',
     descripcion: '',
     tipo: 'experiencia',
-    ubicacion: '',
     precio: undefined,
   });
+  const [createdActivityId, setCreatedActivityId] = useState<number | undefined>(activityId);
+  const [activityImages, setActivityImages] = useState<ActivityImageOut[]>([]);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -45,7 +59,6 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         titulo: initialData.name,
         descripcion: initialData.description || '',
         tipo: initialData.type as 'alojamiento' | 'experiencia' | 'culinario',
-        ubicacion: initialData.location.address,
         precio: initialData.price,
       });
     }
@@ -80,6 +93,8 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSuccessMessage(null);
+    setErrorMessage(null);
 
     if (!validateForm()) {
       return;
@@ -94,34 +109,39 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         // Update existing activity
         const updatedActivity = await activityService.updateActivity(activityId, formData, token);
         result = await activityService.fetchAppActivityById(updatedActivity.id);
-        
-        toast({
-          title: "Actividad actualizada",
-          description: "La actividad se ha actualizado exitosamente.",
-        });
+
+        setSuccessMessage("La actividad se ha actualizado exitosamente.");
+
+        setTimeout(() => {
+          if (onSuccess) {
+            onSuccess(result);
+          } else {
+            router.push(`/activity/${result.id}`);
+          }
+        }, 1500);
       } else {
         // Create new activity
         const newActivity = await activityService.createActivity(formData, token);
         result = await activityService.fetchAppActivityById(newActivity.id);
         
-        toast({
-          title: "Actividad creada",
-          description: "La actividad se ha creado exitosamente.",
-        });
-      }
-
-      if (onSuccess) {
-        onSuccess(result);
-      } else {
-        router.push(`/activity/${result.id}`);
+        // Set the created activity ID to enable image uploads
+        setCreatedActivityId(result.id);
+        
+        setSuccessMessage("La actividad se ha creado exitosamente.");
+        
+        // Redirect to the activity view after creation
+        setTimeout(() => {
+          if (onSuccess) {
+            onSuccess(result);
+          } else {
+            router.push(`/activity/${result.id}`);
+          }
+        }, 1500);
       }
     } catch (err) {
       console.error('Error al procesar actividad:', err);
-      toast({
-        title: "Error",
-        description: err instanceof Error ? err.message : 'Error desconocido',
-        variant: "destructive",
-      });
+      const errorMsg = getErrorMessage(err);
+      setErrorMessage(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -129,6 +149,26 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {/* Alerta de éxito */}
+      {successMessage && (
+        <Alert variant="success" appearance="light" close={true} onClose={() => setSuccessMessage(null)}>
+          <AlertIcon>
+            <CircleCheck />
+          </AlertIcon>
+          <AlertTitle>{successMessage}</AlertTitle>
+        </Alert>
+      )}
+
+      {/* Alerta de error */}
+      {errorMessage && (
+        <Alert variant="destructive" appearance="light" close={true} onClose={() => setErrorMessage(null)}>
+          <AlertIcon>
+            <CircleAlert />
+          </AlertIcon>
+          <AlertTitle>{errorMessage}</AlertTitle>
+        </Alert>
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="titulo">
           Título <span className="text-destructive">*</span>
@@ -197,17 +237,23 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         )}
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="ubicacion">Ubicación</Label>
-        <Input
-          id="ubicacion"
-          type="text"
-          value={formData.ubicacion || ''}
-          onChange={(e) =>
-            setFormData({ ...formData, ubicacion: e.target.value })
-          }
-          placeholder="Ej: Palermo, Buenos Aires"
-        />
+      {/* Nota informativa sobre ubicación */}
+      <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20 p-4">
+        <div className="flex gap-3">
+          <div className="flex-shrink-0">
+            <svg className="h-5 w-5 text-blue-600 dark:text-blue-400" fill="currentColor" viewBox="0 0 20 20">
+              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+            </svg>
+          </div>
+          <div>
+            <h3 className="text-sm font-medium text-blue-900 dark:text-blue-100">
+              Ubicación automática
+            </h3>
+            <p className="mt-1 text-sm text-blue-700 dark:text-blue-300">
+              La ubicación de esta actividad se toma automáticamente de la dirección registrada en tu establecimiento.
+            </p>
+          </div>
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -229,6 +275,29 @@ export default function ActivityForm({ token, initialData, activityId, onSuccess
         />
         {errors.precio && (
           <p className="text-sm text-destructive">{errors.precio}</p>
+        )}
+      </div>
+
+      {/* Media Management Section */}
+      <div className="pt-4 border-t border-border">
+        {activityId ? (
+          // Edit mode: Use ActivityMediaManager for existing activities
+          <>
+            <h3 className="text-lg font-semibold mb-4">Gestión de Imágenes y Videos</h3>
+            <ActivityMediaManager
+              activityId={activityId}
+              token={token}
+              disabled={loading}
+            />
+          </>
+        ) : (
+          // Create mode: Use ActivityMediaUpload that queues uploads
+          <ActivityMediaUpload
+            activityId={createdActivityId}
+            token={token}
+            onImagesChange={setActivityImages}
+            disabled={loading}
+          />
         )}
       </div>
 

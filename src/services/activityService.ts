@@ -1,5 +1,6 @@
 // Servicio de actividades para VibeTripFront
 import { buildApiUrl } from '@/lib/api-config';
+import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
 export interface ActivityIn {
   titulo: string;
@@ -16,6 +17,10 @@ export interface ActivityOut {
   tipo: 'alojamiento' | 'experiencia' | 'culinario';
   ubicacion?: string;
   precio?: number | string; // El backend puede devolver string
+  establishment_id?: number; // ID del establecimiento que creó la actividad
+  establecimiento_id?: number; // Variante alternativa del campo
+  owner_id?: number; // Otra posible variante
+  business_id?: number; // Otra posible variante
 }
 
 // Mapper: ActivityOut -> app's Activity shape
@@ -38,7 +43,29 @@ export type AppActivity = {
   description?: string;
   availableDates?: string[];
   media?: { photos: string[] };
+  establishmentId?: number; // ID del establecimiento
 };
+
+// Interfaz para filtros de actividades con soporte completo de la API
+export interface ActivityFilters {
+  skip?: number;
+  limit?: number;
+  search?: string;
+  tipo?: string;
+  min_precio?: number;
+  max_precio?: number;
+  min_calificacion?: number;
+  max_calificacion?: number;
+  // Filtros geográficos - Bounding box
+  min_lat?: number;  // Latitud mínima del bounding box (-90 a 90)
+  max_lat?: number;  // Latitud máxima del bounding box (-90 a 90)
+  min_lng?: number;  // Longitud mínima del bounding box (-180 a 180)
+  max_lng?: number;  // Longitud máxima del bounding box (-180 a 180)
+  // Filtros geográficos - Radio
+  lat?: number;      // Latitud del centro para filtro de radio (-90 a 90)
+  lng?: number;      // Longitud del centro para filtro de radio (-180 a 180)
+  radius?: number;   // Radio en kilómetros (por defecto 5)
+}
 
 const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
   // Convertir precio a número si viene como string
@@ -49,6 +76,16 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
   const seed = a.id;
   const rating = 3 + ((seed * 7) % 20) / 10; // Rating entre 3.0 y 5.0
   const reviews = 50 + ((seed * 13) % 450); // Reviews entre 50 y 500
+
+  // Intentar obtener el establishment_id de cualquier variante posible
+  const establishmentId = a.establishment_id ?? a.establecimiento_id ?? a.owner_id ?? a.business_id;
+  
+  // Debug: ver qué está llegando del backend
+  if (a.id) {
+    console.log('🔍 Activity ID:', a.id);
+    console.log('📦 Raw activity from backend:', JSON.stringify(a, null, 2));
+    console.log('🏪 Establishment ID found:', establishmentId);
+  }
 
   return {
     id: a.id,
@@ -69,17 +106,43 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
     description: a.descripcion,
     availableDates: [],
     media: { photos: ['/placeholder.svg'] },
+    establishmentId: establishmentId, // Usar la variante que exista
   };
 };
 
 export const activityService = {
-  // GET /api/v1/activities/ - Lista todas las actividades (sin autenticación)
-  getActivities: async (): Promise<ActivityOut[]> => {
+  // GET /api/v1/activities/ - Lista actividades con filtros opcionales incluyendo bounding box geográfico
+  getActivities: async (filters: ActivityFilters = {}): Promise<ActivityOut[]> => {
     try {
-      const listUrl = buildApiUrl('/activities/');
-      console.log('🔍 Fetching activities from:', listUrl);
+      // Construir URL con todos los parámetros de filtrado
+      const url = new URL(buildApiUrl('/activities/'));
       
-      const res = await fetch(listUrl, {
+      // Paginación
+      if (filters.skip !== undefined) url.searchParams.append('skip', filters.skip.toString());
+      if (filters.limit !== undefined) url.searchParams.append('limit', filters.limit.toString());
+      
+      // Filtros generales
+      if (filters.search) url.searchParams.append('search', filters.search);
+      if (filters.tipo) url.searchParams.append('tipo', filters.tipo);
+      if (filters.min_precio !== undefined) url.searchParams.append('min_precio', filters.min_precio.toString());
+      if (filters.max_precio !== undefined) url.searchParams.append('max_precio', filters.max_precio.toString());
+      if (filters.min_calificacion !== undefined) url.searchParams.append('min_calificacion', filters.min_calificacion.toString());
+      if (filters.max_calificacion !== undefined) url.searchParams.append('max_calificacion', filters.max_calificacion.toString());
+      
+      // Filtros geográficos (bounding box)
+      if (filters.min_lat !== undefined) url.searchParams.append('min_lat', filters.min_lat.toString());
+      if (filters.max_lat !== undefined) url.searchParams.append('max_lat', filters.max_lat.toString());
+      if (filters.min_lng !== undefined) url.searchParams.append('min_lng', filters.min_lng.toString());
+      if (filters.max_lng !== undefined) url.searchParams.append('max_lng', filters.max_lng.toString());
+      
+      // Filtros geográficos (radio)
+      if (filters.lat !== undefined) url.searchParams.append('lat', filters.lat.toString());
+      if (filters.lng !== undefined) url.searchParams.append('lng', filters.lng.toString());
+      if (filters.radius !== undefined) url.searchParams.append('radius', filters.radius.toString());
+      
+      console.log('🔍 Fetching activities from:', url.toString());
+      
+      const res = await fetch(url.toString(), {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
       });
@@ -99,15 +162,10 @@ export const activityService = {
         if (res.status === 404) {
           throw new Error('No se encontraron actividades');
         }
-        let msg = res.statusText || 'Error al obtener actividades';
-        if (responseData && typeof responseData === 'object') {
-          const data = responseData as Record<string, unknown>;
-          msg =
-            (data.detail as string) ||
-            (data.error as string) ||
-            (data.message as string) ||
-            msg;
-        }
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener actividades'
+        );
         throw new Error(msg);
       }
 
@@ -171,15 +229,10 @@ export const activityService = {
         if (res.status === 401 || res.status === 403) {
           throw new Error('No autorizado. Debes iniciar sesión como establecimiento.');
         }
-        let msg = res.statusText || 'Error al obtener actividades';
-        if (responseData && typeof responseData === 'object') {
-          const data = responseData as Record<string, unknown>;
-          msg =
-            (data.detail as string) ||
-            (data.error as string) ||
-            (data.message as string) ||
-            msg;
-        }
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener actividades'
+        );
         throw new Error(msg);
       }
 
@@ -227,15 +280,10 @@ export const activityService = {
       if (res.status === 404) {
         throw new Error('Actividad no encontrada');
       }
-      let msg = res.statusText || 'Error al obtener actividad';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener actividad'
+      );
       throw new Error(msg);
     }
 
@@ -270,15 +318,10 @@ export const activityService = {
           'No autorizado. Debes iniciar sesión como establecimiento.'
         );
       }
-      let msg = res.statusText || 'Error al crear actividad';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al crear actividad'
+      );
       throw new Error(msg);
     }
 
@@ -317,28 +360,29 @@ export const activityService = {
       if (res.status === 404) {
         throw new Error('Actividad no encontrada');
       }
-      let msg = res.statusText || 'Error al actualizar actividad';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al actualizar actividad'
+      );
       throw new Error(msg);
     }
 
     return responseData as ActivityOut;
   },
 
-  // Helper: obtiene actividades y las mapea al formato de la app
-  fetchAppActivities: async (): Promise<AppActivity[]> => {
-    console.log('🎬 fetchAppActivities started');
+  // Helper: obtiene actividades con filtros opcionales y las mapea al formato de la app
+  // OPTIMIZADO: Ya no carga todas las imágenes de golpe para mejorar rendimiento
+  fetchAppActivities: async (filters: ActivityFilters = {}): Promise<AppActivity[]> => {
+    console.log('🎬 fetchAppActivities started with filters:', filters);
     try {
-      const activities = await activityService.getActivities();
+      const activities = await activityService.getActivities(filters);
       console.log('🔄 Mapping activities:', activities.length);
       const mapped = activities.map(mapActivityOutToApp);
+      
+      // IMPORTANTE: NO cargamos las imágenes aquí para mejorar el rendimiento inicial
+      // Las imágenes se cargarán bajo demanda cuando se necesiten (lazy loading)
+      // Esto reduce drásticamente el tiempo de carga inicial de la página
+      
       console.log('✅ fetchAppActivities completed:', mapped.length);
       return mapped;
     } catch (error) {
@@ -347,10 +391,47 @@ export const activityService = {
     }
   },
 
+  // Helper: Carga imágenes para una actividad específica (lazy loading)
+  loadActivityImages: async (activityId: number): Promise<string[]> => {
+    try {
+      const { activityMediaService } = await import('./activityMediaService');
+      const images = await activityMediaService.getImages(activityId);
+      if (images.length > 0) {
+        return images.map(img => 
+          activityMediaService.getImageFileUrl(activityId, img.id)
+        );
+      }
+      return [];
+    } catch (error) {
+      console.error(`Error loading images for activity ${activityId}:`, error);
+      return [];
+    }
+  },
+
   // Helper: obtiene una actividad por ID y la mapea al formato de la app
   fetchAppActivityById: async (id: number): Promise<AppActivity> => {
     const activity = await activityService.getActivityById(id);
-    return mapActivityOutToApp(activity);
+    const appActivity = mapActivityOutToApp(activity);
+    
+    // Intentar cargar imágenes de la API
+    try {
+      const { activityMediaService } = await import('./activityMediaService');
+      const images = await activityMediaService.getImages(id);
+      if (images.length > 0) {
+        const imageUrls = images.map(img => 
+          activityMediaService.getImageFileUrl(id, img.id)
+        );
+        appActivity.media = { 
+          photos: imageUrls 
+        };
+        appActivity.image = imageUrls[0]; // Primera imagen como principal
+      }
+    } catch (error) {
+      console.error('Error loading activity images:', error);
+      // Continuar con la imagen placeholder si hay error
+    }
+    
+    return appActivity;
   },
 
   // Helper: obtiene actividades del establecimiento autenticado y las mapea al formato de la app

@@ -13,7 +13,9 @@ import {
   LogOut,
   Plus,
 } from 'lucide-react';
+import { PageLoading } from '@/components/shared/loading-wrappers';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import {
   Card,
   CardContent,
@@ -24,14 +26,8 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { activityService, type AppActivity } from '@/services/activityService';
 import { authService } from '@/services/authService';
-import { Badge } from '@/components/ui/badge';
-
-// Componente helper para badge de maquetado
-const renderMockBadge = (label = 'Maquetado') => (
-  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-    {label}
-  </Badge>
-);
+import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
+import { CircleAlert } from 'lucide-react';
 
 export default function EstablishmentDashboard() {
   const { user, isLoggedIn, loading, logout, token } = useAuth();
@@ -93,12 +89,14 @@ export default function EstablishmentDashboard() {
     router.push('/auth/login');
   };
 
+  const renderMockBadge = (label = 'Maquetado') => (
+    <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+      {label}
+    </Badge>
+  );
+
   if (!mounted || loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-cyan-500"></div>
-      </div>
-    );
+    return <PageLoading />;
   }
 
   if (!isLoggedIn || user?.role !== 'establishment') {
@@ -107,12 +105,12 @@ export default function EstablishmentDashboard() {
 
   // Mock data - reemplazar con llamada a API
   const dashboardStats = {
-    totalRevenue: 12500.0,
-    totalBookings: 145,
-    averageRating: 4.7,
-    activeActivities: 8,
-    pendingReservations: 12,
-    upcomingBookings: 24,
+    totalRevenue: 12500.0, // 🏷️ MAQUETADO
+    totalBookings: 145, // 🏷️ MAQUETADO
+    averageRating: 4.7, // 🏷️ MAQUETADO
+    activeActivities: 8, // 🏷️ MAQUETADO
+    pendingReservations: 12, // 🏷️ MAQUETADO
+    upcomingBookings: 24, // 🏷️ MAQUETADO
   };
 
   return (
@@ -153,6 +151,18 @@ export default function EstablishmentDashboard() {
 
       {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Alerta de error al cargar actividades */}
+        {activitiesError && (
+          <div className="mb-6">
+            <Alert variant="destructive" appearance="light" close={true} onClose={() => setActivitiesError(null)}>
+              <AlertIcon>
+                <CircleAlert />
+              </AlertIcon>
+              <AlertTitle>{activitiesError}</AlertTitle>
+            </Alert>
+          </div>
+        )}
+
         {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           {/* Revenue Card */}
@@ -168,11 +178,14 @@ export default function EstablishmentDashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                ${dashboardStats.totalRevenue.toLocaleString('es-AR')} USD
+              <div className="flex items-center gap-2">
+                <div className="text-3xl font-bold text-gray-900 dark:text-white">
+                  ${dashboardStats.totalRevenue.toLocaleString('es-AR')} USD
+                </div>
+                {renderMockBadge()}
               </div>
               <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                Este mes
+                Este mes {renderMockBadge()}
               </p>
             </CardContent>
           </Card>
@@ -190,11 +203,14 @@ export default function EstablishmentDashboard() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                {dashboardStats.totalBookings}
+              <div className="flex items-center gap-2">
+                <div className="text-3xl font-bold text-gray-900 dark:text-white">
+                  {dashboardStats.totalBookings}
+                </div>
+                {renderMockBadge()}
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                {dashboardStats.pendingReservations} pendientes
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                {dashboardStats.pendingReservations} pendientes {renderMockBadge()}
               </p>
             </CardContent>
           </Card>
@@ -219,62 +235,19 @@ export default function EstablishmentDashboard() {
                 <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
                   / 5.0
                 </div>
+                {renderMockBadge()}
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                Excelente desempeño
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                Excelente desempeño {renderMockBadge()}
               </p>
             </CardContent>
           </Card>
         </div>
 
         {/* Actions and Info Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Quick Actions */}
-          <div className="lg:col-span-1">
-            <Card>
-              <CardHeader>
-                <CardTitle>Acciones Rápidas</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <Link href="/activity/create" className="block">
-                  <Button className="w-full justify-start gap-2 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600">
-                    <Plus className="w-4 h-4" />
-                    Crear Actividad
-                  </Button>
-                </Link>
-                <Link href="/establishment/reservations" className="block">
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start gap-2"
-                  >
-                    <Calendar className="w-4 h-4" />
-                    Ver Reservaciones
-                  </Button>
-                </Link>
-                <Link href="/establishment/statistics" className="block">
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start gap-2"
-                  >
-                    <TrendingUp className="w-4 h-4" />
-                    Ver Estadísticas
-                  </Button>
-                </Link>
-                <Link href="/establishment/profile" className="block">
-                  <Button
-                    variant="outline"
-                    className="w-full justify-start gap-2"
-                  >
-                    <Settings className="w-4 h-4" />
-                    Mi Perfil
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          </div>
-
+        <div className="grid grid-cols-1 gap-8">
           {/* Recent Activity */}
-          <div className="lg:col-span-2">
+          <div>
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between gap-3">
@@ -282,7 +255,6 @@ export default function EstablishmentDashboard() {
                     <CardTitle>Actividades</CardTitle>
                     <CardDescription>Tus actividades más recientes</CardDescription>
                   </div>
-                  {renderMockBadge()}
                 </div>
               </CardHeader>
               <CardContent>
@@ -383,14 +355,13 @@ export default function EstablishmentDashboard() {
             </Card>
           </div>
         </div>
-
-        {/* Upcoming Bookings */}
         <div className="mt-8">
           <Card>
             <CardHeader>
               <CardTitle>Próximas Reservaciones</CardTitle>
-              <CardDescription>
+              <CardDescription className="flex items-center gap-2 mt-1">
                 {dashboardStats.upcomingBookings} reservaciones próximas
+                {renderMockBadge()}
               </CardDescription>
             </CardHeader>
             <CardContent>

@@ -21,6 +21,7 @@ export interface Activity {
   schedule?: string;
   availableDates?: string[];
   capacity?: number;
+  establishmentId?: number; // ID del establecimiento que ofrece la actividad
   media?: {
     photos: string[];
     videos?: string[];
@@ -48,9 +49,9 @@ export const locations = {
   },
 };
 
-// MUCHAS actividades generadas automáticamente
-export const activities: Activity[] = [];
-const baseActivities: Omit<Activity, 'id'>[] = [
+// MUCHAS actividades generadas automáticamente 🏷️ MAQUETADO
+export const activities: Activity[] = []; // 🏷️ MAQUETADO
+const baseActivities: Omit<Activity, 'id'>[] = [ // 🏷️ MAQUETADO
   {
     name: 'Tour Gastronómico Puerto Madero',
     type: 'Tour',

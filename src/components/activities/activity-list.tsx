@@ -3,25 +3,65 @@
 import type { Activity } from '@/lib/activities-data';
 import Link from 'next/link';
 import Image from 'next/image';
+import { useState, useEffect } from 'react';
+import { Button } from '@/components/ui/button';
+import { Edit2 } from 'lucide-react';
+import ActivityCardGrid from './shared/activity-card-grid';
+import { activityService } from '@/services/activityService';
 
 interface ActivityListProps {
   activities: Activity[];
   viewMode?: 'grid' | 'list';
+  showEditButton?: boolean;
+  currentEstablishmentId?: number;
 }
 
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from '@/components/ui/carousel';
+export default function ActivityList({ 
+  activities, 
+  viewMode = 'grid',
+  showEditButton = false,
+  currentEstablishmentId,
+}: ActivityListProps) {
+  const [activitiesWithImages, setActivitiesWithImages] = useState<Activity[]>(activities);
+  const [loadingImages, setLoadingImages] = useState(false);
 
-export default function ActivityList({ activities, viewMode = 'grid' }: ActivityListProps) {
-  const PAGE_SIZE = 9; // 3 filas de 3 columnas
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  // Cargar imágenes para las actividades visibles
+  useEffect(() => {
+    const loadImages = async () => {
+      if (loadingImages) return;
+      
+      setLoadingImages(true);
+      
+      const updatedActivities = await Promise.all(
+        activities.map(async (activity) => {
+          // Si ya tiene imágenes cargadas (no placeholder), no volver a cargar
+          if (activity.media?.photos && activity.media.photos.length > 0 && !activity.media.photos[0].includes('placeholder')) {
+            return activity;
+          }
+
+          try {
+            const images = await activityService.loadActivityImages(activity.id);
+            if (images.length > 0) {
+              return {
+                ...activity,
+                media: { photos: images },
+                image: images[0],
+              };
+            }
+          } catch (error) {
+            console.error(`Error loading images for activity ${activity.id}:`, error);
+          }
+          
+          return activity;
+        })
+      );
+
+      setActivitiesWithImages(updatedActivities);
+      setLoadingImages(false);
+    };
+
+    loadImages();
+  }, [activities, loadingImages]);
 
   if (activities.length === 0) {
     return (
@@ -34,7 +74,7 @@ export default function ActivityList({ activities, viewMode = 'grid' }: Activity
   return (
     <>
       <div className={viewMode === 'list' ? 'space-y-4' : 'grid gap-6 md:grid-cols-2 lg:grid-cols-3'}>
-        {activities.slice(0, visibleCount).map((activity) => {
+        {activitiesWithImages.map((activity) => {
           const images = activity.media?.photos?.length
             ? activity.media.photos
             : [activity.image || '/placeholder.svg'];
@@ -53,6 +93,9 @@ export default function ActivityList({ activities, viewMode = 'grid' }: Activity
                       fill
                       className="object-cover"
                       sizes="160px"
+                      loading="lazy"
+                      placeholder="blur"
+                      blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2UyZThlZiIvPjwvc3ZnPg=="
                     />
                   </div>
                 </div>
@@ -80,12 +123,23 @@ export default function ActivityList({ activities, viewMode = 'grid' }: Activity
                         ${activity.price.toLocaleString()}
                       </div>
                     </div>
-                    <Link
-                      href={`/activity/${activity.id}`}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white"
-                    >
-                      Ver detalles
-                    </Link>
+                    <div className="flex gap-2">
+                      {showEditButton && (
+                        <Link
+                          href={`/activity/${activity.id}/edit`}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-secondary/10 text-secondary font-medium text-sm transition-all duration-200 hover:bg-secondary hover:text-white"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                          Editar
+                        </Link>
+                      )}
+                      <Link
+                        href={`/activity/${activity.id}`}
+                        className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white"
+                      >
+                        Ver detalles
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -93,100 +147,16 @@ export default function ActivityList({ activities, viewMode = 'grid' }: Activity
           }
 
           return (
-            <div
+            <ActivityCardGrid
               key={activity.id}
-              className="group flex flex-col rounded-xl border border-border bg-card p-5 shadow-md transition-shadow hover:shadow-lg min-h-[340px]"
-            >
-              <Carousel className="w-full mb-4 relative">
-                <CarouselContent>
-                  {images.slice(0, 3).map((img, idx) => (
-                    <CarouselItem
-                      key={img + idx}
-                      className="flex justify-center"
-                    >
-                      <div className="relative w-full h-56 overflow-hidden rounded-xl">
-                        <Image
-                          src={img}
-                          alt={activity.name}
-                          fill
-                          className="object-cover"
-                          sizes="(max-width: 768px) 100vw, 384px"
-                        />
-                      </div>
-                    </CarouselItem>
-                  ))}
-                  {images.length > 3 && (
-                    <CarouselItem key="ver-mas" className="flex justify-center">
-                      <button
-                        className="relative w-full h-56 overflow-hidden rounded-xl flex items-center justify-center bg-black/60 text-white text-lg font-semibold hover:bg-black/80 transition"
-                        onClick={() =>
-                          (window.location.href = `/activity/${activity.id}`)
-                        }
-                        tabIndex={0}
-                        aria-label="Ver más imágenes"
-                      >
-                        Ver más imágenes
-                      </button>
-                    </CarouselItem>
-                  )}
-                </CarouselContent>
-                <CarouselPrevious className="left-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none group-hover:pointer-events-auto z-10 bg-white/80 hover:bg-primary text-primary hover:text-white border-none shadow-sm backdrop-blur-sm disabled:opacity-0 disabled:pointer-events-none" />
-                <CarouselNext className="right-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none group-hover:pointer-events-auto z-10 bg-white/80 hover:bg-primary text-primary hover:text-white border-none shadow-sm backdrop-blur-sm" />
-              </Carousel>
-              <div className="flex flex-1 flex-col justify-between">
-                <div>
-                  <h3 className="mb-2 font-semibold text-lg text-foreground line-clamp-1">
-                    {activity.name}
-                  </h3>
-                  <p className="text-base text-muted-foreground">
-                    {activity.type} • {activity.location.city}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between mt-2">
-                  <div className="flex items-center gap-1 text-base">
-                    <span className="font-semibold text-foreground">
-                      {activity.rating}
-                    </span>
-                    <span className="text-secondary">★</span>
-                  </div>
-                  <div className="font-bold text-primary text-lg">
-                    ${activity.price.toLocaleString()} USD
-                  </div>
-                </div>
-                <Link
-                  href={`/activity/${activity.id}`}
-                  className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white shadow-sm group/details"
-                >
-                  <span>Ver detalles</span>
-                  <svg
-                    className="w-4 h-4 transition-transform duration-200 group-hover/details:translate-x-1"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M9 5l7 7-7 7"
-                    />
-                  </svg>
-                </Link>
-              </div>
-            </div>
+              activity={activity}
+              images={images}
+              showEditButton={showEditButton}
+              showDetailsButton={true}
+            />
           );
         })}
       </div>
-      {visibleCount < activities.length && (
-        <div className="flex justify-center mt-8">
-          <Button
-            onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-            size="lg"
-          >
-            Mostrar más
-          </Button>
-        </div>
-      )}
     </>
   );
 }

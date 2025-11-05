@@ -30,7 +30,7 @@ interface TouristProfile {
   averageRating: number;
 }
 
-const mockProfile: TouristProfile = {
+const mockProfile: TouristProfile = { // 🏷️ MAQUETADO
   email: 'turista@example.com',
   firstName: 'Juan',
   lastName: 'Pérez',
@@ -40,8 +40,8 @@ const mockProfile: TouristProfile = {
   city: 'Madrid',
   bio: 'Amante de los viajes y las experiencias nuevas',
   memberSince: '2024-03-15',
-  totalReviews: 12,
-  averageRating: 4.7,
+  totalReviews: 12, // 🏷️ MAQUETADO
+  averageRating: 4.7, // 🏷️ MAQUETADO
 };
 
 export default function TouristProfilePage() {

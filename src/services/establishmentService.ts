@@ -1,5 +1,6 @@
 // Servicio para establecimientos y gestión de horarios en VibeTripFront
 import { buildApiUrl } from '@/lib/api-config';
+import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
 // Helper para normalizar errores de red
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -158,15 +159,10 @@ export const establishmentService = {
     } catch {}
 
     if (!res.ok) {
-      let msg = res.statusText || 'Error al actualizar establecimiento';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al actualizar establecimiento'
+      );
       throw new Error(msg);
     }
 
@@ -268,15 +264,10 @@ export const establishmentService = {
           'No se encontraron horarios para este establecimiento. Usa POST para crearlos.'
         );
       }
-      let msg = res.statusText || 'Error al actualizar horarios';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al actualizar horarios'
+      );
       throw new Error(msg);
     }
 
@@ -308,15 +299,10 @@ export const establishmentService = {
           'No se encontraron horarios para este establecimiento.'
         );
       }
-      let msg = res.statusText || 'Error al obtener horarios';
-      if (responseData && typeof responseData === 'object') {
-        const data = responseData as Record<string, unknown>;
-        msg =
-          (data.detail as string) ||
-          (data.error as string) ||
-          (data.message as string) ||
-          msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener horarios'
+      );
       throw new Error(msg);
     }
 
@@ -330,11 +316,10 @@ export const establishmentService = {
     let data: unknown = null;
     try { data = await res.json(); } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Error al obtener imágenes';
-      if (data && typeof data === 'object') {
-        const d = data as Record<string, unknown>;
-        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        data,
+        res.statusText || 'Error al obtener imágenes'
+      );
       throw new Error(msg);
     }
     return data as EstablishmentImageOut[];
@@ -356,11 +341,10 @@ export const establishmentService = {
     let data: unknown = null;
     try { data = await res.json(); } catch {}
     if (!res.ok) {
-      let msg = res.statusText || 'Error al subir imagen';
-      if (data && typeof data === 'object') {
-        const d = data as Record<string, unknown>;
-        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        data,
+        res.statusText || 'Error al subir imagen'
+      );
       throw new Error(msg);
     }
     return data as EstablishmentImageUploadResponse;
@@ -377,13 +361,12 @@ export const establishmentService = {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) {
-      let msg = res.statusText || 'Error al eliminar imagen';
       let data: unknown = null;
       try { data = await res.json(); } catch {}
-      if (data && typeof data === 'object') {
-        const d = data as Record<string, unknown>;
-        msg = (d.detail as string) || (d.error as string) || (d.message as string) || msg;
-      }
+      const msg = extractErrorMessageFromResponse(
+        data,
+        res.statusText || 'Error al eliminar imagen'
+      );
       throw new Error(msg);
     }
   },
@@ -465,36 +448,109 @@ export const establishmentService = {
     videoId: number
   ): string => buildApiUrl(`/establishments/${establishmentId}/videos/${videoId}/file`),
 
-  // GET /api/v1/establishments/{establishment_id}
-  // Nota: No existe endpoint GET específico para establecimiento en el API.
-  // Usamos getCurrentUser() que devuelve los datos del establecimiento autenticado.
-  // Este método mantiene la interfaz pero delega a getCurrentUser
-  getEstablishment: async (establishmentId: number, token?: string): Promise<EstablishmentOut> => {
-    if (!token) {
-      throw new Error('Token requerido para obtener datos del establecimiento');
+  // GET /api/v1/establishments - Lista todos los establecimientos (público)
+  getPublicEstablishments: async (): Promise<EstablishmentOut[]> => {
+    const res = await safeFetch(
+      buildApiUrl('/establishments'),
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+
+    if (!res.ok) {
+      let msg = res.statusText || 'Error al obtener establecimientos';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
     }
-    // El API no proporciona GET /establishments/{id}, usamos /auth/me
-    const currentUser = await establishmentService.getCurrentUser(token);
-    
-    // Mapear datos del usuario a EstablishmentOut
-    return {
-      id: currentUser.id,
-      email: currentUser.email,
-      name: currentUser.name,
-      contact_phone: currentUser.contact_phone,
-      contact_email: currentUser.contact_email,
-      website: currentUser.website,
-      description: currentUser.description,
-      social_networks: currentUser.social_networks,
-      type: currentUser.type,
-      address: currentUser.address,
-      city: currentUser.city,
-      country: currentUser.country,
-      phone: currentUser.phone,
-      formatted_address: currentUser.formatted_address,
-      latitude: currentUser.latitude,
-      longitude: currentUser.longitude,
-    } as EstablishmentOut;
+
+    return responseData as EstablishmentOut[];
+  },
+
+  // GET /api/v1/establishments/{establishment_id} - Vista pública (sin autenticación)
+  getPublicEstablishment: async (establishmentId: number): Promise<EstablishmentOut> => {
+    const res = await safeFetch(
+      buildApiUrl(`/establishments/${establishmentId}`),
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        throw new Error('Establecimiento no encontrado');
+      }
+      let msg = res.statusText || 'Error al obtener establecimiento';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+
+    return responseData as EstablishmentOut;
+  },
+
+  // GET /api/v1/establishments/{establishment_id}/activities - Obtener actividades de un establecimiento
+  getEstablishmentActivities: async (establishmentId: number): Promise<any[]> => {
+    const res = await safeFetch(
+      buildApiUrl(`/establishments/${establishmentId}/activities`),
+      {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        return []; // Si no hay actividades, retornar array vacío
+      }
+      let msg = res.statusText || 'Error al obtener actividades del establecimiento';
+      if (responseData && typeof responseData === 'object') {
+        const data = responseData as Record<string, unknown>;
+        msg =
+          (data.detail as string) ||
+          (data.error as string) ||
+          (data.message as string) ||
+          msg;
+      }
+      throw new Error(msg);
+    }
+
+    return responseData as any[];
   },
 
   // ===================== USUARIO ACTUAL =====================

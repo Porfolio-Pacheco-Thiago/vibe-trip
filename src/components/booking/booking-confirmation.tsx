@@ -5,8 +5,10 @@ import { useRouter } from 'next/navigation';
 import type { Activity } from '@/lib/activities-data';
 import { useBooking } from '@/contexts/booking-context';
 import Image from 'next/image';
-import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
+import { CircleCheck } from 'lucide-react';
+import { BackButton } from '@/components/shared';
 
 interface BookingConfirmationProps {
   activity: Activity;
@@ -57,21 +59,20 @@ export default function BookingConfirmation({
   return (
     <main className="min-h-screen bg-background">
       <div className="mx-auto max-w-3xl px-4 py-6 lg:py-8">
-        <button
-          onClick={() => router.back()}
-          className="mb-6 flex items-center gap-2 text-foreground hover:text-primary"
-        >
-          <ArrowLeft className="h-5 w-5" />
-          <span className="font-medium">Volver</span>
-        </button>
+        <BackButton variant="minimal" className="mb-6" />
 
         <h1 className="mb-6 text-2xl font-bold text-foreground lg:text-3xl">
           Confirmar Reserva
         </h1>
 
         {isBooked && (
-          <div className="mb-6 rounded-lg bg-success-muted p-4 text-center text-success">
-            ¡Reserva confirmada! Redirigiendo...
+          <div className="mb-6">
+            <Alert variant="success" appearance="light">
+              <AlertIcon>
+                <CircleCheck />
+              </AlertIcon>
+              <AlertTitle>¡Reserva confirmada! Redirigiendo...</AlertTitle>
+            </Alert>
           </div>
         )}
 

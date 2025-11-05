@@ -16,6 +16,7 @@ import {
   Star,
   Users,
 } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -64,7 +65,7 @@ export default function TouristDashboard() {
   if (!mounted || loading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-cyan-500"></div>
+        <LoadingSpinner size="lg" color="#30CFCF" />
       </div>
     );
   }
@@ -73,8 +74,8 @@ export default function TouristDashboard() {
     return null;
   }
 
-  // Mock data - reemplazar con llamada a API
-  const touristStats = {
+  // Mock data - reemplazar con llamada a API 🏷️ MAQUETADO
+  const touristStats = { // 🏷️ MAQUETADO
     upcomingBookings: 3,
     totalBookings: 12,
     benefitsAvailable: 5,
@@ -309,7 +310,7 @@ export default function TouristDashboard() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-4">
-                  {[
+                  {[ // 🏷️ MAQUETADO - Reservas de ejemplo
                     {
                       date: '28/10/2025',
                       activity: 'City Tour Guiado',

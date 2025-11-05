@@ -4,13 +4,9 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 
 const activityTypes = [
-  'Restaurante',
-  'Tour',
-  'Hotel',
-  'Museo',
-  'Clase',
-  'Paseo',
-  'Visita',
+  'Experiencia',
+  'Alojamiento',
+  'Culinario',
 ];
 
 interface TypeFilterProps {
