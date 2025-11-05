@@ -14,6 +14,7 @@ class ActivityOut(BaseModel):
     precio: Optional[Decimal]
     telefono: Optional[str]
     email: Optional[str]
+    establishment_id: Optional[int]
     calificacion: Optional[Decimal]
     # pydantic v2: usar from_attributes para leer modelos ORM
     model_config = {"from_attributes": True}
