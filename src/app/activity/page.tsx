@@ -36,7 +36,6 @@ export default function ActivitiesPage() {
   const [activities, setActivities] = useState<AppActivity[]>([]);
   const [establishments, setEstablishments] = useState<EstablishmentOut[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 18; // 18 = 6 filas x 3 columnas (múltiplo perfecto de 3)
@@ -65,7 +64,6 @@ export default function ActivitiesPage() {
   
   // Estados para paginación
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
-  const loadMoreButtonRef = useRef<HTMLDivElement>(null);
 
   // Cargar actividades con TODOS los filtros aplicados en el backend
   useEffect(() => {
@@ -92,8 +90,8 @@ export default function ActivitiesPage() {
 
     // Filtro por tipo
     if (filters.types.length > 0) {
-      // La API acepta un solo tipo, usar el primero seleccionado
-      activityFilters.tipo = filters.types[0];
+      // La API acepta un solo tipo, usar el primero seleccionado (convertir a minúsculas)
+      activityFilters.tipo = filters.types[0].toLowerCase();
     }
 
     // Filtros de precio
@@ -221,9 +219,20 @@ export default function ActivitiesPage() {
   const filteredActivities = useMemo(() => {
     let result = [...activities];
 
-    // Aplicar solo filtros del cliente que no están en el backend
-    // (location.neighborhood, location.city, location.country, availability)
+    // Aplicar filtros del cliente
     result = result.filter((activity) => {
+      // Type filter (convertir a minúsculas para comparación)
+      if (filters.types.length > 0) {
+        if (!filters.types.map(t => t.toLowerCase()).includes(activity.type.toLowerCase())) {
+          return false;
+        }
+      }
+
+      // Rating filter
+      if (activity.rating < filters.rating.min || activity.rating > filters.rating.max) {
+        return false;
+      }
+
       // Location filters (ciudad/país si se seleccionan manualmente)
       if (
         filters.location.neighborhood &&
@@ -275,7 +284,7 @@ export default function ActivitiesPage() {
     }
 
     return result;
-  }, [activities, filters.location, filters.availability, sortBy]);
+  }, [activities, filters.location, filters.availability, filters.types, filters.rating, sortBy]);
 
   // Actividades paginadas para mostrar
   const paginatedActivities = useMemo(() => {
@@ -292,16 +301,8 @@ export default function ActivitiesPage() {
 
   // Función para cargar más actividades
   const loadMoreActivities = useCallback(() => {
-    if (loadingMore || !hasMore) return;
-    
-    setLoadingMore(true);
-    
-    // Simular un pequeño delay para mejor UX
-    setTimeout(() => {
-      setDisplayedCount(prev => Math.min(prev + PAGE_SIZE, filteredActivities.length));
-      setLoadingMore(false);
-    }, 300);
-  }, [loadingMore, hasMore, filteredActivities.length]);
+    setDisplayedCount(prev => Math.min(prev + PAGE_SIZE, filteredActivities.length));
+  }, [filteredActivities.length]);
 
   // Top 10 más populares (basado en rating y reviews)
   const topPopular = useMemo(() => {
@@ -696,14 +697,7 @@ export default function ActivitiesPage() {
                 ) : filteredActivities.length === 0 ? (
                   'No se encontraron actividades'
                 ) : (
-                  <>
-                    Mostrando {Math.min(displayedCount, filteredActivities.length)} actividades
-                    {hasMore && (
-                      <span className="text-lg font-normal text-gray-600 dark:text-gray-400 ml-2">
-                        (hay más disponibles)
-                      </span>
-                    )}
-                  </>
+                  'Actividades'
                 )}
               </h2>
               {searchQuery && (
@@ -897,59 +891,28 @@ export default function ActivitiesPage() {
               </div>
               
               {/* Botón "Cargar más" - Solo se muestra si hay más actividades disponibles */}
-              {!searchQuery && 
-                activeFiltersCount === 0 && 
-                hasMore && 
-                !loading && (
+              {hasMore && !loading && (
                 <div className="flex justify-center mt-16 pb-8">
                   <Button
                     onClick={loadMoreActivities}
-                    disabled={loadingMore}
+                    disabled={false}
                     size="lg"
-                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:scale-100"
+                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95"
                   >
-                    {loadingMore ? (
-                      <>
-                        <svg
-                          className="w-5 h-5 animate-spin mr-2 inline"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <circle
-                            cx="12"
-                            cy="12"
-                            r="10"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            fill="none"
-                            opacity="0.3"
-                          />
-                          <path
-                            fill="currentColor"
-                            d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                          />
-                        </svg>
-                        <span>Cargando más actividades...</span>
-                      </>
-                    ) : (
-                      <>
-                        <svg
-                          className="w-5 h-5 ml-2 inline"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="2"
-                            d="M19 9l-7 7-7-7"
-                          />
-                        </svg>
-                        <span>Cargar más actividades</span>
-                      </>
-                    )}
+                    <svg
+                      className="w-5 h-5 ml-2 inline"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M19 9l-7 7-7-7"
+                      />
+                    </svg>
+                    <span>Cargar más actividades</span>
                   </Button>
                 </div>
               )}
