@@ -14,14 +14,12 @@ RUN apt-get update && apt-get install -y \
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 ENV PATH="/root/.local/bin:$PATH"
 
-# Copy requirements first for better caching
-COPY requirements.txt .
-
-# Install Python dependencies with uv
-RUN uv pip install --system --no-cache -r requirements.txt
-
-# Copy source code
+# Copy everything (simpler, but less caching)
 COPY . .
+
+# Install all dependencies and the package
+RUN uv pip install --system --no-cache -r requirements.txt && \
+    uv pip install --system --no-cache .
 
 # Create non-root user for security
 RUN useradd --create-home --shell /bin/bash app && chown -R app:app /app
