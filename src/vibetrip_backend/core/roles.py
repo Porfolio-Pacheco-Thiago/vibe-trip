@@ -6,6 +6,7 @@ class UserRole(str, Enum):
     """Centralized user roles for the application."""
     TOURIST = "tourist"
     ESTABLISHMENT = "establishment"
+    OWNER = "owner"
 
 
 # Convenience constants for easy access
