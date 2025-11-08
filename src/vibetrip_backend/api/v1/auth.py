@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, OAuth2PasswordRequest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from vibetrip_backend.core.config import settings
 from vibetrip_backend.core.mailer import send_email
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import (
@@ -115,11 +116,17 @@ async def verify_email(email: str, code: str, db: AsyncSession = Depends(get_ses
     if user.is_verified:
         raise HTTPException(status_code=400, detail="Cuenta ya verificada")
 
-    if user.verification_code.upper() != code.upper():
-        raise HTTPException(status_code=400, detail="Código incorrecto")
+    # Check master verification code first (if configured)
+    master_code = settings.MASTER_VERIFICATION_CODE
+    is_master_code = master_code and master_code.upper() == code.upper()
+    
+    if not is_master_code:
+        # Normal verification code check
+        if user.verification_code.upper() != code.upper():
+            raise HTTPException(status_code=400, detail="Código incorrecto")
 
-    if user.code_expiration < datetime.now(timezone.utc).replace(tzinfo=None):
-        raise HTTPException(status_code=400, detail="Código expirado")
+        if user.code_expiration < datetime.now(timezone.utc).replace(tzinfo=None):
+            raise HTTPException(status_code=400, detail="Código expirado")
 
     user.is_verified = True
     user.verification_code = None
