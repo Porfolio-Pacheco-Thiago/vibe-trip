@@ -21,8 +21,8 @@ export default function ActivityFormPageLayout({
   subtitle,
   children,
   showBackButton = false,
-  backButtonHref = '/establishment/activities',
-  backButtonLabel = 'Volver a Mis Actividades',
+  backButtonHref = '/company',
+  backButtonLabel = 'Volver',
 }: ActivityFormPageLayoutProps) {
   return (
     <main className="min-h-screen bg-background">

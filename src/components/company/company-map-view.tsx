@@ -1,0 +1,215 @@
+'use client';
+
+import type { CompanyEstablishment } from '@/types/company';
+import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
+import 'leaflet/dist/leaflet.css';
+import L from 'leaflet';
+import { useState, useMemo } from 'react';
+import { Dialog, DialogContent, DialogTrigger, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Maximize2, X, MapPin, Star, Building2, UtensilsCrossed } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+
+// Fix Leaflet default icon
+declare let window: any;
+if (typeof window !== 'undefined' && L.Icon.Default) {
+  L.Icon.Default.mergeOptions({
+    iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.3/dist/images/marker-icon-2x.png',
+    iconUrl: 'https://unpkg.com/leaflet@1.9.3/dist/images/marker-icon.png',
+    shadowUrl: 'https://unpkg.com/leaflet@1.9.3/dist/images/marker-shadow.png',
+  });
+}
+
+interface CompanyMapViewProps {
+  establishments: CompanyEstablishment[];
+}
+
+export default function CompanyMapView({ establishments }: CompanyMapViewProps) {
+  const router = useRouter();
+  const [modalOpen, setModalOpen] = useState(false);
+
+  // Calculate center point of all establishments
+  const centerCoords = useMemo(() => {
+    if (establishments.length === 0) {
+      return { lat: -34.6037389, lng: -58.3815704 }; // Buenos Aires default
+    }
+
+    const avgLat = establishments.reduce((sum, est) => sum + est.coordinates.lat, 0) / establishments.length;
+    const avgLng = establishments.reduce((sum, est) => sum + est.coordinates.lng, 0) / establishments.length;
+    
+    return { lat: avgLat, lng: avgLng };
+  }, [establishments]);
+
+  // Calculate appropriate zoom level based on establishment spread
+  const initialZoom = useMemo(() => {
+    if (establishments.length <= 1) return 13;
+    
+    const lats = establishments.map(e => e.coordinates.lat);
+    const lngs = establishments.map(e => e.coordinates.lng);
+    
+    const latSpread = Math.max(...lats) - Math.min(...lats);
+    const lngSpread = Math.max(...lngs) - Math.min(...lngs);
+    const maxSpread = Math.max(latSpread, lngSpread);
+    
+    // Adjust zoom based on spread
+    if (maxSpread > 5) return 6;
+    if (maxSpread > 2) return 8;
+    if (maxSpread > 1) return 10;
+    if (maxSpread > 0.5) return 11;
+    return 12;
+  }, [establishments]);
+
+  const getTypeLabel = (type: string) => {
+    return type === 'tour_agency' ? 'Agencia de tours' : 'Establecimiento gastronómico';
+  };
+
+  const getTypeIcon = (type: string) => {
+    return type === 'tour_agency' 
+      ? <Building2 className="w-3 h-3" /> 
+      : <UtensilsCrossed className="w-3 h-3" />;
+  };
+
+  const handleNavigateToEstablishment = (establishmentId: number) => {
+    router.push(`/establishment/${establishmentId}`);
+  };
+
+  // Reusable map component
+  const MapView = useMemo(() => {
+    return function MapViewImpl(props: { height?: string; zoom?: number }) {
+      return (
+        <MapContainer
+          center={[centerCoords.lat, centerCoords.lng]}
+          zoom={props.zoom || initialZoom}
+          style={{ height: props.height || '100%', width: '100%' }}
+          className="z-0 rounded-lg"
+          scrollWheelZoom={true}
+          dragging={true}
+          zoomControl={true}
+        >
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
+          {establishments.map((establishment) => (
+            <Marker
+              key={establishment.id}
+              position={[establishment.coordinates.lat, establishment.coordinates.lng]}
+            >
+              <Popup className="custom-popup">
+                <div className="p-2 min-w-[200px]">
+                  <div className="mb-2">
+                    <Badge variant="secondary" className="mb-2">
+                      {getTypeIcon(establishment.type)}
+                      <span className="ml-1">{getTypeLabel(establishment.type)}</span>
+                    </Badge>
+                  </div>
+                  
+                  <h3 className="font-semibold text-sm mb-1 text-foreground">
+                    {establishment.name}
+                  </h3>
+                  
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                    <MapPin className="w-3 h-3" />
+                    <span>{establishment.city}, {establishment.country}</span>
+                  </div>
+                  
+                  <div className="flex items-center gap-1 text-xs mb-3">
+                    <Star className="w-3 h-3 fill-primary text-primary" />
+                    <span className="font-semibold">{establishment.rating.toFixed(1)}</span>
+                    <span className="text-muted-foreground">({establishment.reviews} reseñas)</span>
+                  </div>
+                  
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    onClick={() => handleNavigateToEstablishment(establishment.id)}
+                  >
+                    Ver detalles
+                  </Button>
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+        </MapContainer>
+      );
+    };
+  }, [centerCoords, initialZoom, establishments]);
+
+  if (establishments.length === 0) {
+    return (
+      <div className="h-96 w-full rounded-lg border border-dashed border-border bg-muted/20 flex items-center justify-center">
+        <div className="text-center">
+          <MapPin className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">
+            No hay establecimientos para mostrar en el mapa
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="relative h-96 lg:h-[500px] w-full rounded-lg overflow-hidden border border-border shadow-lg">
+        {/* Expand button */}
+        <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+          {!modalOpen && (
+            <DialogTrigger asChild>
+              <button
+                type="button"
+                className="absolute top-3 right-3 z-10 flex items-center gap-1.5 rounded-lg bg-background/90 px-3 py-2 text-xs font-medium shadow-md hover:bg-background border border-border transition-colors backdrop-blur-sm"
+                title="Ampliar mapa"
+              >
+                <Maximize2 className="h-4 w-4" />
+                <span>Ampliar mapa</span>
+              </button>
+            </DialogTrigger>
+          )}
+
+          {/* Modal with expanded map */}
+          <DialogContent className="max-w-[95vw] w-[95vw] h-[90vh] flex flex-col p-0 bg-transparent border-none shadow-none gap-0">
+            <DialogTitle className="sr-only">Mapa de establecimientos expandido</DialogTitle>
+            <div className="flex-1 min-h-[600px] relative rounded-lg overflow-hidden bg-background border border-border shadow-2xl">
+              <MapView height="100%" zoom={initialZoom} />
+
+              {/* Info overlay in modal */}
+              <div className="absolute bottom-6 left-6 right-6 rounded-lg bg-background/95 px-4 py-3 backdrop-blur-sm z-[1000] shadow-xl border border-border">
+                <div className="font-semibold text-foreground text-base">
+                  Mostrando {establishments.length} establecimiento{establishments.length !== 1 ? 's' : ''}
+                </div>
+                <div className="text-sm text-muted-foreground mt-1">
+                  Haz clic en los marcadores para ver más detalles
+                </div>
+              </div>
+
+              {/* Close button in modal */}
+              <button
+                onClick={() => setModalOpen(false)}
+                className="absolute top-4 right-4 z-[1001] flex items-center gap-2 rounded-lg bg-background/90 px-4 py-2 text-sm font-medium shadow-lg hover:bg-background border border-border transition-colors backdrop-blur-sm"
+              >
+                <X className="h-4 w-4" />
+                Cerrar
+              </button>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {/* Main map (preview) */}
+        <MapView />
+
+        {/* Info overlay - only visible when modal is closed */}
+        {!modalOpen && (
+          <div className="absolute bottom-4 left-4 right-4 rounded-lg bg-background/95 px-4 py-3 text-sm backdrop-blur-sm z-10 shadow-lg border border-border">
+            <div className="font-medium text-foreground">
+              {establishments.length} establecimiento{establishments.length !== 1 ? 's' : ''} en el mapa
+            </div>
+            <div className="text-xs text-muted-foreground mt-1">
+              Haz clic en los marcadores para más información
+            </div>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

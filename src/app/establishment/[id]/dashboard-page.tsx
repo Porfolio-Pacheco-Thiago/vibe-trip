@@ -1,7 +1,7 @@
 'use client';
 
 import { useAuth } from '@/contexts/auth-context';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -12,6 +12,7 @@ import {
   Settings,
   LogOut,
   Plus,
+  ArrowLeft,
 } from 'lucide-react';
 import { PageLoading } from '@/components/shared/loading-wrappers';
 import { Button } from '@/components/ui/button';
@@ -25,11 +26,12 @@ import {
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { activityService, type AppActivity } from '@/services/activityService';
-import { authService } from '@/services/authService';
 import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
 import { CircleAlert } from 'lucide-react';
 
 export default function EstablishmentDashboard() {
+  const params = useParams();
+  const establishmentId = Number(params.id);
   const { user, isLoggedIn, loading, logout, token } = useAuth();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
@@ -37,18 +39,21 @@ export default function EstablishmentDashboard() {
   const [activitiesLoading, setActivitiesLoading] = useState(true);
   const [activitiesError, setActivitiesError] = useState<string | null>(null);
 
+  // Check if user is a company (establishment role)
+  const isCompanyUser = user?.role === 'establishment';
+
   // Verificar autenticación
   useEffect(() => {
     setMounted(true);
-    if (!loading && (!isLoggedIn || user?.role !== 'establishment')) {
+    if (!loading && !isLoggedIn) {
       router.push('/auth/login');
     }
-  }, [isLoggedIn, user, loading, router]);
+  }, [isLoggedIn, loading, router]);
 
-  // Fetch activities when component mounts and user is authenticated
+  // Fetch activities when component mounts
   useEffect(() => {
     const fetchActivities = async () => {
-      if (!isLoggedIn || user?.role !== 'establishment') {
+      if (!isLoggedIn || !establishmentId) {
         return;
       }
 
@@ -61,14 +66,6 @@ export default function EstablishmentDashboard() {
           throw new Error('No se encontró el token de autenticación');
         }
         
-        // Get establishment ID from user profile
-        const profile = await authService.getCurrentProfile(token);
-        const establishmentId = (profile as any)?.id;
-        
-        if (!establishmentId) {
-          throw new Error('No se pudo obtener el ID del establecimiento');
-        }
-        
         const activitiesData = await activityService.fetchEstablishmentAppActivities(establishmentId, token);
         setActivities(activitiesData);
       } catch (error) {
@@ -79,10 +76,10 @@ export default function EstablishmentDashboard() {
       }
     };
 
-    if (mounted && isLoggedIn && user?.role === 'establishment' && token) {
+    if (mounted && isLoggedIn && token && establishmentId) {
       fetchActivities();
     }
-  }, [mounted, isLoggedIn, user?.role, token]);
+  }, [mounted, isLoggedIn, token, establishmentId]);
 
   const handleLogout = () => {
     logout();
@@ -99,52 +96,73 @@ export default function EstablishmentDashboard() {
     return <PageLoading />;
   }
 
-  if (!isLoggedIn || user?.role !== 'establishment') {
+  if (!isLoggedIn) {
     return null;
   }
 
   // Mock data - reemplazar con llamada a API
   const dashboardStats = {
-    totalRevenue: 12500.0, // 🏷️ MAQUETADO
-    totalBookings: 145, // 🏷️ MAQUETADO
-    averageRating: 4.7, // 🏷️ MAQUETADO
-    activeActivities: 8, // 🏷️ MAQUETADO
-    pendingReservations: 12, // 🏷️ MAQUETADO
-    upcomingBookings: 24, // 🏷️ MAQUETADO
+    totalRevenue: 12500.0,
+    totalBookings: 145,
+    averageRating: 4.7,
+    activeActivities: 8,
+    pendingReservations: 12,
+    upcomingBookings: 24,
   };
 
   return (
     <main className="min-h-screen bg-background">
-      {/* Header */}
+      {/* Header - Only show user menu for company users */}
       <div className="sticky top-0 z-50 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                Panel de Establecimiento
-              </h1>
-              <p className="text-gray-600 dark:text-gray-400 mt-1">
-                Bienvenido,{' '}
-                <span className="font-semibold">
-                  {user?.name || 'Establecimiento'}
-                </span>
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Link href="/establishment/profile">
-                <Button variant="outline" size="icon">
-                  <Settings className="w-5 h-5" />
+            <div className="flex items-center gap-4">
+              {!isCompanyUser && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => router.back()}
+                  className="gap-2"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Volver
                 </Button>
-              </Link>
-              <Button
-                variant="outline"
-                onClick={handleLogout}
-                className="text-red-600 hover:text-red-700 hover:bg-red-50"
-              >
-                <LogOut className="w-4 h-4 mr-2" />
-                Cerrar sesión
-              </Button>
+              )}
+              <div>
+                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
+                  Panel de Establecimiento
+                </h1>
+                <p className="text-gray-600 dark:text-gray-400 mt-1">
+                  {isCompanyUser ? (
+                    <>
+                      Bienvenido,{' '}
+                      <span className="font-semibold">
+                        {user?.name || 'Establecimiento'}
+                      </span>
+                    </>
+                  ) : (
+                    <>Vista del establecimiento</>
+                  )}
+                </p>
+              </div>
             </div>
+            {isCompanyUser && (
+              <div className="flex items-center gap-3">
+                <Link href={`/establishment/${establishmentId}/profile`}>
+                  <Button variant="outline" size="icon">
+                    <Settings className="w-5 h-5" />
+                  </Button>
+                </Link>
+                <Button
+                  variant="outline"
+                  onClick={handleLogout}
+                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                >
+                  <LogOut className="w-4 h-4 mr-2" />
+                  Cerrar sesión
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -253,7 +271,7 @@ export default function EstablishmentDashboard() {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <CardTitle>Actividades</CardTitle>
-                    <CardDescription>Tus actividades más recientes</CardDescription>
+                    <CardDescription>Actividades del establecimiento</CardDescription>
                   </div>
                 </div>
               </CardHeader>
@@ -272,33 +290,6 @@ export default function EstablishmentDashboard() {
                         <Skeleton className="h-4 w-8 bg-gray-200 dark:bg-gray-600" />
                       </div>
                     ))}
-                    <div className="text-center pt-2">
-                      <Skeleton className="h-3 w-32 mx-auto bg-gray-200 dark:bg-gray-600" />
-                    </div>
-                  </div>
-                ) : activitiesError ? (
-                  <div className="text-center py-8">
-                    <div className="mb-4">
-                      <div className="mx-auto w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center mb-4">
-                        <svg className="w-6 h-6 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                        </svg>
-                      </div>
-                      <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                        Error al cargar tus actividades
-                      </h3>
-                      <p className="text-red-600 dark:text-red-400 mb-4">{activitiesError}</p>
-                    </div>
-                    <Button 
-                      variant="outline" 
-                      onClick={() => window.location.reload()}
-                      className="gap-2"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                      </svg>
-                      Reintentar
-                    </Button>
                   </div>
                 ) : activities.length === 0 ? (
                   <div className="text-center py-8">
@@ -307,18 +298,22 @@ export default function EstablishmentDashboard() {
                         <Plus className="w-6 h-6 text-gray-400" />
                       </div>
                       <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                        Aún no tienes actividades
+                        Aún no hay actividades
                       </h3>
                       <p className="text-muted-foreground mb-4">
-                        Crea tu primera actividad para comenzar a recibir reservas
+                        {isCompanyUser 
+                          ? 'Crea tu primera actividad para comenzar a recibir reservas'
+                          : 'Este establecimiento aún no tiene actividades publicadas'}
                       </p>
                     </div>
-                    <Link href="/activity/create">
-                      <Button className="gap-2">
-                        <Plus className="w-4 h-4" />
-                        Crear mi primera actividad
-                      </Button>
-                    </Link>
+                    {isCompanyUser && (
+                      <Link href="/activity/create">
+                        <Button className="gap-2">
+                          <Plus className="w-4 h-4" />
+                          Crear mi primera actividad
+                        </Button>
+                      </Link>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -346,7 +341,7 @@ export default function EstablishmentDashboard() {
                     ))}
                   </div>
                 )}
-                <Link href="/establishment/activities" className="block mt-4">
+                <Link href={`/establishment/${establishmentId}/activities`} className="block mt-4">
                   <Button variant="outline" className="w-full">
                     Ver todas las actividades
                   </Button>
@@ -355,69 +350,73 @@ export default function EstablishmentDashboard() {
             </Card>
           </div>
         </div>
-        <div className="mt-8">
-          <Card>
-            <CardHeader>
-              <CardTitle>Próximas Reservaciones</CardTitle>
-              <CardDescription className="flex items-center gap-2 mt-1">
-                {dashboardStats.upcomingBookings} reservaciones próximas
-                {renderMockBadge()}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-3">
-                {[
-                  {
-                    date: '28/10/2025',
-                    activity: 'City Tour Guiado',
-                    guests: 4,
-                    status: 'Confirmada',
-                  },
-                  {
-                    date: '29/10/2025',
-                    activity: 'Degustación de Vinos',
-                    guests: 2,
-                    status: 'Pendiente',
-                  },
-                  {
-                    date: '30/10/2025',
-                    activity: 'Tour Gastronómico',
-                    guests: 6,
-                    status: 'Confirmada',
-                  },
-                ].map((booking, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg"
-                  >
-                    <div>
-                      <p className="font-medium text-gray-900 dark:text-white">
-                        {booking.activity}
-                      </p>
-                      <p className="text-sm text-gray-500 dark:text-gray-400">
-                        {booking.date} • {booking.guests} personas
-                      </p>
-                    </div>
+
+        {/* Upcoming Reservations - Only for company users */}
+        {isCompanyUser && (
+          <div className="mt-8">
+            <Card>
+              <CardHeader>
+                <CardTitle>Próximas Reservaciones</CardTitle>
+                <CardDescription className="flex items-center gap-2 mt-1">
+                  {dashboardStats.upcomingBookings} reservaciones próximas
+                  {renderMockBadge()}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {[
+                    {
+                      date: '28/10/2025',
+                      activity: 'City Tour Guiado',
+                      guests: 4,
+                      status: 'Confirmada',
+                    },
+                    {
+                      date: '29/10/2025',
+                      activity: 'Degustación de Vinos',
+                      guests: 2,
+                      status: 'Pendiente',
+                    },
+                    {
+                      date: '30/10/2025',
+                      activity: 'Tour Gastronómico',
+                      guests: 6,
+                      status: 'Confirmada',
+                    },
+                  ].map((booking, idx) => (
                     <div
-                      className={`px-3 py-1 rounded-full text-sm font-medium ${
-                        booking.status === 'Confirmada'
-                          ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
-                          : 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400'
-                      }`}
+                      key={idx}
+                      className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg"
                     >
-                      {booking.status}
+                      <div>
+                        <p className="font-medium text-gray-900 dark:text-white">
+                          {booking.activity}
+                        </p>
+                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                          {booking.date} • {booking.guests} personas
+                        </p>
+                      </div>
+                      <div
+                        className={`px-3 py-1 rounded-full text-sm font-medium ${
+                          booking.status === 'Confirmada'
+                            ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
+                            : 'bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400'
+                        }`}
+                      >
+                        {booking.status}
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-              <Link href="/establishment/reservations" className="block mt-4">
-                <Button variant="outline" className="w-full">
-                  Ver todas las reservaciones
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-        </div>
+                  ))}
+                </div>
+                <Link href={`/establishment/${establishmentId}/reservations`} className="block mt-4">
+                  <Button variant="outline" className="w-full">
+                    Ver todas las reservaciones
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </div>
     </main>
   );

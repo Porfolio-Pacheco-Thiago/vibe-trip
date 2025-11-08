@@ -1,20 +1,17 @@
-import { notFound } from 'next/navigation';
-import { establishmentService } from '@/services/establishmentService';
-import { EstablishmentPublicProfile } from '@/components/business/establishment-public-profile';
+'use client';
 
-interface EstablishmentPageProps {
-  params: Promise<{ id: string }>;
-}
+import { useAuth } from '@/contexts/auth-context';
+import EstablishmentDashboard from './dashboard-page';
 
-export default async function EstablishmentPublicPage({ params }: EstablishmentPageProps) {
-  const { id } = await params;
-  const establishmentId = Number.parseInt(id);
+export default function EstablishmentPage() {
+  const { user, loading } = useAuth();
 
-  try {
-    const establishment = await establishmentService.getPublicEstablishment(establishmentId);
-    return <EstablishmentPublicProfile establishment={establishment} />;
-  } catch (error) {
-    console.error('Error al obtener establecimiento:', error);
-    notFound();
+  // Show loading while checking auth
+  if (loading) {
+    return null;
   }
+
+  // Always show the dashboard (handles both company and tourist views internally)
+  return <EstablishmentDashboard />;
 }
+

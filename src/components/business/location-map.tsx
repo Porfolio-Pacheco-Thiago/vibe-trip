@@ -24,7 +24,7 @@ interface LocationMapProps {
 }
 
 const LeafletMap = dynamic<LocationMapProps>(
-  () => import("./location-map/LeafletMap"),
+  () => import("./location-map/leaflet-map"),
   { ssr: false }
 );
 

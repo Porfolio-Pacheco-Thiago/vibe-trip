@@ -18,7 +18,7 @@ export default function HomePage() {
     // Solo verificar después de que termine de cargar
     if (!loading) {
       if (isLoggedIn && user?.role === 'establishment') {
-        router.push('/establishment');
+        router.push('/company');
       }
     }
   }, [loading, isLoggedIn, user?.role, router]);

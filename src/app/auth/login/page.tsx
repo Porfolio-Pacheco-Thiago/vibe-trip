@@ -127,12 +127,12 @@ export default function LoginPage() {
 
         console.log(
           '🚀 Redirecting to:',
-          userRole === 'establishment' ? '/establishment' : '/'
+          userRole === 'establishment' ? '/company' : '/'
         );
 
         // Redirigir según el rol del usuario
         if (userRole === 'establishment') {
-          router.push('/establishment');
+          router.push('/company');
         } else {
           router.push('/');
         }
