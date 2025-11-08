@@ -702,3 +702,57 @@ async def test_get_availability_slots_different_durations(
     assert slots[2]["start_time"] == "12:00:00"
     assert slots[3]["start_time"] == "13:00:00"
 
+
+@pytest.mark.asyncio
+async def test_get_weekly_availability_slots(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test getting weekly availability slots grouped by day (without date parameter)."""
+    tour = owner_with_tour["tour"]
+
+    # Create availability configuration with different hours for different days
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=20,
+        duration=2,  # 2-hour slots
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(15, 0),  # 9am to 3pm = 3 slots of 2 hours
+        tuesday_open_hour=time(10, 0),
+        tuesday_close_hour=time(18, 0),  # 10am to 6pm = 4 slots of 2 hours
+        # Other days are None (closed)
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Get weekly slots (no date parameter)
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots"
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Check structure - should have all days
+    assert "monday" in data
+    assert "tuesday" in data
+    assert "wednesday" in data
+    assert "thursday" in data
+    assert "friday" in data
+    assert "saturday" in data
+    assert "sunday" in data
+    
+    # Check Monday slots (9am to 3pm, 2-hour duration)
+    assert len(data["monday"]) == 3
+    assert data["monday"] == ["09:00:00", "11:00:00", "13:00:00"]
+    
+    # Check Tuesday slots (10am to 6pm, 2-hour duration)
+    assert len(data["tuesday"]) == 4
+    assert data["tuesday"] == ["10:00:00", "12:00:00", "14:00:00", "16:00:00"]
+    
+    # Check closed days
+    assert len(data["wednesday"]) == 0
+    assert len(data["thursday"]) == 0
+    assert len(data["friday"]) == 0
+    assert len(data["saturday"]) == 0
+    assert len(data["sunday"]) == 0
+

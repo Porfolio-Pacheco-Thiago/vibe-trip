@@ -13,7 +13,7 @@ from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
 from vibetrip_backend.models.tours_agency import ToursAgency
-from vibetrip_backend.schemas.restaurant import AvailabilitySlot
+from vibetrip_backend.schemas.restaurant import AvailabilitySlot, WeeklyAvailabilitySlots
 from vibetrip_backend.schemas.restaurant_opening_hours import (
     DaySchedule,
     TourAvailabilityCreate,
@@ -308,6 +308,31 @@ async def update_tour(
     return tour
 
 
+def _generate_slots_for_day(
+    open_hour: time | None,
+    close_hour: time | None,
+    slot_duration_hours: int,
+    slot_capacity: int,
+) -> List[str]:
+    """Generate time slot strings for a day given opening and closing hours."""
+    if open_hour is None or close_hour is None:
+        return []
+    
+    slots: List[str] = []
+    # Use a reference date (any Monday) to generate slots
+    reference_date = date(2025, 1, 6)  # A Monday
+    current_time = datetime.combine(reference_date, open_hour)
+    close_datetime = datetime.combine(reference_date, close_hour)
+    
+    while current_time < close_datetime:
+        slot_time = current_time.time()
+        time_str = slot_time.strftime("%H:%M:%S")
+        slots.append(time_str)
+        current_time += timedelta(hours=slot_duration_hours)
+    
+    return slots
+
+
 def _day_schedule_to_time_fields(day_schedule: DaySchedule | None) -> tuple[time | None, time | None]:
     """Convert DaySchedule (integer hours) to (open_hour, close_hour) time tuple."""
     if day_schedule is None:
@@ -328,19 +353,21 @@ def _time_fields_to_day_schedule(open_hour: time | None, close_hour: time | None
 
 @router.get(
     "/{tour_id}/availability/slots",
-    response_model=List[AvailabilitySlot],
     summary="Obtener disponibilidad horaria del tour",
 )
 async def get_tour_availability_slots(
     tour_id: int,
-    date: date = Query(..., description="Fecha para la cual se desea ver la disponibilidad (formato: YYYY-MM-DD)"),
+    date: Optional[date] = Query(None, description="Fecha opcional para la cual se desea ver la disponibilidad (formato: YYYY-MM-DD). Si no se proporciona, se devuelven los slots semanales agrupados por día."),
     db: AsyncSession = Depends(get_session),
 ):
     """
-    Get availability time slots for a tour on a specific date.
+    Get availability time slots for a tour.
     
-    Returns available time slots with their current capacity based on:
-    - Tour opening hours for the day of week
+    - If `date` is provided: Returns slots for that specific date with capacity information.
+    - If `date` is not provided: Returns weekly slots grouped by day of week (just time strings).
+    
+    Returns available time slots based on:
+    - Tour opening hours for each day of week
     - Slot duration configured in availability
     - Slot capacity configured in availability
     - Existing reservations (when reservation system is implemented)
@@ -371,62 +398,97 @@ async def get_tour_availability_slots(
             detail="No se encontró configuración de disponibilidad para este tour",
         )
     
-    # Determine day of week (0 = Monday, 6 = Sunday)
-    day_of_week = date.weekday()
-    
-    # Map day of week to opening hours fields
-    day_fields = {
-        0: ("monday_open_hour", "monday_close_hour"),    # Monday
-        1: ("tuesday_open_hour", "tuesday_close_hour"),    # Tuesday
-        2: ("wednesday_open_hour", "wednesday_close_hour"),  # Wednesday
-        3: ("thursday_open_hour", "thursday_close_hour"),  # Thursday
-        4: ("friday_open_hour", "friday_close_hour"),     # Friday
-        5: ("saturday_open_hour", "saturday_close_hour"),  # Saturday
-        6: ("sunday_open_hour", "sunday_close_hour"),      # Sunday
-    }
-    
-    open_field, close_field = day_fields[day_of_week]
-    open_hour: Optional[time] = getattr(availability, open_field)
-    close_hour: Optional[time] = getattr(availability, close_field)
-    
-    # Check if tour is available on this day
-    if open_hour is None or close_hour is None:
-        # Tour is not available on this day
-        return []
-    
-    # Generate time slots using configured duration
-    slots: List[AvailabilitySlot] = []
-    current_time = datetime.combine(date, open_hour)
-    close_datetime = datetime.combine(date, close_hour)
     slot_duration_hours = availability.duration
     slot_capacity = availability.capacity
     
-    # Generate slots until we reach or exceed closing time
-    while current_time < close_datetime:
-        slot_time = current_time.time()
-        # Format time as HH:MM:SS
-        time_str = slot_time.strftime("%H:%M:%S")
+    # If date is provided, return slots for that specific date
+    if date is not None:
+        # Determine day of week (0 = Monday, 6 = Sunday)
+        day_of_week = date.weekday()
         
-        # Calculate available capacity
-        # If no reservations exist for this slot, return full capacity
-        # TODO: When reservation model is implemented, query reservations for this slot
-        # that overlap with this time slot and subtract the sum of attendees from slot_capacity
-        # Example: Query reservations where start_datetime >= current_time 
-        #          AND start_datetime < current_time + duration
-        #          Then: available_capacity = slot_capacity - sum(reservation.attendees)
-        available_capacity = slot_capacity
+        # Map day of week to opening hours fields
+        day_fields = {
+            0: ("monday_open_hour", "monday_close_hour"),    # Monday
+            1: ("tuesday_open_hour", "tuesday_close_hour"),    # Tuesday
+            2: ("wednesday_open_hour", "wednesday_close_hour"),  # Wednesday
+            3: ("thursday_open_hour", "thursday_close_hour"),  # Thursday
+            4: ("friday_open_hour", "friday_close_hour"),     # Friday
+            5: ("saturday_open_hour", "saturday_close_hour"),  # Saturday
+            6: ("sunday_open_hour", "sunday_close_hour"),      # Sunday
+        }
         
-        slots.append(
-            AvailabilitySlot(
-                start_time=time_str,
-                capacity=available_capacity,
+        open_field, close_field = day_fields[day_of_week]
+        open_hour: Optional[time] = getattr(availability, open_field)
+        close_hour: Optional[time] = getattr(availability, close_field)
+        
+        # Check if tour is available on this day
+        if open_hour is None or close_hour is None:
+            # Tour is not available on this day
+            return []
+        
+        # Generate time slots using configured duration
+        slots: List[AvailabilitySlot] = []
+        current_time = datetime.combine(date, open_hour)
+        close_datetime = datetime.combine(date, close_hour)
+        
+        # Generate slots until we reach or exceed closing time
+        while current_time < close_datetime:
+            slot_time = current_time.time()
+            # Format time as HH:MM:SS
+            time_str = slot_time.strftime("%H:%M:%S")
+            
+            # Calculate available capacity
+            # If no reservations exist for this slot, return full capacity
+            # TODO: When reservation model is implemented, query reservations for this slot
+            # that overlap with this time slot and subtract the sum of attendees from slot_capacity
+            # Example: Query reservations where start_datetime >= current_time 
+            #          AND start_datetime < current_time + duration
+            #          Then: available_capacity = slot_capacity - sum(reservation.attendees)
+            available_capacity = slot_capacity
+            
+            slots.append(
+                AvailabilitySlot(
+                    start_time=time_str,
+                    capacity=available_capacity,
+                )
             )
-        )
+            
+            # Move to next slot (using configured duration)
+            current_time += timedelta(hours=slot_duration_hours)
         
-        # Move to next slot (using configured duration)
-        current_time += timedelta(hours=slot_duration_hours)
+        return slots
     
-    return slots
+    # If date is not provided, return weekly slots grouped by day
+    return WeeklyAvailabilitySlots(
+        monday=_generate_slots_for_day(
+            availability.monday_open_hour, availability.monday_close_hour,
+            slot_duration_hours, slot_capacity
+        ),
+        tuesday=_generate_slots_for_day(
+            availability.tuesday_open_hour, availability.tuesday_close_hour,
+            slot_duration_hours, slot_capacity
+        ),
+        wednesday=_generate_slots_for_day(
+            availability.wednesday_open_hour, availability.wednesday_close_hour,
+            slot_duration_hours, slot_capacity
+        ),
+        thursday=_generate_slots_for_day(
+            availability.thursday_open_hour, availability.thursday_close_hour,
+            slot_duration_hours, slot_capacity
+        ),
+        friday=_generate_slots_for_day(
+            availability.friday_open_hour, availability.friday_close_hour,
+            slot_duration_hours, slot_capacity
+        ),
+        saturday=_generate_slots_for_day(
+            availability.saturday_open_hour, availability.saturday_close_hour,
+            slot_duration_hours, slot_capacity
+        ),
+        sunday=_generate_slots_for_day(
+            availability.sunday_open_hour, availability.sunday_close_hour,
+            slot_duration_hours, slot_capacity
+        ),
+    )
 
 
 @router.post(
