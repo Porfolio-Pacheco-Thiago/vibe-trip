@@ -323,7 +323,7 @@ export default function EstablishmentProfilePage() {
                   </p>
                 </div>
                 <Button 
-                  onClick={() => router.push('/establishment/profile/edit')} 
+                  onClick={() => router.push(`/establishment/${establishmentId}/profile/edit`)} 
                   size="lg"
                   className="gap-2"
                 >

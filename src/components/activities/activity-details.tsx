@@ -365,27 +365,21 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
 
           {/* Establishment Info Card */}
           {activity.establishmentId && establishment && (
-            <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-lg transition-all duration-300 animate-fadeIn">
+            <div className="bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-xl transition-all duration-300 hover:border-cyan-300 dark:hover:border-cyan-700 animate-fadeIn">
               <button
-                onClick={() => router.push(`/establishment/${activity.establishmentId}`)}
-                className="w-full p-5 text-left hover:bg-gray-50 dark:hover:bg-gray-750 rounded-xl transition-all duration-300 group"
+                onClick={() => router.push(`/establishment/${activity.establishmentId}/public`)}
+                className="w-full p-5 text-left hover:bg-gray-50 dark:hover:bg-gray-750 rounded-xl transition-all duration-300 group cursor-pointer"
               >
                 <div className="flex items-center gap-4">
                   {/* Icon or Image placeholder */}
                   <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900 dark:to-teal-900 flex items-center justify-center flex-shrink-0">
                     <Store className="h-8 w-8 text-cyan-600 dark:text-cyan-400" />
                   </div>
-                </div>
-              ) : establishment ? (
-                <button
-                  onClick={() => router.push(`/establishments/${activity.establishmentId}`)}
-                  className="w-full bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-xl transition-all duration-300 hover:border-cyan-300 dark:hover:border-cyan-700 group cursor-pointer"
-                >
-                  <div className="flex items-center gap-4">
-                    {/* Icon or Image placeholder */}
-                    <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900 dark:to-teal-900 flex items-center justify-center flex-shrink-0">
-                      <Store className="h-8 w-8 text-cyan-600 dark:text-cyan-400" />
-                    </div>
+                  
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white truncate mb-2">
+                      {establishment.name}
+                    </h3>
                     
                     <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 mb-2">
                       <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
@@ -459,7 +453,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               Ubicación del{' '}
               {activity.establishmentId ? (
                 <button
-                  onClick={() => router.push(`/establishments/${activity.establishmentId}`)}
+                  onClick={() => router.push(`/establishment/${activity.establishmentId}/public`)}
                   className="text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 hover:underline transition-colors duration-200"
                 >
                   Establecimiento
@@ -865,7 +859,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   Ubicación del{' '}
                   {activity.establishmentId ? (
                     <button
-                      onClick={() => router.push(`/establishments/${activity.establishmentId}`)}
+                      onClick={() => router.push(`/establishment/${activity.establishmentId}/public`)}
                       className="text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 hover:underline transition-colors duration-200"
                     >
                       Establecimiento

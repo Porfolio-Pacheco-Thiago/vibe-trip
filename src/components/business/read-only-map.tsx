@@ -9,7 +9,7 @@ interface ReadOnlyMapProps {
 }
 
 const LeafletReadOnlyMap = dynamic<ReadOnlyMapProps>(
-  () => import("./location-map/LeafletReadOnlyMap"),
+  () => import("./location-map/leaflet-read-only-map"),
   { ssr: false }
 );
 

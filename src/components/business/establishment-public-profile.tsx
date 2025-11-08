@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { 
   MapPin, Phone, Mail, Globe, Star, Calendar, 
   Facebook, Instagram, Twitter, ArrowLeft, ExternalLink,
-  Building2, Clock
+  Building2, Clock, ArrowRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import type { EstablishmentOut } from '@/services/establishmentService';
 import { establishmentMediaService, type EstablishmentImage } from '@/services/establishmentMediaService';
 import { activityService, type AppActivity } from '@/services/activityService';
+import { mockEstablishments } from '@/mocks/company-data';
 
 interface EstablishmentPublicProfileProps {
   establishment: EstablishmentOut;
@@ -26,6 +27,10 @@ export function EstablishmentPublicProfile({ establishment }: EstablishmentPubli
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [loadingMedia, setLoadingMedia] = useState(true);
   const [loadingActivities, setLoadingActivities] = useState(true);
+
+  // Find company ID from mock data
+  const mockEstablishment = mockEstablishments.find(e => e.id === establishment.id);
+  const companyId = mockEstablishment?.companyId;
 
   // Cargar imágenes
   useEffect(() => {
@@ -234,6 +239,27 @@ export function EstablishmentPublicProfile({ establishment }: EstablishmentPubli
 
           {/* Sidebar */}
           <div className="space-y-6">
+            {/* Company Profile Card */}
+            {companyId && (
+              <Card className="p-6 bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20 hover:shadow-lg transition-all">
+                <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-primary" />
+                  Empresa
+                </h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Este establecimiento forma parte de una cadena. Explora todos nuestros locales.
+                </p>
+                <Button
+                  onClick={() => router.push(`/company/${companyId}`)}
+                  className="w-full group"
+                  variant="default"
+                >
+                  Ver perfil de la empresa
+                  <ArrowRight className="h-4 w-4 ml-2 transition-transform group-hover:translate-x-1" />
+                </Button>
+              </Card>
+            )}
+
             {/* Información de contacto */}
             <Card className="p-6 sticky top-4">
               <h3 className="text-xl font-bold mb-4">Información de contacto</h3>

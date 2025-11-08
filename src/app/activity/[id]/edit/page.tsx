@@ -12,6 +12,7 @@ import { PageLoading, BackButton } from '@/components/shared';
 import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert-1';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
+import { authService } from '@/services/authService';
 
 interface EditActivityPageProps {
   params: Promise<{ id: string }>;
@@ -25,6 +26,7 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
   const router = useRouter();
   const { token } = useAuth();
   const [activityId, setActivityId] = useState<number | null>(null);
+  const [establishmentId, setEstablishmentId] = useState<number | null>(null);
 
   // Resolve params
   useEffect(() => {
@@ -35,6 +37,21 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
     };
     resolveParams();
   }, [params]);
+
+  // Fetch establishment ID
+  useEffect(() => {
+    const fetchEstablishmentId = async () => {
+      if (token) {
+        try {
+          const profile = await authService.getCurrentProfile(token);
+          setEstablishmentId((profile as any)?.id || null);
+        } catch (error) {
+          console.error('Error fetching establishment ID:', error);
+        }
+      }
+    };
+    fetchEstablishmentId();
+  }, [token]);
 
   // Use ownership hook for verification and data loading
   const { activity, loading, error, ownershipVerified } = useActivityOwnership({
@@ -71,12 +88,21 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
               </div>
             </Alert>
             <div className="flex gap-4 mt-6">
-              <Link href="/establishment/activities" className="flex-1">
-                <Button className="w-full gap-2">
-                  <ArrowLeft className="w-4 h-4" />
-                  Ir a Mis Actividades
-                </Button>
-              </Link>
+              {establishmentId ? (
+                <Link href={`/establishment/${establishmentId}/activities`} className="flex-1">
+                  <Button className="w-full gap-2">
+                    <ArrowLeft className="w-4 h-4" />
+                    Ir a Mis Actividades
+                  </Button>
+                </Link>
+              ) : (
+                <Link href="/company" className="flex-1">
+                  <Button className="w-full gap-2">
+                    <ArrowLeft className="w-4 h-4" />
+                    Volver al Inicio
+                  </Button>
+                </Link>
+              )}
               <BackButton 
                 to={handleGoBack} 
                 label="Volver"
@@ -120,7 +146,13 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
               initialData={activity}
               activityId={activityId}
               onSuccess={() => {
-                router.push('/establishment/activities');
+                // Use the establishmentId from the activity or from state
+                const estId = activity.establishmentId || establishmentId;
+                if (estId) {
+                  router.push(`/establishment/${estId}/activities`);
+                } else {
+                  router.push('/company');
+                }
               }}
             />
           </div>

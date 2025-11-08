@@ -27,6 +27,7 @@ import ThemeToggle from '@/components/theme/theme-toggle';
 import { useEffect, useState, useMemo } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import type { UserRole } from '@/contexts/auth-context';
+import { establishmentService } from '@/services/establishmentService';
 
 // Enlaces base (sin autenticación)
 const baseNavItems = [
@@ -34,17 +35,14 @@ const baseNavItems = [
   { href: '/activity', label: 'Actividades' },
 ];
 
-// Enlaces adicionales por rol
+// Enlaces adicionales por rol (sin ID para establishment - se construirán dinámicamente)
 const roleNavItems: Record<UserRole, Array<{ href: string; label: string }>> = {
   tourist: [
     { href: '/tourist/bookings', label: 'Mis Reservas' },
     { href: '/tourist/benefits', label: 'Beneficios' },
   ],
   establishment: [
-    { href: '/establishment', label: 'Inicio' },
-    { href: '/establishment/reservations', label: 'Reservas' },
-    { href: '/establishment/reviews', label: 'Rese\u00f1as' },
-    { href: '/establishment/statistics', label: 'Estad\u00edsticas' },
+    { href: '/company', label: 'Inicio' },
   ],
 };
 
@@ -52,9 +50,11 @@ const roleNavItems: Record<UserRole, Array<{ href: string; label: string }>> = {
 interface UserMenuProps {
   user: { email: string; role: UserRole };
   onLogout: () => void;
+  establishmentId: number | null;
+  pathname: string | null;
 }
 
-function UserMenu({ user, onLogout }: UserMenuProps) {
+function UserMenu({ user, onLogout, establishmentId, pathname }: UserMenuProps) {
   if (user.role === 'tourist') {
     return (
       <DropdownMenu>
@@ -94,6 +94,9 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
   }
 
   if (user.role === 'establishment') {
+    // Check if user is on an establishment page (not on company page)
+    const isOnEstablishmentPage = pathname?.startsWith('/establishment/');
+    
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -106,19 +109,23 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
             {user.email}
           </div>
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
-            <Link href="/establishment/profile" className="cursor-pointer">
-              <Building2 className="mr-2 h-4 w-4" />
-              Mi Establecimiento
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href="/establishment/activities" className="cursor-pointer">
-              <Settings className="mr-2 h-4 w-4" />
-              Mis Actividades
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
+          {establishmentId && isOnEstablishmentPage && (
+            <>
+              <DropdownMenuItem asChild>
+                <Link href={`/establishment/${establishmentId}/profile`} className="cursor-pointer">
+                  <Building2 className="mr-2 h-4 w-4" />
+                  Mi Establecimiento
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href={`/establishment/${establishmentId}/activities`} className="cursor-pointer">
+                  <Settings className="mr-2 h-4 w-4" />
+                  Mis Actividades
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem
             onClick={onLogout}
             className="text-destructive cursor-pointer"
@@ -137,9 +144,28 @@ function UserMenu({ user, onLogout }: UserMenuProps) {
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { isLoggedIn, user, logout, loading } = useAuth();
+  const { isLoggedIn, user, logout, loading, token } = useAuth();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [establishmentId, setEstablishmentId] = useState<number | null>(null);
+
+  // Fetch establishment ID for establishment users
+  useEffect(() => {
+    const fetchEstablishmentId = async () => {
+      if (isLoggedIn && user?.role === 'establishment' && token) {
+        try {
+          const profile = await establishmentService.getCurrentUser(token);
+          if (profile.id) {
+            setEstablishmentId(profile.id);
+          }
+        } catch (error) {
+          console.error('Error fetching establishment ID:', error);
+        }
+      }
+    };
+
+    fetchEstablishmentId();
+  }, [isLoggedIn, user?.role, token]);
 
   // Calcular enlaces de navegación según el rol del usuario
   const navItems = useMemo(() => {
@@ -148,14 +174,24 @@ export function Navbar() {
     }
 
     if (user.role === 'establishment') {
-      return roleNavItems.establishment;
+      // For establishment users, add dynamic routes with establishmentId if available
+      const establishmentBaseRoutes = roleNavItems.establishment;
+      if (establishmentId) {
+        const dynamicRoutes = [
+          { href: `/establishment/${establishmentId}/reservations`, label: 'Reservas' },
+          { href: `/establishment/${establishmentId}/reviews`, label: 'Reseñas' },
+          { href: `/establishment/${establishmentId}/statistics`, label: 'Estadísticas' },
+        ];
+        return [...establishmentBaseRoutes, ...dynamicRoutes];
+      }
+      return establishmentBaseRoutes;
     }
 
     const roleItems = roleNavItems[user.role] ?? [];
     return [...baseNavItems, ...roleItems];
-  }, [isLoggedIn, user?.role]);
+  }, [isLoggedIn, user?.role, establishmentId]);
 
-  const homeHref = user?.role === 'establishment' ? '/establishment' : '/';
+  const homeHref = user?.role === 'establishment' ? '/company' : '/';
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -234,7 +270,7 @@ export function Navbar() {
               {!loading && (
                 <>
                   {isLoggedIn && user ? (
-                    <UserMenu user={user} onLogout={handleLogout} />
+                    <UserMenu user={user} onLogout={handleLogout} establishmentId={establishmentId} pathname={pathname} />
                   ) : (
                     <Button asChild size="sm" className="group">
                       <Link href="/auth/login">
@@ -311,10 +347,10 @@ export function Navbar() {
                                 </Link>
                               </>
                             )}
-                            {user.role === 'establishment' && (
+                            {user.role === 'establishment' && establishmentId && pathname?.startsWith('/establishment/') && (
                               <>
                                 <Link
-                                  href="/establishment/profile"
+                                  href={`/establishment/${establishmentId}/profile`}
                                   onClick={() => setOpen(false)}
                                   className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent"
                                 >
@@ -322,7 +358,7 @@ export function Navbar() {
                                   Mi Establecimiento
                                 </Link>
                                 <Link
-                                  href="/establishment/activities"
+                                  href={`/establishment/${establishmentId}/activities`}
                                   onClick={() => setOpen(false)}
                                   className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent"
                                 >

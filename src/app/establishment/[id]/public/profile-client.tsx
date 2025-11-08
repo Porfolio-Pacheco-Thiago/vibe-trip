@@ -1,61 +1,33 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { 
-  MapPin, Phone, Mail, Globe, Star, Calendar, 
+  MapPin, Phone, Mail, Globe, Star, 
   Facebook, Instagram, Twitter, ArrowLeft, ExternalLink,
-  Building2, Clock
+  Building2
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { EstablishmentOut } from '@/services/establishmentService';
 import { establishmentMediaService, type EstablishmentImage } from '@/services/establishmentMediaService';
-import { activityService, type AppActivity } from '@/services/activityService';
+import type { AppActivity } from '@/services/activityService';
 
-interface EstablishmentPublicProfileProps {
+interface EstablishmentPublicProfileClientProps {
   establishment: EstablishmentOut;
+  initialImages: EstablishmentImage[];
+  initialActivities: AppActivity[];
 }
 
-export default function EstablishmentPublicProfile({ establishment }: EstablishmentPublicProfileProps) {
+export default function EstablishmentPublicProfileClient({ 
+  establishment,
+  initialImages,
+  initialActivities
+}: EstablishmentPublicProfileClientProps) {
   const router = useRouter();
-  const [images, setImages] = useState<EstablishmentImage[]>([]);
-  const [activities, setActivities] = useState<AppActivity[]>([]);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [loadingMedia, setLoadingMedia] = useState(true);
-  const [loadingActivities, setLoadingActivities] = useState(true);
-
-  // Cargar imágenes
-  useEffect(() => {
-    const fetchImages = async () => {
-      try {
-        const imgs = await establishmentMediaService.getImages(establishment.id);
-        setImages(imgs);
-      } catch (error) {
-        console.error('Error cargando imágenes:', error);
-      } finally {
-        setLoadingMedia(false);
-      }
-    };
-    fetchImages();
-  }, [establishment.id]);
-
-  // Cargar actividades
-  useEffect(() => {
-    const fetchActivities = async () => {
-      try {
-        const acts = await activityService.fetchEstablishmentAppActivities(establishment.id, '');
-        setActivities(acts);
-      } catch (error) {
-        console.error('Error cargando actividades:', error);
-      } finally {
-        setLoadingActivities(false);
-      }
-    };
-    fetchActivities();
-  }, [establishment.id]);
 
   // Helper para extraer dominio de URL de red social
   const getSocialIcon = (url: string) => {
@@ -73,19 +45,19 @@ export default function EstablishmentPublicProfile({ establishment }: Establishm
   };
 
   // Calcular rating promedio de actividades
-  const averageRating = activities.length > 0
-    ? activities.reduce((sum, act) => sum + act.rating, 0) / activities.length
+  const averageRating = initialActivities.length > 0
+    ? initialActivities.reduce((sum, act) => sum + act.rating, 0) / initialActivities.length
     : 0;
 
-  const totalReviews = activities.reduce((sum, act) => sum + act.reviews, 0);
+  const totalReviews = initialActivities.reduce((sum, act) => sum + act.reviews, 0);
 
   return (
     <main className="min-h-screen bg-background">
       {/* Header con imagen */}
       <div className="relative h-[300px] lg:h-[400px] w-full overflow-hidden">
-        {images.length > 0 ? (
+        {initialImages.length > 0 ? (
           <Image
-            src={establishmentMediaService.getImageFileUrl(establishment.id, images[currentImageIndex]?.id || images[0].id)}
+            src={establishmentMediaService.getImageFileUrl(establishment.id, initialImages[currentImageIndex]?.id || initialImages[0].id)}
             alt={establishment.name || 'Establecimiento'}
             fill
             className="object-cover"
@@ -163,13 +135,9 @@ export default function EstablishmentPublicProfile({ establishment }: Establishm
                 <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-blue-500" />
                 Actividades
               </h2>
-              {loadingActivities ? (
-                <div className="flex justify-center py-8">
-                  <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
-                </div>
-              ) : activities.length > 0 ? (
+              {initialActivities.length > 0 ? (
                 <div className="grid md:grid-cols-2 gap-4">
-                  {activities.map((activity) => (
+                  {initialActivities.map((activity) => (
                     <div
                       key={activity.id}
                       onClick={() => router.push(`/activity/${activity.id}`)}
@@ -206,14 +174,14 @@ export default function EstablishmentPublicProfile({ establishment }: Establishm
             </Card>
 
             {/* Galería de fotos */}
-            {images.length > 0 && (
+            {initialImages.length > 0 && (
               <Card className="p-6">
                 <h2 className="text-2xl font-bold mb-4 flex items-center gap-2">
                   <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-blue-500" />
                   Galería
                 </h2>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                  {images.map((img, index) => (
+                  {initialImages.map((img, index) => (
                     <div
                       key={img.id}
                       onClick={() => setCurrentImageIndex(index)}

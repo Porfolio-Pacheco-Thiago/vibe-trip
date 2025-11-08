@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Github, Instagram, Twitter, Linkedin, Heart } from 'lucide-react';
-import UserMenu from '@/components/layout/UserMenu';
+import UserMenu from '@/components/layout/user-menu';
 import { useEffect, useState } from 'react';
 
 const links = [
