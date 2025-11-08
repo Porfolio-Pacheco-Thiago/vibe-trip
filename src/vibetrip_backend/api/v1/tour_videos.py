@@ -1,4 +1,4 @@
-"""API endpoints for establishment video management."""
+"""API endpoints for tour video management."""
 
 from typing import List
 
@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from vibetrip_backend.core.security import get_current_establishment
+from vibetrip_backend.core.security import get_current_owner
 from vibetrip_backend.core.storage import (
     MAX_VIDEOS_PER_ESTABLISHMENT,
     delete_video_file,
@@ -16,58 +16,65 @@ from vibetrip_backend.core.storage import (
     validate_video_file,
 )
 from vibetrip_backend.db.session import get_session
-from vibetrip_backend.models.establishment import Establishment
-from vibetrip_backend.models.establishment_video import EstablishmentVideo
-from vibetrip_backend.schemas.establishment_video import (
-    EstablishmentVideoOut,
-    EstablishmentVideoUploadResponse,
+from vibetrip_backend.models.owner import Owner
+from vibetrip_backend.models.tour import Tour
+from vibetrip_backend.models.tour_video import TourVideo
+from vibetrip_backend.models.tours_agency import ToursAgency
+from vibetrip_backend.schemas.tour_video import (
+    TourVideoOut,
+    TourVideoUploadResponse,
 )
 
 router = APIRouter()
 
 
 @router.post(
-    "/{establishment_id}/videos",
-    response_model=EstablishmentVideoUploadResponse,
+    "/{tour_id}/videos",
+    response_model=TourVideoUploadResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Subir video al establecimiento",
+    summary="Subir video al tour",
 )
-async def upload_establishment_video(
-    establishment_id: int,
+async def upload_tour_video(
+    tour_id: int,
     file: UploadFile = File(...),
-    current_establishment: Establishment = Depends(get_current_establishment),
+    current_owner: Owner = Depends(get_current_owner),
     db: AsyncSession = Depends(get_session),
 ):
     """
-    Upload a new video for an establishment.
+    Upload a new video for a tour.
     
-    - **establishment_id**: ID of the establishment
+    - **tour_id**: ID of the tour
     - **file**: Video file to upload (MP4, MPEG, MOV, AVI, WebM)
     
     Returns the uploaded video information.
     """
-    # Check if the current establishment matches the target establishment
-    if current_establishment.id != establishment_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permiso para subir videos a este establecimiento",
-        )
-    
-    # Verify establishment exists
+    # Verify tour exists
     result = await db.execute(
-        select(Establishment).where(Establishment.id == establishment_id)
+        select(Tour).where(Tour.id == tour_id)
     )
-    establishment = result.scalar_one_or_none()
-    if not establishment:
+    tour = result.scalar_one_or_none()
+    if not tour:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Establecimiento no encontrado",
+            detail="Tour no encontrado",
+        )
+    
+    # Verify the owner owns the tours agency
+    agency_result = await db.execute(
+        select(ToursAgency).where(ToursAgency.id == tour.agency_id)
+    )
+    agency = agency_result.scalar_one_or_none()
+    
+    if not agency or agency.owner_id != current_owner.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para subir videos a este tour",
         )
     
     # Check video count limit
     count_result = await db.execute(
-        select(func.count(EstablishmentVideo.id)).where(
-            EstablishmentVideo.establishment_id == establishment_id
+        select(func.count(TourVideo.id)).where(
+            TourVideo.tour_id == tour_id
         )
     )
     video_count = count_result.scalar_one()
@@ -75,7 +82,7 @@ async def upload_establishment_video(
     if video_count >= MAX_VIDEOS_PER_ESTABLISHMENT:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Se ha alcanzado el límite máximo de {MAX_VIDEOS_PER_ESTABLISHMENT} videos por establecimiento",
+            detail=f"Se ha alcanzado el límite máximo de {MAX_VIDEOS_PER_ESTABLISHMENT} videos por tour",
         )
     
     # Validate file
@@ -83,7 +90,7 @@ async def upload_establishment_video(
     
     # Save file to disk and extract duration
     try:
-        video_url, file_size, duration = await save_establishment_video_file(file, establishment_id)
+        video_url, file_size, duration = await save_establishment_video_file(file, tour_id)
     except HTTPException:
         raise
     except Exception as e:
@@ -93,8 +100,8 @@ async def upload_establishment_video(
         )
     
     # Create database record
-    video = EstablishmentVideo(
-        establishment_id=establishment_id,
+    video = TourVideo(
+        tour_id=tour_id,
         video_url=video_url,
         original_filename=file.filename or "unknown",
         file_size=file_size,
@@ -105,9 +112,9 @@ async def upload_establishment_video(
     await db.commit()
     await db.refresh(video)
     
-    return EstablishmentVideoUploadResponse(
+    return TourVideoUploadResponse(
         id=video.id,
-        establishment_id=video.establishment_id,
+        tour_id=video.tour_id,
         video_url=video.video_url,
         original_filename=video.original_filename,
         file_size=video.file_size,
@@ -117,37 +124,37 @@ async def upload_establishment_video(
 
 
 @router.get(
-    "/{establishment_id}/videos",
-    response_model=List[EstablishmentVideoOut],
-    summary="Obtener videos del establecimiento",
+    "/{tour_id}/videos",
+    response_model=List[TourVideoOut],
+    summary="Obtener videos del tour",
 )
-async def get_establishment_videos(
-    establishment_id: int,
+async def get_tour_videos(
+    tour_id: int,
     db: AsyncSession = Depends(get_session),
 ):
     """
-    Retrieve all videos for an establishment.
+    Retrieve all videos for a tour.
     
-    - **establishment_id**: ID of the establishment
+    - **tour_id**: ID of the tour
     
-    Returns a list of all videos associated with the establishment.
+    Returns a list of all videos associated with the tour.
     """
-    # Verify establishment exists
+    # Verify tour exists
     result = await db.execute(
-        select(Establishment).where(Establishment.id == establishment_id)
+        select(Tour).where(Tour.id == tour_id)
     )
-    establishment = result.scalar_one_or_none()
-    if not establishment:
+    tour = result.scalar_one_or_none()
+    if not tour:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Establecimiento no encontrado",
+            detail="Tour no encontrado",
         )
     
-    # Get all videos for the establishment
+    # Get all videos for the tour
     videos_result = await db.execute(
-        select(EstablishmentVideo)
-        .where(EstablishmentVideo.establishment_id == establishment_id)
-        .order_by(EstablishmentVideo.created_at.desc())
+        select(TourVideo)
+        .where(TourVideo.tour_id == tour_id)
+        .order_by(TourVideo.created_at.desc())
     )
     videos = videos_result.scalars().all()
     
@@ -155,39 +162,55 @@ async def get_establishment_videos(
 
 
 @router.delete(
-    "/{establishment_id}/videos/{video_id}",
+    "/{tour_id}/videos/{video_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Eliminar video del establecimiento",
+    summary="Eliminar video del tour",
 )
-async def delete_establishment_video(
-    establishment_id: int,
+async def delete_tour_video(
+    tour_id: int,
     video_id: int,
-    current_establishment: Establishment = Depends(get_current_establishment),
+    current_owner: Owner = Depends(get_current_owner),
     db: AsyncSession = Depends(get_session),
 ):
     """
-    Delete a specific video from an establishment.
+    Delete a specific video from a tour.
     
-    - **establishment_id**: ID of the establishment
+    - **tour_id**: ID of the tour
     - **video_id**: ID of the video to delete
     
     Returns 204 No Content on success.
     """
-    # Check if the current establishment matches the target establishment
-    if current_establishment.id != establishment_id:
+    # Get the tour
+    result = await db.execute(
+        select(Tour).where(Tour.id == tour_id)
+    )
+    tour = result.scalar_one_or_none()
+    if not tour:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tour no encontrado",
+        )
+    
+    # Verify the owner owns the tours agency
+    agency_result = await db.execute(
+        select(ToursAgency).where(ToursAgency.id == tour.agency_id)
+    )
+    agency = agency_result.scalar_one_or_none()
+    
+    if not agency or agency.owner_id != current_owner.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permiso para eliminar videos de este establecimiento",
+            detail="No tienes permiso para eliminar videos de este tour",
         )
     
     # Get the video
-    result = await db.execute(
-        select(EstablishmentVideo).where(
-            EstablishmentVideo.id == video_id,
-            EstablishmentVideo.establishment_id == establishment_id,
+    video_result = await db.execute(
+        select(TourVideo).where(
+            TourVideo.id == video_id,
+            TourVideo.tour_id == tour_id,
         )
     )
-    video = result.scalar_one_or_none()
+    video = video_result.scalar_one_or_none()
     
     if not video:
         raise HTTPException(
@@ -204,28 +227,28 @@ async def delete_establishment_video(
 
 
 @router.get(
-    "/{establishment_id}/videos/{video_id}/file",
+    "/{tour_id}/videos/{video_id}/file",
     summary="Obtener archivo de video",
     response_class=FileResponse,
 )
-async def get_establishment_video_file(
-    establishment_id: int,
+async def get_tour_video_file(
+    tour_id: int,
     video_id: int,
     db: AsyncSession = Depends(get_session),
 ):
     """
     Retrieve the actual video file.
     
-    - **establishment_id**: ID of the establishment
+    - **tour_id**: ID of the tour
     - **video_id**: ID of the video
     
     Returns the video file.
     """
     # Get the video metadata
     result = await db.execute(
-        select(EstablishmentVideo).where(
-            EstablishmentVideo.id == video_id,
-            EstablishmentVideo.establishment_id == establishment_id,
+        select(TourVideo).where(
+            TourVideo.id == video_id,
+            TourVideo.tour_id == tour_id,
         )
     )
     video = result.scalar_one_or_none()

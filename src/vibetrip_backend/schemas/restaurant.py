@@ -4,8 +4,6 @@ from typing import List, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
-from vibetrip_backend.core.establishment_types import EstablishmentType
-
 
 class RestaurantCreate(BaseModel):
     owner_id: int

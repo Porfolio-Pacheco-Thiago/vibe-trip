@@ -47,7 +47,7 @@ class OpeningHoursBase(BaseModel):
 
 
 class OpeningHoursCreate(OpeningHoursBase):
-    establishment_id: int
+    restaurant_id: int
 
 
 class OpeningHoursUpdate(OpeningHoursBase):
@@ -55,7 +55,7 @@ class OpeningHoursUpdate(OpeningHoursBase):
 
 
 class OpeningHoursOut(OpeningHoursBase):
-    establishment_id: int
+    restaurant_id: int
 
     class Config:
         from_attributes = True

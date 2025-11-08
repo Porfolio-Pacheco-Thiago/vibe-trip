@@ -7,12 +7,12 @@ from sqlalchemy.sql import func
 from vibetrip_backend.db.base import Base
 
 
-class ActivityImage(Base):
-    __tablename__ = "activity_images"
+class TourImage(Base):
+    __tablename__ = "tour_images"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    activity_id: Mapped[int] = mapped_column(
-        Integer, ForeignKey("activity.id", ondelete="CASCADE"), nullable=False
+    tour_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("tours.id", ondelete="CASCADE"), nullable=False
     )
     image_url: Mapped[str] = mapped_column(String(500), nullable=False)
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)

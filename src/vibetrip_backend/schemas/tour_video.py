@@ -1,15 +1,13 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 
-class ActivityVideoOut(BaseModel):
-    """Schema for activity video output."""
-    
-    model_config = ConfigDict(from_attributes=True)
-    
+class TourVideoOut(BaseModel):
+    """Schema for tour video output."""
+
     id: int
-    activity_id: int
+    tour_id: int
     video_url: str
     original_filename: str
     file_size: int
@@ -17,17 +15,21 @@ class ActivityVideoOut(BaseModel):
     duration: int
     created_at: datetime
 
+    class Config:
+        from_attributes = True
 
-class ActivityVideoUploadResponse(BaseModel):
+
+class TourVideoUploadResponse(BaseModel):
     """Schema for video upload response."""
-    
-    model_config = ConfigDict(from_attributes=True)
-    
+
     id: int
-    activity_id: int
+    tour_id: int
     video_url: str
     original_filename: str
     file_size: int
     mime_type: str
     duration: int
     message: str = "Video subido exitosamente"
+
+    class Config:
+        from_attributes = True

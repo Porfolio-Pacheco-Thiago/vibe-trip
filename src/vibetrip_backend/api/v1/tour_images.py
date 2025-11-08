@@ -1,4 +1,4 @@
-"""API endpoints for establishment image management."""
+"""API endpoints for tour image management."""
 
 from typing import List
 
@@ -7,7 +7,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from vibetrip_backend.core.security import get_current_establishment
+from vibetrip_backend.core.security import get_current_owner
 from vibetrip_backend.core.storage import (
     MAX_IMAGES_PER_ESTABLISHMENT,
     delete_image_file,
@@ -16,58 +16,65 @@ from vibetrip_backend.core.storage import (
     validate_image_file,
 )
 from vibetrip_backend.db.session import get_session
-from vibetrip_backend.models.establishment import Establishment
-from vibetrip_backend.models.establishment_image import EstablishmentImage
-from vibetrip_backend.schemas.establishment_image import (
-    EstablishmentImageOut,
-    EstablishmentImageUploadResponse,
+from vibetrip_backend.models.owner import Owner
+from vibetrip_backend.models.tour import Tour
+from vibetrip_backend.models.tour_image import TourImage
+from vibetrip_backend.models.tours_agency import ToursAgency
+from vibetrip_backend.schemas.tour_image import (
+    TourImageOut,
+    TourImageUploadResponse,
 )
 
 router = APIRouter()
 
 
 @router.post(
-    "/{establishment_id}/images",
-    response_model=EstablishmentImageUploadResponse,
+    "/{tour_id}/images",
+    response_model=TourImageUploadResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Subir imagen al establecimiento",
+    summary="Subir imagen al tour",
 )
-async def upload_establishment_image(
-    establishment_id: int,
+async def upload_tour_image(
+    tour_id: int,
     file: UploadFile = File(...),
-    current_establishment: Establishment = Depends(get_current_establishment),
+    current_owner: Owner = Depends(get_current_owner),
     db: AsyncSession = Depends(get_session),
 ):
     """
-    Upload a new image for an establishment.
+    Upload a new image for a tour.
     
-    - **establishment_id**: ID of the establishment
+    - **tour_id**: ID of the tour
     - **file**: Image file to upload (JPEG, PNG, WebP, GIF)
     
     Returns the uploaded image information.
     """
-    # Check if the current establishment matches the target establishment
-    if current_establishment.id != establishment_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permiso para subir imágenes a este establecimiento",
-        )
-    
-    # Verify establishment exists
+    # Verify tour exists
     result = await db.execute(
-        select(Establishment).where(Establishment.id == establishment_id)
+        select(Tour).where(Tour.id == tour_id)
     )
-    establishment = result.scalar_one_or_none()
-    if not establishment:
+    tour = result.scalar_one_or_none()
+    if not tour:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Establecimiento no encontrado",
+            detail="Tour no encontrado",
+        )
+    
+    # Verify the owner owns the tours agency
+    agency_result = await db.execute(
+        select(ToursAgency).where(ToursAgency.id == tour.agency_id)
+    )
+    agency = agency_result.scalar_one_or_none()
+    
+    if not agency or agency.owner_id != current_owner.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para subir imágenes a este tour",
         )
     
     # Check image count limit
     count_result = await db.execute(
-        select(func.count(EstablishmentImage.id)).where(
-            EstablishmentImage.establishment_id == establishment_id
+        select(func.count(TourImage.id)).where(
+            TourImage.tour_id == tour_id
         )
     )
     image_count = count_result.scalar_one()
@@ -75,7 +82,7 @@ async def upload_establishment_image(
     if image_count >= MAX_IMAGES_PER_ESTABLISHMENT:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Se ha alcanzado el límite máximo de {MAX_IMAGES_PER_ESTABLISHMENT} imágenes por establecimiento",
+            detail=f"Se ha alcanzado el límite máximo de {MAX_IMAGES_PER_ESTABLISHMENT} imágenes por tour",
         )
     
     # Validate file
@@ -83,7 +90,7 @@ async def upload_establishment_image(
     
     # Save file to disk
     try:
-        image_url, file_size = await save_upload_file(file, establishment_id)
+        image_url, file_size = await save_upload_file(file, tour_id)
     except HTTPException:
         raise
     except Exception as e:
@@ -93,8 +100,8 @@ async def upload_establishment_image(
         )
     
     # Create database record
-    image = EstablishmentImage(
-        establishment_id=establishment_id,
+    image = TourImage(
+        tour_id=tour_id,
         image_url=image_url,
         original_filename=file.filename or "unknown",
         file_size=file_size,
@@ -104,9 +111,9 @@ async def upload_establishment_image(
     await db.commit()
     await db.refresh(image)
     
-    return EstablishmentImageUploadResponse(
+    return TourImageUploadResponse(
         id=image.id,
-        establishment_id=image.establishment_id,
+        tour_id=image.tour_id,
         image_url=image.image_url,
         original_filename=image.original_filename,
         file_size=image.file_size,
@@ -115,37 +122,37 @@ async def upload_establishment_image(
 
 
 @router.get(
-    "/{establishment_id}/images",
-    response_model=List[EstablishmentImageOut],
-    summary="Obtener imágenes del establecimiento",
+    "/{tour_id}/images",
+    response_model=List[TourImageOut],
+    summary="Obtener imágenes del tour",
 )
-async def get_establishment_images(
-    establishment_id: int,
+async def get_tour_images(
+    tour_id: int,
     db: AsyncSession = Depends(get_session),
 ):
     """
-    Retrieve all images for an establishment.
+    Retrieve all images for a tour.
     
-    - **establishment_id**: ID of the establishment
+    - **tour_id**: ID of the tour
     
-    Returns a list of all images associated with the establishment.
+    Returns a list of all images associated with the tour.
     """
-    # Verify establishment exists
+    # Verify tour exists
     result = await db.execute(
-        select(Establishment).where(Establishment.id == establishment_id)
+        select(Tour).where(Tour.id == tour_id)
     )
-    establishment = result.scalar_one_or_none()
-    if not establishment:
+    tour = result.scalar_one_or_none()
+    if not tour:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Establecimiento no encontrado",
+            detail="Tour no encontrado",
         )
     
-    # Get all images for the establishment
+    # Get all images for the tour
     images_result = await db.execute(
-        select(EstablishmentImage)
-        .where(EstablishmentImage.establishment_id == establishment_id)
-        .order_by(EstablishmentImage.created_at.desc())
+        select(TourImage)
+        .where(TourImage.tour_id == tour_id)
+        .order_by(TourImage.created_at.desc())
     )
     images = images_result.scalars().all()
     
@@ -153,39 +160,55 @@ async def get_establishment_images(
 
 
 @router.delete(
-    "/{establishment_id}/images/{image_id}",
+    "/{tour_id}/images/{image_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Eliminar imagen del establecimiento",
+    summary="Eliminar imagen del tour",
 )
-async def delete_establishment_image(
-    establishment_id: int,
+async def delete_tour_image(
+    tour_id: int,
     image_id: int,
-    current_establishment: Establishment = Depends(get_current_establishment),
+    current_owner: Owner = Depends(get_current_owner),
     db: AsyncSession = Depends(get_session),
 ):
     """
-    Delete a specific image from an establishment.
+    Delete a specific image from a tour.
     
-    - **establishment_id**: ID of the establishment
+    - **tour_id**: ID of the tour
     - **image_id**: ID of the image to delete
     
     Returns 204 No Content on success.
     """
-    # Check if the current establishment matches the target establishment
-    if current_establishment.id != establishment_id:
+    # Get the tour
+    result = await db.execute(
+        select(Tour).where(Tour.id == tour_id)
+    )
+    tour = result.scalar_one_or_none()
+    if not tour:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tour no encontrado",
+        )
+    
+    # Verify the owner owns the tours agency
+    agency_result = await db.execute(
+        select(ToursAgency).where(ToursAgency.id == tour.agency_id)
+    )
+    agency = agency_result.scalar_one_or_none()
+    
+    if not agency or agency.owner_id != current_owner.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permiso para eliminar imágenes de este establecimiento",
+            detail="No tienes permiso para eliminar imágenes de este tour",
         )
     
     # Get the image
-    result = await db.execute(
-        select(EstablishmentImage).where(
-            EstablishmentImage.id == image_id,
-            EstablishmentImage.establishment_id == establishment_id,
+    image_result = await db.execute(
+        select(TourImage).where(
+            TourImage.id == image_id,
+            TourImage.tour_id == tour_id,
         )
     )
-    image = result.scalar_one_or_none()
+    image = image_result.scalar_one_or_none()
     
     if not image:
         raise HTTPException(
@@ -202,28 +225,28 @@ async def delete_establishment_image(
 
 
 @router.get(
-    "/{establishment_id}/images/{image_id}/file",
+    "/{tour_id}/images/{image_id}/file",
     summary="Obtener archivo de imagen",
     response_class=FileResponse,
 )
-async def get_establishment_image_file(
-    establishment_id: int,
+async def get_tour_image_file(
+    tour_id: int,
     image_id: int,
     db: AsyncSession = Depends(get_session),
 ):
     """
     Retrieve the actual image file.
     
-    - **establishment_id**: ID of the establishment
+    - **tour_id**: ID of the tour
     - **image_id**: ID of the image
     
     Returns the image file.
     """
     # Get the image metadata
     result = await db.execute(
-        select(EstablishmentImage).where(
-            EstablishmentImage.id == image_id,
-            EstablishmentImage.establishment_id == establishment_id,
+        select(TourImage).where(
+            TourImage.id == image_id,
+            TourImage.tour_id == tour_id,
         )
     )
     image = result.scalar_one_or_none()

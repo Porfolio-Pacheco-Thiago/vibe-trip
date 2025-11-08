@@ -3,11 +3,11 @@ from datetime import datetime
 from pydantic import BaseModel
 
 
-class EstablishmentImageOut(BaseModel):
-    """Schema for establishment image output."""
-    
+class TourImageOut(BaseModel):
+    """Schema for tour image output."""
+
     id: int
-    establishment_id: int
+    tour_id: int
     image_url: str
     original_filename: str
     file_size: int
@@ -18,11 +18,11 @@ class EstablishmentImageOut(BaseModel):
         from_attributes = True
 
 
-class EstablishmentImageUploadResponse(BaseModel):
+class TourImageUploadResponse(BaseModel):
     """Schema for image upload response."""
-    
+
     id: int
-    establishment_id: int
+    tour_id: int
     image_url: str
     original_filename: str
     file_size: int

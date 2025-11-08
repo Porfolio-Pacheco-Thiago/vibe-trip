@@ -29,12 +29,12 @@ async def create_opening_hours(
 ):
     """
     Create opening hours for a restaurant.
-    
+
     Only the restaurant owner can create opening hours.
     """
     # Check if restaurant exists
     result = await db.execute(
-        select(Restaurant).where(Restaurant.id == data.establishment_id)
+        select(Restaurant).where(Restaurant.id == data.restaurant_id)
     )
     restaurant = result.scalar_one_or_none()
     if not restaurant:
@@ -50,7 +50,7 @@ async def create_opening_hours(
     # Check if opening hours already exist for this restaurant
     result = await db.execute(
         select(RestaurantOpeningHours).where(
-            RestaurantOpeningHours.restaurant_id == data.establishment_id
+            RestaurantOpeningHours.restaurant_id == data.restaurant_id
         )
     )
     existing = result.scalar_one_or_none()
@@ -62,7 +62,7 @@ async def create_opening_hours(
 
     # Create opening hours
     opening_hours = RestaurantOpeningHours(
-        restaurant_id=data.establishment_id,
+        restaurant_id=data.restaurant_id,
         monday_open_hour=data.monday_open_hour,
         monday_close_hour=data.monday_close_hour,
         tuesday_open_hour=data.tuesday_open_hour,
@@ -81,10 +81,10 @@ async def create_opening_hours(
     db.add(opening_hours)
     await db.commit()
     await db.refresh(opening_hours)
-    
-    # Return with establishment_id field for schema compatibility
+
+    # Return with restaurant_id field for schema compatibility
     return OpeningHoursOut(
-        establishment_id=opening_hours.restaurant_id,
+        restaurant_id=opening_hours.restaurant_id,
         monday_open_hour=opening_hours.monday_open_hour,
         monday_close_hour=opening_hours.monday_close_hour,
         tuesday_open_hour=opening_hours.tuesday_open_hour,
@@ -115,13 +115,11 @@ async def update_opening_hours(
 ):
     """
     Update opening hours for a restaurant.
-    
+
     Only the restaurant owner can update opening hours.
     """
     # Check if restaurant exists
-    result = await db.execute(
-        select(Restaurant).where(Restaurant.id == restaurant_id)
-    )
+    result = await db.execute(select(Restaurant).where(Restaurant.id == restaurant_id))
     restaurant = result.scalar_one_or_none()
     if not restaurant:
         raise HTTPException(status_code=404, detail="Restaurante no encontrado")
@@ -164,10 +162,10 @@ async def update_opening_hours(
 
     await db.commit()
     await db.refresh(opening_hours)
-    
-    # Return with establishment_id field for schema compatibility
+
+    # Return with restaurant_id field for schema compatibility
     return OpeningHoursOut(
-        establishment_id=opening_hours.restaurant_id,
+        restaurant_id=opening_hours.restaurant_id,
         monday_open_hour=opening_hours.monday_open_hour,
         monday_close_hour=opening_hours.monday_close_hour,
         tuesday_open_hour=opening_hours.tuesday_open_hour,
@@ -198,9 +196,7 @@ async def get_opening_hours(
     Get opening hours for a restaurant.
     """
     # Check if restaurant exists
-    result = await db.execute(
-        select(Restaurant).where(Restaurant.id == restaurant_id)
-    )
+    result = await db.execute(select(Restaurant).where(Restaurant.id == restaurant_id))
     restaurant = result.scalar_one_or_none()
     if not restaurant:
         raise HTTPException(status_code=404, detail="Restaurante no encontrado")
@@ -215,9 +211,9 @@ async def get_opening_hours(
     if not opening_hours:
         raise HTTPException(status_code=404, detail="Horarios no encontrados")
 
-    # Return with establishment_id field for schema compatibility
+    # Return with restaurant_id field for schema compatibility
     return OpeningHoursOut(
-        establishment_id=opening_hours.restaurant_id,
+        restaurant_id=opening_hours.restaurant_id,
         monday_open_hour=opening_hours.monday_open_hour,
         monday_close_hour=opening_hours.monday_close_hour,
         tuesday_open_hour=opening_hours.tuesday_open_hour,

@@ -10,7 +10,6 @@ from sqlalchemy.future import select
 
 from vibetrip_backend.core.config import settings
 from vibetrip_backend.db.session import get_session
-from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 
@@ -107,7 +106,7 @@ async def _get_current_user(
         required_role: If provided, user must have this role
 
     Returns:
-        Tourist, Establishment or Owner object based on token role
+        Tourist or Owner object based on token role
     """
     if not token or not token.credentials:
         raise HTTPException(
@@ -138,7 +137,7 @@ async def _get_current_user(
     else:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Rol de usuario no válido: {role}. Roles válidos: tourist, establishment, owner",
+            detail=f"Rol de usuario no válido: {role}. Roles válidos: tourist, owner",
         )
 
 
@@ -148,14 +147,6 @@ async def get_current_tourist(
 ) -> Tourist:
     """Get current user, ensuring they are a tourist."""
     user = await _get_current_user(token, required_role="tourist")
-    return user
-
-
-async def get_current_establishment(
-    token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-) -> Establishment:
-    """Get current user, ensuring they are an establishment."""
-    user = await _get_current_user(token, required_role="establishment")
     return user
 
 

@@ -26,7 +26,7 @@ async def owner_with_restaurant(client: AsyncClient, db_session: AsyncSession):
     db_session.add(owner)
     await db_session.commit()
     await db_session.refresh(owner)
-    
+
     restaurant = Restaurant(
         owner_id=owner.id,
         title="Test Restaurant",
@@ -45,10 +45,10 @@ async def owner_with_restaurant(client: AsyncClient, db_session: AsyncSession):
     db_session.add(restaurant)
     await db_session.commit()
     await db_session.refresh(restaurant)
-    
+
     # Create access token
     token = create_access_token(sub=str(owner.id), role=ROLES.OWNER)
-    
+
     return {"owner": owner, "restaurant": restaurant, "token": token}
 
 
@@ -59,9 +59,9 @@ async def test_create_restaurant_opening_hours_success(
     """Test creating opening hours for a restaurant."""
     restaurant = owner_with_restaurant["restaurant"]
     token = owner_with_restaurant["token"]
-    
+
     hours_data = {
-        "establishment_id": restaurant.id,
+        "restaurant_id": restaurant.id,
         "monday_open_hour": "09:00:00",
         "monday_close_hour": "18:00:00",
         "tuesday_open_hour": "09:00:00",
@@ -77,16 +77,16 @@ async def test_create_restaurant_opening_hours_success(
         "sunday_open_hour": "10:00:00",
         "sunday_close_hour": "20:00:00",
     }
-    
+
     response = await client.post(
         "/api/v1/restaurant-opening-hours",
         json=hours_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
+
     assert response.status_code == 201
     data = response.json()
-    assert data["establishment_id"] == restaurant.id
+    assert data["restaurant_id"] == restaurant.id
     assert data["monday_open_hour"] == "09:00:00"
     assert data["friday_close_hour"] == "22:00:00"
 
@@ -97,19 +97,22 @@ async def test_create_restaurant_opening_hours_unauthorized(
 ):
     """Test that creating opening hours without authentication fails."""
     restaurant = owner_with_restaurant["restaurant"]
-    
+
     hours_data = {
-        "establishment_id": restaurant.id,
+        "restaurant_id": restaurant.id,
         "monday_open_hour": "09:00:00",
         "monday_close_hour": "18:00:00",
     }
-    
+
     response = await client.post(
         "/api/v1/restaurant-opening-hours",
         json=hours_data,
     )
-    
-    assert response.status_code in [401, 403]  # Can be 401 or 403 depending on FastAPI security
+
+    assert response.status_code in [
+        401,
+        403,
+    ]  # Can be 401 or 403 depending on FastAPI security
 
 
 @pytest.mark.asyncio
@@ -118,7 +121,7 @@ async def test_create_restaurant_opening_hours_wrong_owner(
 ):
     """Test that creating opening hours for another owner's restaurant fails."""
     restaurant = owner_with_restaurant["restaurant"]
-    
+
     # Create another owner
     other_owner = Owner(
         email="other@example.com",
@@ -128,22 +131,22 @@ async def test_create_restaurant_opening_hours_wrong_owner(
     )
     db_session.add(other_owner)
     await db_session.commit()
-    
+
     # Create access token for other owner
     other_token = create_access_token(sub=str(other_owner.id), role=ROLES.OWNER)
-    
+
     hours_data = {
-        "establishment_id": restaurant.id,
+        "restaurant_id": restaurant.id,
         "monday_open_hour": "09:00:00",
         "monday_close_hour": "18:00:00",
     }
-    
+
     response = await client.post(
         "/api/v1/restaurant-opening-hours",
         json=hours_data,
         headers={"Authorization": f"Bearer {other_token}"},
     )
-    
+
     assert response.status_code == 403
 
 
@@ -153,7 +156,7 @@ async def test_get_restaurant_opening_hours(
 ):
     """Test getting opening hours for a restaurant."""
     restaurant = owner_with_restaurant["restaurant"]
-    
+
     # Create opening hours
     hours = RestaurantOpeningHours(
         restaurant_id=restaurant.id,
@@ -164,15 +167,13 @@ async def test_get_restaurant_opening_hours(
     )
     db_session.add(hours)
     await db_session.commit()
-    
+
     # Get opening hours
-    response = await client.get(
-        f"/api/v1/restaurant-opening-hours/{restaurant.id}"
-    )
-    
+    response = await client.get(f"/api/v1/restaurant-opening-hours/{restaurant.id}")
+
     assert response.status_code == 200
     data = response.json()
-    assert data["establishment_id"] == restaurant.id
+    assert data["restaurant_id"] == restaurant.id
     assert data["monday_open_hour"] == "09:00:00"
     assert data["friday_close_hour"] == "22:00:00"
 
@@ -184,7 +185,7 @@ async def test_update_restaurant_opening_hours_success(
     """Test updating opening hours for a restaurant."""
     restaurant = owner_with_restaurant["restaurant"]
     token = owner_with_restaurant["token"]
-    
+
     # Create opening hours
     hours = RestaurantOpeningHours(
         restaurant_id=restaurant.id,
@@ -193,7 +194,7 @@ async def test_update_restaurant_opening_hours_success(
     )
     db_session.add(hours)
     await db_session.commit()
-    
+
     # Update opening hours
     update_data = {
         "monday_open_hour": "08:00:00",
@@ -201,13 +202,13 @@ async def test_update_restaurant_opening_hours_success(
         "tuesday_open_hour": "08:00:00",
         "tuesday_close_hour": "20:00:00",
     }
-    
+
     response = await client.put(
         f"/api/v1/restaurant-opening-hours/{restaurant.id}",
         json=update_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
+
     assert response.status_code == 200
     data = response.json()
     assert data["monday_open_hour"] == "08:00:00"
@@ -221,7 +222,7 @@ async def test_update_restaurant_opening_hours_unauthorized(
 ):
     """Test that updating opening hours without authentication fails."""
     restaurant = owner_with_restaurant["restaurant"]
-    
+
     # Create opening hours
     hours = RestaurantOpeningHours(
         restaurant_id=restaurant.id,
@@ -230,15 +231,18 @@ async def test_update_restaurant_opening_hours_unauthorized(
     )
     db_session.add(hours)
     await db_session.commit()
-    
+
     update_data = {"monday_open_hour": "08:00:00"}
-    
+
     response = await client.put(
         f"/api/v1/restaurant-opening-hours/{restaurant.id}",
         json=update_data,
     )
-    
-    assert response.status_code in [401, 403]  # Can be 401 or 403 depending on FastAPI security
+
+    assert response.status_code in [
+        401,
+        403,
+    ]  # Can be 401 or 403 depending on FastAPI security
 
 
 @pytest.mark.asyncio
@@ -247,7 +251,7 @@ async def test_update_restaurant_opening_hours_wrong_owner(
 ):
     """Test that updating another owner's opening hours fails."""
     restaurant = owner_with_restaurant["restaurant"]
-    
+
     # Create opening hours
     hours = RestaurantOpeningHours(
         restaurant_id=restaurant.id,
@@ -256,7 +260,7 @@ async def test_update_restaurant_opening_hours_wrong_owner(
     )
     db_session.add(hours)
     await db_session.commit()
-    
+
     # Create another owner
     other_owner = Owner(
         email="other@example.com",
@@ -266,18 +270,18 @@ async def test_update_restaurant_opening_hours_wrong_owner(
     )
     db_session.add(other_owner)
     await db_session.commit()
-    
+
     # Create access token for other owner
     other_token = create_access_token(sub=str(other_owner.id), role=ROLES.OWNER)
-    
+
     update_data = {"monday_open_hour": "08:00:00"}
-    
+
     response = await client.put(
         f"/api/v1/restaurant-opening-hours/{restaurant.id}",
         json=update_data,
         headers={"Authorization": f"Bearer {other_token}"},
     )
-    
+
     assert response.status_code == 403
 
 
@@ -288,13 +292,13 @@ async def test_create_duplicate_opening_hours_fails(
     """Test that creating duplicate opening hours fails."""
     restaurant = owner_with_restaurant["restaurant"]
     token = owner_with_restaurant["token"]
-    
+
     hours_data = {
-        "establishment_id": restaurant.id,
+        "restaurant_id": restaurant.id,
         "monday_open_hour": "09:00:00",
         "monday_close_hour": "18:00:00",
     }
-    
+
     # Create first time
     response1 = await client.post(
         "/api/v1/restaurant-opening-hours",
@@ -302,7 +306,7 @@ async def test_create_duplicate_opening_hours_fails(
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response1.status_code == 201
-    
+
     # Try to create again
     response2 = await client.post(
         "/api/v1/restaurant-opening-hours",
@@ -319,18 +323,18 @@ async def test_opening_hours_validation_close_after_open(
     """Test that close hour must be after open hour."""
     restaurant = owner_with_restaurant["restaurant"]
     token = owner_with_restaurant["token"]
-    
+
     # Try to create with close hour before open hour
     hours_data = {
-        "establishment_id": restaurant.id,
+        "restaurant_id": restaurant.id,
         "monday_open_hour": "18:00:00",
         "monday_close_hour": "09:00:00",  # Before open hour
     }
-    
+
     response = await client.post(
         "/api/v1/restaurant-opening-hours",
         json=hours_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
+
     assert response.status_code == 422
