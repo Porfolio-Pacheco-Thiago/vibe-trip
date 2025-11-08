@@ -4,19 +4,142 @@ import string
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    status,
+)
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 
 import vibetrip_backend.core.security as security
 from vibetrip_backend.core.mailer import create_verification_email_html, send_email
-from vibetrip_backend.core.security import get_current_establishment, hash_password
+from vibetrip_backend.core.security import hash_password
+from vibetrip_backend.core.storage import (
+    delete_image_file,
+    save_upload_file,
+    validate_image_file,
+)
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.owner import Owner
-from vibetrip_backend.schemas.owner import OwnerAttributes, OwnerCreate, OwnerOut
+from vibetrip_backend.schemas.owner import (
+    LocationUpdate,
+    OwnerAttributes,
+    OwnerCreate,
+    OwnerOut,
+)
 
 router = APIRouter()
+
+
+def _validate_name(name: str) -> None:
+    """Validate owner name."""
+    if len(name.strip()) == 0:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="El nombre no puede estar vacío",
+        )
+    if len(name) > 150:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="El nombre no debe exceder 150 caracteres",
+        )
+
+
+def _validate_contact_phone(phone: str) -> None:
+    """Validate contact phone number format."""
+    digits_only = re.sub(r"\D", "", phone)
+    if len(digits_only) < 10:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="El número de teléfono debe tener al menos 10 dígitos",
+        )
+
+
+def _validate_website(website: str) -> None:
+    """Validate website URL format."""
+    url_pattern = r"^https?://.+\..+"
+    if not re.match(url_pattern, website):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="El sitio web debe ser una URL válida",
+        )
+
+
+def _validate_and_parse_social_networks(social_networks_json: str) -> List[str]:
+    """
+    Validate and parse social networks JSON string.
+
+    Returns:
+        List of validated social network URLs
+
+    Raises:
+        HTTPException: If JSON is invalid or URLs are malformed
+    """
+    import json
+
+    try:
+        networks = json.loads(social_networks_json)
+    except json.JSONDecodeError:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="social_networks debe ser un JSON válido",
+        )
+
+    url_pattern = r"^https?://.+\..+"
+    for url in networks:
+        if not re.match(url_pattern, url):
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=f"'{url}' no es una URL válida",
+            )
+
+    return networks
+
+
+async def _update_profile_picture(
+    owner: Owner,
+    profile_picture: UploadFile,
+    owner_id: int,
+) -> None:
+    """
+    Update owner profile picture.
+
+    Args:
+        owner: Owner instance to update
+        profile_picture: Uploaded file
+        owner_id: Owner ID for file storage
+
+    Raises:
+        HTTPException: If file validation or storage fails
+    """
+    validate_image_file(profile_picture)
+
+    if owner.profile_picture_url:
+        try:
+            delete_image_file(owner.profile_picture_url)
+        except:
+            pass
+
+    try:
+        image_url, file_size = await save_upload_file(profile_picture, owner_id)
+        owner.profile_picture_url = image_url
+        owner.profile_picture_original_filename = profile_picture.filename or "unknown"
+        owner.profile_picture_file_size = file_size
+        owner.profile_picture_mime_type = profile_picture.content_type or "image/jpeg"
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Error al procesar el archivo: {str(e)}",
+        )
 
 
 async def delete_expired_owners(db: AsyncSession):
@@ -108,3 +231,103 @@ async def create_owner(
     )
 
     return obj
+
+
+@router.put("/{owner_id}", response_model=OwnerOut)
+async def update_owner(
+    owner_id: int,
+    current_owner: Owner = Depends(security.get_current_owner),
+    db: AsyncSession = Depends(get_session),
+    name: Optional[str] = Form(None),
+    contact_phone: Optional[str] = Form(None),
+    contact_email: Optional[str] = Form(None),
+    description: Optional[str] = Form(None),
+    website: Optional[str] = Form(None),
+    social_networks: Optional[str] = Form(None),
+    profile_picture: Optional[UploadFile] = File(None),
+):
+    """
+    Update owner profile information.
+
+    Accepts form data with optional profile picture upload.
+    """
+    if current_owner.id != owner_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para actualizar este establecimiento",
+        )
+
+    result = await db.execute(select(Owner).where(Owner.id == owner_id))
+    owner = result.scalar_one_or_none()
+
+    if not owner:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Establecimiento no encontrado",
+        )
+
+    if name is not None:
+        _validate_name(name)
+        owner.name = name
+
+    if contact_phone is not None:
+        _validate_contact_phone(contact_phone)
+        owner.contact_phone = contact_phone
+
+    if contact_email is not None:
+        owner.contact_email = contact_email
+
+    if description is not None:
+        owner.description = description
+
+    if website is not None:
+        _validate_website(website)
+        owner.website = website
+
+    if social_networks is not None:
+        networks = _validate_and_parse_social_networks(social_networks)
+        owner.social_networks = networks
+
+    if profile_picture is not None:
+        await _update_profile_picture(owner, profile_picture, owner_id)
+
+    await db.commit()
+    await db.refresh(owner)
+    return owner
+
+
+@router.put("/{owner_id}/location", response_model=LocationUpdate)
+async def update_owner_location(
+    owner_id: int,
+    payload: LocationUpdate,
+    current_owner: Owner = Depends(security.get_current_owner),
+    db: AsyncSession = Depends(get_session),
+):
+    """Update owner location from Google Places API data.
+
+    Allows the owner owner to define or update the location of their owner
+    including country, locality, place_id, postal_code, and additional information
+    like floor, apartment, or geographic references.
+    """
+    if current_owner.id != owner_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para actualizar este establecimiento",
+        )
+
+    result = await db.execute(select(Owner).where(Owner.id == owner_id))
+    owner = result.scalar_one_or_none()
+
+    if not owner:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Establecimiento no encontrado",
+        )
+
+    update_data = payload.model_dump(exclude_unset=True)
+    for field, value in update_data.items():
+        setattr(owner, field, value)
+
+    await db.commit()
+    await db.refresh(owner)
+    return owner
