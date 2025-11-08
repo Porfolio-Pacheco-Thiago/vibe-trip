@@ -66,7 +66,7 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
   // Loading state
   if (loading || activityId === null) {
     return (
-      <RouteGuard requiredRole="owner">
+      <RouteGuard requiredRole="company">
         <PageLoading message="Cargando actividad..." size="md" />
       </RouteGuard>
     );
@@ -75,7 +75,7 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
   // Error state (access denied or ownership verification failed)
   if (error && !ownershipVerified) {
     return (
-      <RouteGuard requiredRole="owner">
+      <RouteGuard requiredRole="company">
         <div className="min-h-screen bg-background flex items-center justify-center p-4">
           <div className="max-w-md w-full">
             <Alert variant="destructive" appearance="light" close={true}>
@@ -123,7 +123,7 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
 
   // Success state - render the form
   return (
-    <RouteGuard requiredRole="owner">
+    <RouteGuard requiredRole="company">
       <main className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-8 max-w-3xl">
           {/* Back Button */}

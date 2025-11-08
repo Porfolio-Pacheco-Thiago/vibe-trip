@@ -109,7 +109,7 @@ function StatCard({
 
 export default function EstablishmentStatisticsPage() {
   return (
-    <RouteGuard requiredRole="owner">
+    <RouteGuard requiredRole="company">
       <div className="container mx-auto py-8 px-4">
         <div className="mb-4 text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">Nota:</span> las secciones etiquetadas como{' '}

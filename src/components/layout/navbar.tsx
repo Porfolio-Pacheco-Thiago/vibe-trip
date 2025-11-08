@@ -35,13 +35,13 @@ const baseNavItems = [
   { href: '/activity', label: 'Actividades' },
 ];
 
-// Enlaces adicionales por rol (sin ID para owner - se construirán dinámicamente)
+// Enlaces adicionales por rol (sin ID para company - se construirán dinámicamente)
 const roleNavItems: Record<UserRole, Array<{ href: string; label: string }>> = {
   tourist: [
     { href: '/tourist/bookings', label: 'Mis Reservas' },
     { href: '/tourist/benefits', label: 'Beneficios' },
   ],
-  owner: [
+  company: [
     { href: '/company', label: 'Inicio' },
   ],
 };
@@ -93,7 +93,7 @@ function UserMenu({ user, onLogout, establishmentId, pathname }: UserMenuProps) 
     );
   }
 
-  if (user.role === 'owner') {
+  if (user.role === 'company') {
     // Check if user is on an establishment page (not on company page)
     const isOnEstablishmentPage = pathname?.startsWith('/establishment/');
     
@@ -149,10 +149,10 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [establishmentId, setEstablishmentId] = useState<number | null>(null);
 
-  // Fetch establishment ID for owner users
+  // Fetch establishment ID for company users
   useEffect(() => {
     const fetchEstablishmentId = async () => {
-      if (isLoggedIn && user?.role === 'owner' && token) {
+      if (isLoggedIn && user?.role === 'company' && token) {
         try {
           const profile = await establishmentService.getCurrentUser(token);
           if (profile.id) {
@@ -173,25 +173,25 @@ export function Navbar() {
       return baseNavItems;
     }
 
-    if (user.role === 'owner') {
-      // For owner users, add dynamic routes with establishmentId if available
-      const ownerBaseRoutes = roleNavItems.owner;
+    if (user.role === 'company') {
+      // For company users, add dynamic routes with establishmentId if available
+      const companyBaseRoutes = roleNavItems.company;
       if (establishmentId) {
         const dynamicRoutes = [
           { href: `/establishment/${establishmentId}/reservations`, label: 'Reservas' },
           { href: `/establishment/${establishmentId}/reviews`, label: 'Reseñas' },
           { href: `/establishment/${establishmentId}/statistics`, label: 'Estadísticas' },
         ];
-        return [...ownerBaseRoutes, ...dynamicRoutes];
+        return [...companyBaseRoutes, ...dynamicRoutes];
       }
-      return ownerBaseRoutes;
+      return companyBaseRoutes;
     }
 
     const roleItems = roleNavItems[user.role] ?? [];
     return [...baseNavItems, ...roleItems];
   }, [isLoggedIn, user?.role, establishmentId]);
 
-  const homeHref = user?.role === 'owner' ? '/company' : '/';
+  const homeHref = user?.role === 'company' ? '/company' : '/';
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 4);
@@ -347,7 +347,7 @@ export function Navbar() {
                                 </Link>
                               </>
                             )}
-                            {user.role === 'owner' && establishmentId && pathname?.startsWith('/establishment/') && (
+                            {user.role === 'company' && establishmentId && pathname?.startsWith('/establishment/') && (
                               <>
                                 <Link
                                   href={`/establishment/${establishmentId}/profile`}

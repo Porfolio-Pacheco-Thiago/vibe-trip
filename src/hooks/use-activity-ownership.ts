@@ -39,9 +39,9 @@ export function useActivityOwnership({
         setError(null);
 
         // Check authentication
-        if (!isLoggedIn || user?.role !== 'owner' || !token) {
+        if (!isLoggedIn || user?.role !== 'company' || !token) {
           if (requireOwnership) {
-            setError('Debes iniciar sesión como propietario para acceder a esta actividad');
+            setError('Debes iniciar sesión como empresa para acceder a esta actividad');
           }
           setLoading(false);
           return;

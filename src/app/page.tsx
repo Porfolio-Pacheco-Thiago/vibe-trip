@@ -13,11 +13,11 @@ export default function HomePage() {
   const router = useRouter();
   const [activities, setActivities] = useState<AppActivity[]>([]);
 
-  // Redirigir owners al dashboard
+  // Redirigir companies al dashboard
   useEffect(() => {
     // Solo verificar después de que termine de cargar
     if (!loading) {
-      if (isLoggedIn && user?.role === 'owner') {
+      if (isLoggedIn && user?.role === 'company') {
         router.push('/company');
       }
     }
@@ -25,9 +25,9 @@ export default function HomePage() {
 
   // Cargar actividades desde la API
   useEffect(() => {
-    // No cargar si es owner o aún está cargando
-    if (loading || (isLoggedIn && user?.role === 'owner')) {
-      console.log('⏭️ Skipping activities load - loading:', loading, 'isOwner:', isLoggedIn && user?.role === 'owner');
+    // No cargar si es company o aún está cargando
+    if (loading || (isLoggedIn && user?.role === 'company')) {
+      console.log('⏭️ Skipping activities load - loading:', loading, 'isCompany:', isLoggedIn && user?.role === 'company');
       return;
     }
 

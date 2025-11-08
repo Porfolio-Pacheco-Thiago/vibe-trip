@@ -20,7 +20,7 @@ import { getErrorMessage } from '@/lib/error-handler';
 
 interface EmailVerificationProps {
   email: string;
-  userType?: 'tourist' | 'owner';
+  userType?: 'tourist' | 'company';
   onSuccess?: () => void;
   onResendSuccess?: () => void;
 }
