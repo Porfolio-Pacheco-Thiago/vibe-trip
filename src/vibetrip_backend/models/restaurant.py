@@ -41,4 +41,4 @@ class Restaurant(Base):
         DateTime(timezone=True), nullable=True
     )
 
-    __table_args__ = Index("idx_restaurants_lat_lng", "latitude", "longitude")
+    __table_args__ = (Index("idx_restaurants_lat_lng", "latitude", "longitude"),)
