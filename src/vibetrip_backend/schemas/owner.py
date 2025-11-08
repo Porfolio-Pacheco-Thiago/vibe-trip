@@ -11,14 +11,19 @@ class OwnerCreate(BaseModel):
 
 
 class OwnerAttributes(BaseModel):
+    """Schema for updating owner profile attributes (text fields only).
+    
+    Note: Location fields are updated via the separate /location endpoint.
+    Profile picture is uploaded via multipart/form-data in the main update endpoint.
+    """
     model_config = ConfigDict(from_attributes=True)
 
+    name: Optional[str] = Field(None, min_length=1, max_length=150)
     contact_phone: Optional[str] = None
     contact_email: Optional[EmailStr] = None
-    name: Optional[str] = Field(None, min_length=1, max_length=150)
-    social_networks: Optional[List[str]] = None
-    website: Optional[str] = Field(None, max_length=500)
     description: Optional[str] = None
+    website: Optional[str] = Field(None, max_length=500)
+    social_networks: Optional[List[str]] = None
 
     @field_validator("social_networks", "website")
     @classmethod
@@ -101,6 +106,16 @@ class OwnerOut(BaseModel):
     locality: Optional[str] = None
     postal_code: Optional[str] = None
     additional_info: Optional[str] = None
+    profile_picture_url: Optional[str] = None
+    profile_picture_original_filename: Optional[str] = None
+    profile_picture_file_size: Optional[int] = None
+    profile_picture_mime_type: Optional[str] = None
+
+
+class ProfilePictureInfo(BaseModel):
+    """Schema for owner profile picture information."""
+    model_config = ConfigDict(from_attributes=True)
+    
     profile_picture_url: Optional[str] = None
     profile_picture_original_filename: Optional[str] = None
     profile_picture_file_size: Optional[int] = None
