@@ -1,3 +1,4 @@
+from datetime import date, datetime, time, timedelta
 from typing import List, Optional
 import math
 
@@ -10,7 +11,15 @@ import vibetrip_backend.core.security as security
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tour import Tour
+from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
 from vibetrip_backend.models.tours_agency import ToursAgency
+from vibetrip_backend.schemas.restaurant import AvailabilitySlot
+from vibetrip_backend.schemas.restaurant_opening_hours import (
+    DaySchedule,
+    TourAvailabilityCreate,
+    TourAvailabilityOut,
+    TourAvailabilityUpdate,
+)
 from vibetrip_backend.schemas.tour import TourAttributes, TourIn, TourOut
 
 router = APIRouter()
@@ -297,3 +306,384 @@ async def update_tour(
     await db.commit()
     await db.refresh(tour)
     return tour
+
+
+def _day_schedule_to_time_fields(day_schedule: DaySchedule | None) -> tuple[time | None, time | None]:
+    """Convert DaySchedule (integer hours) to (open_hour, close_hour) time tuple."""
+    if day_schedule is None:
+        return (None, None)
+    # Convert integer hours (0-23) to time objects with minutes=0, seconds=0
+    open_time = time(hour=day_schedule.opening_hour, minute=0, second=0)
+    close_time = time(hour=day_schedule.closing_hour, minute=0, second=0)
+    return (open_time, close_time)
+
+
+def _time_fields_to_day_schedule(open_hour: time | None, close_hour: time | None) -> DaySchedule | None:
+    """Convert (open_hour, close_hour) time tuple to DaySchedule (integer hours)."""
+    if open_hour is None or close_hour is None:
+        return None
+    # Extract hour from time objects (round to whole hour)
+    return DaySchedule(opening_hour=open_hour.hour, closing_hour=close_hour.hour)
+
+
+@router.get(
+    "/{tour_id}/availability/slots",
+    response_model=List[AvailabilitySlot],
+    summary="Obtener disponibilidad horaria del tour",
+)
+async def get_tour_availability_slots(
+    tour_id: int,
+    date: date = Query(..., description="Fecha para la cual se desea ver la disponibilidad (formato: YYYY-MM-DD)"),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get availability time slots for a tour on a specific date.
+    
+    Returns available time slots with their current capacity based on:
+    - Tour opening hours for the day of week
+    - Slot duration configured in availability
+    - Slot capacity configured in availability
+    - Existing reservations (when reservation system is implemented)
+    """
+    # Check if tour exists
+    result = await db.execute(
+        select(Tour).where(Tour.id == tour_id)
+    )
+    tour = result.scalar_one_or_none()
+    
+    if not tour:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tour no encontrado",
+        )
+    
+    # Get availability configuration for the tour
+    result = await db.execute(
+        select(TourOpeningHours).where(
+            TourOpeningHours.tour_id == tour_id
+        )
+    )
+    availability = result.scalar_one_or_none()
+    
+    if not availability:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró configuración de disponibilidad para este tour",
+        )
+    
+    # Determine day of week (0 = Monday, 6 = Sunday)
+    day_of_week = date.weekday()
+    
+    # Map day of week to opening hours fields
+    day_fields = {
+        0: ("monday_open_hour", "monday_close_hour"),    # Monday
+        1: ("tuesday_open_hour", "tuesday_close_hour"),    # Tuesday
+        2: ("wednesday_open_hour", "wednesday_close_hour"),  # Wednesday
+        3: ("thursday_open_hour", "thursday_close_hour"),  # Thursday
+        4: ("friday_open_hour", "friday_close_hour"),     # Friday
+        5: ("saturday_open_hour", "saturday_close_hour"),  # Saturday
+        6: ("sunday_open_hour", "sunday_close_hour"),      # Sunday
+    }
+    
+    open_field, close_field = day_fields[day_of_week]
+    open_hour: Optional[time] = getattr(availability, open_field)
+    close_hour: Optional[time] = getattr(availability, close_field)
+    
+    # Check if tour is available on this day
+    if open_hour is None or close_hour is None:
+        # Tour is not available on this day
+        return []
+    
+    # Generate time slots using configured duration
+    slots: List[AvailabilitySlot] = []
+    current_time = datetime.combine(date, open_hour)
+    close_datetime = datetime.combine(date, close_hour)
+    slot_duration_hours = availability.duration
+    slot_capacity = availability.capacity
+    
+    # Generate slots until we reach or exceed closing time
+    while current_time < close_datetime:
+        slot_time = current_time.time()
+        # Format time as HH:MM:SS
+        time_str = slot_time.strftime("%H:%M:%S")
+        
+        # Calculate available capacity
+        # If no reservations exist for this slot, return full capacity
+        # TODO: When reservation model is implemented, query reservations for this slot
+        # that overlap with this time slot and subtract the sum of attendees from slot_capacity
+        # Example: Query reservations where start_datetime >= current_time 
+        #          AND start_datetime < current_time + duration
+        #          Then: available_capacity = slot_capacity - sum(reservation.attendees)
+        available_capacity = slot_capacity
+        
+        slots.append(
+            AvailabilitySlot(
+                start_time=time_str,
+                capacity=available_capacity,
+            )
+        )
+        
+        # Move to next slot (using configured duration)
+        current_time += timedelta(hours=slot_duration_hours)
+    
+    return slots
+
+
+@router.post(
+    "/{tour_id}/availability",
+    response_model=TourAvailabilityOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear disponibilidad del tour",
+)
+async def create_tour_availability(
+    tour_id: int,
+    payload: TourAvailabilityCreate,
+    current_owner: Owner = Depends(security.get_current_owner),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Create availability configuration for a tour.
+    
+    Only the tour agency owner can create availability.
+    """
+    # Check if tour exists
+    result = await db.execute(
+        select(Tour).where(Tour.id == tour_id)
+    )
+    tour = result.scalar_one_or_none()
+    
+    if not tour:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tour no encontrado",
+        )
+    
+    # Check if tour has an agency and if the current owner owns it
+    if tour.agency_id:
+        agency_result = await db.execute(
+            select(ToursAgency).where(ToursAgency.id == tour.agency_id)
+        )
+        agency = agency_result.scalar_one_or_none()
+        
+        if not agency or agency.owner_id != current_owner.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para crear disponibilidad para este tour",
+            )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El tour debe estar asociado a una agencia",
+        )
+    
+    # Check if availability already exists
+    result = await db.execute(
+        select(TourOpeningHours).where(
+            TourOpeningHours.tour_id == tour_id
+        )
+    )
+    existing = result.scalar_one_or_none()
+    if existing:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La disponibilidad ya existe para este tour. Use PUT para actualizar.",
+        )
+    
+    # Convert DaySchedule objects to time fields
+    monday_open, monday_close = _day_schedule_to_time_fields(payload.monday)
+    tuesday_open, tuesday_close = _day_schedule_to_time_fields(payload.tuesday)
+    wednesday_open, wednesday_close = _day_schedule_to_time_fields(payload.wednesday)
+    thursday_open, thursday_close = _day_schedule_to_time_fields(payload.thursday)
+    friday_open, friday_close = _day_schedule_to_time_fields(payload.friday)
+    saturday_open, saturday_close = _day_schedule_to_time_fields(payload.saturday)
+    sunday_open, sunday_close = _day_schedule_to_time_fields(payload.sunday)
+    
+    # Create availability
+    availability = TourOpeningHours(
+        tour_id=tour_id,
+        capacity=payload.capacity,
+        duration=payload.duration,
+        monday_open_hour=monday_open,
+        monday_close_hour=monday_close,
+        tuesday_open_hour=tuesday_open,
+        tuesday_close_hour=tuesday_close,
+        wednesday_open_hour=wednesday_open,
+        wednesday_close_hour=wednesday_close,
+        thursday_open_hour=thursday_open,
+        thursday_close_hour=thursday_close,
+        friday_open_hour=friday_open,
+        friday_close_hour=friday_close,
+        saturday_open_hour=saturday_open,
+        saturday_close_hour=saturday_close,
+        sunday_open_hour=sunday_open,
+        sunday_close_hour=sunday_close,
+    )
+    
+    db.add(availability)
+    await db.commit()
+    await db.refresh(availability)
+    
+    # Convert back to response format
+    return TourAvailabilityOut(
+        tour_id=availability.tour_id,
+        capacity=availability.capacity,
+        duration=availability.duration,
+        monday=_time_fields_to_day_schedule(availability.monday_open_hour, availability.monday_close_hour),
+        tuesday=_time_fields_to_day_schedule(availability.tuesday_open_hour, availability.tuesday_close_hour),
+        wednesday=_time_fields_to_day_schedule(availability.wednesday_open_hour, availability.wednesday_close_hour),
+        thursday=_time_fields_to_day_schedule(availability.thursday_open_hour, availability.thursday_close_hour),
+        friday=_time_fields_to_day_schedule(availability.friday_open_hour, availability.friday_close_hour),
+        saturday=_time_fields_to_day_schedule(availability.saturday_open_hour, availability.saturday_close_hour),
+        sunday=_time_fields_to_day_schedule(availability.sunday_open_hour, availability.sunday_close_hour),
+    )
+
+
+@router.put(
+    "/{tour_id}/availability",
+    response_model=TourAvailabilityOut,
+    summary="Actualizar disponibilidad del tour",
+)
+async def update_tour_availability(
+    tour_id: int,
+    payload: TourAvailabilityUpdate,
+    current_owner: Owner = Depends(security.get_current_owner),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Update availability configuration for a tour.
+    
+    Only the tour agency owner can update availability.
+    """
+    # Check if tour exists
+    result = await db.execute(
+        select(Tour).where(Tour.id == tour_id)
+    )
+    tour = result.scalar_one_or_none()
+    
+    if not tour:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tour no encontrado",
+        )
+    
+    # Check if tour has an agency and if the current owner owns it
+    if tour.agency_id:
+        agency_result = await db.execute(
+            select(ToursAgency).where(ToursAgency.id == tour.agency_id)
+        )
+        agency = agency_result.scalar_one_or_none()
+        
+        if not agency or agency.owner_id != current_owner.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para actualizar disponibilidad de este tour",
+            )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El tour debe estar asociado a una agencia",
+        )
+    
+    # Check if availability exists
+    result = await db.execute(
+        select(TourOpeningHours).where(
+            TourOpeningHours.tour_id == tour_id
+        )
+    )
+    availability = result.scalar_one_or_none()
+    
+    if not availability:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Disponibilidad no encontrada. Use POST para crearla.",
+        )
+    
+    # Update fields
+    availability.capacity = payload.capacity
+    availability.duration = payload.duration
+    
+    # Convert DaySchedule objects to time fields (only update if provided)
+    if payload.monday is not None:
+        availability.monday_open_hour, availability.monday_close_hour = _day_schedule_to_time_fields(payload.monday)
+    if payload.tuesday is not None:
+        availability.tuesday_open_hour, availability.tuesday_close_hour = _day_schedule_to_time_fields(payload.tuesday)
+    if payload.wednesday is not None:
+        availability.wednesday_open_hour, availability.wednesday_close_hour = _day_schedule_to_time_fields(payload.wednesday)
+    if payload.thursday is not None:
+        availability.thursday_open_hour, availability.thursday_close_hour = _day_schedule_to_time_fields(payload.thursday)
+    if payload.friday is not None:
+        availability.friday_open_hour, availability.friday_close_hour = _day_schedule_to_time_fields(payload.friday)
+    if payload.saturday is not None:
+        availability.saturday_open_hour, availability.saturday_close_hour = _day_schedule_to_time_fields(payload.saturday)
+    if payload.sunday is not None:
+        availability.sunday_open_hour, availability.sunday_close_hour = _day_schedule_to_time_fields(payload.sunday)
+    
+    await db.commit()
+    await db.refresh(availability)
+    
+    # Convert back to response format
+    return TourAvailabilityOut(
+        tour_id=availability.tour_id,
+        capacity=availability.capacity,
+        duration=availability.duration,
+        monday=_time_fields_to_day_schedule(availability.monday_open_hour, availability.monday_close_hour),
+        tuesday=_time_fields_to_day_schedule(availability.tuesday_open_hour, availability.tuesday_close_hour),
+        wednesday=_time_fields_to_day_schedule(availability.wednesday_open_hour, availability.wednesday_close_hour),
+        thursday=_time_fields_to_day_schedule(availability.thursday_open_hour, availability.thursday_close_hour),
+        friday=_time_fields_to_day_schedule(availability.friday_open_hour, availability.friday_close_hour),
+        saturday=_time_fields_to_day_schedule(availability.saturday_open_hour, availability.saturday_close_hour),
+        sunday=_time_fields_to_day_schedule(availability.sunday_open_hour, availability.sunday_close_hour),
+    )
+
+
+@router.get(
+    "/{tour_id}/availability",
+    response_model=TourAvailabilityOut,
+    summary="Obtener disponibilidad del tour",
+)
+async def get_tour_availability(
+    tour_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get availability configuration for a tour.
+    """
+    # Check if tour exists
+    result = await db.execute(
+        select(Tour).where(Tour.id == tour_id)
+    )
+    tour = result.scalar_one_or_none()
+    
+    if not tour:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tour no encontrado",
+        )
+    
+    # Get availability
+    result = await db.execute(
+        select(TourOpeningHours).where(
+            TourOpeningHours.tour_id == tour_id
+        )
+    )
+    availability = result.scalar_one_or_none()
+    
+    if not availability:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Disponibilidad no encontrada para este tour",
+        )
+    
+    # Convert to response format
+    return TourAvailabilityOut(
+        tour_id=availability.tour_id,
+        capacity=availability.capacity,
+        duration=availability.duration,
+        monday=_time_fields_to_day_schedule(availability.monday_open_hour, availability.monday_close_hour),
+        tuesday=_time_fields_to_day_schedule(availability.tuesday_open_hour, availability.tuesday_close_hour),
+        wednesday=_time_fields_to_day_schedule(availability.wednesday_open_hour, availability.wednesday_close_hour),
+        thursday=_time_fields_to_day_schedule(availability.thursday_open_hour, availability.thursday_close_hour),
+        friday=_time_fields_to_day_schedule(availability.friday_open_hour, availability.friday_close_hour),
+        saturday=_time_fields_to_day_schedule(availability.saturday_open_hour, availability.saturday_close_hour),
+        sunday=_time_fields_to_day_schedule(availability.sunday_open_hour, availability.sunday_close_hour),
+    )
