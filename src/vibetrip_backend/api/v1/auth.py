@@ -1,11 +1,10 @@
 import random
 import string
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Union
+from typing import Union
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, OAuth2PasswordRequestForm
-from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,23 +13,17 @@ from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import (
     bearer_scheme,
     create_access_token,
-    get_current_establishment,
     get_current_user,
     get_subject_and_role,
     verify_password,
 )
 from vibetrip_backend.db.session import get_session
-from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.schemas.auth import (
     OwnerWithRoleOut,
     TokenResponse,
     TouristWithRoleOut,
-)
-from vibetrip_backend.schemas.establishment import (
-    EstablishmentAttributes,
-    EstablishmentOut,
 )
 
 router = APIRouter()
@@ -94,6 +87,7 @@ async def read_users_me(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     current_user: Union[Tourist, Owner] = Depends(get_current_user),
 ):
+    """Get the currently authenticated user's information with role."""
     _, role = get_subject_and_role(token.credentials)
 
     if isinstance(current_user, Tourist):
@@ -102,47 +96,6 @@ async def read_users_me(
     else:
         data = {**current_user.__dict__, "role": role}
         return OwnerWithRoleOut(**data)
-
-
-@router.put(
-    "/me",
-    response_model=EstablishmentOut,
-)
-async def update_me(
-    payload: Dict[str, Any],
-    current_establishment: Establishment = Depends(get_current_establishment),
-    db: AsyncSession = Depends(get_session),
-):
-    """
-    Update the authenticated establishment's data.
-    """
-    try:
-        valid = EstablishmentAttributes(**payload)
-    except ValidationError:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="Datos inválidos",
-        )
-
-    result = await db.execute(
-        select(Establishment).where(Establishment.id == current_establishment.id)
-    )
-    establishment = result.scalar_one_or_none()
-
-    if not establishment:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Establecimiento no encontrado",
-        )
-
-    update_data = valid.model_dump(exclude_unset=True)
-    for field, value in update_data.items():
-        if value is not None:
-            setattr(establishment, field, value)
-
-    await db.commit()
-    await db.refresh(establishment)
-    return establishment
 
 
 @router.post("/verify/email")
