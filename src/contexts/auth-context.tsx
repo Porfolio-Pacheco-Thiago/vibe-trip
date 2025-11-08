@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
-export type UserRole = 'tourist' | 'establishment';
+export type UserRole = 'tourist' | 'owner';
 
 interface User {
   email: string;

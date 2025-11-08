@@ -85,7 +85,7 @@ export default function LoginPage() {
         console.log('🔑 Login successful, token received');
 
         // Obtener datos del usuario y su role desde /api/v1/auth/me
-        let userRole: 'tourist' | 'establishment' = 'tourist';
+        let userRole: 'tourist' | 'owner' = 'tourist';
         let userEmail = formData.email;
         let userName = '';
 
@@ -96,8 +96,8 @@ export default function LoginPage() {
           if (profile && typeof profile === 'object') {
             const profileData = profile as Record<string, unknown>;
             userRole =
-              (profileData.role as string) === 'establishment'
-                ? 'establishment'
+              (profileData.role as string) === 'owner'
+                ? 'owner'
                 : 'tourist';
             userEmail = (profileData.email as string) || userEmail;
             userName = (profileData.name as string) || '';
@@ -127,11 +127,11 @@ export default function LoginPage() {
 
         console.log(
           '🚀 Redirecting to:',
-          userRole === 'establishment' ? '/company' : '/'
+          userRole === 'owner' ? '/company' : '/'
         );
 
         // Redirigir según el rol del usuario
-        if (userRole === 'establishment') {
+        if (userRole === 'owner') {
           router.push('/company');
         } else {
           router.push('/');

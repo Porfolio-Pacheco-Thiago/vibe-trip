@@ -17,7 +17,7 @@ interface AccessDeniedProps {
   reason:
     | 'not-authenticated'
     | 'tourist-only'
-    | 'establishment-only'
+    | 'owner-only'
     | 'forbidden';
 }
 
@@ -42,10 +42,10 @@ export function AccessDenied({
       mainAction: { label: 'Cerrar Sesión', href: '/auth/login' },
       secondaryAction: { label: 'Ir al Inicio', href: '/' },
     },
-    'establishment-only': {
-      title: 'Página Solo para Establecimientos',
+    'owner-only': {
+      title: 'Página Solo para Propietarios',
       description:
-        'Esta página está reservada para usuarios con rol de establecimiento. Necesitas una cuenta de establecimiento para acceder.',
+        'Esta página está reservada para usuarios con rol de propietario. Necesitas una cuenta de propietario para acceder.',
       icon: LogIn,
       mainAction: { label: 'Cerrar Sesión', href: '/auth/login' },
       secondaryAction: { label: 'Ir al Inicio', href: '/' },

@@ -28,7 +28,7 @@ export default function EstablishmentActivitiesPage() {
   // Fetch activities when component mounts
   useEffect(() => {
     const fetchActivities = async () => {
-      if (!isLoggedIn || user?.role !== 'establishment') {
+      if (!isLoggedIn || user?.role !== 'owner') {
         return;
       }
 
@@ -82,13 +82,13 @@ export default function EstablishmentActivitiesPage() {
       }
     };
 
-    if (isLoggedIn && user?.role === 'establishment' && token) {
+    if (isLoggedIn && user?.role === 'owner' && token) {
       fetchActivities();
     }
   }, [isLoggedIn, user?.role, token]);
 
   return (
-    <RouteGuard requiredRole="establishment">
+    <RouteGuard requiredRole="owner">
       <div className="container mx-auto py-8 px-4">
         {/* Alerta de error arriba */}
         {error && (
