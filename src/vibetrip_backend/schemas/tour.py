@@ -5,12 +5,13 @@ from pydantic import BaseModel, field_validator
 
 
 class TourOut(BaseModel):
+    id: int
     agency_id: int
     description: str
     title: str
     capacity: int
     price: Decimal
-    score: float
+    score: Optional[float] = None
 
     country: str
     locality: str
