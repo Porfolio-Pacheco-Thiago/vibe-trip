@@ -263,38 +263,3 @@ class ToursAgencyOut(BaseModel):
     social_networks: Optional[List[str]] = None
     website: Optional[str] = None
     review_score: Optional[float] = None
-
-
-class LocationUpdate(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    place_id: Optional[str] = Field(
-        None, max_length=255, description="ID for the location"
-    )
-    formatted_address: Optional[str] = Field(
-        None,
-        max_length=500,
-        description="Complete formatted address",
-    )
-    latitude: Optional[float] = Field(
-        None,
-        ge=-90.0,
-        le=90.0,
-        description="Latitude coordinate for map pin placement",
-    )
-    longitude: Optional[float] = Field(
-        None,
-        ge=-180.0,
-        le=180.0,
-        description="Longitude coordinate for map pin placement",
-    )
-
-    country: Optional[str] = Field(None, max_length=100)
-    locality: Optional[str] = Field(None, max_length=100)
-    postal_code: Optional[str] = Field(None, max_length=20)
-
-    additional_info: Optional[str] = Field(
-        None,
-        max_length=500,
-        description="User-provided details: floor, apartment, landmarks, etc.",
-    )
