@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +23,26 @@ from vibetrip_backend.schemas.restaurant import (
 )
 
 router = APIRouter()
+
+
+@router.get("/", response_model=List[RestaurantOut])
+async def list_restaurants(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    List restaurants with pagination.
+    
+    - **skip**: Number of restaurants to skip (default: 0)
+    - **limit**: Maximum number of restaurants to return (default: 20, max: 100)
+    """
+    query = select(Restaurant).offset(skip).limit(limit)
+    
+    result = await db.execute(query)
+    restaurants = result.scalars().all()
+    
+    return list(restaurants)
 
 
 @router.post("/", response_model=RestaurantOut, status_code=status.HTTP_201_CREATED)
