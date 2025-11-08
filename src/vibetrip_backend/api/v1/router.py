@@ -16,6 +16,7 @@ from vibetrip_backend.api.v1 import (
     restaurant_videos,
     restaurants,
     tourists,
+    tours_agencies,
 )
 
 api_router = APIRouter()
@@ -30,6 +31,7 @@ api_router.include_router(restaurants.router, prefix="/restaurants", tags=["rest
 api_router.include_router(restaurant_images.router, prefix="/restaurants", tags=["restaurant-images"])
 api_router.include_router(restaurant_videos.router, prefix="/restaurants", tags=["restaurant-videos"])
 api_router.include_router(restaurant_opening_hours.router, prefix="/restaurant-opening-hours", tags=["restaurant-opening-hours"])
+api_router.include_router(tours_agencies.router, prefix="/tours-agencies", tags=["tours-agencies"])
 api_router.include_router(establishments.router, prefix="/establishments", tags=["establishments"])
 api_router.include_router(establishment_opening_hours.router, prefix="/establishment-opening-hours", tags=["establishment-opening-hours"])
 api_router.include_router(establishment_images.router, prefix="/establishments", tags=["establishment-images"])
