@@ -2,19 +2,19 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import type { CompanyProfile, CompanyEstablishment, EstablishmentType } from '@/types/company';
-import { fetchCompanyById, fetchEstablishmentsByCompanyId } from '@/mocks/company-data';
-import CompanyProfileHeader from '@/components/company/company-profile-header';
+import { ownerService, type OwnerOut } from '@/services/ownerService';
+import { establishmentService } from '@/services/establishmentService';
 import EstablishmentTypeFilter from '@/components/company/establishment-type-filter';
 import CompanyEstablishmentsList from '@/components/company/company-establishments-list';
 import MetricCard from '@/components/shared/metric-card';
-import { BackButton } from '@/components/shared';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { AlertCircle, Building2, DollarSign, Calendar, Star } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import dynamic from 'next/dynamic';
-import EditCompanyDialog from '@/components/company/edit-company-dialog';
 import AddEstablishmentDialog, { type NewEstablishment } from '@/components/company/add-establishment-dialog';
 
 // Dynamically import map component (client-side only)
@@ -33,54 +33,76 @@ const CompanyMapView = dynamic(
   }
 );
 
-// Mock company ID for single company
-const MOCK_COMPANY_ID = 1;
+/**
+ * Convierte datos de OwnerOut (backend) a CompanyProfile (frontend)
+ */
+const mapOwnerToCompany = (owner: OwnerOut): CompanyProfile => {
+  return {
+    id: owner.id,
+    name: owner.name || 'Empresa sin nombre',
+    // Si tiene profile_picture_url, usarla; si no, dejar vacío (el componente mostrará placeholder)
+    logo: owner.profile_picture_url || '',
+    description: owner.description || undefined,
+    contact: {
+      email: owner.contact_email || owner.email,
+      phone: owner.contact_phone || 'No especificado',
+      address: owner.formatted_address || 'Dirección no especificada',
+      website: owner.website || undefined,
+    },
+    metrics: {
+      totalRevenue: 0, // TODO: Obtener desde API de métricas cuando esté disponible
+      totalBookings: 0,
+      averageRating: 0,
+    },
+    establishmentIds: [], // TODO: Obtener desde API cuando esté disponible
+  };
+};
 
 export default function CompanyProfilePage() {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, isLoggedIn, token, loading: authLoading } = useAuth();
 
   const [company, setCompany] = useState<CompanyProfile | null>(null);
+  const [ownerData, setOwnerData] = useState<OwnerOut | null>(null);
   const [establishments, setEstablishments] = useState<CompanyEstablishment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<EstablishmentType | 'all'>('all');
-  const [isEditCompanyOpen, setIsEditCompanyOpen] = useState(false);
   const [isAddEstablishmentOpen, setIsAddEstablishmentOpen] = useState(false);
 
-  const handleSaveCompany = (updatedCompany: Partial<CompanyProfile>) => {
-    if (!company) return;
-    
-    // Update local state with merged data
-    setCompany({
-      ...company,
-      ...updatedCompany,
-      contact: {
-        ...company.contact,
-        ...(updatedCompany.contact || {}),
-      },
-    });
-  };
-
   const handleAddEstablishment = (newEstablishment: NewEstablishment) => {
-    // In a real implementation, this would call an API endpoint
+    // TODO: Implementar cuando tengamos el endpoint de crear establishment
     console.log('New establishment:', newEstablishment);
   };
 
   // Fetch company data and establishments
   useEffect(() => {
     const fetchData = async () => {
+      // Esperar a que termine de cargar el auth
+      if (authLoading) {
+        return;
+      }
+
+      // Si no está logueado o no es company, redirigir
+      if (!isLoggedIn || !token || user?.role !== 'company') {
+        router.push('/auth/login');
+        return;
+      }
+
       setLoading(true);
       setError(null);
 
       try {
-        const [companyData, establishmentsData] = await Promise.all([
-          fetchCompanyById(MOCK_COMPANY_ID),
-          fetchEstablishmentsByCompanyId(MOCK_COMPANY_ID),
-        ]);
+        // Obtener datos del owner actual
+        const owner = await ownerService.getCurrentOwner(token);
+        console.log('✅ Owner data loaded:', owner);
+        
+        setOwnerData(owner);
+        setCompany(mapOwnerToCompany(owner));
 
-        setCompany(companyData);
-        setEstablishments(establishmentsData);
+        // TODO: Cargar establishments cuando tengamos el endpoint
+        // Por ahora usamos array vacío
+        setEstablishments([]);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error al cargar los datos');
         console.error('Error fetching company data:', err);
@@ -90,7 +112,7 @@ export default function CompanyProfilePage() {
     };
 
     fetchData();
-  }, []);
+  }, [authLoading, isLoggedIn, token, user, router]);
 
   // Filter establishments by type
   const filteredEstablishments = selectedType === 'all' 
@@ -102,8 +124,6 @@ export default function CompanyProfilePage() {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-6 lg:py-8 max-w-7xl">
-          <BackButton className="mb-6" />
-          
           {/* Mobile Layout Skeleton */}
           <div className="lg:hidden space-y-6">
             <Skeleton className="h-64 w-full rounded-2xl" />
@@ -139,8 +159,6 @@ export default function CompanyProfilePage() {
     return (
       <div className="min-h-screen bg-background">
         <div className="container mx-auto px-4 py-6 lg:py-8 max-w-7xl">
-          <BackButton className="mb-6" />
-          
           <Card className="p-8 lg:p-12 text-center bg-destructive/5 border-destructive/20">
             <div className="flex flex-col items-center gap-4">
               <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
@@ -164,17 +182,53 @@ export default function CompanyProfilePage() {
   return (
     <div className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-6 lg:py-8 max-w-7xl">
-        <BackButton className="mb-6" />
+        {/* Company Header with Logo */}
+        <div className="mb-8 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            {/* Company Logo */}
+            <div className="relative w-16 h-16 lg:w-20 lg:h-20 rounded-xl overflow-hidden bg-gradient-to-br from-primary/20 to-primary/10 shadow-md flex items-center justify-center flex-shrink-0">
+              {company.logo && company.logo.trim() !== '' && (company.logo.startsWith('http://') || company.logo.startsWith('https://')) ? (
+                <Image
+                  src={company.logo}
+                  alt={`${company.name} logo`}
+                  fill
+                  className="object-cover"
+                  sizes="80px"
+                  onError={(e) => {
+                    // Si falla la carga, ocultar la imagen
+                    const target = e.target as HTMLImageElement;
+                    target.style.display = 'none';
+                  }}
+                />
+              ) : (
+                <Building2 className="w-8 h-8 lg:w-10 lg:h-10 text-primary/60" />
+              )}
+            </div>
+            
+            {/* Company Name and Description */}
+            <div>
+              <h1 className="text-2xl lg:text-3xl font-bold text-foreground mb-1">
+                {company.name}
+              </h1>
+              <p className="text-sm lg:text-base text-muted-foreground">
+                Panel de Control
+              </p>
+            </div>
+          </div>
+
+          {/* Add Establishment Button */}
+          <Button
+            onClick={() => setIsAddEstablishmentOpen(true)}
+            className="gap-2 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all"
+          >
+            <Building2 className="w-4 h-4" />
+            <span className="hidden sm:inline">Agregar Establecimiento</span>
+            <span className="sm:hidden">Agregar</span>
+          </Button>
+        </div>
 
         {/* Mobile Layout */}
         <div className="lg:hidden space-y-6">
-          {/* Header */}
-          <CompanyProfileHeader 
-            company={company} 
-            onEditCompany={() => setIsEditCompanyOpen(true)}
-            onAddEstablishment={() => setIsAddEstablishmentOpen(true)}
-          />
-
           {/* Metrics */}
           <div className="grid grid-cols-1 gap-4">
             <MetricCard
@@ -230,13 +284,6 @@ export default function CompanyProfilePage() {
 
         {/* Desktop Layout */}
         <div className="hidden lg:block space-y-6">
-          {/* Header */}
-          <CompanyProfileHeader 
-            company={company}
-            onEditCompany={() => setIsEditCompanyOpen(true)}
-            onAddEstablishment={() => setIsAddEstablishmentOpen(true)}
-          />
-
           {/* Metrics */}
           <div className="grid grid-cols-3 gap-6">
             <MetricCard
@@ -294,21 +341,11 @@ export default function CompanyProfilePage() {
       </div>
 
       {/* Dialogs */}
-      {company && (
-        <>
-          <EditCompanyDialog
-            company={company}
-            open={isEditCompanyOpen}
-            onOpenChange={setIsEditCompanyOpen}
-            onSave={handleSaveCompany}
-          />
-          <AddEstablishmentDialog
-            open={isAddEstablishmentOpen}
-            onOpenChange={setIsAddEstablishmentOpen}
-            onAdd={handleAddEstablishment}
-          />
-        </>
-      )}
+      <AddEstablishmentDialog
+        open={isAddEstablishmentOpen}
+        onOpenChange={setIsAddEstablishmentOpen}
+        onAdd={handleAddEstablishment}
+      />
     </div>
   );
 }

@@ -109,6 +109,12 @@ function UserMenu({ user, onLogout, establishmentId, pathname }: UserMenuProps) 
             {user.email}
           </div>
           <DropdownMenuSeparator />
+          <DropdownMenuItem asChild>
+            <Link href="/company/profile" className="cursor-pointer">
+              <Building2 className="mr-2 h-4 w-4" />
+              Mi Empresa
+            </Link>
+          </DropdownMenuItem>
           {establishmentId && isOnEstablishmentPage && (
             <>
               <DropdownMenuItem asChild>
