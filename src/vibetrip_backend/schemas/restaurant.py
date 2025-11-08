@@ -168,3 +168,26 @@ class AvailabilitySlot(BaseModel):
     """Schema for a single availability time slot."""
     start_time: str  # Format: "HH:MM:SS"
     capacity: int  # Current available capacity for this slot
+
+
+class WeeklyAvailabilitySlots(BaseModel):
+    """Schema for weekly availability slots grouped by day of week.
+    
+    Example:
+        {
+            "monday": ["12:00:00", "13:00:00", "14:00:00"],
+            "tuesday": ["12:00:00", "13:00:00", "14:00:00"],
+            "wednesday": ["12:00:00", "13:00:00", "14:00:00"],
+            "thursday": ["12:00:00", "13:00:00", "14:00:00"],
+            "friday": ["12:00:00", "13:00:00", "14:00:00"],
+            "saturday": ["12:00:00", "13:00:00", "14:00:00"],
+            "sunday": ["12:00:00", "13:00:00", "14:00:00"]
+        }
+    """
+    monday: List[str] = Field(default_factory=list, description="Available time slots for Monday (format: HH:MM:SS)")
+    tuesday: List[str] = Field(default_factory=list, description="Available time slots for Tuesday (format: HH:MM:SS)")
+    wednesday: List[str] = Field(default_factory=list, description="Available time slots for Wednesday (format: HH:MM:SS)")
+    thursday: List[str] = Field(default_factory=list, description="Available time slots for Thursday (format: HH:MM:SS)")
+    friday: List[str] = Field(default_factory=list, description="Available time slots for Friday (format: HH:MM:SS)")
+    saturday: List[str] = Field(default_factory=list, description="Available time slots for Saturday (format: HH:MM:SS)")
+    sunday: List[str] = Field(default_factory=list, description="Available time slots for Sunday (format: HH:MM:SS)")

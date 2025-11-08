@@ -93,3 +93,70 @@ class RestaurantAvailabilityOut(RestaurantAvailabilityBase):
 
     class Config:
         from_attributes = True
+
+
+# Schemas for tour availability management (reusing DaySchedule)
+class TourAvailabilityBase(BaseModel):
+    """Base schema for tour availability.
+    
+    Example:
+        {
+            "capacity": 50,
+            "duration": 1,
+            "monday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "tuesday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "wednesday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "thursday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "friday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "saturday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "sunday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            }
+        }
+    """
+    capacity: int = Field(..., gt=0, description="Capacity per slot (number of people)", examples=[50])
+    duration: int = Field(..., gt=0, description="Duration of each slot in hours (whole hours)", examples=[1])
+    monday: DaySchedule | None = None
+    tuesday: DaySchedule | None = None
+    wednesday: DaySchedule | None = None
+    thursday: DaySchedule | None = None
+    friday: DaySchedule | None = None
+    saturday: DaySchedule | None = None
+    sunday: DaySchedule | None = None
+
+
+class TourAvailabilityCreate(TourAvailabilityBase):
+    """Schema for creating tour availability."""
+    pass
+
+
+class TourAvailabilityUpdate(TourAvailabilityBase):
+    """Schema for updating tour availability."""
+    pass
+
+
+class TourAvailabilityOut(TourAvailabilityBase):
+    """Schema for tour availability response."""
+    tour_id: int
+
+    class Config:
+        from_attributes = True

@@ -5,6 +5,7 @@ from .restaurant_opening_hours import RestaurantOpeningHours
 from .restaurant_video import RestaurantVideo
 from .tour import Tour
 from .tour_image import TourImage
+from .tour_opening_hours import TourOpeningHours
 from .tour_video import TourVideo
 from .tourist import Tourist
 from .tours_agency import ToursAgency
