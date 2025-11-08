@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
@@ -73,6 +73,24 @@ async def create_restaurant(
         )
 
     return restaurant
+
+
+@router.get("/owner/{owner_id}", response_model=List[RestaurantOut])
+async def get_owner_restaurants(
+    owner_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get all restaurants owned by a specific owner.
+    
+    Returns a list of all restaurants associated with the given owner ID.
+    """
+    result = await db.execute(
+        select(Restaurant).where(Restaurant.owner_id == owner_id)
+    )
+    restaurants = result.scalars().all()
+    
+    return list(restaurants)
 
 
 @router.get("/{restaurant_id}", response_model=RestaurantOut)

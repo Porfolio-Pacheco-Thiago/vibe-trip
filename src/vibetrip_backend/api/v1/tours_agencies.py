@@ -1,3 +1,5 @@
+from typing import List
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -61,6 +63,24 @@ async def create_tours_agency(
         )
 
     return tours_agency
+
+
+@router.get("/owner/{owner_id}", response_model=List[ToursAgencyOut])
+async def get_owner_tours_agencies(
+    owner_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get all tours agencies owned by a specific owner.
+    
+    Returns a list of all tours agencies associated with the given owner ID.
+    """
+    result = await db.execute(
+        select(ToursAgency).where(ToursAgency.owner_id == owner_id)
+    )
+    tours_agencies = result.scalars().all()
+    
+    return list(tours_agencies)
 
 
 @router.get("/{tours_agency_id}", response_model=ToursAgencyOut)
