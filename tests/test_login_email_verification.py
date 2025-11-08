@@ -2,18 +2,22 @@
 Tests for email verification enforcement during login.
 Tests the US-45 feature: users must verify their email before being able to login.
 """
+
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime, timedelta, timezone
 
-from vibetrip_backend.models.tourist import Tourist
-from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.core.security import hash_password
+from vibetrip_backend.models.owner import Owner
+from vibetrip_backend.models.tourist import Tourist
 
 
 @pytest.mark.asyncio
-async def test_login_unverified_tourist_should_fail(client: AsyncClient, db_session: AsyncSession):
+async def test_login_unverified_tourist_should_fail(
+    client: AsyncClient, db_session: AsyncSession
+):
     """Test: unverified tourist cannot login"""
     # Create an unverified tourist
     tourist = Tourist(
@@ -39,7 +43,9 @@ async def test_login_unverified_tourist_should_fail(client: AsyncClient, db_sess
 
 
 @pytest.mark.asyncio
-async def test_login_verified_tourist_should_succeed(client: AsyncClient, db_session: AsyncSession):
+async def test_login_verified_tourist_should_succeed(
+    client: AsyncClient, db_session: AsyncSession
+):
     """Test: verified tourist can login successfully"""
     # Create a verified tourist
     tourist = Tourist(
@@ -68,23 +74,25 @@ async def test_login_verified_tourist_should_succeed(client: AsyncClient, db_ses
 
 
 @pytest.mark.asyncio
-async def test_login_unverified_establishment_should_fail(client: AsyncClient, db_session: AsyncSession):
-    """Test: unverified establishment cannot login"""
-    # Create an unverified establishment
-    establishment = Establishment(
-        email="unverified_establishment@example.com",
+async def test_login_unverified_owner_should_fail(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test: unverified owner cannot login"""
+    # Create an unverified owner
+    owner = Owner(
+        email="unverified_owner@example.com",
         hashed_password=hash_password("TestPassword123!"),
         name="Test Restaurant",
         is_verified=False,
         verification_code="XYZ789",
         code_expiration=datetime.now(timezone.utc) + timedelta(minutes=10),
     )
-    db_session.add(establishment)
+    db_session.add(owner)
     await db_session.commit()
 
     # Try to login
     login_data = {
-        "username": "unverified_establishment@example.com",
+        "username": "unverified_owner@example.com",
         "password": "TestPassword123!",
     }
     response = await client.post("/api/v1/auth/token", data=login_data)
@@ -95,23 +103,25 @@ async def test_login_unverified_establishment_should_fail(client: AsyncClient, d
 
 
 @pytest.mark.asyncio
-async def test_login_verified_establishment_should_succeed(client: AsyncClient, db_session: AsyncSession):
-    """Test: verified establishment can login successfully"""
-    # Create a verified establishment
-    establishment = Establishment(
-        email="verified_establishment@example.com",
+async def test_login_verified_owner_should_succeed(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test: verified owner can login successfully"""
+    # Create a verified owner
+    owner = Owner(
+        email="verified_owner@example.com",
         hashed_password=hash_password("TestPassword123!"),
         name="Test Restaurant",
         is_verified=True,
         verification_code=None,
         code_expiration=None,
     )
-    db_session.add(establishment)
+    db_session.add(owner)
     await db_session.commit()
 
     # Login should succeed
     login_data = {
-        "username": "verified_establishment@example.com",
+        "username": "verified_owner@example.com",
         "password": "TestPassword123!",
     }
     response = await client.post("/api/v1/auth/token", data=login_data)
@@ -125,7 +135,9 @@ async def test_login_verified_establishment_should_succeed(client: AsyncClient, 
 
 
 @pytest.mark.asyncio
-async def test_verify_email_then_login_tourist(client: AsyncClient, db_session: AsyncSession):
+async def test_verify_email_then_login_tourist(
+    client: AsyncClient, db_session: AsyncSession
+):
     """Test: full flow - create unverified tourist, verify email, then login"""
     # Create an unverified tourist
     tourist = Tourist(
@@ -133,7 +145,8 @@ async def test_verify_email_then_login_tourist(client: AsyncClient, db_session: 
         hashed_password=hash_password("TestPassword123!"),
         is_verified=False,
         verification_code="VERIFY1",
-        code_expiration=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=10),
+        code_expiration=datetime.now(timezone.utc).replace(tzinfo=None)
+        + timedelta(minutes=10),
     )
     db_session.add(tourist)
     await db_session.commit()
@@ -150,7 +163,7 @@ async def test_verify_email_then_login_tourist(client: AsyncClient, db_session: 
     # Verify email
     verify_response = await client.post(
         "/api/v1/auth/verify/email",
-        params={"email": "flow_tourist@example.com", "code": "VERIFY1"}
+        params={"email": "flow_tourist@example.com", "code": "VERIFY1"},
     )
     assert verify_response.status_code == 200
     assert verify_response.json()["message"] == "Cuenta verificada correctamente"
@@ -164,23 +177,26 @@ async def test_verify_email_then_login_tourist(client: AsyncClient, db_session: 
 
 
 @pytest.mark.asyncio
-async def test_verify_email_then_login_establishment(client: AsyncClient, db_session: AsyncSession):
-    """Test: full flow - create unverified establishment, verify email, then login"""
-    # Create an unverified establishment
-    establishment = Establishment(
-        email="flow_establishment@example.com",
+async def test_verify_email_then_login_owner(
+    client: AsyncClient, db_session: AsyncSession
+):
+    """Test: full flow - create unverified owner, verify email, then login"""
+    # Create an unverified owner
+    owner = Owner(
+        email="flow_owner@example.com",
         hashed_password=hash_password("TestPassword123!"),
         name="Flow Restaurant",
         is_verified=False,
         verification_code="VERIFY2",
-        code_expiration=datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=10),
+        code_expiration=datetime.now(timezone.utc).replace(tzinfo=None)
+        + timedelta(minutes=10),
     )
-    db_session.add(establishment)
+    db_session.add(owner)
     await db_session.commit()
 
     # Try to login before verification - should fail
     login_data = {
-        "username": "flow_establishment@example.com",
+        "username": "flow_owner@example.com",
         "password": "TestPassword123!",
     }
     response = await client.post("/api/v1/auth/token", data=login_data)
@@ -190,7 +206,7 @@ async def test_verify_email_then_login_establishment(client: AsyncClient, db_ses
     # Verify email
     verify_response = await client.post(
         "/api/v1/auth/verify/email",
-        params={"email": "flow_establishment@example.com", "code": "VERIFY2"}
+        params={"email": "flow_owner@example.com", "code": "VERIFY2"},
     )
     assert verify_response.status_code == 200
     assert verify_response.json()["message"] == "Cuenta verificada correctamente"
@@ -204,7 +220,9 @@ async def test_verify_email_then_login_establishment(client: AsyncClient, db_ses
 
 
 @pytest.mark.asyncio
-async def test_login_with_wrong_password_unverified_user(client: AsyncClient, db_session: AsyncSession):
+async def test_login_with_wrong_password_unverified_user(
+    client: AsyncClient, db_session: AsyncSession
+):
     """Test: unverified user with wrong password gets invalid credentials error, not verification error"""
     # Create an unverified tourist
     tourist = Tourist(
