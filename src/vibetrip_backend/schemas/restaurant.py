@@ -12,6 +12,7 @@ class RestaurantCreate(BaseModel):
     description: str
     title: str
     capacity: int
+    contact_email: str
 
     country: str
     locality: str
@@ -21,6 +22,10 @@ class RestaurantCreate(BaseModel):
     formatted_address: str
     latitude: float
     longitude: float
+
+    contact_phone: Optional[str] = None
+    social_networks: Optional[List[str]] = None
+    website: Optional[str] = None
 
 
 class RestaurantAttributes(BaseModel):
