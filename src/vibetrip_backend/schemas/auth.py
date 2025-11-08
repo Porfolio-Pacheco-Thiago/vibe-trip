@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr
 
-from vibetrip_backend.schemas.establishment import EstablishmentOut
+from vibetrip_backend.schemas.owner import OwnerOut
 from vibetrip_backend.schemas.tourist import TouristOut
 
 
@@ -23,5 +23,5 @@ class TouristWithRoleOut(TouristOut):
     role: str
 
 
-class EstablishmentWithRoleOut(EstablishmentOut):
+class OwnerWithRoleOut(OwnerOut):
     role: str

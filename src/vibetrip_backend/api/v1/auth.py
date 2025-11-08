@@ -21,9 +21,10 @@ from vibetrip_backend.core.security import (
 )
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.establishment import Establishment
+from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.schemas.auth import (
-    EstablishmentWithRoleOut,
+    OwnerWithRoleOut,
     TokenResponse,
     TouristWithRoleOut,
 )
@@ -61,11 +62,9 @@ async def login_for_access_token(
     role = ROLES.TOURIST
 
     if not user:
-        result = await db.execute(
-            select(Establishment).where(Establishment.email == email)
-        )
+        result = await db.execute(select(Owner).where(Owner.email == email))
         user = result.scalar_one_or_none()
-        role = ROLES.ESTABLISHMENT if user else None
+        role = ROLES.OWNER if user else None
 
     if not user or not verify_password(password, user.hashed_password):
         raise HTTPException(
@@ -89,22 +88,20 @@ async def login_for_access_token(
 @router.get(
     "/me",
     summary="Get current user",
-    response_model=Union[TouristWithRoleOut, EstablishmentWithRoleOut],
+    response_model=Union[TouristWithRoleOut, OwnerWithRoleOut],
 )
 async def read_users_me(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    current_user: Union[Tourist, Establishment] = Depends(get_current_user),
+    current_user: Union[Tourist, Owner] = Depends(get_current_user),
 ):
-    # Extract role from token
     _, role = get_subject_and_role(token.credentials)
 
-    # Return user with role field
     if isinstance(current_user, Tourist):
         data = {**current_user.__dict__, "role": role}
         return TouristWithRoleOut(**data)
-    else:  # Establishment
+    else:
         data = {**current_user.__dict__, "role": role}
-        return EstablishmentWithRoleOut(**data)
+        return OwnerWithRoleOut(**data)
 
 
 @router.put(
@@ -190,11 +187,9 @@ async def resend_verification_code(email: str, db: AsyncSession = Depends(get_se
     """
     from vibetrip_backend.models.owner import Owner
 
-    # Buscamos primero en Tourist
     result = await db.execute(select(Tourist).where(Tourist.email.ilike(email)))
     user = result.scalar_one_or_none()
 
-    # Si no hay turista, buscamos en Owner
     if not user:
         result = await db.execute(select(Owner).where(Owner.email.ilike(email)))
         user = result.scalar_one_or_none()
@@ -205,7 +200,6 @@ async def resend_verification_code(email: str, db: AsyncSession = Depends(get_se
     if user.is_verified:
         raise HTTPException(status_code=400, detail="Cuenta ya verificada")
 
-    # Generar nuevo código de verificación y actualizar expiración
     new_code = generate_verification_code()
     new_expiration = (datetime.now(timezone.utc) + timedelta(minutes=5)).replace(
         tzinfo=None
@@ -218,7 +212,6 @@ async def resend_verification_code(email: str, db: AsyncSession = Depends(get_se
     await db.commit()
     await db.refresh(user)
 
-    # Enviar email con el nuevo código
     await send_email(
         to_email=user.email,
         subject="Nuevo código de verificación",
@@ -226,4 +219,3 @@ async def resend_verification_code(email: str, db: AsyncSession = Depends(get_se
     )
 
     return {"message": "Código de verificación reenviado correctamente"}
-
