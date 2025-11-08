@@ -1,6 +1,6 @@
 from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,6 +13,26 @@ from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.schemas.tour import TourAttributes, TourIn, TourOut
 
 router = APIRouter()
+
+
+@router.get("/", response_model=List[TourOut])
+async def list_tours(
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    List tours with pagination.
+    
+    - **skip**: Number of tours to skip (default: 0)
+    - **limit**: Maximum number of tours to return (default: 20, max: 100)
+    """
+    query = select(Tour).offset(skip).limit(limit)
+    
+    result = await db.execute(query)
+    tours = result.scalars().all()
+    
+    return list(tours)
 
 
 @router.post("/", response_model=TourOut, status_code=status.HTTP_201_CREATED)
