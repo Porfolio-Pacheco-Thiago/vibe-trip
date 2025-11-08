@@ -71,7 +71,7 @@ export default function CompanyMapView({ establishments }: CompanyMapViewProps) 
   };
 
   const handleNavigateToEstablishment = (establishmentId: number) => {
-    router.push(`/establishment/${establishmentId}`);
+    router.push(`/establishment/${establishmentId}/details`);
   };
 
   // Reusable map component

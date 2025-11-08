@@ -26,7 +26,7 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
   };
 
   const handleNavigate = (establishmentId: number) => {
-    router.push(`/establishment/${establishmentId}`);
+    router.push(`/establishment/${establishmentId}/details`);
   };
 
   if (establishments.length === 0) {

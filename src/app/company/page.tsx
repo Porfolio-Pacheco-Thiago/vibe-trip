@@ -213,9 +213,12 @@ export default function CompanyProfilePage() {
       <div className="container mx-auto px-4 py-6 lg:py-8 max-w-7xl">
         {/* Company Header with Logo */}
         <div className="mb-8 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+          <button
+            onClick={() => router.push('/company/profile')}
+            className="flex items-center gap-4 group hover:opacity-80 transition-opacity"
+          >
             {/* Company Logo */}
-            <div className="relative w-16 h-16 lg:w-20 lg:h-20 rounded-xl overflow-hidden bg-gradient-to-br from-primary/20 to-primary/10 shadow-md flex items-center justify-center flex-shrink-0">
+            <div className="relative w-16 h-16 lg:w-20 lg:h-20 rounded-xl overflow-hidden bg-gradient-to-br from-primary/20 to-primary/10 shadow-md flex items-center justify-center flex-shrink-0 group-hover:shadow-lg transition-shadow">
               {company.logo && company.logo.trim() !== '' && (company.logo.startsWith('http://') || company.logo.startsWith('https://')) ? (
                 <Image
                   src={company.logo}
@@ -235,15 +238,15 @@ export default function CompanyProfilePage() {
             </div>
             
             {/* Company Name and Description */}
-            <div>
-              <h1 className="text-2xl lg:text-3xl font-bold text-foreground mb-1">
+            <div className="text-left">
+              <h1 className="text-2xl lg:text-3xl font-bold text-foreground mb-1 group-hover:text-primary transition-colors">
                 {company.name}
               </h1>
               <p className="text-sm lg:text-base text-muted-foreground">
-                Panel de Control
+                Panel de Control • Click para ver perfil
               </p>
             </div>
-          </div>
+          </button>
 
           {/* Add Establishment Button */}
           <Button
