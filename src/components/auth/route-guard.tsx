@@ -22,7 +22,7 @@ interface RouteGuardProps {
  * Ejemplos:
  * - <RouteGuard> solo requiere autenticación
  * - <RouteGuard requiredRole="tourist"> requiere ser turista
- * - <RouteGuard requiredRole="establishment"> requiere ser establecimiento
+ * - <RouteGuard requiredRole="company"> requiere ser empresa
  * - <RouteGuard fallback="redirect"> redirige automáticamente
  */
 export function RouteGuard({
@@ -56,8 +56,8 @@ export function RouteGuard({
     if (fallback === 'error') {
       if (requiredRole === 'tourist') {
         return <AccessDenied reason="tourist-only" />;
-      } else if (requiredRole === 'establishment') {
-        return <AccessDenied reason="establishment-only" />;
+      } else if (requiredRole === 'company') {
+        return <AccessDenied reason="company-only" />;
       }
       return <AccessDenied reason="forbidden" />;
     }

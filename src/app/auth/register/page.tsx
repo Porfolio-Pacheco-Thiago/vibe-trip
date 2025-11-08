@@ -27,7 +27,7 @@ interface FormData {
   firstName?: string;
   lastName?: string;
   companyName?: string;
-  accountType: 'tourist' | 'establishment';
+  accountType: 'tourist' | 'company';
 }
 
 export default function RegisterPage() {
@@ -131,7 +131,7 @@ export default function RegisterPage() {
           password: formData.password,
         };
         if (formData.companyName) payload.name = formData.companyName;
-        await authService.registerEstablishment(payload);
+        await authService.registerCompany(payload);
       }
       setSuccess(true);
       
@@ -430,10 +430,10 @@ export default function RegisterPage() {
                   <button
                     type="button"
                     onClick={() =>
-                      handleInputChange('accountType', 'establishment')
+                      handleInputChange('accountType', 'company')
                     }
                     className={`p-4 rounded-2xl border-2 transition-all duration-300 flex items-center justify-center space-x-2 ${
-                      formData.accountType === 'establishment'
+                      formData.accountType === 'company'
                         ? 'bg-cyan-100 dark:bg-cyan-900/30 border-cyan-500 text-cyan-700 dark:text-cyan-300'
                         : 'bg-gray-50 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'
                     }`}
