@@ -10,6 +10,7 @@ from sqlalchemy.future import select
 
 from vibetrip_backend.core.config import settings
 from vibetrip_backend.db.session import get_session
+from vibetrip_backend.models.establishment import Establishment
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 
@@ -150,6 +151,14 @@ async def get_current_tourist(
     return user
 
 
+async def get_current_establishment(
+    token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+) -> Establishment:
+    """Get current user, ensuring they are an establishment."""
+    user = await _get_current_user(token, required_role="establishment")
+    return user
+
+
 async def get_current_owner(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> Owner:
@@ -166,17 +175,12 @@ async def get_current_user(
     """
     Get current user from token. Returns Tourist or Owner based on token role.
 
-    ⚠️  LIMITATION: This function does NOT enforce role-based authorization.
-    Use get_current_tourist() or get_current_establishment() for endpoints that require
-    specific roles. This function is only for general use cases where you need to
-    validate the user locally in each endpoint.
-
     Args:
         token: JWT token from Authorization header
         db: Database session
 
     Returns:
-        Tourist, Establishment or Owner object based on token role
+        Tourist or Owner object based on token role
     """
     if token is None or not token.credentials:
         raise HTTPException(
@@ -218,4 +222,3 @@ async def get_current_user(
         )
 
     return user
-
