@@ -37,6 +37,13 @@ ALLOWED_VIDEO_MIME_TYPES = {
 MB_TO_BYTES = 1024 * 1024
 ESTIMATED_SECONDS_PER_MB = 10  # Rough estimate for moderate quality video
 
+# PDF configuration
+RESTAURANT_UPLOAD_DIR = Path("uploads/restaurants")
+MAX_PDF_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+ALLOWED_PDF_MIME_TYPES = {
+    "application/pdf",
+}
+
 
 def ensure_upload_dir():
     """Ensure the upload directory exists."""
@@ -462,3 +469,92 @@ def resolve_video_path(video_url: str) -> Path:
     else:
         # New relative path - resolve from current working directory
         return file_path.resolve()
+
+
+def validate_pdf_file(file: UploadFile) -> None:
+    """
+    Validate uploaded PDF file.
+    
+    Args:
+        file: The uploaded file to validate
+        
+    Raises:
+        HTTPException: If validation fails
+    """
+    if file.content_type not in ALLOWED_PDF_MIME_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Tipo de archivo no permitido. Solo se permiten archivos PDF"
+        )
+
+
+async def save_restaurant_pdf_file(file: UploadFile, restaurant_id: int) -> Tuple[str, int]:
+    """
+    Save uploaded PDF file to disk for restaurants.
+    
+    Args:
+        file: The uploaded file to save
+        restaurant_id: ID of the restaurant
+        
+    Returns:
+        Tuple of (file_path, file_size)
+        
+    Raises:
+        HTTPException: If file size exceeds limit or save fails
+    """
+    RESTAURANT_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    
+    content = await file.read()
+    file_size = len(content)
+    
+    if file_size > MAX_PDF_FILE_SIZE:
+        raise HTTPException(
+            status_code=400,
+            detail=f"El archivo es demasiado grande. Tamaño máximo: {MAX_PDF_FILE_SIZE / 1024 / 1024:.1f} MB"
+        )
+    
+    file_extension = ".pdf"
+    if file.filename:
+        ext = Path(file.filename).suffix.lower()
+        if ext == ".pdf":
+            file_extension = ext
+    
+    unique_filename = f"{restaurant_id}_menu_{uuid.uuid4()}{file_extension}"
+    file_path = RESTAURANT_UPLOAD_DIR / unique_filename
+    
+    resolved_path = file_path.resolve()
+    resolved_upload_dir = RESTAURANT_UPLOAD_DIR.resolve()
+    if not str(resolved_path).startswith(str(resolved_upload_dir)):
+        raise HTTPException(
+            status_code=400,
+            detail="Nombre de archivo no válido"
+        )
+    
+    try:
+        with open(resolved_path, "wb") as f:
+            f.write(content)
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Error al guardar el archivo: {str(e)}"
+        )
+    
+    relative_path = file_path.as_posix()
+    return relative_path, file_size
+
+
+def delete_pdf_file(pdf_url: str) -> None:
+    """
+    Delete PDF file from disk.
+    
+    Args:
+        pdf_url: Relative or absolute path to the PDF file
+    """
+    try:
+        file_path = Path(pdf_url)
+        if not file_path.is_absolute():
+            file_path = file_path.resolve()
+        if file_path.exists():
+            file_path.unlink()
+    except Exception:
+        pass
