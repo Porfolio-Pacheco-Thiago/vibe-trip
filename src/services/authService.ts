@@ -42,19 +42,19 @@ export const authService = {
     return responseData;
   },
 
-  registerEstablishment: async (data: {
+  registerCompany: async (data: {
     email: string;
     password: string;
     name?: string;
   }) => {
-    // POST /api/v1/establishments - construir payload omitiendo campos vacíos
+    // POST /api/v1/owners - construir payload omitiendo campos vacíos
     const payload: Record<string, unknown> = {
       email: data.email,
       password: data.password,
     };
     if (data.name) payload['name'] = data.name;
 
-    const res = await safeFetch(buildApiUrl('/establishments'), {
+    const res = await safeFetch(buildApiUrl('/owners'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
@@ -66,7 +66,7 @@ export const authService = {
     if (!res.ok) {
       const msg = extractErrorMessageFromResponse(
         responseData,
-        res.statusText || 'Registro establecimiento fallido'
+        res.statusText || 'Registro de empresa fallido'
       );
       throw new Error(msg);
     }
@@ -96,11 +96,12 @@ export const authService = {
       throw new Error(msg);
     }
     // La respuesta debe incluir access_token y token_type
-    // Usaremos detectUserType para determinar si es 'tourist' o 'establishment'
+    // Usaremos detectUserType para determinar si es 'tourist' o 'company'
+    // Note: API returns "owner" but we map it to "company" in the frontend
     return responseData as {
       access_token: string;
       token_type: string;
-      user_type?: 'tourist' | 'establishment';
+      user_type?: 'tourist' | 'company';
       email?: string;
       name?: string;
       surname?: string;
@@ -140,7 +141,7 @@ export const authService = {
   // GET /api/v1/auth/me - Detectar tipo de usuario (role)
   detectUserType: async (
     token: string
-  ): Promise<'establishment' | 'tourist'> => {
+  ): Promise<'company' | 'tourist'> => {
     console.log('🔍 detectUserType - fetching from /api/v1/auth/me');
 
     try {
@@ -159,9 +160,13 @@ export const authService = {
         console.log('✅ /api/v1/auth/me response:', data);
 
         const role = data.role;
-        if (role === 'establishment' || role === 'tourist') {
+        // Map API role "owner" to frontend role "company"
+        if (role === 'owner') {
+          console.log('✅ Role detected from API: owner -> mapping to company');
+          return 'company';
+        } else if (role === 'tourist') {
           console.log('✅ Role detected:', role);
-          return role;
+          return 'tourist';
         } else {
           console.warn('⚠️ Unknown role:', role, '- defaulting to tourist');
           return 'tourist';

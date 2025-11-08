@@ -17,7 +17,7 @@ interface AccessDeniedProps {
   reason:
     | 'not-authenticated'
     | 'tourist-only'
-    | 'establishment-only'
+    | 'company-only'
     | 'forbidden';
 }
 
@@ -42,10 +42,10 @@ export function AccessDenied({
       mainAction: { label: 'Cerrar Sesión', href: '/auth/login' },
       secondaryAction: { label: 'Ir al Inicio', href: '/' },
     },
-    'establishment-only': {
-      title: 'Página Solo para Establecimientos',
+    'company-only': {
+      title: 'Página Solo para Empresas',
       description:
-        'Esta página está reservada para usuarios con rol de establecimiento. Necesitas una cuenta de establecimiento para acceder.',
+        'Esta página está reservada para usuarios con rol de empresa. Necesitas una cuenta de empresa para acceder.',
       icon: LogIn,
       mainAction: { label: 'Cerrar Sesión', href: '/auth/login' },
       secondaryAction: { label: 'Ir al Inicio', href: '/' },
