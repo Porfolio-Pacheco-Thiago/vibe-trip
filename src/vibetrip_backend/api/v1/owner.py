@@ -33,6 +33,7 @@ from vibetrip_backend.schemas.owner import (
     OwnerAttributes,
     OwnerCreate,
     OwnerOut,
+    ProfilePictureInfo,
 )
 
 router = APIRouter()
@@ -231,6 +232,127 @@ async def create_owner(
     )
 
     return obj
+
+
+@router.get("/{owner_id}", response_model=OwnerOut, summary="Get owner by ID")
+async def get_owner(
+    owner_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get owner information by ID.
+    
+    Returns all owner data including profile, location, and profile picture info.
+    """
+    result = await db.execute(select(Owner).where(Owner.id == owner_id))
+    owner = result.scalar_one_or_none()
+    
+    if not owner:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dueño no encontrado",
+        )
+    
+    return owner
+
+
+@router.get(
+    "/{owner_id}/profile",
+    response_model=OwnerAttributes,
+    summary="Get owner profile attributes",
+)
+async def get_owner_profile(
+    owner_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get owner profile attributes (text fields only).
+    
+    Returns basic profile information excluding location and profile picture.
+    """
+    result = await db.execute(select(Owner).where(Owner.id == owner_id))
+    owner = result.scalar_one_or_none()
+    
+    if not owner:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dueño no encontrado",
+        )
+    
+    return OwnerAttributes(
+        name=owner.name,
+        contact_phone=owner.contact_phone,
+        contact_email=owner.contact_email,
+        description=owner.description,
+        website=owner.website,
+        social_networks=owner.social_networks,
+    )
+
+
+@router.get(
+    "/{owner_id}/location",
+    response_model=LocationUpdate,
+    summary="Get owner location",
+)
+async def get_owner_location(
+    owner_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get owner location information.
+    
+    Returns location data including Google Places info and coordinates.
+    """
+    result = await db.execute(select(Owner).where(Owner.id == owner_id))
+    owner = result.scalar_one_or_none()
+    
+    if not owner:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dueño no encontrado",
+        )
+    
+    return LocationUpdate(
+        place_id=owner.place_id,
+        formatted_address=owner.formatted_address,
+        latitude=owner.latitude,
+        longitude=owner.longitude,
+        country=owner.country,
+        locality=owner.locality,
+        postal_code=owner.postal_code,
+        additional_info=owner.additional_info,
+    )
+
+
+@router.get(
+    "/{owner_id}/profile-picture",
+    response_model=ProfilePictureInfo,
+    summary="Get owner profile picture info",
+)
+async def get_owner_profile_picture(
+    owner_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get owner profile picture information.
+    
+    Returns profile picture URL and metadata.
+    """
+    result = await db.execute(select(Owner).where(Owner.id == owner_id))
+    owner = result.scalar_one_or_none()
+    
+    if not owner:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dueño no encontrado",
+        )
+    
+    return ProfilePictureInfo(
+        profile_picture_url=owner.profile_picture_url,
+        profile_picture_original_filename=owner.profile_picture_original_filename,
+        profile_picture_file_size=owner.profile_picture_file_size,
+        profile_picture_mime_type=owner.profile_picture_mime_type,
+    )
 
 
 @router.put("/{owner_id}", response_model=OwnerOut)
