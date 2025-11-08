@@ -162,3 +162,9 @@ class LocationUpdate(BaseModel):
         max_length=500,
         description="User-provided details: floor, apartment, landmarks, etc.",
     )
+
+
+class AvailabilitySlot(BaseModel):
+    """Schema for a single availability time slot."""
+    start_time: str  # Format: "HH:MM:SS"
+    capacity: int  # Current available capacity for this slot
