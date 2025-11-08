@@ -101,3 +101,54 @@ class OwnerOut(BaseModel):
     locality: Optional[str] = None
     postal_code: Optional[str] = None
     additional_info: Optional[str] = None
+    profile_picture_url: Optional[str] = None
+    profile_picture_original_filename: Optional[str] = None
+    profile_picture_file_size: Optional[int] = None
+    profile_picture_mime_type: Optional[str] = None
+
+
+class LocationUpdate(BaseModel):
+    """Schema for updating owner location from Google Places API data.
+
+    Designed to work with Google Places Autocomplete widget:
+    - Frontend gets place data from Google Places API
+    - Extracts place_id, coordinates, formatted_address, and components
+    - Sends complete payload to this endpoint
+    - User can add additional_info manually (floor, apartment, etc.)
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    # Google Places core fields
+    place_id: Optional[str] = Field(
+        None, max_length=255, description="Google Places ID for the location"
+    )
+    formatted_address: Optional[str] = Field(
+        None,
+        max_length=500,
+        description="Complete formatted address from Google Places API",
+    )
+    latitude: Optional[float] = Field(
+        None,
+        ge=-90.0,
+        le=90.0,
+        description="Latitude coordinate for map pin placement",
+    )
+    longitude: Optional[float] = Field(
+        None,
+        ge=-180.0,
+        le=180.0,
+        description="Longitude coordinate for map pin placement",
+    )
+
+    # Address component fields
+    country: Optional[str] = Field(None, max_length=100)
+    locality: Optional[str] = Field(None, max_length=100)
+    postal_code: Optional[str] = Field(None, max_length=20)
+
+    # User-provided additional information
+    additional_info: Optional[str] = Field(
+        None,
+        max_length=500,
+        description="User-provided details: floor, apartment, landmarks, etc.",
+    )
