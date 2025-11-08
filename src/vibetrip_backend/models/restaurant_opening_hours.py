@@ -1,4 +1,4 @@
-from sqlalchemy import ForeignKey, Time
+from sqlalchemy import ForeignKey, Integer, Time
 from sqlalchemy.orm import Mapped, mapped_column
 
 from vibetrip_backend.db.base import Base
@@ -10,6 +10,9 @@ class RestaurantOpeningHours(Base):
     restaurant_id: Mapped[int] = mapped_column(
         ForeignKey("restaurants.id"), primary_key=True
     )
+
+    capacity: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration: Mapped[int] = mapped_column(Integer, nullable=False)  # Duration in hours
 
     monday_open_hour: Mapped[Time | None] = mapped_column(Time, nullable=True)
     monday_close_hour: Mapped[Time | None] = mapped_column(Time, nullable=True)

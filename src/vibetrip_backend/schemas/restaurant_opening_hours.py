@@ -1,60 +1,94 @@
 from datetime import time
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 
-class OpeningHoursBase(BaseModel):
-    monday_open_hour: time | None = None
-    monday_close_hour: time | None = None
-    tuesday_open_hour: time | None = None
-    tuesday_close_hour: time | None = None
-    wednesday_open_hour: time | None = None
-    wednesday_close_hour: time | None = None
-    thursday_open_hour: time | None = None
-    thursday_close_hour: time | None = None
-    friday_open_hour: time | None = None
-    friday_close_hour: time | None = None
-    saturday_open_hour: time | None = None
-    saturday_close_hour: time | None = None
-    sunday_open_hour: time | None = None
-    sunday_close_hour: time | None = None
+class DaySchedule(BaseModel):
+    """Schedule for a single day of the week.
+    
+    Example:
+        {
+            "opening_hour": 9,
+            "closing_hour": 18
+        }
+    """
+    opening_hour: int = Field(..., ge=0, le=23, description="Opening hour (0-23, whole hours only)", examples=[9])
+    closing_hour: int = Field(..., ge=0, le=23, description="Closing hour (0-23, whole hours only)", examples=[18])
+    
+    model_config = {"from_attributes": True}
 
-    @field_validator(
-        "monday_close_hour",
-        "tuesday_close_hour",
-        "wednesday_close_hour",
-        "thursday_close_hour",
-        "friday_close_hour",
-        "saturday_close_hour",
-        "sunday_close_hour",
-        mode="after",
-    )
+    @field_validator("closing_hour", mode="after")
     @classmethod
-    def validate_close_hour_after_open_hour(cls, v, info):
-        if v is None:
-            return v
-
-        field_name = info.field_name
-        day = field_name.replace("_close_hour", "")
-        open_hour_field = f"{day}_open_hour"
-
-        open_hour = info.data.get(open_hour_field)
-
-        if open_hour is not None and v <= open_hour:
-            raise ValueError(f"Close hour must be after open hour for {day}")
-
+    def validate_closing_after_opening(cls, v: int, info) -> int:
+        """Validate that closing hour is after opening hour."""
+        opening = info.data.get("opening_hour")
+        if opening is not None:
+            if v <= opening:
+                raise ValueError("Closing hour must be after opening hour")
         return v
 
 
-class OpeningHoursCreate(OpeningHoursBase):
-    restaurant_id: int
+# Schemas for availability management
+class RestaurantAvailabilityBase(BaseModel):
+    """Base schema for restaurant availability.
+    
+    Example:
+        {
+            "capacity": 50,
+            "duration": 1,
+            "monday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "tuesday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "wednesday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "thursday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "friday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "saturday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            },
+            "sunday": {
+                "opening_hour": 9,
+                "closing_hour": 18
+            }
+        }
+    """
+    capacity: int = Field(..., gt=0, description="Capacity per slot (number of people)", examples=[50])
+    duration: int = Field(..., gt=0, description="Duration of each slot in hours (whole hours)", examples=[1])
+    monday: DaySchedule | None = None
+    tuesday: DaySchedule | None = None
+    wednesday: DaySchedule | None = None
+    thursday: DaySchedule | None = None
+    friday: DaySchedule | None = None
+    saturday: DaySchedule | None = None
+    sunday: DaySchedule | None = None
 
 
-class OpeningHoursUpdate(OpeningHoursBase):
+class RestaurantAvailabilityCreate(RestaurantAvailabilityBase):
+    """Schema for creating restaurant availability."""
     pass
 
 
-class OpeningHoursOut(OpeningHoursBase):
+class RestaurantAvailabilityUpdate(RestaurantAvailabilityBase):
+    """Schema for updating restaurant availability."""
+    pass
+
+
+class RestaurantAvailabilityOut(RestaurantAvailabilityBase):
+    """Schema for restaurant availability response."""
     restaurant_id: int
 
     class Config:

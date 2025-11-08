@@ -5,7 +5,6 @@ from vibetrip_backend.api.v1 import (
     health,
     owner,
     restaurant_images,
-    restaurant_opening_hours,
     restaurant_videos,
     restaurants,
     tour_images,
@@ -29,11 +28,6 @@ api_router.include_router(
 )
 api_router.include_router(
     restaurant_videos.router, prefix="/restaurants", tags=["restaurant-videos"]
-)
-api_router.include_router(
-    restaurant_opening_hours.router,
-    prefix="/restaurant-opening-hours",
-    tags=["restaurant-opening-hours"],
 )
 api_router.include_router(
     tours_agencies.router, prefix="/tours-agencies", tags=["tours-agencies"]
