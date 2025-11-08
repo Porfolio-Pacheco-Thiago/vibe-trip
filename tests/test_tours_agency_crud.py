@@ -357,3 +357,67 @@ async def test_update_tours_agency_location(
     assert data["locality"] == "Montevideo"
     assert data["latitude"] == -34.9011
     assert data["longitude"] == -56.1645
+
+
+@pytest.mark.asyncio
+async def test_get_owner_tours_agencies(
+    client: AsyncClient, owner_with_token, db_session: AsyncSession
+):
+    """Test getting all tours agencies for an owner."""
+    owner = owner_with_token["owner"]
+    
+    # Create multiple tours agencies
+    agency1 = ToursAgency(
+        owner_id=owner.id,
+        title="Agency 1",
+        description="First agency",
+        contact_email="agency1@example.com",
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="Place1",
+        postal_code="C1426",
+        additional_info="Floor 1",
+        formatted_address="Address 1",
+        latitude=-34.6037,
+        longitude=-58.3816,
+    )
+    agency2 = ToursAgency(
+        owner_id=owner.id,
+        title="Agency 2",
+        description="Second agency",
+        contact_email="agency2@example.com",
+        country="Argentina",
+        locality="Mendoza",
+        place_id="Place2",
+        postal_code="M5500",
+        additional_info="Floor 2",
+        formatted_address="Address 2",
+        latitude=-32.8895,
+        longitude=-68.8458,
+    )
+    db_session.add_all([agency1, agency2])
+    await db_session.commit()
+    
+    # Get all tours agencies for the owner
+    response = await client.get(f"/api/v1/tours-agencies/owner/{owner.id}")
+    
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 2
+    titles = [a["title"] for a in data]
+    assert "Agency 1" in titles
+    assert "Agency 2" in titles
+
+
+@pytest.mark.asyncio
+async def test_get_owner_tours_agencies_empty(
+    client: AsyncClient, owner_with_token, db_session: AsyncSession
+):
+    """Test getting tours agencies for an owner with no agencies."""
+    owner = owner_with_token["owner"]
+    
+    response = await client.get(f"/api/v1/tours-agencies/owner/{owner.id}")
+    
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 0

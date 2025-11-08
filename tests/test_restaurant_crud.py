@@ -369,3 +369,69 @@ async def test_update_restaurant_location(
     assert data["locality"] == "Santiago"
     assert data["latitude"] == -33.4489
     assert data["longitude"] == -70.6693
+
+
+@pytest.mark.asyncio
+async def test_get_owner_restaurants(
+    client: AsyncClient, owner_with_token, db_session: AsyncSession
+):
+    """Test getting all restaurants for an owner."""
+    owner = owner_with_token["owner"]
+    
+    # Create multiple restaurants
+    restaurant1 = Restaurant(
+        owner_id=owner.id,
+        title="Restaurant 1",
+        description="First restaurant",
+        capacity=50,
+        contact_email="restaurant1@example.com",
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="Place1",
+        postal_code="C1426",
+        additional_info="Floor 1",
+        formatted_address="Address 1",
+        latitude=-34.5956,
+        longitude=-58.3964,
+    )
+    restaurant2 = Restaurant(
+        owner_id=owner.id,
+        title="Restaurant 2",
+        description="Second restaurant",
+        capacity=30,
+        contact_email="restaurant2@example.com",
+        country="Argentina",
+        locality="Córdoba",
+        place_id="Place2",
+        postal_code="X5000",
+        additional_info="Floor 2",
+        formatted_address="Address 2",
+        latitude=-31.4201,
+        longitude=-64.1888,
+    )
+    db_session.add_all([restaurant1, restaurant2])
+    await db_session.commit()
+    
+    # Get all restaurants for the owner
+    response = await client.get(f"/api/v1/restaurants/owner/{owner.id}")
+    
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 2
+    titles = [r["title"] for r in data]
+    assert "Restaurant 1" in titles
+    assert "Restaurant 2" in titles
+
+
+@pytest.mark.asyncio
+async def test_get_owner_restaurants_empty(
+    client: AsyncClient, owner_with_token, db_session: AsyncSession
+):
+    """Test getting restaurants for an owner with no restaurants."""
+    owner = owner_with_token["owner"]
+    
+    response = await client.get(f"/api/v1/restaurants/owner/{owner.id}")
+    
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 0
