@@ -26,7 +26,7 @@ interface FormData {
   password: string;
   firstName?: string;
   lastName?: string;
-  establishmentName?: string;
+  companyName?: string;
   accountType: 'tourist' | 'establishment';
 }
 
@@ -36,7 +36,7 @@ export default function RegisterPage() {
     password: '',
     firstName: '',
     lastName: '',
-    establishmentName: '',
+    companyName: '',
     accountType: 'tourist',
   });
 
@@ -102,11 +102,11 @@ export default function RegisterPage() {
     } else {
       // Para establecimiento, el nombre es opcional — validar solo si se completó
       if (
-        formData.establishmentName &&
-        formData.establishmentName.length < 2
+        formData.companyName &&
+        formData.companyName.length < 2
       )
-        newErrors.establishmentName =
-          'El nombre del establecimiento es muy corto';
+        newErrors.companyName =
+          'El nombre de Empresa es muy corto';
     }
 
     if (Object.keys(newErrors).length > 0) {
@@ -130,7 +130,7 @@ export default function RegisterPage() {
           email: formData.email,
           password: formData.password,
         };
-        if (formData.establishmentName) payload.name = formData.establishmentName;
+        if (formData.companyName) payload.name = formData.companyName;
         await authService.registerEstablishment(payload);
       }
       setSuccess(true);
@@ -316,10 +316,10 @@ export default function RegisterPage() {
                   </div>
                 </div>
               ) : (
-                // Nombre del Establecimiento para establecimientos
+                // Nombre de la Empresa
                 <div className="space-y-2">
                   <label className="text-gray-700 dark:text-gray-300 font-semibold text-sm">
-                    Nombre del Establecimiento <span className="text-sm text-muted-foreground">(opcional)</span>
+                    Nombre de la Empresa <span className="text-sm text-muted-foreground">(opcional)</span>
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -327,18 +327,18 @@ export default function RegisterPage() {
                     </div>
                     <input
                       type="text"
-                      value={formData.establishmentName}
+                      value={formData.companyName}
                       onChange={(e) =>
-                        handleInputChange('establishmentName', e.target.value)
+                        handleInputChange('companyName', e.target.value)
                       }
-                      placeholder="Nombre de tu establecimiento"
+                      placeholder="Nombre de tu Empresa"
                       className="w-full pl-12 pr-4 py-4 bg-gray-50 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-2xl text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition-all duration-300"
                       autoComplete="off"
                     />
                   </div>
-                  {errors.establishmentName && (
+                  {errors.companyName && (
                     <p className="text-red-500 dark:text-red-400 text-sm">
-                      {errors.establishmentName}
+                      {errors.companyName}
                     </p>
                   )}
                 </div>
@@ -439,7 +439,7 @@ export default function RegisterPage() {
                     }`}
                   >
                     <Building2 className="w-5 h-5" />
-                    <span className="font-medium">Establecimiento</span>
+                    <span className="font-medium">Empresa</span>
                   </button>
                 </div>
               </div>
