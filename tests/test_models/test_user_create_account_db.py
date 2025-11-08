@@ -1,18 +1,18 @@
-"""Comprehensive tests for user models (Tourist and Establishment)."""
+"""Comprehensive tests for user models (Tourist and Owner)."""
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from vibetrip_backend.models.establishment import Establishment
+from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 
 
-# Parametrize tests to run for both Tourist and Establishment
+# Parametrize tests to run for both Tourist and Owner
 @pytest.mark.parametrize("user_model,user_data_fixture", [
     (Tourist, "valid_tourist_db_data"),
-    (Establishment, "valid_establishment_db_data"),
+    (Owner, "valid_owner_db_data"),
 ])
 class TestBaseUserModelDatabaseCreation:
     """Test database creation with various data scenarios."""
@@ -60,7 +60,7 @@ class TestBaseUserModelDatabaseCreation:
 
 @pytest.mark.parametrize("user_model,user_data_fixture", [
     (Tourist, "valid_tourist_db_data"),
-    (Establishment, "valid_establishment_db_data"),
+    (Owner, "valid_owner_db_data"),
 ])
 class TestBaseUserModelDatabaseValidation:
     """Test database-level validation and constraints."""
@@ -106,7 +106,7 @@ class TestBaseUserModelDatabaseValidation:
 
 @pytest.mark.parametrize("user_model,user_data_fixture", [
     (Tourist, "valid_tourist_db_data"),
-    (Establishment, "valid_establishment_db_data"),
+    (Owner, "valid_owner_db_data"),
 ])
 class TestBaseUserModelDatabaseOperations:
     """Test database operations for models."""
@@ -189,7 +189,7 @@ class TestBaseUserModelDatabaseOperations:
 
 @pytest.mark.parametrize("user_model,user_data_fixture", [
     (Tourist, "valid_tourist_db_data"),
-    (Establishment, "valid_establishment_db_data"),
+    (Owner, "valid_owner_db_data"),
 ])
 class TestBaseUserModelStringRepresentation:
     """Test string representation methods of models."""
