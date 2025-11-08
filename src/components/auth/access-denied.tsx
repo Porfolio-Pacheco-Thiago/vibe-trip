@@ -17,7 +17,7 @@ interface AccessDeniedProps {
   reason:
     | 'not-authenticated'
     | 'tourist-only'
-    | 'owner-only'
+    | 'company-only'
     | 'forbidden';
 }
 
@@ -42,10 +42,10 @@ export function AccessDenied({
       mainAction: { label: 'Cerrar Sesión', href: '/auth/login' },
       secondaryAction: { label: 'Ir al Inicio', href: '/' },
     },
-    'owner-only': {
-      title: 'Página Solo para Propietarios',
+    'company-only': {
+      title: 'Página Solo para Empresas',
       description:
-        'Esta página está reservada para usuarios con rol de propietario. Necesitas una cuenta de propietario para acceder.',
+        'Esta página está reservada para usuarios con rol de empresa. Necesitas una cuenta de empresa para acceder.',
       icon: LogIn,
       mainAction: { label: 'Cerrar Sesión', href: '/auth/login' },
       secondaryAction: { label: 'Ir al Inicio', href: '/' },

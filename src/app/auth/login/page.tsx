@@ -95,9 +95,11 @@ export default function LoginPage() {
 
           if (profile && typeof profile === 'object') {
             const profileData = profile as Record<string, unknown>;
+            // Map API role "owner" to frontend role "company"
+            const apiRole = profileData.role as string;
             userRole =
-              (profileData.role as string) === 'owner'
-                ? 'owner'
+              apiRole === 'owner'
+                ? 'company'
                 : 'tourist';
             userEmail = (profileData.email as string) || userEmail;
             userName = (profileData.name as string) || '';
@@ -127,11 +129,11 @@ export default function LoginPage() {
 
         console.log(
           '🚀 Redirecting to:',
-          userRole === 'owner' ? '/company' : '/'
+          userRole === 'company' ? '/company' : '/'
         );
 
         // Redirigir según el rol del usuario
-        if (userRole === 'owner') {
+        if (userRole === 'company') {
           router.push('/company');
         } else {
           router.push('/');

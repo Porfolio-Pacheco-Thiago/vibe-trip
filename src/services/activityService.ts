@@ -390,13 +390,17 @@ export const activityService = {
       const { activityMediaService } = await import('./activityMediaService');
       const images = await activityMediaService.getImages(activityId);
       if (images.length > 0) {
-        return images.map(img => 
+        return images.map(img =>
           activityMediaService.getImageFileUrl(activityId, img.id)
         );
       }
       return [];
     } catch (error) {
-      console.error(`Error loading images for activity ${activityId}:`, error);
+      // Silently fail for optional image loading - return empty array
+      // Only log in development mode
+      if (process.env.NODE_ENV === 'development') {
+        console.debug(`Could not load images for activity ${activityId} (API may be offline)`);
+      }
       return [];
     }
   },
