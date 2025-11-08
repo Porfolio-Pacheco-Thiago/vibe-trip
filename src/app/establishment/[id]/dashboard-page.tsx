@@ -39,8 +39,8 @@ export default function EstablishmentDashboard() {
   const [activitiesLoading, setActivitiesLoading] = useState(true);
   const [activitiesError, setActivitiesError] = useState<string | null>(null);
 
-  // Check if user is a company (establishment role)
-  const isCompanyUser = user?.role === 'establishment';
+  // Check if user is a company (owner role)
+  const isCompanyUser = user?.role === 'owner';
 
   // Verificar autenticación
   useEffect(() => {

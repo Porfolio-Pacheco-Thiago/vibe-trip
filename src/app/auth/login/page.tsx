@@ -85,7 +85,7 @@ export default function LoginPage() {
         console.log('🔑 Login successful, token received');
 
         // Obtener datos del usuario y su role desde /api/v1/auth/me
-        let userRole: 'tourist' | 'company' = 'tourist';
+        let userRole: 'tourist' | 'owner' = 'tourist';
         let userEmail = formData.email;
         let userName = '';
 

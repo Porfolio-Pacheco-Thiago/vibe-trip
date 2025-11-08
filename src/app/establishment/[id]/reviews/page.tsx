@@ -56,7 +56,7 @@ export default function ReviewsPage() {
   // Verificar autenticación
   useEffect(() => {
     setMounted(true);
-    if (!loading && (!isLoggedIn || user?.role !== 'establishment')) {
+    if (!loading && (!isLoggedIn || user?.role !== 'owner')) {
       router.push('/auth/login');
     }
   }, [isLoggedIn, user, loading, router]);
@@ -128,7 +128,7 @@ export default function ReviewsPage() {
     );
   }
 
-  if (!isLoggedIn || user?.role !== 'establishment') {
+  if (!isLoggedIn || user?.role !== 'owner') {
     return null;
   }
 

@@ -300,7 +300,7 @@ The app uses `AuthProvider` from `src/contexts/auth-context.tsx` to manage authe
 
 **Key Features**:
 - Token-based authentication (JWT)
-- User role management (`'tourist' | 'establishment'`)
+- User role management (`'tourist' | 'owner'`)
 - Persistent sessions (localStorage for "remember me", sessionStorage otherwise)
 - Cookie-based session storage
 
@@ -316,14 +316,14 @@ function MyComponent() {
   }
   
   // Access user data
-  const userRole = user?.role; // 'tourist' | 'establishment'
+  const userRole = user?.role; // 'tourist' | 'owner'
 }
 ```
 
 ### Authentication Flow
 
 1. **Login**: User submits credentials → `authService.login()` → Store token → Update context
-2. **Registration**: User submits form → `authService.registerTourist()` or `registerEstablishment()` → Auto-login or redirect to verification
+2. **Registration**: User submits form → `authService.registerTourist()` or `registerOwner()` → Auto-login or redirect to verification
 3. **Token Management**: Tokens stored in localStorage (if "remember me") or sessionStorage, plus cookies
 4. **Logout**: Clear all storage → Reset context → Redirect to home
 
@@ -348,12 +348,12 @@ export default function ProtectedPage() {
 ### User Roles
 
 - **`'tourist'`**: Regular users who can browse and book activities
-- **`'establishment'`**: Business owners who can create and manage activities
+- **`'owner'`**: Business owners who can create and manage multiple establishments and activities
 
 Check user role before showing role-specific features:
 ```typescript
 const { user } = useAuth();
-const isEstablishment = user?.role === 'establishment';
+const isOwner = user?.role === 'owner';
 ```
 
 ## 13. Routing & Next.js App Router

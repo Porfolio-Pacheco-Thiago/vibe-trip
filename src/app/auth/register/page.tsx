@@ -439,7 +439,7 @@ export default function RegisterPage() {
                     }`}
                   >
                     <Building2 className="w-5 h-5" />
-                    <span className="font-medium">Empresa</span>
+                    <span className="font-medium">Propietario</span>
                   </button>
                 </div>
               </div>

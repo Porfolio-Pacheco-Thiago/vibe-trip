@@ -283,7 +283,7 @@ export const activityService = {
     return responseData as ActivityOut;
   },
 
-  // POST /api/v1/activities/ - Crea una nueva actividad (requiere JWT con role=establishment)
+  // POST /api/v1/activities/ - Crea una nueva actividad (requiere JWT con role=owner)
   createActivity: async (
     activity: ActivityIn,
     token: string
@@ -321,7 +321,7 @@ export const activityService = {
     return responseData as ActivityOut;
   },
 
-  // PUT /api/v1/activities/{id} - Actualiza una actividad (requiere JWT con role=establishment)
+  // PUT /api/v1/activities/{id} - Actualiza una actividad (requiere JWT con role=owner)
   updateActivity: async (
     id: number,
     activity: Partial<ActivityIn>,

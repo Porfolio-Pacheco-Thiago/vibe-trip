@@ -216,8 +216,8 @@ export default function EstablishmentProfilePage() {
     setLoadError(null);
     try {
       const currentUser = await establishmentService.getCurrentUser(token);
-      if (currentUser.role !== 'establishment') {
-        throw new Error('El usuario autenticado no es un establecimiento.');
+      if (currentUser.role !== 'owner') {
+        throw new Error('El usuario autenticado no es un propietario.');
       }
 
       const establishment = currentUser;
@@ -288,7 +288,7 @@ export default function EstablishmentProfilePage() {
   };
 
   return (
-    <RouteGuard requiredRole="establishment">
+    <RouteGuard requiredRole="owner">
       <div className="min-h-screen bg-background">
         <div className="container mx-auto py-8 px-4 max-w-6xl">
           {loading ? (
