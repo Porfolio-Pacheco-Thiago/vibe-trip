@@ -72,6 +72,8 @@ interface BusinessProfile {
     photos: File[];
     videos: File[];
   };
+  menuPdf?: File | null;
+  menuPdfUrl?: string;
   horarios: Array<{
     dias: string[];
     inicio: string;
@@ -93,6 +95,7 @@ export default function BusinessProfileEditor() {
   const [isSaving, setIsSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isNewEstablishment, setIsNewEstablishment] = useState(false);
   const [profile, setProfile] = useState<BusinessProfile>({
     name: "",
     type: "",
@@ -111,6 +114,8 @@ export default function BusinessProfileEditor() {
       photos: [],
       videos: [],
     },
+    menuPdf: null,
+    menuPdfUrl: undefined,
     horarios: [],
   })
 
@@ -152,6 +157,13 @@ export default function BusinessProfileEditor() {
 
   useEffect(() => {
     setIsClient(true);
+    // Detectar si viene de crear un nuevo establecimiento
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('new') === 'true') {
+        setIsNewEstablishment(true);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -749,6 +761,29 @@ export default function BusinessProfileEditor() {
         </div>
       </div>
 
+      {/* New Establishment Info Banner */}
+      {isNewEstablishment && (
+        <Alert className="mb-6 border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950">
+          <AlertIcon>
+            <CircleCheck className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+          </AlertIcon>
+          <AlertTitle className="text-blue-900 dark:text-blue-100">
+            ¡Establecimiento creado exitosamente!
+          </AlertTitle>
+          <div className="mt-2 text-sm text-blue-800 dark:text-blue-200">
+            <p className="mb-2">
+              Ahora puedes completar tu perfil agregando:
+            </p>
+            <ul className="list-disc list-inside space-y-1 ml-2">
+              <li>Imágenes de tu establecimiento (recomendado)</li>
+              <li>Videos promocionales (opcional)</li>
+              {profile.type === 'Gastronómico' && <li>Menú en PDF o JPG (opcional)</li>}
+              <li>Horarios de atención</li>
+            </ul>
+          </div>
+        </Alert>
+      )}
+
       {/* Preview Banner */}
       {showPreview && (
         <div className="mb-8">
@@ -1083,6 +1118,101 @@ export default function BusinessProfileEditor() {
               }}
             />
           </Card>
+
+          {/* Menu PDF - Solo para restaurantes */}
+          {profile.type === 'Gastronómico' && (
+            <Card className="border-border bg-card p-6">
+              <div className="mb-6 flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-900 border border-border shadow">
+                  <Upload className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-semibold text-foreground">Menú (Opcional)</h2>
+                  <p className="text-sm text-muted-foreground">Subí tu menú en formato PDF o JPG</p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {profile.menuPdfUrl && !profile.menuPdf && (
+                  <div className="rounded-lg border border-border p-4 bg-muted/50">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded bg-primary/10">
+                          <Upload className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">Menú actual</p>
+                          <p className="text-sm text-muted-foreground">Ya tienes un menú subido</p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => window.open(profile.menuPdfUrl, '_blank')}
+                      >
+                        Ver menú
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <Label htmlFor="menu-pdf" className="cursor-pointer">
+                    <div className="flex items-center justify-center w-full h-32 border-2 border-dashed border-border rounded-lg hover:border-primary/50 hover:bg-muted/50 transition-colors">
+                      <div className="text-center">
+                        <Upload className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
+                        <p className="text-sm text-foreground font-medium">
+                          {profile.menuPdf ? profile.menuPdf.name : 'Subir menú'}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          PDF o JPG • Máx 10MB
+                        </p>
+                      </div>
+                    </div>
+                  </Label>
+                  <Input
+                    id="menu-pdf"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        // Validar tamaño (10MB)
+                        if (file.size > 10 * 1024 * 1024) {
+                          setErrorMessage('El archivo es muy grande. Máximo 10MB.');
+                          return;
+                        }
+                        setProfile((prev) => ({ ...prev, menuPdf: file }));
+                        setHasChanges(true);
+                      }
+                    }}
+                  />
+                </div>
+
+                {profile.menuPdf && (
+                  <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/50">
+                    <div className="flex items-center gap-2">
+                      <Upload className="h-4 w-4 text-primary" />
+                      <span className="text-sm text-foreground">{profile.menuPdf.name}</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setProfile((prev) => ({ ...prev, menuPdf: null }));
+                        setHasChanges(true);
+                      }}
+                    >
+                      <XCircle className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
         </div>
 
         {/* Sidebar */}

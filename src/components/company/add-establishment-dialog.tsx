@@ -15,7 +15,7 @@ import type { EstablishmentType } from '@/types/company';
 interface AddEstablishmentDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAdd: (establishment: NewEstablishment) => void;
+  onAdd: (establishment: NewEstablishment) => Promise<void>;
 }
 
 export interface NewEstablishment {
@@ -55,10 +55,8 @@ export default function AddEstablishmentDialog({
     setIsCreating(true);
 
     try {
-      // Simulate API call delay
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
-      onAdd(formData);
+      // Llamar a onAdd que ejecuta la creación en el backend
+      await onAdd(formData);
 
       toast({
         title: "Establecimiento creado",
@@ -78,9 +76,10 @@ export default function AddEstablishmentDialog({
 
       onOpenChange(false);
     } catch (error) {
+      console.error('Error creating establishment:', error);
       toast({
         title: "Error",
-        description: "No se pudo crear el establecimiento. Intenta nuevamente.",
+        description: error instanceof Error ? error.message : "No se pudo crear el establecimiento. Intenta nuevamente.",
         variant: "destructive",
       });
     } finally {
@@ -213,11 +212,6 @@ export default function AddEstablishmentDialog({
               />
             </div>
           </div>
-
-          {/* Mock Badge */}
-          <Badge variant="outline" className="bg-amber-500/10 text-amber-700 border-amber-500/20 w-full justify-center">
-            ⚠️ Modo demostración - El establecimiento no se guardará en el servidor
-          </Badge>
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button

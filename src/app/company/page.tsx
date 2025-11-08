@@ -15,7 +15,6 @@ import { Button } from '@/components/ui/button';
 import { AlertCircle, Building2, DollarSign, Calendar, Star } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import dynamic from 'next/dynamic';
-import AddEstablishmentDialog, { type NewEstablishment } from '@/components/company/add-establishment-dialog';
 
 // Dynamically import map component (client-side only)
 const CompanyMapView = dynamic(
@@ -68,12 +67,6 @@ export default function CompanyProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedType, setSelectedType] = useState<EstablishmentType | 'all'>('all');
-  const [isAddEstablishmentOpen, setIsAddEstablishmentOpen] = useState(false);
-
-  const handleAddEstablishment = (newEstablishment: NewEstablishment) => {
-    // TODO: Implementar cuando tengamos el endpoint de crear establishment
-    console.log('New establishment:', newEstablishment);
-  };
 
   // Fetch company data and establishments
   useEffect(() => {
@@ -100,9 +93,45 @@ export default function CompanyProfilePage() {
         setOwnerData(owner);
         setCompany(mapOwnerToCompany(owner));
 
-        // TODO: Cargar establishments cuando tengamos el endpoint
-        // Por ahora usamos array vacío
-        setEstablishments([]);
+        // Cargar restaurantes y agencias de tours
+        const [restaurants, toursAgencies] = await Promise.all([
+          establishmentService.listRestaurants(token).catch(() => []),
+          establishmentService.listToursAgencies(token).catch(() => [])
+        ]);
+
+        console.log('✅ Restaurants loaded:', restaurants);
+        console.log('✅ Tours agencies loaded:', toursAgencies);
+
+        // Filtrar solo los establecimientos del owner actual
+        const ownerRestaurants = restaurants.filter(r => r.owner_id === owner.id);
+        const ownerToursAgencies = toursAgencies.filter(t => t.owner_id === owner.id);
+
+        // Convertir a formato CompanyEstablishment
+        const allEstablishments: CompanyEstablishment[] = [
+          ...ownerRestaurants.map(r => ({
+            id: r.id,
+            name: r.title,
+            type: 'restaurant' as EstablishmentType,
+            address: r.formatted_address || 'Dirección no especificada',
+            rating: r.review_score || 0,
+            status: 'active' as const,
+            coordinates: r.latitude && r.longitude ? { lat: r.latitude, lng: r.longitude } : undefined,
+            imageUrl: undefined, // TODO: Agregar cuando tengamos imágenes
+          })),
+          ...ownerToursAgencies.map(t => ({
+            id: t.id,
+            name: t.title,
+            type: 'tours_agency' as EstablishmentType,
+            address: t.formatted_address || 'Dirección no especificada',
+            rating: t.review_score || 0,
+            status: 'active' as const,
+            coordinates: t.latitude && t.longitude ? { lat: t.latitude, lng: t.longitude } : undefined,
+            imageUrl: undefined, // TODO: Agregar cuando tengamos imágenes
+          }))
+        ];
+
+        setEstablishments(allEstablishments);
+        console.log('✅ Total establishments for owner:', allEstablishments.length);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error al cargar los datos');
         console.error('Error fetching company data:', err);
@@ -218,7 +247,7 @@ export default function CompanyProfilePage() {
 
           {/* Add Establishment Button */}
           <Button
-            onClick={() => setIsAddEstablishmentOpen(true)}
+            onClick={() => router.push('/company/establishments/create')}
             className="gap-2 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all"
           >
             <Building2 className="w-4 h-4" />
@@ -339,13 +368,6 @@ export default function CompanyProfilePage() {
           </div>
         </div>
       </div>
-
-      {/* Dialogs */}
-      <AddEstablishmentDialog
-        open={isAddEstablishmentOpen}
-        onOpenChange={setIsAddEstablishmentOpen}
-        onAdd={handleAddEstablishment}
-      />
     </div>
   );
 }
