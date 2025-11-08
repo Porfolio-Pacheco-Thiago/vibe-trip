@@ -30,6 +30,11 @@ class Owner(Base):
     )
     verification_code: Mapped[Optional[str]] = mapped_column(nullable=True)
     code_expiration: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    place_id: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    country: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    locality: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    postal_code: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    additional_info: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     profile_picture_url: Mapped[str] = mapped_column(String(500), nullable=True)
     profile_picture_original_filename: Mapped[str] = mapped_column(
         String(255), nullable=True
