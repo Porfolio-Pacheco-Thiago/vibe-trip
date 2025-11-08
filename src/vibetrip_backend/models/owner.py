@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import JSON, Boolean, DateTime
+from sqlalchemy import JSON, Boolean, DateTime, Integer
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy import Float, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
@@ -30,3 +30,9 @@ class Owner(Base):
     )
     verification_code: Mapped[Optional[str]] = mapped_column(nullable=True)
     code_expiration: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    profile_picture_url: Mapped[str] = mapped_column(String(500), nullable=True)
+    profile_picture_original_filename: Mapped[str] = mapped_column(
+        String(255), nullable=True
+    )
+    profile_picture_file_size: Mapped[int] = mapped_column(Integer, nullable=True)
+    profile_picture_mime_type: Mapped[str] = mapped_column(String(100), nullable=True)
