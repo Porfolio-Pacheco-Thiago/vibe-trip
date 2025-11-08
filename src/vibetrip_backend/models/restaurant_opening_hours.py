@@ -7,7 +7,7 @@ from vibetrip_backend.db.base import Base
 class RestaurantOpeningHours(Base):
     __tablename__ = "restaurant_opening_hours"
 
-    establishment_id: Mapped[int] = mapped_column(
+    restaurant_id: Mapped[int] = mapped_column(
         ForeignKey("restaurants.id"), primary_key=True
     )
 
