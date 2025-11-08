@@ -1,4 +1,4 @@
-"""Comprehensive HTTP tests for user login (Tourist and Establishment)."""
+"""Comprehensive HTTP tests for user login (Tourist and Owner)."""
 
 import pytest
 from httpx import AsyncClient
@@ -7,16 +7,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import hash_password
-from vibetrip_backend.models.establishment import Establishment
+from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 
 
-# Parametrize tests to run for both Tourist and Establishment
+# Parametrize tests to run for both Tourist and Owner
 @pytest.mark.parametrize(
     "model_class,endpoint,model_name,expected_role,extra_data",
     [
         (Tourist, "/api/v1/tourists", "tourist", ROLES.TOURIST, {}),
-        (Establishment, "/api/v1/establishments", "establishment", ROLES.ESTABLISHMENT, {"name": "Test Restaurant"}),
+        (Owner, "/api/v1/owners", "owner", ROLES.OWNER, {"name": "Test Restaurant"}),
     ],
 )
 class TestUserLogin:
@@ -26,7 +26,7 @@ class TestUserLogin:
     async def test_login_success(
         self, client: AsyncClient, db_session: AsyncSession, model_class, endpoint, model_name, expected_role, extra_data
     ):
-        """Test successful login for both tourist and establishment."""
+        """Test successful login for both tourist and owner."""
         # Create user
         password = "password123"
         email = f"login{model_name}@example.com"
@@ -183,12 +183,12 @@ class TestLoginEdgeCases:
     @pytest.mark.asyncio
     async def test_cross_role_login_attempt(self, client: AsyncClient, db_session: AsyncSession):
         """Test that users can only login with their correct credentials."""
-        # Create both a tourist and establishment with same email
+        # Create both a tourist and owner with same email
         email = "crossrole@example.com"
         password = "password123"
 
         tourist = Tourist(email=email, hashed_password=hash_password(password), is_verified=True)
-        establishment = Establishment(
+        owner = Owner(
             email=email,
             hashed_password=hash_password(password),
             name="Cross Role Restaurant",
@@ -196,10 +196,10 @@ class TestLoginEdgeCases:
         )
 
         db_session.add(tourist)
-        db_session.add(establishment)
+        db_session.add(owner)
         await db_session.commit()
         await db_session.refresh(tourist)
-        await db_session.refresh(establishment)
+        await db_session.refresh(owner)
 
         # Login should work (it finds the first match - tourist)
         login_data = {"username": email, "password": password}

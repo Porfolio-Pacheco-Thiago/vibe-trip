@@ -6,39 +6,39 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from httpx import AsyncClient
 import uuid
 
-from vibetrip_backend.models.establishment import Establishment
+from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.core.security import hash_password
 
 
-# Establishment fixtures
+# Owner fixtures
 @pytest.fixture
-def valid_establishment_creation_data():
-    """Provide valid data for creating an Establishment."""
+def valid_owner_creation_data():
+    """Provide valid data for creating an Owner."""
     return {
-        "email": "establishment@example.com",
+        "email": "owner@example.com",
         "password": "password_123",
-        "name": "Test Establishment"
+        "name": "Test Owner"
     }
 
 
 @pytest.fixture
-def valid_establishment_db_data():
-    """Provide valid data for creating an Establishment."""
+def valid_owner_db_data():
+    """Provide valid data for creating an Owner."""
     return {
-        "email": "establishment@example.com",
+        "email": "owner@example.com",
         "hashed_password": "hashed_password_123",
-        "name": "Test Establishment"
+        "name": "Test Owner"
     }
 
 @pytest_asyncio.fixture
-async def establishment_in_db(db_session: AsyncSession, valid_establishment_db_data):
-    """Create and return an Establishment saved in the database."""
-    establishment = Establishment(**valid_establishment_db_data)
-    db_session.add(establishment)
+async def owner_in_db(db_session: AsyncSession, valid_owner_db_data):
+    """Create and return an Owner saved in the database."""
+    owner = Owner(**valid_owner_db_data)
+    db_session.add(owner)
     await db_session.commit()
-    await db_session.refresh(establishment)
-    return establishment
+    await db_session.refresh(owner)
+    return owner
 
 
 # Tourist fixtures
@@ -79,13 +79,13 @@ def boundary_string_data():
 
 @pytest_asyncio.fixture
 async def logged_in_user(request: pytest.FixtureRequest, client: AsyncClient, db_session: AsyncSession):
-    """Parametrized fixture that logs in either a tourist or establishment based on request.param.
+    """Parametrized fixture that logs in either a tourist or owner based on request.param.
 
-    Usage: parametrize tests with indirect=["logged_in_user"], passing "tourist" or "establishment".
+    Usage: parametrize tests with indirect=["logged_in_user"], passing "tourist" or "owner".
     Returns same dict shape as other fixtures: model_class, user, email, password, token, headers.
     """
     role = request.param
-    assert role in ("tourist", "establishment"), "logged_in_user expects 'tourist' or 'establishment'"
+    assert role in ("tourist", "owner"), "logged_in_user expects 'tourist' or 'owner'"
 
     email = f"{role}_{uuid.uuid4().hex[:8]}@example.com"
     password = "Password123!"
@@ -96,7 +96,7 @@ async def logged_in_user(request: pytest.FixtureRequest, client: AsyncClient, db
         await db_session.commit()
         await db_session.refresh(user)
     else:
-        user = Establishment(
+        user = Owner(
             email=email,
             hashed_password=hash_password(password),
             name="Test Restaurant",
@@ -111,7 +111,7 @@ async def logged_in_user(request: pytest.FixtureRequest, client: AsyncClient, db
     token = resp.json()["access_token"]
 
     return {
-        "model_class": Tourist if role == "tourist" else Establishment,
+        "model_class": Tourist if role == "tourist" else Owner,
         "user": user,
         "email": email,
         "password": password,

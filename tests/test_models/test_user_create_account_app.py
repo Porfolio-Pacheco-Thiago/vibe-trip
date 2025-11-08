@@ -4,10 +4,10 @@ import pytest
 from httpx import AsyncClient
 
 
-# Parametrize tests to run for both Tourist and Establishment
+# Parametrize tests to run for both Tourist and Owner
 @pytest.mark.parametrize("endpoint,creation_data_fixture,model_name", [
     ("/api/v1/tourists", "valid_tourist_creation_data", "tourist"),
-    ("/api/v1/establishments", "valid_establishment_creation_data", "establishment"),
+    ("/api/v1/owners", "valid_owner_creation_data", "owner"),
 ])
 class TestBaseUserModelCreation:
     """Test models creation with various data scenarios."""
@@ -41,7 +41,7 @@ class TestBaseUserModelCreation:
 
 @pytest.mark.parametrize("endpoint,creation_data_fixture,model_name", [
     ("/api/v1/tourists", "valid_tourist_creation_data", "tourist"),
-    ("/api/v1/establishments", "valid_establishment_creation_data", "establishment"),
+    ("/api/v1/owners", "valid_owner_creation_data", "owner"),
 ])
 class TestBaseUserModelValidation:
     """Test models field validation and constraints."""
@@ -219,7 +219,7 @@ class TestBaseUserModelValidation:
 
 @pytest.mark.parametrize("endpoint,creation_data_fixture,model_name", [
     ("/api/v1/tourists", "valid_tourist_creation_data", "tourist"),
-    ("/api/v1/establishments", "valid_establishment_creation_data", "establishment"),
+    ("/api/v1/owners", "valid_owner_creation_data", "owner"),
 ])
 class TestBaseUserModelEdgeCases:
     """Test edge cases and boundary conditions for models."""

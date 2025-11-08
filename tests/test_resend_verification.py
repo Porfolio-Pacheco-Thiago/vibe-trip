@@ -76,32 +76,32 @@ async def test_resend_verification_code_already_verified(client: AsyncClient, db
 
 
 @pytest.mark.asyncio
-async def test_resend_verification_code_for_establishment(client: AsyncClient, db_session: AsyncSession):
-    """Test: reenviar código de verificación para un establecimiento"""
-    from vibetrip_backend.models.establishment import Establishment
+async def test_resend_verification_code_for_owner(client: AsyncClient, db_session: AsyncSession):
+    """Test: reenviar código de verificación para un dueño"""
+    from vibetrip_backend.models.owner import Owner
     
-    # Crear un establecimiento no verificado
-    establishment = Establishment(
-        email="establishment_resend@example.com",
+    # Crear un dueño no verificado
+    owner = Owner(
+        email="owner_resend@example.com",
         hashed_password=hash_password("TestPassword123!"),
-        name="Test Establishment",
+        name="Test Owner",
         verification_code="XYZ789",
         code_expiration=datetime.now(timezone.utc) - timedelta(minutes=1),
         is_verified=False,
     )
-    db_session.add(establishment)
+    db_session.add(owner)
     await db_session.commit()
 
     # Reenviar código de verificación
     response = await client.post(
         "/api/v1/auth/verify/resend",
-        params={"email": "establishment_resend@example.com"}
+        params={"email": "owner_resend@example.com"}
     )
 
     assert response.status_code == 200
     assert response.json()["message"] == "Código de verificación reenviado correctamente"
 
     # Verificar que el código fue actualizado
-    await db_session.refresh(establishment)
-    assert establishment.verification_code != "XYZ789"
-    assert establishment.code_expiration > datetime.now(timezone.utc).replace(tzinfo=None)
+    await db_session.refresh(owner)
+    assert owner.verification_code != "XYZ789"
+    assert owner.code_expiration > datetime.now(timezone.utc).replace(tzinfo=None)

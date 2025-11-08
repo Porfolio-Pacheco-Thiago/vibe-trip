@@ -1,4 +1,4 @@
-"""HTTP-level tests for logout-related behavior for Tourist and Establishment.
+"""HTTP-level tests for logout-related behavior for Tourist and Owner.
 
 Since logout is client-side (token removal) in the MVP, we validate that:
 - Access to protected resources requires a token
@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import hash_password
-from vibetrip_backend.models.establishment import Establishment
+from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 
 
@@ -21,7 +21,7 @@ from vibetrip_backend.models.tourist import Tourist
     "logged_in_user,expected_role",
     [
         ("tourist", ROLES.TOURIST),
-        ("establishment", ROLES.ESTABLISHMENT),
+        ("owner", ROLES.OWNER),
     ],
     indirect=["logged_in_user"],
 )

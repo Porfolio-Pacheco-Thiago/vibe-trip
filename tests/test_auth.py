@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
-from vibetrip_backend.models.establishment import Establishment
+from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 
 
@@ -35,23 +35,23 @@ async def test_get_current_user_as_tourist(client: AsyncClient, db_session: Asyn
 
 
 @pytest.mark.asyncio
-async def test_get_current_user_as_establishment(
+async def test_get_current_user_as_owner(
     client: AsyncClient, db_session: AsyncSession
 ):
-    """Test that a logged-in establishment can retrieve its own information."""
-    # Create an establishment
-    establishment = Establishment(
-        email="establishment@example.com",
+    """Test that a logged-in owner can retrieve its own information."""
+    # Create an owner
+    owner = Owner(
+        email="owner@example.com",
         hashed_password=hash_password("password123"),
         name="My Place",
         is_verified=True,
     )
-    db_session.add(establishment)
+    db_session.add(owner)
     await db_session.commit()
-    await db_session.refresh(establishment)
+    await db_session.refresh(owner)
 
-    # Create access token for the establishment
-    token = create_access_token(sub=str(establishment.id), role=ROLES.ESTABLISHMENT)
+    # Create access token for the owner
+    token = create_access_token(sub=str(owner.id), role=ROLES.OWNER)
 
     # Request user info
     response = await client.get(
@@ -60,10 +60,10 @@ async def test_get_current_user_as_establishment(
 
     assert response.status_code == 200
     data = response.json()
-    assert data["id"] == establishment.id
-    assert data["email"] == establishment.email
-    assert data["name"] == establishment.name
-    assert data["role"] == ROLES.ESTABLISHMENT
+    assert data["id"] == owner.id
+    assert data["email"] == owner.email
+    assert data["name"] == owner.name
+    assert data["role"] == ROLES.OWNER
 
 
 @pytest.mark.asyncio
