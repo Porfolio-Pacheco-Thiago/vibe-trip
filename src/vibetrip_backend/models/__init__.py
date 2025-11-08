@@ -2,10 +2,12 @@ from .owner import Owner
 from .restaurant import Restaurant
 from .restaurant_image import RestaurantImage
 from .restaurant_opening_hours import RestaurantOpeningHours
+from .restaurant_slot import RestaurantSlot
 from .restaurant_video import RestaurantVideo
 from .tour import Tour
 from .tour_image import TourImage
 from .tour_opening_hours import TourOpeningHours
+from .tour_slot import TourSlot
 from .tour_video import TourVideo
 from .tourist import Tourist
 from .tours_agency import ToursAgency

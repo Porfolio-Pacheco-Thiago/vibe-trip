@@ -1,6 +1,6 @@
 """Tests for tour availability management."""
 
-from datetime import time
+from datetime import date, time
 
 import pytest
 import pytest_asyncio
@@ -13,6 +13,7 @@ from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
+from vibetrip_backend.models.tour_slot import TourSlot
 from vibetrip_backend.models.tours_agency import ToursAgency
 
 
@@ -755,4 +756,56 @@ async def test_get_weekly_availability_slots(
     assert len(data["friday"]) == 0
     assert len(data["saturday"]) == 0
     assert len(data["sunday"]) == 0
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_with_reservations(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test getting slots when some slots have reservations (reduced capacity)."""
+    tour = owner_with_tour["tour"]
+
+    # Create availability configuration
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=20,  # Max capacity per slot
+        duration=2,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(15, 0),  # 9am to 3pm = 3 slots of 2 hours
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot entries for some slots (simulating reservations)
+    # Slot at 9:00 has 12 capacity (8 reserved)
+    slot_9am = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 10),  # A Monday
+        start_time=time(9, 0),
+        current_capacity=12,
+    )
+    db_session.add(slot_9am)
+    
+    # Slot at 11:00 has no entry (no reservations, should show max capacity)
+    await db_session.commit()
+
+    # Get slots for that Monday
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots?date=2025-11-10"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 3
+    
+    # Check that slot with DB entry uses its current_capacity
+    assert slots[0]["start_time"] == "09:00:00"
+    assert slots[0]["capacity"] == 12  # Reduced capacity from reservation
+    
+    # Check that slots without DB entries use max capacity
+    assert slots[1]["start_time"] == "11:00:00"
+    assert slots[1]["capacity"] == 20  # Max capacity (no reservation)
+    
+    assert slots[2]["start_time"] == "13:00:00"
+    assert slots[2]["capacity"] == 20  # Max capacity (no reservation)
 

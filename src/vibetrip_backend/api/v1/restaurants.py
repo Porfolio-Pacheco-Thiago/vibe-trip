@@ -17,6 +17,7 @@ from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
+from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.schemas.restaurant import (
     AvailabilitySlot,
     LocationUpdate,
@@ -364,6 +365,15 @@ async def get_restaurant_availability_slots(
         current_time = datetime.combine(date, open_hour)
         close_datetime = datetime.combine(date, close_hour)
         
+        # Query existing slot entries for this date to get current capacity
+        result = await db.execute(
+            select(RestaurantSlot).where(
+                RestaurantSlot.restaurant_id == restaurant_id,
+                RestaurantSlot.slot_date == date,
+            )
+        )
+        existing_slots = {slot.start_time: slot.current_capacity for slot in result.scalars().all()}
+        
         # Generate slots until we reach or exceed closing time
         while current_time < close_datetime:
             slot_time = current_time.time()
@@ -371,13 +381,12 @@ async def get_restaurant_availability_slots(
             time_str = slot_time.strftime("%H:%M:%S")
             
             # Calculate available capacity
-            # If no reservations exist for this slot, return full capacity
-            # TODO: When reservation model is implemented, query reservations for this slot
-            # that overlap with this time slot and subtract the sum of attendees from slot_capacity
-            # Example: Query reservations where start_datetime >= current_time 
-            #          AND start_datetime < current_time + duration
-            #          Then: available_capacity = slot_capacity - sum(reservation.attendees)
-            available_capacity = slot_capacity
+            # If slot entry exists in DB, use its current_capacity
+            # Otherwise, use max capacity from availability config
+            if slot_time in existing_slots:
+                available_capacity = existing_slots[slot_time]
+            else:
+                available_capacity = slot_capacity
             
             slots.append(
                 AvailabilitySlot(

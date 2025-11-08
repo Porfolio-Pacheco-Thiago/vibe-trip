@@ -1,6 +1,6 @@
 """Tests for restaurant availability management."""
 
-from datetime import time
+from datetime import date, time
 
 import pytest
 import pytest_asyncio
@@ -12,6 +12,7 @@ from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
+from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 
 
 @pytest_asyncio.fixture
@@ -741,3 +742,64 @@ async def test_get_weekly_availability_slots(
     assert len(data["friday"]) == 0
     assert len(data["saturday"]) == 0
     assert len(data["sunday"]) == 0
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_with_reservations(
+    client: AsyncClient, owner_with_restaurant, db_session: AsyncSession
+):
+    """Test getting slots when some slots have reservations (reduced capacity)."""
+    restaurant = owner_with_restaurant["restaurant"]
+
+    # Create availability configuration
+    availability = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=50,  # Max capacity per slot
+        duration=1,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(12, 0),  # 9am to 12pm = 3 slots
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot entries for some slots (simulating reservations)
+    # Slot at 9:00 has 30 capacity (20 reserved)
+    slot_9am = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 10),  # A Monday
+        start_time=time(9, 0),
+        current_capacity=30,
+    )
+    db_session.add(slot_9am)
+    
+    # Slot at 10:00 has 45 capacity (5 reserved)
+    slot_10am = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 10),
+        start_time=time(10, 0),
+        current_capacity=45,
+    )
+    db_session.add(slot_10am)
+    
+    # Slot at 11:00 has no entry (no reservations, should show max capacity)
+    await db_session.commit()
+
+    # Get slots for that Monday
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/availability/slots?date=2025-11-10"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 3
+    
+    # Check that slots with DB entries use their current_capacity
+    assert slots[0]["start_time"] == "09:00:00"
+    assert slots[0]["capacity"] == 30  # Reduced capacity from reservation
+    
+    assert slots[1]["start_time"] == "10:00:00"
+    assert slots[1]["capacity"] == 45  # Reduced capacity from reservation
+    
+    # Check that slot without DB entry uses max capacity
+    assert slots[2]["start_time"] == "11:00:00"
+    assert slots[2]["capacity"] == 50  # Max capacity (no reservation)
