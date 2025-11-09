@@ -136,14 +136,17 @@ def check_if_merge_exists(heads: List[str]) -> bool:
     return False
 
 
-def create_merge_migration(heads: List[str]) -> bool:
+def create_merge_migration(heads: List[str]) -> int:
     """
     Create a merge migration for the given heads.
-    Returns True if successful, False otherwise.
+    Returns:
+        0 if successful
+        1 if critical failure (would break deployment)
+        2 if warning (auto-merge completed with warnings)
     """
     if len(heads) < 2:
         print("✅ Only one head, no merge needed")
-        return True
+        return 0
     
     print(f"🔧 Creating merge migration for {len(heads)} heads: {', '.join(heads[:3])}{'...' if len(heads) > 3 else ''}")
     
@@ -153,7 +156,7 @@ def create_merge_migration(heads: List[str]) -> bool:
         # Still verify we have single head
         new_heads = get_alembic_heads()
         if len(new_heads) <= 1:
-            return True
+            return 0
         print("   But still have multiple heads - will try to create merge anyway...")
     
     # Create merge migration with descriptive message
@@ -168,65 +171,72 @@ def create_merge_migration(heads: List[str]) -> bool:
         # Check for common non-fatal errors
         if "already" in error_msg or "exists" in error_msg:
             print("   (Merge migration may already exist, this is OK)")
-            return True
+            return 2  # Warning - already exists
         elif "no such revision" in error_msg:
             print(f"⚠️  Some revisions not found - they may have been merged already")
             print(f"   Error: {stderr[:200]}")
-            return True  # Don't fail - may be partial merge situation
+            return 2  # Warning - partial merge situation
         else:
-            print(f"⚠️  Could not create merge migration: {stderr[:300]}")
-            # Don't fail completely - let migration process try to continue
-            return True
+            print(f"❌ CRITICAL: Could not create merge migration: {stderr[:300]}")
+            print("   This may cause deployment failures!")
+            return 1  # Critical failure
     
     print(f"✅ Merge migration created successfully")
     if stdout.strip():
         print(f"   {stdout.strip()[:200]}")
-    return True
+    return 0
 
 
-def ensure_single_head() -> bool:
+def ensure_single_head() -> int:
     """
     Ensure there's only one migration head by automatically merging if needed.
-    Returns True if successful, False otherwise.
+    Returns:
+        0 if successful
+        1 if critical failure (would break deployment)
+        2 if warning (completed with warnings)
     """
     heads = get_alembic_heads()
     
     if len(heads) == 0:
         print("⚠️  No migration heads found - this may be a brand new database")
         print("   Alembic will create the database schema when migrations are applied")
-        return True  # Not an error - brand new DBs are handled by alembic upgrade head
+        return 2  # Warning - no heads yet (new database)
     
     if len(heads) == 1:
         print(f"✅ Single head detected: {heads[0]}")
-        return True
+        return 0
     
     print(f"⚠️  Multiple heads detected ({len(heads)}): {', '.join(heads)}")
     print("   Automatically creating merge migration...")
     
     # Create merge migration
-    if not create_merge_migration(heads):
-        print("❌ Failed to create merge migration")
-        return False
+    result = create_merge_migration(heads)
+    if result == 1:
+        print("❌ CRITICAL: Failed to create merge migration")
+        return 1
     
     # Verify we now have a single head
     new_heads = get_alembic_heads()
     if len(new_heads) == 1:
         print(f"✅ Successfully merged to single head: {new_heads[0]}")
-        return True
+        return max(result, 0)  # Return 0 or the warning code
     elif len(new_heads) == 0:
         print("⚠️  No heads after merge - may need to check migration history")
-        return True  # This is unusual but not necessarily an error
+        return 2  # Warning - unusual situation
     else:
-        print(f"⚠️  Still have {len(new_heads)} heads after merge attempt")
-        print("   This may require manual intervention")
-        # Don't fail - let the migration process try to continue
-        return True
+        print(f"❌ CRITICAL: Still have {len(new_heads)} heads after merge attempt")
+        print("   This WILL cause deployment failures!")
+        print("   Manual intervention required")
+        return 1  # Critical failure - couldn't resolve multiple heads
 
 
 def main() -> int:
     """
     Main entry point for automated migration merging.
-    Returns 0 on success, 1 on failure.
+    Returns:
+        0 on success
+        1 on critical failure (would break deployment)
+        2 on warning (completed with warnings)
     """
     print("=" * 70)
     print("🔧 AUTOMATED MIGRATION HEAD MERGER")
@@ -235,20 +245,23 @@ def main() -> int:
     
     # Ensure we're in the right directory
     if not Path("alembic").exists():
-        print("❌ Error: alembic directory not found")
+        print("❌ CRITICAL: alembic directory not found")
         print("   Make sure you're running this from the project root")
         return 1
     
     # Step 1: Ensure single head
-    if not ensure_single_head():
-        print("❌ Failed to ensure single migration head")
-        return 1
+    result = ensure_single_head()
     
     print()
     print("=" * 70)
-    print("✅ MIGRATION HEADS RESOLVED")
+    if result == 0:
+        print("✅ MIGRATION HEADS RESOLVED - SUCCESS")
+    elif result == 2:
+        print("⚠️  MIGRATION HEADS RESOLVED - WITH WARNINGS")
+    else:
+        print("❌ MIGRATION HEAD RESOLUTION FAILED - CRITICAL")
     print("=" * 70)
-    return 0
+    return result
 
 
 if __name__ == "__main__":
