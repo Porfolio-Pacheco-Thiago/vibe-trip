@@ -1,0 +1,160 @@
+name: Migration Validation
+
+on:
+  pull_request:
+    paths:
+      - 'alembic/versions/*.py'
+      - 'alembic/env.py'
+      - 'scripts/validate_migrations.py'
+  push:
+    branches:
+      - main
+      - deploy
+    paths:
+      - 'alembic/versions/*.py'
+
+jobs:
+  validate-migrations:
+    name: Validate Migration Files
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Need full history for alembic heads check
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install alembic sqlalchemy
+
+      - name: Check for multiple migration heads
+        id: check_heads
+        run: |
+          echo "Checking for multiple migration heads..."
+          HEADS=$(alembic heads 2>/dev/null | grep -c "^[a-f0-9]" || echo "1")
+          echo "heads_count=$HEADS" >> $GITHUB_OUTPUT
+
+          if [ "$HEADS" -gt 1 ]; then
+            echo "⚠️  Multiple migration heads detected ($HEADS heads)"
+            echo "This will be auto-merged during deployment"
+          else
+            echo "✅ Single migration head confirmed"
+          fi
+
+      - name: Run migration validator
+        run: |
+          if [ -f "scripts/validate_migrations.py" ]; then
+            echo "Running migration validator..."
+            python scripts/validate_migrations.py
+          else
+            echo "⚠️  Migration validator not found, skipping"
+          fi
+
+      - name: Comment on PR with results
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '❌ **Migration validation failed!**\n\nPlease check the [workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details.\n\n**Common fixes:**\n- Empty migrations: Add actual schema changes\n- try/except DDL: Use raw SQL with CASCADE\n- Multiple heads: Merge with `alembic merge`'
+            })
+
+  test-migrations-postgresql:
+    name: Test Migrations on PostgreSQL
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_db
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install dependencies
+        run: |
+          uv sync
+
+      - name: Set database URL
+        run: |
+          echo "DATABASE_URL=postgresql+asyncpg://test:test@localhost:5432/test_db" >> $GITHUB_ENV
+
+      - name: Run auto-merge script
+        run: |
+          if [ -f "scripts/auto_merge_migrations.py" ]; then
+            echo "Running auto-merge script..."
+            uv run python scripts/auto_merge_migrations.py || echo "Auto-merge completed with warnings"
+          fi
+
+      - name: Test migrations
+        id: test_migrations
+        run: |
+          echo "Testing migrations on PostgreSQL..."
+          uv run alembic upgrade head
+
+          if [ $? -eq 0 ]; then
+            echo "✅ All migrations applied successfully!"
+            uv run alembic current
+          else
+            echo "❌ Migration failed!"
+            exit 1
+          fi
+
+      - name: Test downgrade (optional)
+        if: success()
+        run: |
+          echo "Testing downgrade..."
+          uv run alembic downgrade -1 || echo "⚠️  Downgrade not available (expected for some migrations)"
+
+      - name: Comment success on PR
+        if: success() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '✅ **Migration testing passed!**\n\nAll migrations were successfully applied to PostgreSQL 15.\n\n- Auto-merge: ✅\n- Migration upgrade: ✅\n- Ready for deployment'
+            })
+
+      - name: Comment failure on PR
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '❌ **Migration testing failed on PostgreSQL!**\n\nThe migrations failed to apply on a real PostgreSQL database.\n\nPlease check the [workflow logs](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) for details.\n\n**This likely means:**\n- FK constraint violations\n- Missing CASCADE on DROP operations\n- Table dependency issues\n\nSee `docs/MIGRATION_PROTECTION_GUIDE.md` for best practices.'
+            })

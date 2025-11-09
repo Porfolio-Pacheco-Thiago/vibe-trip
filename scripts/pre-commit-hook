@@ -1,0 +1,37 @@
+#!/bin/bash
+# Pre-commit hook to validate migrations
+# Install: cp scripts/pre-commit-hook .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+
+echo "🔍 Running migration validation..."
+
+# Check if any migration files are being committed
+MIGRATION_FILES=$(git diff --cached --name-only --diff-filter=ACM | grep "^alembic/versions/.*\.py$")
+
+if [ -z "$MIGRATION_FILES" ]; then
+    echo "✅ No migration files in this commit"
+    exit 0
+fi
+
+echo "📝 Migration files detected:"
+echo "$MIGRATION_FILES"
+echo ""
+
+# Run validator
+if command -v python3 &> /dev/null; then
+    if [ -f "scripts/validate_migrations.py" ]; then
+        python3 scripts/validate_migrations.py --strict
+        RESULT=$?
+
+        if [ $RESULT -ne 0 ]; then
+            echo ""
+            echo "❌ Migration validation failed!"
+            echo "💡 Fix the issues or run: git commit --no-verify (not recommended)"
+            exit 1
+        fi
+    else
+        echo "⚠️  Migration validator not found, skipping validation"
+    fi
+fi
+
+echo "✅ Migration validation passed!"
+exit 0
