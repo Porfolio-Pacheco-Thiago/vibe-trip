@@ -114,10 +114,29 @@ jobs:
           echo "DATABASE_URL=postgresql+asyncpg://test:test@localhost:5432/test_db" >> $GITHUB_ENV
 
       - name: Run auto-merge script
+        id: auto_merge
         run: |
           if [ -f "scripts/auto_merge_migrations.py" ]; then
             echo "Running auto-merge script..."
-            uv run python scripts/auto_merge_migrations.py || echo "Auto-merge completed with warnings"
+            uv run python scripts/auto_merge_migrations.py
+            EXIT_CODE=$?
+            
+            if [ $EXIT_CODE -eq 0 ]; then
+              echo "✅ Auto-merge successful"
+              echo "status=success" >> $GITHUB_OUTPUT
+            elif [ $EXIT_CODE -eq 2 ]; then
+              echo "⚠️  Auto-merge completed with warnings"
+              echo "::warning::Migration auto-merge completed with warnings. Check logs for details."
+              echo "status=warning" >> $GITHUB_OUTPUT
+              exit 0  # Don't fail workflow on warnings
+            else
+              echo "❌ Auto-merge failed - critical error"
+              echo "::error::Migration auto-merge failed! This will break deployment."
+              echo "status=failed" >> $GITHUB_OUTPUT
+              exit 1  # Fail workflow on critical errors
+            fi
+          else
+            echo "status=skipped" >> $GITHUB_OUTPUT
           fi
 
       - name: Test migrations
@@ -145,11 +164,20 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
+            const autoMergeStatus = '${{ steps.auto_merge.outputs.status }}';
+            let statusEmoji = '✅';
+            let statusText = 'Auto-merge: ✅';
+            
+            if (autoMergeStatus === 'warning') {
+              statusEmoji = '⚠️';
+              statusText = 'Auto-merge: ⚠️ (completed with warnings)';
+            }
+            
             github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: '✅ **Migration testing passed!**\n\nAll migrations were successfully applied to PostgreSQL 15.\n\n- Auto-merge: ✅\n- Migration upgrade: ✅\n- Ready for deployment'
+              body: `${statusEmoji} **Migration testing passed!**\n\nAll migrations were successfully applied to PostgreSQL 15.\n\n- ${statusText}\n- Migration upgrade: ✅\n- Ready for deployment`
             })
 
       - name: Comment failure on PR
