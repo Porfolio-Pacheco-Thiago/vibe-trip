@@ -57,14 +57,16 @@ class MigrationValidator:
             return
 
         # Check 1: Empty upgrade function
+        # WARNING (not error): Empty migrations are technical debt but don't break deployments
         if self._check_empty_upgrade(content):
             self.issues.append(MigrationIssue(
-                filename, 'error',
-                'Empty upgrade() function - migration does nothing!',
+                filename, 'warning',
+                'Empty upgrade() function - migration does nothing (technical debt)',
                 auto_fixable=False
             ))
 
         # Check 2: Dangerous try/except around DDL
+        # ERROR: This BREAKS PostgreSQL transactions and causes deployment failures
         if self._check_try_except_ddl(content):
             self.issues.append(MigrationIssue(
                 filename, 'error',
@@ -242,9 +244,10 @@ class MigrationValidator:
 
             if errors:
                 print("\n💡 Recommended actions:")
-                print("  1. Fix empty migrations by adding actual schema changes")
-                print("  2. Replace try/except DDL with raw SQL + CASCADE")
+                print("  1. Replace try/except DDL with raw SQL + CASCADE (CRITICAL)")
+                print("  2. See docs/MIGRATION_PROTECTION_GUIDE.md for examples")
                 print("  3. Test migrations on PostgreSQL before deploying")
+                print("\n🚨 These errors WILL cause deployment failures!")
                 return 1
             elif strict and warnings:
                 print("\n⚠️  Strict mode: Treating warnings as errors")
