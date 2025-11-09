@@ -19,6 +19,7 @@ export interface CompanyProfile {
   id: number;
   name: string;
   logo: string;
+  description?: string;
   contact: CompanyContact;
   metrics: CompanyMetrics;
   establishmentIds: number[];

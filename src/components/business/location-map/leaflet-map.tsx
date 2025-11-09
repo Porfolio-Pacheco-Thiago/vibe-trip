@@ -35,6 +35,10 @@ function LocationMarker({ coordinates, onCoordinatesChange }: LocationMapProps) 
       onCoordinatesChange({ lat: e.latlng.lat, lng: e.latlng.lng });
     },
   });
+  // No mostrar marcador si las coordenadas son (0,0)
+  if (coordinates.lat === 0 && coordinates.lng === 0) {
+    return null;
+  }
   return <Marker position={[coordinates.lat, coordinates.lng]} />;
 }
 
@@ -93,7 +97,8 @@ export default function LeafletMap({ coordinates, onCoordinatesChange, onAddress
 
   // Evitar race conditions y flicker de dirección SOLO si el usuario NO está escribiendo
   useEffect(() => {
-    if (addressInputActive) return;
+    // No hacer reverse geocoding si las coordenadas son (0,0) o si el usuario está escribiendo
+    if (addressInputActive || (coordinates.lat === 0 && coordinates.lng === 0)) return;
     let cancelado = false;
     let timeoutId: NodeJS.Timeout | null = null;
     async function fetchAddress() {

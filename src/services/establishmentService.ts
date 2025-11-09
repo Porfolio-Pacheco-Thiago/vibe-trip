@@ -11,7 +11,90 @@ async function safeFetch(input: RequestInfo, init?: RequestInit) {
   }
 }
 
-// Tipos para Establishement - Actualizados según documentación backend
+// Tipos para Restaurant - Según documentación backend
+export interface RestaurantCreate {
+  owner_id: number;
+  title: string;
+  description?: string;
+  capacity?: number;
+  contact_email?: string;
+  contact_phone?: string;
+  // Ubicación
+  country?: string;
+  locality?: string;
+  place_id?: string;
+  postal_code?: string;
+  additional_info?: string;
+  formatted_address?: string;
+  latitude?: number;
+  longitude?: number;
+  // Redes sociales y contacto
+  social_networks?: string[];
+  website?: string;
+}
+
+export interface RestaurantOut {
+  id: number;
+  owner_id: number;
+  title: string;
+  description?: string;
+  capacity?: number;
+  contact_email?: string;
+  contact_phone?: string;
+  country?: string;
+  locality?: string;
+  place_id?: string;
+  postal_code?: string;
+  additional_info?: string;
+  formatted_address?: string;
+  latitude?: number;
+  longitude?: number;
+  social_networks?: string[];
+  website?: string;
+  review_score?: number;
+  menu_pdf_url?: string;
+  menu_pdf_filename?: string;
+  menu_pdf_size?: number;
+  menu_pdf_uploaded_at?: string;
+}
+
+// Tipos para Tours Agency - Según documentación backend
+export interface ToursAgencyCreate {
+  owner_id: number;
+  title: string;
+  description?: string;
+  contact_email?: string;
+  // Ubicación
+  country?: string;
+  locality?: string;
+  place_id?: string;
+  postal_code?: string;
+  additional_info?: string;
+  formatted_address?: string;
+  latitude?: number;
+  longitude?: number;
+}
+
+export interface ToursAgencyOut {
+  id: number;
+  owner_id: number;
+  title: string;
+  description?: string;
+  country?: string;
+  locality?: string;
+  place_id?: string;
+  postal_code?: string;
+  additional_info?: string;
+  formatted_address?: string;
+  latitude?: number;
+  longitude?: number;
+  contact_phone?: string;
+  contact_email?: string;
+  social_networks?: string[];
+  website?: string;
+  review_score?: number;
+}
+
 export interface EstablishmentAttributes {
   email?: string;
   name?: string;
@@ -135,6 +218,249 @@ export interface EstablishmentVideoOut {
 export interface EstablishmentVideoUploadResponse extends EstablishmentVideoOut {}
 
 export const establishmentService = {
+  // POST /api/v1/restaurants/ - Crear restaurante
+  createRestaurant: async (
+    data: RestaurantCreate,
+    token: string
+  ): Promise<RestaurantOut> => {
+    // Log de datos enviados
+    console.log('🔵 Creando restaurante con datos:', JSON.stringify(data, null, 2));
+    
+    const res = await safeFetch(
+      buildApiUrl('/restaurants/'),
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(data),
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+      console.log('📥 Respuesta del servidor:', JSON.stringify(responseData, null, 2));
+    } catch (e) {
+      console.error('❌ Error al parsear respuesta JSON:', e);
+    }
+
+    if (!res.ok) {
+      console.error('🔴 Error HTTP:', res.status, res.statusText);
+      console.error('🔴 Datos de error:', responseData);
+      
+      // Para errores 422, mostrar detalles de validación
+      if (res.status === 422 && responseData && typeof responseData === 'object') {
+        console.error('🔴 Detalles de validación 422:', responseData);
+        if ('detail' in responseData) {
+          const detail = (responseData as any).detail;
+          console.error('🔴 Detail completo:', JSON.stringify(detail, null, 2));
+          
+          // Si es un array de errores de validación
+          if (Array.isArray(detail)) {
+            detail.forEach((err: any, index: number) => {
+              console.error(`🔴 Error ${index + 1}:`, JSON.stringify(err, null, 2));
+            });
+          }
+        }
+      }
+      
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al crear restaurante'
+      );
+      throw new Error(msg);
+    }
+
+    console.log('✅ Restaurante creado exitosamente');
+    return responseData as RestaurantOut;
+  },
+
+  // POST /api/v1/tours-agencies/ - Crear agencia de tours
+  createToursAgency: async (
+    data: ToursAgencyCreate,
+    token: string
+  ): Promise<ToursAgencyOut> => {
+    // Log de datos enviados
+    console.log('🔵 Creando agencia de tours con datos:', JSON.stringify(data, null, 2));
+    
+    const res = await safeFetch(
+      buildApiUrl('/tours-agencies/'),
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(data),
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+      console.log('📥 Respuesta del servidor:', JSON.stringify(responseData, null, 2));
+    } catch (e) {
+      console.error('❌ Error al parsear respuesta JSON:', e);
+    }
+
+    if (!res.ok) {
+      console.error('🔴 Error HTTP:', res.status, res.statusText);
+      console.error('🔴 Datos de error:', responseData);
+      
+      // Para errores 422, mostrar detalles de validación
+      if (res.status === 422 && responseData && typeof responseData === 'object') {
+        console.error('🔴 Detalles de validación 422:', responseData);
+        if ('detail' in responseData) {
+          const detail = (responseData as any).detail;
+          console.error('🔴 Detail completo:', JSON.stringify(detail, null, 2));
+          
+          // Si es un array de errores de validación
+          if (Array.isArray(detail)) {
+            detail.forEach((err: any, index: number) => {
+              console.error(`🔴 Error ${index + 1}:`, JSON.stringify(err, null, 2));
+            });
+          }
+        }
+      }
+      
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al crear agencia de tours'
+      );
+      throw new Error(msg);
+    }
+
+    console.log('✅ Agencia de tours creada exitosamente');
+    return responseData as ToursAgencyOut;
+  },
+
+  // GET /api/v1/restaurants/ - Listar todos los restaurantes
+  listRestaurants: async (token: string): Promise<RestaurantOut[]> => {
+    console.log('🔵 Obteniendo lista de restaurantes');
+    const res = await safeFetch(
+      buildApiUrl('/restaurants/'),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+      console.log('📥 Restaurantes recibidos:', responseData);
+    } catch (e) {
+      console.error('❌ Error al parsear respuesta JSON:', e);
+    }
+
+    if (!res.ok) {
+      console.error('🔴 Error HTTP:', res.status, res.statusText);
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener restaurantes'
+      );
+      throw new Error(msg);
+    }
+
+    return responseData as RestaurantOut[];
+  },
+
+  // GET /api/v1/tours-agencies/ - Listar todas las agencias de tours
+  listToursAgencies: async (token: string): Promise<ToursAgencyOut[]> => {
+    console.log('🔵 Obteniendo lista de agencias de tours');
+    const res = await safeFetch(
+      buildApiUrl('/tours-agencies/'),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+      console.log('📥 Agencias de tours recibidas:', responseData);
+    } catch (e) {
+      console.error('❌ Error al parsear respuesta JSON:', e);
+    }
+
+    if (!res.ok) {
+      console.error('🔴 Error HTTP:', res.status, res.statusText);
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener agencias de tours'
+      );
+      throw new Error(msg);
+    }
+
+    return responseData as ToursAgencyOut[];
+  },
+
+  // GET /api/v1/establishments - Listar establecimientos
+  listEstablishments: async (token: string): Promise<EstablishmentOut[]> => {
+    const res = await safeFetch(
+      buildApiUrl('/establishments'),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener establecimientos'
+      );
+      throw new Error(msg);
+    }
+
+    return responseData as EstablishmentOut[];
+  },
+
+  // GET /api/v1/establishments/{establishment_id} - Obtener establecimiento
+  getEstablishment: async (
+    establishmentId: number,
+    token: string
+  ): Promise<EstablishmentOut> => {
+    const res = await safeFetch(
+      buildApiUrl(`/establishments/${establishmentId}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch {}
+
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener establecimiento'
+      );
+      throw new Error(msg);
+    }
+
+    return responseData as EstablishmentOut;
+  },
+
   // PUT /api/v1/establishments/{establishment_id} - Actualizar datos del establecimiento
   updateEstablishment: async (
     establishmentId: number,

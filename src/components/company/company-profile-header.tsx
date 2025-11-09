@@ -17,37 +17,48 @@ export default function CompanyProfileHeader({
   onEditCompany,
   onAddEstablishment 
 }: CompanyProfileHeaderProps) {
+  const hasLogo = company.logo && company.logo.length > 0;
+
   return (
     <Card className="p-6 lg:p-8 bg-gradient-to-br from-background to-muted/20 border-border/50 animate-fadeIn">
       <div className="flex flex-col lg:flex-row gap-6 lg:gap-8">
         {/* Company Logo */}
         <div className="flex-shrink-0">
-          <div className="relative w-32 h-32 lg:w-40 lg:h-40 rounded-2xl overflow-hidden bg-muted shadow-lg">
-            <Image
-              src={company.logo}
-              alt={`${company.name} logo`}
-              fill
-              className="object-cover"
-              sizes="(max-width: 1024px) 128px, 160px"
-              onError={(e) => {
-                // Fallback to placeholder on error
-                const target = e.target as HTMLImageElement;
-                target.src = '/placeholder.svg';
-              }}
-            />
+          <div className="relative w-32 h-32 lg:w-40 lg:h-40 rounded-2xl overflow-hidden bg-gradient-to-br from-primary/20 to-primary/10 shadow-lg flex items-center justify-center">
+            {hasLogo ? (
+              <Image
+                src={company.logo}
+                alt={`${company.name} logo`}
+                fill
+                className="object-cover"
+                sizes="(max-width: 1024px) 128px, 160px"
+                onError={(e) => {
+                  // Si falla la carga, ocultar la imagen y mostrar placeholder
+                  const target = e.target as HTMLImageElement;
+                  target.style.display = 'none';
+                }}
+              />
+            ) : (
+              <Building2 className="w-16 h-16 lg:w-20 lg:h-20 text-primary/60" />
+            )}
           </div>
         </div>
 
         {/* Company Info */}
         <div className="flex-1 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-            <div>
+            <div className="flex-1">
               <h1 className="text-3xl lg:text-4xl font-bold text-foreground mb-2">
                 {company.name}
               </h1>
-              <p className="text-muted-foreground text-sm lg:text-base">
+              <p className="text-muted-foreground text-sm lg:text-base mb-3">
                 Perfil de empresa
               </p>
+              {company.description && (
+                <p className="text-foreground/80 text-sm lg:text-base leading-relaxed max-w-2xl">
+                  {company.description}
+                </p>
+              )}
             </div>
             
             {/* Action Buttons */}

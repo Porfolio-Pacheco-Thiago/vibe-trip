@@ -14,7 +14,7 @@ function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState<string | null>(null);
-  const [userType, setUserType] = useState<'tourist' | 'owner'>('tourist');
+  const [userType, setUserType] = useState<'tourist' | 'company'>('tourist');
 
   useEffect(() => {
     // Get email from URL params
@@ -28,7 +28,7 @@ function VerifyEmailContent() {
     }
 
     setEmail(emailParam);
-    if (typeParam === 'owner' || typeParam === 'tourist') {
+    if (typeParam === 'company' || typeParam === 'tourist') {
       setUserType(typeParam);
     }
   }, [searchParams, router]);

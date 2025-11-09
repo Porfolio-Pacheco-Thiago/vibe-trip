@@ -5,8 +5,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
-import { Loader2, Upload } from 'lucide-react';
+import { Textarea } from '@/components/ui/textarea';
+import { Loader2, Upload, Building2 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import type { CompanyProfile } from '@/types/company';
 import Image from 'next/image';
@@ -15,7 +15,7 @@ interface EditCompanyDialogProps {
   company: CompanyProfile;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (updatedCompany: Partial<CompanyProfile>) => void;
+  onSave: (updatedCompany: Partial<CompanyProfile>) => Promise<void>;
 }
 
 export default function EditCompanyDialog({ 
@@ -31,8 +31,10 @@ export default function EditCompanyDialog({
     phone: company.contact.phone,
     address: company.contact.address,
     website: company.contact.website || '',
+    description: company.description || '',
   });
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
@@ -41,6 +43,7 @@ export default function EditCompanyDialog({
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      setLogoFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setLogoPreview(reader.result as string);
@@ -54,22 +57,21 @@ export default function EditCompanyDialog({
     setIsSaving(true);
 
     try {
-      // Simulate API call delay
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
-      const updatedCompany: Partial<CompanyProfile> = {
+      const updatedCompany: Partial<CompanyProfile> & { logoFile?: File } = {
         name: formData.name,
+        description: formData.description || undefined,
         contact: {
           email: formData.email,
           phone: formData.phone,
           address: formData.address,
           website: formData.website || undefined,
         },
-        // In a real implementation, logo would be uploaded separately
-        ...(logoPreview && { logo: logoPreview }),
+        // Pasar el File object si fue seleccionado
+        ...(logoFile && { logoFile }),
       };
 
-      onSave(updatedCompany);
+      // Llamar a onSave que ejecuta la actualización en el backend
+      await onSave(updatedCompany);
 
       toast({
         title: "Perfil actualizado",
@@ -79,9 +81,10 @@ export default function EditCompanyDialog({
 
       onOpenChange(false);
     } catch (error) {
+      console.error('Error saving company:', error);
       toast({
         title: "Error",
-        description: "No se pudo actualizar el perfil. Intenta nuevamente.",
+        description: error instanceof Error ? error.message : "No se pudo actualizar el perfil. Intenta nuevamente.",
         variant: "destructive",
       });
     } finally {
@@ -104,14 +107,22 @@ export default function EditCompanyDialog({
           <div className="space-y-3">
             <Label htmlFor="logo">Logo de la empresa</Label>
             <div className="flex items-center gap-4">
-              <div className="relative w-24 h-24 rounded-xl overflow-hidden bg-muted border-2 border-border">
-                <Image
-                  src={logoPreview || company.logo}
-                  alt="Company logo"
-                  fill
-                  className="object-cover"
-                  sizes="96px"
-                />
+              <div className="relative w-24 h-24 rounded-xl overflow-hidden bg-muted border-2 border-border flex items-center justify-center">
+                {(logoPreview || (company.logo && company.logo.trim() !== '' && (company.logo.startsWith('http://') || company.logo.startsWith('https://')))) ? (
+                  <Image
+                    src={logoPreview || company.logo}
+                    alt="Company logo"
+                    fill
+                    className="object-cover"
+                    sizes="96px"
+                    onError={(e) => {
+                      const target = e.target as HTMLImageElement;
+                      target.style.display = 'none';
+                    }}
+                  />
+                ) : (
+                  <Building2 className="w-10 h-10 text-muted-foreground" />
+                )}
               </div>
               <div className="flex-1">
                 <Label 
@@ -203,10 +214,21 @@ export default function EditCompanyDialog({
             />
           </div>
 
-          {/* Mock Badge */}
-          <Badge variant="outline" className="bg-amber-500/10 text-amber-700 border-amber-500/20">
-            ⚠️ Modo demostración - Los cambios no se guardarán en el servidor
-          </Badge>
+          {/* Description */}
+          <div className="space-y-2">
+            <Label htmlFor="description">Descripción</Label>
+            <Textarea
+              id="description"
+              value={formData.description || ''}
+              onChange={(e) => handleInputChange('description', e.target.value)}
+              placeholder="Describe tu empresa, servicios y lo que te hace único..."
+              rows={4}
+              className="resize-none"
+            />
+            <p className="text-xs text-muted-foreground">
+              Esta descripción aparecerá en el perfil público de tu empresa
+            </p>
+          </div>
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button

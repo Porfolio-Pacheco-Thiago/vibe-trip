@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useParams } from "next/navigation"
 import { useAuthToken } from "@/hooks/use-auth-token"
 import { useAlert } from "@/hooks/use-alert"
 import { Button } from "@/components/ui/button"
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card } from "@/components/ui/card"
 import { Alert, AlertIcon, AlertTitle } from "@/components/ui/alert-1"
+import { Badge } from "@/components/ui/badge"
 import { CircleAlert, CircleCheck } from "lucide-react"
 import {
   Upload,
@@ -26,12 +27,14 @@ import {
   Building2,
   Eye,
   Star,
+  Users,
+  FileText,
 } from "lucide-react"
 import MediaGallery from "./media-gallery"
 import LocationMap from "./location-map"
 import ProfilePreview from "./profile-preview"
-import { authService } from '@/services/authService';
-import { establishmentService } from "@/services/establishmentService";
+import { useAuth } from '@/contexts/auth-context';
+import { establishmentService, type RestaurantOut, type ToursAgencyOut } from "@/services/establishmentService";
 import { establishmentMediaService } from "@/services/establishmentMediaService";
 
 // --- Validador de URLs tipo Google (debe empezar con http:// o https://) ---
@@ -45,16 +48,27 @@ function isValidUrl(url: string): boolean {
   }
 }
 
+type EstablishmentType = 'restaurant' | 'tours_agency';
+
 interface BusinessProfile {
+  id: number;
   name: string;
-  type: string;
+  type: string; // Nombre amigable para mostrar
+  establishmentType: EstablishmentType; // Tipo técnico
   description: string;
   phone: string;
   email: string;
   website: string;
   address: string;
+  place_id?: string;
+  locality?: string;
+  postal_code?: string;
+  country?: string;
+  additional_info?: string;
+  latitude: number;
+  longitude: number;
   coordinates: { lat: number; lng: number };
-  // Datos adicionales de geolocalización (no visibles en UI, pero se envían al backend)
+  // Datos adicionales de geolocalización
   locationData?: {
     place_id?: string;
     formatted_address?: string;
@@ -72,6 +86,10 @@ interface BusinessProfile {
     photos: File[];
     videos: File[];
   };
+  // Campos específicos de restaurante
+  capacity?: number;
+  menuPdf?: File | null;
+  menuPdfUrl?: string;
   horarios: Array<{
     dias: string[];
     inicio: string;
@@ -81,26 +99,36 @@ interface BusinessProfile {
 
 export default function BusinessProfileEditor() {
   const router = useRouter();
-  const { token, loading: tokenLoading } = useAuthToken({
-    redirectTo: '/auth/login',
-    required: true,
-  });
+  const params = useParams();
+  const establishmentId = Number(params.id);
+  const { token, user } = useAuth();
   const { showAlert } = useAlert();
   const [showPreview, setShowPreview] = useState(false)
   const [hasChanges, setHasChanges] = useState(false)
   const [addressInputActive, setAddressInputActive] = useState(false)
   const [isClient, setIsClient] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isNewEstablishment, setIsNewEstablishment] = useState(false);
   const [profile, setProfile] = useState<BusinessProfile>({
+    id: 0,
     name: "",
-    type: "",
+    type: "Restaurante",
+    establishmentType: "restaurant",
     description: "",
     phone: "",
     email: "",
     website: "",
     address: "",
+    place_id: "",
+    locality: "",
+    postal_code: "",
+    country: "",
+    additional_info: "",
+    latitude: 0,
+    longitude: 0,
     coordinates: { lat: 0, lng: 0 },
     socialMedia: {
       facebook: "",
@@ -111,6 +139,9 @@ export default function BusinessProfileEditor() {
       photos: [],
       videos: [],
     },
+    capacity: undefined,
+    menuPdf: null,
+    menuPdfUrl: undefined,
     horarios: [],
   })
 
@@ -152,17 +183,56 @@ export default function BusinessProfileEditor() {
 
   useEffect(() => {
     setIsClient(true);
+    // Detectar si viene de crear un nuevo establecimiento
+    if (typeof window !== 'undefined') {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('new') === 'true') {
+        setIsNewEstablishment(true);
+      }
+    }
   }, []);
 
   useEffect(() => {
-    if (!isClient || !token) return;
+    if (!isClient || !token || !establishmentId) return;
     
     const fetchProfile = async () => {
       try {
-        // Usar el authService para obtener el perfil
-        const dataRaw = await authService.getCurrentProfile(token);
-        const data = dataRaw as Record<string, any>;
-        // --- Precarga debug id ---
+        setLoading(true);
+        
+        // Intentar cargar desde restaurants primero, luego tours agencies
+        let foundEstablishment: RestaurantOut | ToursAgencyOut | null = null;
+        let establishmentType: 'restaurant' | 'tours_agency' = 'restaurant';
+        
+        try {
+          const restaurants = await establishmentService.listRestaurants(token);
+          foundEstablishment = restaurants.find(r => r.id === establishmentId) || null;
+          if (foundEstablishment) establishmentType = 'restaurant';
+        } catch (e) {
+          console.log('No se encontró como restaurant, intentando tours agency');
+        }
+        
+        if (!foundEstablishment) {
+          try {
+            const toursAgencies = await establishmentService.listToursAgencies(token);
+            foundEstablishment = toursAgencies.find(t => t.id === establishmentId) || null;
+            if (foundEstablishment) establishmentType = 'tours_agency';
+          } catch (e) {
+            console.error('Error al cargar tours agency:', e);
+          }
+        }
+        
+        if (!foundEstablishment) {
+          showAlert({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Establecimiento no encontrado',
+          });
+          router.push('/company');
+          return;
+        }
+        
+        const data = foundEstablishment;
+        
         // Mapear social_networks array a objeto { facebook, instagram, twitter }
         let socialMedia = { facebook: "", instagram: "", twitter: "" };
         if (Array.isArray(data.social_networks)) {
@@ -173,130 +243,137 @@ export default function BusinessProfileEditor() {
               else if (url.includes("twitter.com")) socialMedia.twitter = url;
             }
           });
-        } else if (typeof data.social_networks === "object" && data.social_networks !== null) {
-          // fallback por si algún backend devuelve objeto
-          socialMedia = {
-            facebook: data.social_networks.facebook || "",
-            instagram: data.social_networks.instagram || "",
-            twitter: data.social_networks.twitter || "",
-          };
         }
-        setProfile((prev) => ({
-          ...prev,
-          name: data.name || "",
-          email: data.email || "",
+        
+        const newProfile: BusinessProfile = {
+          id: data.id,
+          name: data.title,
+          email: data.contact_email || "",
           phone: data.contact_phone || "",
           description: data.description || "",
           website: data.website || "",
-          address: data.formatted_address || data.address || "",
-          coordinates: (typeof data.latitude === "number" && typeof data.longitude === "number")
-            ? { lat: data.latitude, lng: data.longitude }
-            : { lat: -34.6037, lng: -58.3816 }, // 🏷️ MAQUETADO (default location - Obelisco)
-          // El backend ya devuelve el type en español, solo asignar directo
-          type: data.type || "",
+          address: data.formatted_address || "",
+          place_id: data.place_id || "",
+          locality: data.locality || "",
+          postal_code: data.postal_code || "",
+          country: data.country || "",
+          additional_info: data.additional_info || "",
+          latitude: data.latitude || 0,
+          longitude: data.longitude || 0,
+          coordinates: { lat: data.latitude || 0, lng: data.longitude || 0 },
+          type: establishmentType === 'restaurant' ? 'Restaurante' : 'Agencia de Tours',
+          establishmentType,
           socialMedia,
-        }));
-        // --- Precarga debug id ---
-        const estId = Number(data.id);
-        if (estId && !isNaN(estId) && estId > 0) {
-          // --- Precargar horarios ---
-          try {
-            const horariosData: Record<string, any> = await establishmentService.getOpeningHours(data.id);
-            // Mapear respuesta a estructura de profile.horarios
-            const diasSemana = [
-              "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
-            ];
-            const diasMap = [
-              "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
-            ];
-            const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
-            diasMap.forEach((dia, idx) => {
-              const open = horariosData[`${dia}_open_hour`];
-              const close = horariosData[`${dia}_close_hour`];
-              if (open && close) {
-                // Normalizar a HH:mm (puede venir con segundos y Z)
-                const inicio = open.length >= 5 ? open.slice(0,5) : "";
-                const fin = close.length >= 5 ? close.slice(0,5) : "";
-                // Agrupar bloques con mismo horario
-                const key = `${inicio}-${fin}`;
-                if (!bloques[key]) {
-                  bloques[key] = { dias: [diasSemana[idx]], inicio, fin };
-                } else {
-                  bloques[key].dias.push(diasSemana[idx]);
-                }
-              }
-            });
-            setProfile((prev) => ({
-              ...prev,
-              horarios: Object.values(bloques),
-            }));
-          } catch (e) {
-            console.error("[fetchProfile] Error al obtener horarios:", e);
-          }
-          // --- Precargar imágenes del service (usando endpoints correctos) ---
-          try {
-            const imagesList = await establishmentMediaService.getImages(estId);
-            const photoFiles: File[] = [];
-            for (const img of imagesList) {
-              try {
-                const url = establishmentMediaService.getImageFileUrl(estId, img.id);
-                const fileRes = await fetch(url, {
-                  headers: { Authorization: `Bearer ${token}` },
-                });
-                if (fileRes.ok) {
-                  const blob = await fileRes.blob();
-                  const file = new File([blob], img.original_filename || `foto-${img.id}.jpg`, { type: img.mime_type || blob.type });
-                  photoFiles.push(file);
-                } else {
-                  console.warn(`[precarga-fotos] Error HTTP al descargar imagen`, fileRes.status, fileRes.statusText);
-                }
-              } catch (e) {
-                console.error('[precarga-fotos] Error al descargar una imagen:', e);
+          capacity: establishmentType === 'restaurant' ? (data as RestaurantOut).capacity : undefined,
+          menuPdf: null,
+          menuPdfUrl: establishmentType === 'restaurant' ? (data as RestaurantOut).menu_pdf_url : undefined,
+          media: {
+            photos: [],
+            videos: [],
+          },
+          horarios: [],
+        };
+        
+        setProfile(newProfile);
+        // --- Precargar horarios ---
+        try {
+          const horariosData: Record<string, any> = await establishmentService.getOpeningHours(establishmentId);
+          const diasSemana = [
+            "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
+          ];
+          const diasMap = [
+            "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+          ];
+          const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
+          diasMap.forEach((dia, idx) => {
+            const open = horariosData[`${dia}_open_hour`];
+            const close = horariosData[`${dia}_close_hour`];
+            if (open && close) {
+              const inicio = open.length >= 5 ? open.slice(0,5) : "";
+              const fin = close.length >= 5 ? close.slice(0,5) : "";
+              const key = `${inicio}-${fin}`;
+              if (!bloques[key]) {
+                bloques[key] = { dias: [diasSemana[idx]], inicio, fin };
+              } else {
+                bloques[key].dias.push(diasSemana[idx]);
               }
             }
-            setProfile((prev) => ({
-              ...prev,
-              media: { ...prev.media, photos: photoFiles },
-            }));
-          } catch (e) {
-            console.error('[precarga-fotos] Error al precargar imágenes (mediaService):', e);
-          }
-          // --- Precargar videos del service (usando endpoints correctos) ---
-          try {
-            const videosList = await establishmentMediaService.getVideos(estId);
-            const videoFiles: File[] = [];
-            for (const vid of videosList) {
-              try {
-                const url = establishmentMediaService.getVideoFileUrl(estId, vid.id);
-                const fileRes = await fetch(url, {
-                  headers: { Authorization: `Bearer ${token}` },
-                });
-                if (fileRes.ok) {
-                  const blob = await fileRes.blob();
-                  const file = new File([blob], vid.original_filename || `video-${vid.id}.mp4`, { type: vid.mime_type || blob.type });
-                  videoFiles.push(file);
-                } else {
-                  console.warn(`[precarga-videos] Error HTTP al descargar video`, fileRes.status, fileRes.statusText);
-                }
-              } catch (e) {
-                console.error('[precarga-videos] Error al descargar un video:', e);
-              }
-            }
-            setProfile((prev) => ({
-              ...prev,
-              media: { ...prev.media, videos: videoFiles },
-            }));
-          } catch (e) {
-            console.error('[precarga-videos] Error al precargar videos (mediaService):', e);
-          }
+          });
+          setProfile((prev) => ({
+            ...prev,
+            horarios: Object.values(bloques),
+          }));
+        } catch (e) {
+          console.error("[fetchProfile] Error al obtener horarios:", e);
         }
-        // Log después de precargar datos (ya no es necesario volver a obtener el token)
+        
+        // --- Precargar imágenes ---
+        try {
+          const imagesList = await establishmentMediaService.getImages(establishmentId);
+          const photoFiles: File[] = [];
+          for (const img of imagesList) {
+            try {
+              const url = establishmentMediaService.getImageFileUrl(establishmentId, img.id);
+              const fileRes = await fetch(url, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              if (fileRes.ok) {
+                const blob = await fileRes.blob();
+                const file = new File([blob], img.original_filename || `foto-${img.id}.jpg`, { type: img.mime_type || blob.type });
+                photoFiles.push(file);
+              }
+            } catch (e) {
+              console.error('[precarga-fotos] Error al descargar una imagen:', e);
+            }
+          }
+          setProfile((prev) => ({
+            ...prev,
+            media: { ...prev.media, photos: photoFiles },
+          }));
+        } catch (e) {
+          console.error('[precarga-fotos] Error al precargar imágenes:', e);
+        }
+        
+        // --- Precargar videos ---
+        try {
+          const videosList = await establishmentMediaService.getVideos(establishmentId);
+          const videoFiles: File[] = [];
+          for (const vid of videosList) {
+            try {
+              const url = establishmentMediaService.getVideoFileUrl(establishmentId, vid.id);
+              const fileRes = await fetch(url, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              if (fileRes.ok) {
+                const blob = await fileRes.blob();
+                const file = new File([blob], vid.original_filename || `video-${vid.id}.mp4`, { type: vid.mime_type || blob.type });
+                videoFiles.push(file);
+              }
+            } catch (e) {
+              console.error('[precarga-videos] Error al descargar un video:', e);
+            }
+          }
+          setProfile((prev) => ({
+            ...prev,
+            media: { ...prev.media, videos: videoFiles },
+          }));
+        } catch (e) {
+          console.error('[precarga-videos] Error al precargar videos:', e);
+        }
+        
       } catch (e) {
         console.error("[fetchProfile] Error general en precarga:", e);
+        showAlert({
+          variant: 'destructive',
+          title: 'Error',
+          description: 'Error al cargar el establecimiento',
+        });
+      } finally {
+        setLoading(false);
       }
     };
     fetchProfile();
-  }, [isClient, token]);
+  }, [isClient, token, establishmentId]);
 
   // --- Validación de URLs en cada cambio ---
   useEffect(() => {
@@ -321,7 +398,7 @@ export default function BusinessProfileEditor() {
     !urlErrors.website && !urlErrors.facebook && !urlErrors.instagram && !urlErrors.twitter &&
     Object.values(linkErrors).every((err) => !err);
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: any) => {
     setProfile((prev) => ({ ...prev, [field]: value }))
     setHasChanges(true)
   }
@@ -494,42 +571,36 @@ export default function BusinessProfileEditor() {
       return;
     }
     
-    // Obtener el id del establecimiento como number
-    let establishmentId: number | null = null;
-    try {
-      // Usar el servicio centralizado para obtener el usuario actual
-      const user = await authService.getCurrentProfile(token) as { id: number };
-      establishmentId = Number(user.id);
-    } catch (e) {
-      console.error("[handleSave] Error obteniendo perfil actual:", e);
-      setErrorMessage("Error al obtener información del usuario. Por favor, recarga la página.");
-      setIsSaving(false);
-      return;
-    }
-    
-    if (!establishmentId || isNaN(establishmentId)) {
+    // Usar el establishment ID del profile
+    if (!profile.id || isNaN(profile.id)) {
       setErrorMessage("No se pudo obtener el ID del establecimiento");
       setIsSaving(false);
       return;
     }
-    // Construir payload SOLO con campos con datos
+    
+    // Construir payload según el tipo de establecimiento
     const payload: Record<string, any> = {};
     if (profile.phone) payload.contact_phone = profile.phone;
     if (profile.email) payload.contact_email = profile.email;
-    if (profile.name) payload.name = profile.name;
+    if (profile.name) payload.title = profile.name;
     if (profile.website) payload.website = profile.website;
     if (profile.description) payload.description = profile.description;
-    // Validar y mapear type
-    const tiposValidos = ['Actividad', 'Restaurante', 'Hospedaje'];
-    if (tiposValidos.includes(profile.type)) payload.type = profile.type;
+    
     // Social networks solo si hay alguna
     const social_networks: string[] = [];
     if (profile.socialMedia.facebook) social_networks.push(profile.socialMedia.facebook);
     if (profile.socialMedia.instagram) social_networks.push(profile.socialMedia.instagram);
     if (profile.socialMedia.twitter) social_networks.push(profile.socialMedia.twitter);
     if (social_networks.length > 0) payload.social_networks = social_networks;
+    
+    // Campos específicos de restaurante
+    if (profile.establishmentType === 'restaurant') {
+      if (profile.capacity) payload.capacity = profile.capacity;
+      // Menu PDF se sube por separado
+    }
+    
     try {
-      await establishmentService.updateEstablishment(establishmentId, payload, token);
+      await establishmentService.updateEstablishment(profile.id, payload, token);
     } catch (e) {
       console.error("[handleSave] Error en updateEstablishment:", e);
       setErrorMessage("Error al guardar el perfil");
@@ -574,7 +645,7 @@ export default function BusinessProfileEditor() {
     console.log('📍 Enviando datos de ubicación al backend:', locationPayload);
     
     try {
-      await establishmentService.updateEstablishmentLocation(establishmentId, locationPayload, token);
+      await establishmentService.updateEstablishmentLocation(profile.id, locationPayload, token);
     } catch (e) {
       console.error("[handleSave] Error al actualizar ubicación:", e);
       setErrorMessage("Error al guardar la ubicación del establecimiento");
@@ -583,9 +654,9 @@ export default function BusinessProfileEditor() {
     }
     // Guardar imágenes: borrar todas y subir las nuevas
     try {
-      await establishmentMediaService.deleteAllImages(establishmentId, token);
+      await establishmentMediaService.deleteAllImages(profile.id, token);
       if (profile.media.photos.length > 0) {
-        await establishmentMediaService.uploadImages(establishmentId, profile.media.photos, token);
+        await establishmentMediaService.uploadImages(profile.id, profile.media.photos, token);
       }
     } catch (e) {
       console.error("[handleSave] Error al actualizar imágenes:", e);
@@ -595,9 +666,9 @@ export default function BusinessProfileEditor() {
     }
     // Guardar videos: borrar todos y subir los nuevos
     try {
-      await establishmentMediaService.deleteAllVideos(establishmentId, token);
+      await establishmentMediaService.deleteAllVideos(profile.id, token);
       if (profile.media.videos.length > 0) {
-        await establishmentMediaService.uploadVideos(establishmentId, profile.media.videos, token);
+        await establishmentMediaService.uploadVideos(profile.id, profile.media.videos, token);
       }
     } catch (e) {
       console.error("[handleSave] Error al actualizar videos:", e);
@@ -606,10 +677,6 @@ export default function BusinessProfileEditor() {
       return;
     }
     // Guardar horarios de apertura
-    if (!establishmentId || isNaN(establishmentId) || establishmentId <= 0) {
-      setErrorMessage("No se pudo obtener el ID del establecimiento para guardar los horarios de apertura.");
-      return;
-    }
     try {
       const diasMap = [
         "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
@@ -642,9 +709,9 @@ export default function BusinessProfileEditor() {
           }
         });
       });
-      const fullPayload = { establishment_id: establishmentId, ...horariosPayload };
+      const fullPayload = { establishment_id: profile.id, ...horariosPayload };
       try {
-        await establishmentService.updateOpeningHours(establishmentId, horariosPayload);
+        await establishmentService.updateOpeningHours(profile.id, horariosPayload);
       } catch (err: any) {
         // Si es 404 o el mensaje indica que no existen horarios, intentar crear
         const msg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || "";
@@ -685,29 +752,27 @@ export default function BusinessProfileEditor() {
 
   const handleDiscard = () => {
     if (hasChanges) {
-      setProfile({
-        name: "",
-        type: "",
-        description: "",
-        phone: "",
-        email: "",
-        website: "",
-        address: "",
-        coordinates: { lat: 0, lng: 0 },
-        socialMedia: {
-          facebook: "",
-          instagram: "",
-          twitter: "",
-        },
-        media: {
-          photos: [],
-          videos: [],
-        },
-        horarios: [],
-      });
+      // Recargar los datos originales del servidor
+      if (isClient && token && establishmentId) {
+        window.location.reload();
+      }
       setHasChanges(false);
       setErrorMessage("Cambios descartados");
     }
+  }
+
+  // Mostrar loading mientras se cargan los datos
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <div className="text-center">
+            <div className="inline-block h-12 w-12 animate-spin rounded-full border-4 border-solid border-primary border-r-transparent align-[-0.125em] motion-reduce:animate-[spin_1.5s_linear_infinite]"></div>
+            <p className="mt-4 text-muted-foreground">Cargando datos del establecimiento...</p>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -748,6 +813,29 @@ export default function BusinessProfileEditor() {
           </Button>
         </div>
       </div>
+
+      {/* New Establishment Info Banner */}
+      {isNewEstablishment && (
+        <Alert className="mb-6 border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950">
+          <AlertIcon>
+            <CircleCheck className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+          </AlertIcon>
+          <AlertTitle className="text-blue-900 dark:text-blue-100">
+            ¡Establecimiento creado exitosamente!
+          </AlertTitle>
+          <div className="mt-2 text-sm text-blue-800 dark:text-blue-200">
+            <p className="mb-2">
+              Ahora puedes completar tu perfil agregando:
+            </p>
+            <ul className="list-disc list-inside space-y-1 ml-2">
+              <li>Imágenes de tu establecimiento (recomendado)</li>
+              <li>Videos promocionales (opcional)</li>
+              {profile.type === 'Gastronómico' && <li>Menú en PDF o JPG (opcional)</li>}
+              <li>Horarios de atención</li>
+            </ul>
+          </div>
+        </Alert>
+      )}
 
       {/* Preview Banner */}
       {showPreview && (
@@ -809,6 +897,58 @@ export default function BusinessProfileEditor() {
                 />
                 <p className="mt-1.5 text-xs text-muted-foreground">{profile.description.length}/500 caracteres</p>
               </div>
+              
+              {/* Campos específicos de restaurante */}
+              {profile.establishmentType === 'restaurant' && (
+                <>
+                  <div>
+                    <Label htmlFor="capacity">Capacidad (número de personas)</Label>
+                    <Input
+                      id="capacity"
+                      type="number"
+                      min="1"
+                      value={profile.capacity || ''}
+                      onChange={(e) => handleInputChange("capacity", e.target.value ? Number(e.target.value) : undefined)}
+                      placeholder="Ej: 50"
+                      className="mt-1.5"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">Capacidad máxima del restaurante</p>
+                  </div>
+                  
+                  <div>
+                    <Label htmlFor="menuPdf">Menú (PDF)</Label>
+                    <div className="mt-1.5">
+                      {profile.menuPdfUrl && (
+                        <div className="mb-2 p-2 bg-muted rounded flex items-center justify-between">
+                          <span className="text-sm">Menú actual</span>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => window.open(profile.menuPdfUrl, '_blank')}
+                          >
+                            Ver menú
+                          </Button>
+                        </div>
+                      )}
+                      <Input
+                        id="menuPdf"
+                        type="file"
+                        accept=".pdf"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) {
+                            handleInputChange("menuPdf", file);
+                            setHasChanges(true);
+                          }
+                        }}
+                        className="mt-1.5"
+                      />
+                      <p className="mt-1 text-xs text-muted-foreground">Subí el menú del restaurante en formato PDF</p>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           </Card>
 
@@ -1083,6 +1223,101 @@ export default function BusinessProfileEditor() {
               }}
             />
           </Card>
+
+          {/* Menu PDF - Solo para restaurantes */}
+          {profile.type === 'Gastronómico' && (
+            <Card className="border-border bg-card p-6">
+              <div className="mb-6 flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-900 border border-border shadow">
+                  <Upload className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-semibold text-foreground">Menú (Opcional)</h2>
+                  <p className="text-sm text-muted-foreground">Subí tu menú en formato PDF o JPG</p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {profile.menuPdfUrl && !profile.menuPdf && (
+                  <div className="rounded-lg border border-border p-4 bg-muted/50">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded bg-primary/10">
+                          <Upload className="h-5 w-5 text-primary" />
+                        </div>
+                        <div>
+                          <p className="font-medium text-foreground">Menú actual</p>
+                          <p className="text-sm text-muted-foreground">Ya tienes un menú subido</p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => window.open(profile.menuPdfUrl, '_blank')}
+                      >
+                        Ver menú
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <Label htmlFor="menu-pdf" className="cursor-pointer">
+                    <div className="flex items-center justify-center w-full h-32 border-2 border-dashed border-border rounded-lg hover:border-primary/50 hover:bg-muted/50 transition-colors">
+                      <div className="text-center">
+                        <Upload className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
+                        <p className="text-sm text-foreground font-medium">
+                          {profile.menuPdf ? profile.menuPdf.name : 'Subir menú'}
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          PDF o JPG • Máx 10MB
+                        </p>
+                      </div>
+                    </div>
+                  </Label>
+                  <Input
+                    id="menu-pdf"
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        // Validar tamaño (10MB)
+                        if (file.size > 10 * 1024 * 1024) {
+                          setErrorMessage('El archivo es muy grande. Máximo 10MB.');
+                          return;
+                        }
+                        setProfile((prev) => ({ ...prev, menuPdf: file }));
+                        setHasChanges(true);
+                      }
+                    }}
+                  />
+                </div>
+
+                {profile.menuPdf && (
+                  <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/50">
+                    <div className="flex items-center gap-2">
+                      <Upload className="h-4 w-4 text-primary" />
+                      <span className="text-sm text-foreground">{profile.menuPdf.name}</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setProfile((prev) => ({ ...prev, menuPdf: null }));
+                        setHasChanges(true);
+                      }}
+                    >
+                      <XCircle className="h-4 w-4" />
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </Card>
+          )}
         </div>
 
         {/* Sidebar */}
