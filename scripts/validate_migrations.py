@@ -65,7 +65,7 @@ class MigrationValidator:
             self.issues.append(MigrationIssue(
                 filename, 'error',
                 'Uses try/except for DROP operations - breaks PostgreSQL transactions!',
-                auto_fixable=True
+                auto_fixable=False
             ))
 
         # Check 3: DROP TABLE without CASCADE or IF EXISTS
@@ -73,7 +73,7 @@ class MigrationValidator:
             self.issues.append(MigrationIssue(
                 filename, 'warning',
                 'DROP TABLE without CASCADE or IF EXISTS - may fail with FK constraints',
-                auto_fixable=True
+                auto_fixable=False
             ))
 
         # Check 4: Missing downgrade function
