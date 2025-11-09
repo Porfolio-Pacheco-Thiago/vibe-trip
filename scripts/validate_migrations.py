@@ -102,9 +102,10 @@ class MigrationValidator:
 
     def _is_merge_migration(self, content: str) -> bool:
         """Check if this is a merge migration (created by alembic merge)."""
-        # Merge migrations have down_revision as a tuple/list
+        # Merge migrations have down_revision as a tuple with multiple revisions
         # Example: down_revision = ('abc123', 'def456')
-        merge_pattern = r'down_revision\s*[:=]\s*\([\'"]\w+[\'"]\s*,\s*[\'"]\w+[\'"]'
+        # Or with type hint: down_revision: Union[...] = ('abc123', 'def456')
+        merge_pattern = r'down_revision[^=]*=\s*\([\'"]\w+[\'"]\s*,\s*[\'"]\w+[\'"]'
         return bool(re.search(merge_pattern, content))
 
     def _check_empty_upgrade(self, content: str) -> bool:
