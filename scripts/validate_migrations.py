@@ -52,6 +52,10 @@ class MigrationValidator:
         content = migration_file.read_text()
         filename = migration_file.name
 
+        # Skip validation for merge migrations (they're supposed to be empty)
+        if self._is_merge_migration(content):
+            return
+
         # Check 1: Empty upgrade function
         if self._check_empty_upgrade(content):
             self.issues.append(MigrationIssue(
@@ -95,6 +99,13 @@ class MigrationValidator:
                 'Potentially unsafe operation order - DROPs before CREATEs recommended',
                 auto_fixable=False
             ))
+
+    def _is_merge_migration(self, content: str) -> bool:
+        """Check if this is a merge migration (created by alembic merge)."""
+        # Merge migrations have down_revision as a tuple/list
+        # Example: down_revision = ('abc123', 'def456')
+        merge_pattern = r'down_revision\s*[:=]\s*\([\'"]\w+[\'"]\s*,\s*[\'"]\w+[\'"]'
+        return bool(re.search(merge_pattern, content))
 
     def _check_empty_upgrade(self, content: str) -> bool:
         """Check if upgrade() function is empty."""
