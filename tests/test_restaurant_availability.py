@@ -803,3 +803,458 @@ async def test_get_availability_slots_with_reservations(
     # Check that slot without DB entry uses max capacity
     assert slots[2]["start_time"] == "11:00:00"
     assert slots[2]["capacity"] == 50  # Max capacity (no reservation)
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_zero_capacity(
+    client: AsyncClient, owner_with_restaurant, db_session: AsyncSession
+):
+    """Test getting slots when a slot is fully booked (zero capacity)."""
+    restaurant = owner_with_restaurant["restaurant"]
+
+    # Create availability configuration
+    availability = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=40,
+        duration=1,
+        tuesday_open_hour=time(18, 0),
+        tuesday_close_hour=time(21, 0),  # 6pm to 9pm = 3 slots
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot with zero capacity (fully booked)
+    slot_fully_booked = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 11),  # A Tuesday
+        start_time=time(19, 0),
+        current_capacity=0,  # Fully booked
+    )
+    db_session.add(slot_fully_booked)
+    await db_session.commit()
+
+    # Get slots for that Tuesday
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/availability/slots?date=2025-11-11"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 3
+    
+    # First slot should show max capacity
+    assert slots[0]["start_time"] == "18:00:00"
+    assert slots[0]["capacity"] == 40
+    
+    # Second slot should show zero capacity
+    assert slots[1]["start_time"] == "19:00:00"
+    assert slots[1]["capacity"] == 0
+    
+    # Third slot should show max capacity
+    assert slots[2]["start_time"] == "20:00:00"
+    assert slots[2]["capacity"] == 40
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_multiple_reduced_capacities(
+    client: AsyncClient, owner_with_restaurant, db_session: AsyncSession
+):
+    """Test getting slots when multiple slots have different reduced capacities."""
+    restaurant = owner_with_restaurant["restaurant"]
+
+    # Create availability configuration
+    availability = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=60,
+        duration=2,
+        wednesday_open_hour=time(12, 0),
+        wednesday_close_hour=time(20, 0),  # 12pm to 8pm = 4 slots
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create multiple slot entries with different capacities
+    slot_12 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 12),  # A Wednesday
+        start_time=time(12, 0),
+        current_capacity=55,  # 5 reserved
+    )
+    slot_14 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 12),
+        start_time=time(14, 0),
+        current_capacity=30,  # 30 reserved
+    )
+    slot_16 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 12),
+        start_time=time(16, 0),
+        current_capacity=58,  # 2 reserved
+    )
+    # Slot at 18:00 has no entry
+    db_session.add(slot_12)
+    db_session.add(slot_14)
+    db_session.add(slot_16)
+    await db_session.commit()
+
+    # Get slots
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/availability/slots?date=2025-11-12"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 4
+    
+    assert slots[0]["start_time"] == "12:00:00"
+    assert slots[0]["capacity"] == 55
+    
+    assert slots[1]["start_time"] == "14:00:00"
+    assert slots[1]["capacity"] == 30
+    
+    assert slots[2]["start_time"] == "16:00:00"
+    assert slots[2]["capacity"] == 58
+    
+    assert slots[3]["start_time"] == "18:00:00"
+    assert slots[3]["capacity"] == 60  # Max capacity (no reservation)
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_future_date_no_entries(
+    client: AsyncClient, owner_with_restaurant, db_session: AsyncSession
+):
+    """Test getting slots for a far future date with no DB entries (should show max capacity)."""
+    restaurant = owner_with_restaurant["restaurant"]
+
+    # Create availability configuration
+    availability = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=80,
+        duration=3,
+        thursday_open_hour=time(11, 0),
+        thursday_close_hour=time(23, 0),
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Query for a date far in the future (no slot entries)
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/availability/slots?date=2027-06-17"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 4  # 11-14, 14-17, 17-20, 20-23
+    
+    # All slots should show max capacity
+    for slot in slots:
+        assert slot["capacity"] == 80
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_same_slot_different_dates(
+    client: AsyncClient, owner_with_restaurant, db_session: AsyncSession
+):
+    """Test that slot capacity is date-specific (same time on different dates can have different capacities)."""
+    restaurant = owner_with_restaurant["restaurant"]
+
+    # Create availability configuration
+    availability = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=100,
+        duration=2,
+        friday_open_hour=time(19, 0),
+        friday_close_hour=time(23, 0),
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot entry for first Friday
+    slot_nov_14 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 14),  # Friday Nov 14
+        start_time=time(19, 0),
+        current_capacity=20,  # 80 reserved (popular night)
+    )
+    
+    # Create slot entry for second Friday with different capacity
+    slot_nov_21 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 21),  # Friday Nov 21
+        start_time=time(19, 0),
+        current_capacity=95,  # 5 reserved (quieter night)
+    )
+    
+    db_session.add(slot_nov_14)
+    db_session.add(slot_nov_21)
+    await db_session.commit()
+
+    # Get slots for first Friday
+    response1 = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/availability/slots?date=2025-11-14"
+    )
+    assert response1.status_code == 200
+    slots1 = response1.json()
+    assert slots1[0]["start_time"] == "19:00:00"
+    assert slots1[0]["capacity"] == 20
+
+    # Get slots for second Friday
+    response2 = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/availability/slots?date=2025-11-21"
+    )
+    assert response2.status_code == 200
+    slots2 = response2.json()
+    assert slots2[0]["start_time"] == "19:00:00"
+    assert slots2[0]["capacity"] == 95
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_all_slots_with_entries(
+    client: AsyncClient, owner_with_restaurant, db_session: AsyncSession
+):
+    """Test when all slots for a day have DB entries with reduced capacity."""
+    restaurant = owner_with_restaurant["restaurant"]
+
+    # Create availability configuration
+    availability = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=70,
+        duration=2,
+        saturday_open_hour=time(12, 0),
+        saturday_close_hour=time(22, 0),  # 12pm to 10pm = 5 slots
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot entries for ALL slots
+    slot_12 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 15),  # A Saturday
+        start_time=time(12, 0),
+        current_capacity=60,
+    )
+    slot_14 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 15),
+        start_time=time(14, 0),
+        current_capacity=50,
+    )
+    slot_16 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 15),
+        start_time=time(16, 0),
+        current_capacity=45,
+    )
+    slot_18 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 15),
+        start_time=time(18, 0),
+        current_capacity=10,  # Prime dinner time - very busy
+    )
+    slot_20 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 15),
+        start_time=time(20, 0),
+        current_capacity=35,
+    )
+    db_session.add(slot_12)
+    db_session.add(slot_14)
+    db_session.add(slot_16)
+    db_session.add(slot_18)
+    db_session.add(slot_20)
+    await db_session.commit()
+
+    # Get slots
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/availability/slots?date=2025-11-15"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 5
+    
+    # All slots should use DB capacity
+    assert slots[0]["start_time"] == "12:00:00"
+    assert slots[0]["capacity"] == 60
+    
+    assert slots[1]["start_time"] == "14:00:00"
+    assert slots[1]["capacity"] == 50
+    
+    assert slots[2]["start_time"] == "16:00:00"
+    assert slots[2]["capacity"] == 45
+    
+    assert slots[3]["start_time"] == "18:00:00"
+    assert slots[3]["capacity"] == 10
+    
+    assert slots[4]["start_time"] == "20:00:00"
+    assert slots[4]["capacity"] == 35
+
+
+@pytest.mark.asyncio
+async def test_slot_capacity_boundary_values(
+    client: AsyncClient, owner_with_restaurant, db_session: AsyncSession
+):
+    """Test slot capacity at boundary values (1, very high numbers)."""
+    restaurant = owner_with_restaurant["restaurant"]
+
+    # Create availability configuration with large capacity
+    availability = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=500,
+        duration=1,
+        sunday_open_hour=time(17, 0),
+        sunday_close_hour=time(20, 0),
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot with capacity of 1 (almost fully booked)
+    slot_almost_full = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 16),  # A Sunday
+        start_time=time(17, 0),
+        current_capacity=1,
+    )
+    
+    # Create slot with very high capacity (499 reserved)
+    slot_high = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 16),
+        start_time=time(18, 0),
+        current_capacity=499,
+    )
+    
+    db_session.add(slot_almost_full)
+    db_session.add(slot_high)
+    await db_session.commit()
+
+    # Get slots
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/availability/slots?date=2025-11-16"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 3
+    
+    assert slots[0]["start_time"] == "17:00:00"
+    assert slots[0]["capacity"] == 1
+    
+    assert slots[1]["start_time"] == "18:00:00"
+    assert slots[1]["capacity"] == 499
+    
+    assert slots[2]["start_time"] == "19:00:00"
+    assert slots[2]["capacity"] == 500  # Max capacity
+
+
+@pytest.mark.asyncio
+async def test_slot_uniqueness_constraint(
+    client: AsyncClient, owner_with_restaurant, db_session: AsyncSession
+):
+    """Test that duplicate slot entries cannot be created (unique constraint)."""
+    restaurant = owner_with_restaurant["restaurant"]
+
+    # Create first slot entry
+    slot1 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 10),
+        start_time=time(19, 0),
+        current_capacity=30,
+    )
+    db_session.add(slot1)
+    await db_session.commit()
+
+    # Try to create duplicate slot entry (same restaurant_id, date, and time)
+    slot2 = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=date(2025, 11, 10),  # Same date
+        start_time=time(19, 0),  # Same time
+        current_capacity=40,  # Different capacity doesn't matter
+    )
+    db_session.add(slot2)
+    
+    # This should raise an integrity error due to unique constraint
+    with pytest.raises(Exception):  # SQLAlchemy will raise IntegrityError
+        await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_slots_across_multiple_restaurants(
+    client: AsyncClient, owner_with_restaurant, db_session: AsyncSession
+):
+    """Test that slots are properly isolated between different restaurants."""
+    restaurant1 = owner_with_restaurant["restaurant"]
+    owner = owner_with_restaurant["owner"]
+    
+    # Create a second restaurant
+    restaurant2 = Restaurant(
+        owner_id=owner.id,
+        title="Second Restaurant",
+        description="Another great place",
+        capacity=40,
+        contact_email="restaurant2@example.com",
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1428",
+        additional_info="Floor 5",
+        formatted_address="Av. Cabildo 2000, Buenos Aires",
+        latitude=-34.5600,
+        longitude=-58.4500,
+    )
+    db_session.add(restaurant2)
+    await db_session.commit()
+    await db_session.refresh(restaurant2)
+
+    # Create availability for both restaurants (same schedule)
+    availability1 = RestaurantOpeningHours(
+        restaurant_id=restaurant1.id,
+        capacity=50,
+        duration=2,
+        monday_open_hour=time(18, 0),
+        monday_close_hour=time(22, 0),
+    )
+    availability2 = RestaurantOpeningHours(
+        restaurant_id=restaurant2.id,
+        capacity=40,
+        duration=2,
+        monday_open_hour=time(18, 0),
+        monday_close_hour=time(22, 0),
+    )
+    db_session.add(availability1)
+    db_session.add(availability2)
+    await db_session.commit()
+
+    # Create slot entries for both restaurants (same date and time)
+    slot_restaurant1 = RestaurantSlot(
+        restaurant_id=restaurant1.id,
+        slot_date=date(2025, 11, 10),
+        start_time=time(18, 0),
+        current_capacity=35,  # Different capacity for restaurant1
+    )
+    slot_restaurant2 = RestaurantSlot(
+        restaurant_id=restaurant2.id,
+        slot_date=date(2025, 11, 10),
+        start_time=time(18, 0),
+        current_capacity=25,  # Different capacity for restaurant2
+    )
+    db_session.add(slot_restaurant1)
+    db_session.add(slot_restaurant2)
+    await db_session.commit()
+
+    # Get slots for restaurant1
+    response1 = await client.get(
+        f"/api/v1/restaurants/{restaurant1.id}/availability/slots?date=2025-11-10"
+    )
+    assert response1.status_code == 200
+    slots1 = response1.json()
+    assert slots1[0]["capacity"] == 35
+
+    # Get slots for restaurant2
+    response2 = await client.get(
+        f"/api/v1/restaurants/{restaurant2.id}/availability/slots?date=2025-11-10"
+    )
+    assert response2.status_code == 200
+    slots2 = response2.json()
+    assert slots2[0]["capacity"] == 25
