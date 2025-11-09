@@ -26,6 +26,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title=settings.APP_NAME, lifespan=lifespan)
 
+# Create data directory for SQLite database if it doesn't exist
+os.makedirs("data", exist_ok=True)
+
 # Create uploads directory structure if it doesn't exist
 # Note: These directories are NOT in git (.gitignore) and must be created at runtime
 UPLOADS_DIR = "uploads"
