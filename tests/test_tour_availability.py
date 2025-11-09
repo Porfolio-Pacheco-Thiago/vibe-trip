@@ -1,6 +1,6 @@
 """Tests for tour availability management."""
 
-from datetime import time
+from datetime import date, time
 
 import pytest
 import pytest_asyncio
@@ -13,6 +13,7 @@ from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
+from vibetrip_backend.models.tour_slot import TourSlot
 from vibetrip_backend.models.tours_agency import ToursAgency
 
 
@@ -755,4 +756,485 @@ async def test_get_weekly_availability_slots(
     assert len(data["friday"]) == 0
     assert len(data["saturday"]) == 0
     assert len(data["sunday"]) == 0
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_with_reservations(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test getting slots when some slots have reservations (reduced capacity)."""
+    tour = owner_with_tour["tour"]
+
+    # Create availability configuration
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=20,  # Max capacity per slot
+        duration=2,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(15, 0),  # 9am to 3pm = 3 slots of 2 hours
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot entries for some slots (simulating reservations)
+    # Slot at 9:00 has 12 capacity (8 reserved)
+    slot_9am = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 10),  # A Monday
+        start_time=time(9, 0),
+        current_capacity=12,
+    )
+    db_session.add(slot_9am)
+    
+    # Slot at 11:00 has no entry (no reservations, should show max capacity)
+    await db_session.commit()
+
+    # Get slots for that Monday
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots?date=2025-11-10"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 3
+    
+    # Check that slot with DB entry uses its current_capacity
+    assert slots[0]["start_time"] == "09:00:00"
+    assert slots[0]["capacity"] == 12  # Reduced capacity from reservation
+    
+    # Check that slots without DB entries use max capacity
+    assert slots[1]["start_time"] == "11:00:00"
+    assert slots[1]["capacity"] == 20  # Max capacity (no reservation)
+    
+    assert slots[2]["start_time"] == "13:00:00"
+    assert slots[2]["capacity"] == 20  # Max capacity (no reservation)
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_zero_capacity(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test getting slots when a slot is fully booked (zero capacity)."""
+    tour = owner_with_tour["tour"]
+
+    # Create availability configuration
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=15,
+        duration=2,
+        tuesday_open_hour=time(10, 0),
+        tuesday_close_hour=time(14, 0),  # 10am to 2pm = 2 slots
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot with zero capacity (fully booked)
+    slot_fully_booked = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 11),  # A Tuesday
+        start_time=time(10, 0),
+        current_capacity=0,  # Fully booked
+    )
+    db_session.add(slot_fully_booked)
+    await db_session.commit()
+
+    # Get slots for that Tuesday
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots?date=2025-11-11"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 2
+    
+    # First slot should show zero capacity
+    assert slots[0]["start_time"] == "10:00:00"
+    assert slots[0]["capacity"] == 0
+    
+    # Second slot should show max capacity
+    assert slots[1]["start_time"] == "12:00:00"
+    assert slots[1]["capacity"] == 15
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_multiple_reduced_capacities(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test getting slots when multiple slots have different reduced capacities."""
+    tour = owner_with_tour["tour"]
+
+    # Create availability configuration
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=30,
+        duration=1,
+        wednesday_open_hour=time(14, 0),
+        wednesday_close_hour=time(18, 0),  # 2pm to 6pm = 4 slots
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create multiple slot entries with different capacities
+    slot_14 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 12),  # A Wednesday
+        start_time=time(14, 0),
+        current_capacity=25,  # 5 reserved
+    )
+    slot_15 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 12),
+        start_time=time(15, 0),
+        current_capacity=10,  # 20 reserved
+    )
+    slot_16 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 12),
+        start_time=time(16, 0),
+        current_capacity=28,  # 2 reserved
+    )
+    # Slot at 17:00 has no entry
+    db_session.add(slot_14)
+    db_session.add(slot_15)
+    db_session.add(slot_16)
+    await db_session.commit()
+
+    # Get slots
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots?date=2025-11-12"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 4
+    
+    assert slots[0]["start_time"] == "14:00:00"
+    assert slots[0]["capacity"] == 25
+    
+    assert slots[1]["start_time"] == "15:00:00"
+    assert slots[1]["capacity"] == 10
+    
+    assert slots[2]["start_time"] == "16:00:00"
+    assert slots[2]["capacity"] == 28
+    
+    assert slots[3]["start_time"] == "17:00:00"
+    assert slots[3]["capacity"] == 30  # Max capacity (no reservation)
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_future_date_no_entries(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test getting slots for a far future date with no DB entries (should show max capacity)."""
+    tour = owner_with_tour["tour"]
+
+    # Create availability configuration
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=25,
+        duration=2,
+        thursday_open_hour=time(9, 0),
+        thursday_close_hour=time(17, 0),
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Query for a date far in the future (no slot entries)
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots?date=2026-12-31"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 4  # 9-11, 11-13, 13-15, 15-17
+    
+    # All slots should show max capacity
+    for slot in slots:
+        assert slot["capacity"] == 25
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_same_slot_different_dates(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test that slot capacity is date-specific (same time on different dates can have different capacities)."""
+    tour = owner_with_tour["tour"]
+
+    # Create availability configuration
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=20,
+        duration=2,
+        friday_open_hour=time(10, 0),
+        friday_close_hour=time(14, 0),
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot entry for first Friday
+    slot_nov_14 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 14),  # Friday Nov 14
+        start_time=time(10, 0),
+        current_capacity=5,  # 15 reserved
+    )
+    
+    # Create slot entry for second Friday with different capacity
+    slot_nov_21 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 21),  # Friday Nov 21
+        start_time=time(10, 0),
+        current_capacity=18,  # 2 reserved
+    )
+    
+    db_session.add(slot_nov_14)
+    db_session.add(slot_nov_21)
+    await db_session.commit()
+
+    # Get slots for first Friday
+    response1 = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots?date=2025-11-14"
+    )
+    assert response1.status_code == 200
+    slots1 = response1.json()
+    assert slots1[0]["start_time"] == "10:00:00"
+    assert slots1[0]["capacity"] == 5
+
+    # Get slots for second Friday
+    response2 = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots?date=2025-11-21"
+    )
+    assert response2.status_code == 200
+    slots2 = response2.json()
+    assert slots2[0]["start_time"] == "10:00:00"
+    assert slots2[0]["capacity"] == 18
+
+
+@pytest.mark.asyncio
+async def test_get_availability_slots_all_slots_with_entries(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test when all slots for a day have DB entries with reduced capacity."""
+    tour = owner_with_tour["tour"]
+
+    # Create availability configuration
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=50,
+        duration=3,
+        saturday_open_hour=time(9, 0),
+        saturday_close_hour=time(18, 0),  # 9am to 6pm = 3 slots (9-12, 12-15, 15-18)
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot entries for ALL slots
+    slot_9 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 15),  # A Saturday
+        start_time=time(9, 0),
+        current_capacity=40,
+    )
+    slot_12 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 15),
+        start_time=time(12, 0),
+        current_capacity=35,
+    )
+    slot_15 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 15),
+        start_time=time(15, 0),
+        current_capacity=48,
+    )
+    db_session.add(slot_9)
+    db_session.add(slot_12)
+    db_session.add(slot_15)
+    await db_session.commit()
+
+    # Get slots
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots?date=2025-11-15"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 3
+    
+    # All slots should use DB capacity
+    assert slots[0]["start_time"] == "09:00:00"
+    assert slots[0]["capacity"] == 40
+    
+    assert slots[1]["start_time"] == "12:00:00"
+    assert slots[1]["capacity"] == 35
+    
+    assert slots[2]["start_time"] == "15:00:00"
+    assert slots[2]["capacity"] == 48
+
+
+@pytest.mark.asyncio
+async def test_slot_capacity_boundary_values(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test slot capacity at boundary values (1, very high numbers)."""
+    tour = owner_with_tour["tour"]
+
+    # Create availability configuration with large capacity
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=1000,
+        duration=2,
+        sunday_open_hour=time(10, 0),
+        sunday_close_hour=time(14, 0),
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    # Create slot with capacity of 1 (almost fully booked)
+    slot_almost_full = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 16),  # A Sunday
+        start_time=time(10, 0),
+        current_capacity=1,
+    )
+    
+    # Create slot with very high capacity (999 reserved)
+    slot_high = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 16),
+        start_time=time(12, 0),
+        current_capacity=999,
+    )
+    
+    db_session.add(slot_almost_full)
+    db_session.add(slot_high)
+    await db_session.commit()
+
+    # Get slots
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/availability/slots?date=2025-11-16"
+    )
+
+    assert response.status_code == 200
+    slots = response.json()
+    assert len(slots) == 2
+    
+    assert slots[0]["start_time"] == "10:00:00"
+    assert slots[0]["capacity"] == 1
+    
+    assert slots[1]["start_time"] == "12:00:00"
+    assert slots[1]["capacity"] == 999
+
+
+@pytest.mark.asyncio
+async def test_slot_uniqueness_constraint(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test that duplicate slot entries cannot be created (unique constraint)."""
+    tour = owner_with_tour["tour"]
+
+    # Create first slot entry
+    slot1 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 10),
+        start_time=time(9, 0),
+        current_capacity=15,
+    )
+    db_session.add(slot1)
+    await db_session.commit()
+
+    # Try to create duplicate slot entry (same tour_id, date, and time)
+    slot2 = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 11, 10),  # Same date
+        start_time=time(9, 0),  # Same time
+        current_capacity=10,  # Different capacity doesn't matter
+    )
+    db_session.add(slot2)
+    
+    # This should raise an integrity error due to unique constraint
+    with pytest.raises(Exception):  # SQLAlchemy will raise IntegrityError
+        await db_session.commit()
+
+
+@pytest.mark.asyncio
+async def test_slots_across_multiple_tours(
+    client: AsyncClient, owner_with_tour, db_session: AsyncSession
+):
+    """Test that slots are properly isolated between different tours."""
+    tour1 = owner_with_tour["tour"]
+    agency = owner_with_tour["agency"]
+    
+    # Create a second tour
+    from decimal import Decimal
+    tour2 = Tour(
+        agency_id=agency.id,
+        title="Another Tour",
+        description="Another adventure",
+        price=Decimal("39.99"),
+        capacity=20,
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1002",
+        additional_info="Different location",
+        formatted_address="Another Plaza, Buenos Aires",
+        latitude=-34.6100,
+        longitude=-58.3750,
+    )
+    db_session.add(tour2)
+    await db_session.commit()
+    await db_session.refresh(tour2)
+
+    # Create availability for both tours (same schedule)
+    availability1 = TourOpeningHours(
+        tour_id=tour1.id,
+        capacity=30,
+        duration=2,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(13, 0),
+    )
+    availability2 = TourOpeningHours(
+        tour_id=tour2.id,
+        capacity=25,
+        duration=2,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(13, 0),
+    )
+    db_session.add(availability1)
+    db_session.add(availability2)
+    await db_session.commit()
+
+    # Create slot entries for both tours (same date and time)
+    slot_tour1 = TourSlot(
+        tour_id=tour1.id,
+        slot_date=date(2025, 11, 10),
+        start_time=time(9, 0),
+        current_capacity=20,  # Different capacity for tour1
+    )
+    slot_tour2 = TourSlot(
+        tour_id=tour2.id,
+        slot_date=date(2025, 11, 10),
+        start_time=time(9, 0),
+        current_capacity=15,  # Different capacity for tour2
+    )
+    db_session.add(slot_tour1)
+    db_session.add(slot_tour2)
+    await db_session.commit()
+
+    # Get slots for tour1
+    response1 = await client.get(
+        f"/api/v1/tours/{tour1.id}/availability/slots?date=2025-11-10"
+    )
+    assert response1.status_code == 200
+    slots1 = response1.json()
+    assert slots1[0]["capacity"] == 20
+
+    # Get slots for tour2
+    response2 = await client.get(
+        f"/api/v1/tours/{tour2.id}/availability/slots?date=2025-11-10"
+    )
+    assert response2.status_code == 200
+    slots2 = response2.json()
+    assert slots2[0]["capacity"] == 15
 
