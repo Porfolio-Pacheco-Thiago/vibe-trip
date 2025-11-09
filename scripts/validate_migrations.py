@@ -124,7 +124,7 @@ class MigrationValidator:
 
         for table, column in fk_matches:
             # Check if this table is created in same migration
-            if not re.search(rf"create_table\(['\"{table}['\"]", content):
+            if not re.search(rf"create_table\(['\"]{table}['\"]\)", content):
                 issues.append(MigrationIssue(
                     filename, 'info',
                     f"FK references '{table}' - ensure it exists in a prior migration",
