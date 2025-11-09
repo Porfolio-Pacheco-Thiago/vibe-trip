@@ -77,7 +77,7 @@ class MigrationValidator:
             ))
 
         # Check 4: Missing downgrade function
-        if "def downgrade()" not in content or "pass" in self._extract_downgrade(content):
+        if "def downgrade()" not in content or re.search(r'^\s*pass\s*(#.*)?$', self._extract_downgrade(content), re.MULTILINE):
             self.issues.append(MigrationIssue(
                 filename, 'warning',
                 'Missing or empty downgrade() function - cannot rollback',
