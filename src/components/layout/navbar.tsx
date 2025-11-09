@@ -29,10 +29,11 @@ import { useAuth } from '@/contexts/auth-context';
 import type { UserRole } from '@/contexts/auth-context';
 import { establishmentService } from '@/services/establishmentService';
 
-// Enlaces base (sin autenticación)
+// Enlaces base (sin autenticación) - Páginas públicas
 const baseNavItems = [
   { href: '/', label: 'Inicio' },
-  { href: '/activity', label: 'Actividades' },
+  { href: '/restaurant', label: 'Restaurantes' },
+  { href: '/tour', label: 'Tours' },
 ];
 
 // Enlaces adicionales por rol (sin ID para company - se construirán dinámicamente)
@@ -43,6 +44,7 @@ const roleNavItems: Record<UserRole, Array<{ href: string; label: string }>> = {
   ],
   company: [
     { href: '/company', label: 'Inicio' },
+    { href: '/activity', label: 'Actividades' }, // Solo para empresas
   ],
 };
 

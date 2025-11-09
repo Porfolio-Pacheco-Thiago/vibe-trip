@@ -1,17 +1,13 @@
 'use client';
 import Link from 'next/link';
 import Image from 'next/image';
-import TrendingCarousel from '@/components/activities/trending-carousel';
-import { CenteredLoading } from '@/components/shared/loading-wrappers';
-import { activityService, type AppActivity } from '@/services/activityService';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
 
 export default function HomePage() {
   const { isLoggedIn, user, loading } = useAuth();
   const router = useRouter();
-  const [activities, setActivities] = useState<AppActivity[]>([]);
 
   // Redirigir companies al dashboard
   useEffect(() => {
@@ -22,37 +18,6 @@ export default function HomePage() {
       }
     }
   }, [loading, isLoggedIn, user?.role, router]);
-
-  // Cargar actividades desde la API
-  useEffect(() => {
-    // No cargar si es company o aún está cargando
-    if (loading || (isLoggedIn && user?.role === 'company')) {
-      console.log('⏭️ Skipping activities load - loading:', loading, 'isCompany:', isLoggedIn && user?.role === 'company');
-      return;
-    }
-
-    console.log('📍 Fetching activities from home page with pagination...');
-    // Para la home, solo cargamos las primeras 18 actividades (6 filas x 3 columnas, bonito visualmente)
-    activityService
-      .fetchAppActivities({ skip: 0, limit: 18 })
-      .then((data) => {
-        console.log('✅ Activities loaded:', data.length, 'activities');
-        console.log('📊 Sample activity:', data[0]);
-        const withTrending = data.map((act, idx) => ({
-          ...act,
-          trending: idx < 3,
-          rating: Math.round((3 + Math.random() * 2) * 10) / 10,
-          reviews: Math.floor(50 + Math.random() * 450),
-        }));
-        console.log('✅ After mapping, trending count:', withTrending.filter(a => a.trending).length);
-        setActivities(withTrending);
-      })
-      .catch((err) => {
-        console.error('❌ Error cargando actividades:', err);
-        // No mostrar actividades si la API falla
-        setActivities([]);
-      });
-  }, [loading, isLoggedIn, user?.role]);
 
   return (
     <main className="min-h-screen bg-background overflow-x-hidden">
@@ -185,14 +150,26 @@ export default function HomePage() {
             {/* CTAs */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fadeInUp delay-300">
               <Link
-                href="/activity"
-                className="group relative px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full shadow-2xl hover:shadow-cyan-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2"
-                style={{ borderColor: '#30CFCF' }}
+                href="/restaurant"
+                className="group relative px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full shadow-2xl hover:shadow-orange-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2"
+                style={{ borderColor: '#F97316' }}
               >
-                <span className="relative z-10">Explorar actividades</span>
+                <span className="relative z-10">Explorar restaurantes</span>
                 <div
                   className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  style={{ backgroundColor: '#30CFCF' }}
+                  style={{ backgroundColor: '#F97316' }}
+                />
+              </Link>
+
+              <Link
+                href="/tour"
+                className="group relative px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full shadow-2xl hover:shadow-green-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2"
+                style={{ borderColor: '#10B981' }}
+              >
+                <span className="relative z-10">Explorar tours</span>
+                <div
+                  className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                  style={{ backgroundColor: '#10B981' }}
                 />
               </Link>
 
@@ -208,7 +185,7 @@ export default function HomePage() {
 
             {/* Buscador moderno */}
             <div className="max-w-3xl mx-auto animate-fadeInUp delay-400">
-              <form action="/activity" method="get" className="relative">
+              <form action="/restaurant" method="get" className="relative">
                 <div className="flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-2xl px-6 py-4 shadow-2xl hover:bg-white/30 transition-all duration-300 border border-white/30">
                   <svg
                     className="w-6 h-6 text-gray-600"
@@ -226,13 +203,13 @@ export default function HomePage() {
                   <input
                     type="text"
                     name="q"
-                    placeholder="¿Qué querés descubrir hoy? Tours, museos, gastronomía..."
+                    placeholder="¿Qué querés descubrir hoy? Restaurantes, tours, excursiones..."
                     className="flex-1 bg-transparent outline-none text-gray-900 placeholder:text-gray-600 text-lg"
                   />
                   <button
                     type="submit"
                     className="px-6 py-2 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105"
-                    style={{ backgroundColor: '#30CFCF' }}
+                    style={{ backgroundColor: '#F97316' }}
                   >
                     Buscar
                   </button>
@@ -383,35 +360,23 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-2 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
             {[
+              {
+                name: 'Restaurantes',
+                icon: '🍽️',
+                href: '/restaurant',
+                gradient: 'from-orange-500 to-red-500',
+                count: '150+',
+                description: 'Descubrí los mejores sabores',
+              },
               {
                 name: 'Tours & Excursiones',
                 icon: '🗺️',
-                href: '/activity?type=Tour',
-                gradient: 'from-blue-500 to-cyan-500',
-                count: '200+',
-              },
-              {
-                name: 'Gastronomía',
-                icon: '🍽️',
-                href: '/activity?type=Restaurante',
-                gradient: 'from-orange-500 to-red-500',
-                count: '150+',
-              },
-              {
-                name: 'Arte & Cultura',
-                icon: '🎨',
-                href: '/activity?type=Museo',
-                gradient: 'from-purple-500 to-pink-500',
-                count: '80+',
-              },
-              {
-                name: 'Alojamiento',
-                icon: '🏨',
-                href: '/activity?type=Hotel',
+                href: '/tour',
                 gradient: 'from-green-500 to-emerald-500',
-                count: '120+',
+                count: '200+',
+                description: 'Viví aventuras únicas',
               },
             ].map((category, idx) => (
               <Link
@@ -514,62 +479,6 @@ export default function HomePage() {
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ACTIVIDADES MÁS POPULARES */}
-      <section className="py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2
-              className="text-4xl md:text-5xl font-extrabold mb-4"
-              style={{ color: '#30CFCF' }}
-            >
-              Lo más popular ahora
-            </h2>
-            <p className="text-xl text-gray-600 dark:text-gray-400">
-              Las experiencias favoritas de nuestros viajeros
-            </p>
-          </div>
-
-          {loading ? (
-            <CenteredLoading size="lg" showText={false} />
-          ) : activities.length > 0 ? (
-            <TrendingCarousel
-              activities={activities.filter((a) => a.trending).slice(0, 3)}
-            />
-          ) : (
-            <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
-              <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
-                <svg
-                  className="w-12 h-12 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 text-center">
-                Servidor temporalmente no disponible
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
-                Nuestro equipo está trabajando para solucionar el problema.
-                Volvé en unos minutos para descubrir nuestras experiencias.
-              </p>
-              <button
-                onClick={() => window.location.reload()}
-                className="px-8 py-4 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600"
-              >
-                Reintentar
-              </button>
-            </div>
-          )}
         </div>
       </section>
 
@@ -722,7 +631,7 @@ export default function HomePage() {
                 Crear cuenta gratis
               </Link>
               <Link
-                href="/activity"
+                href="/restaurant"
                 className="px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2"
                 style={{ borderColor: '#30CFCF' }}
               >
