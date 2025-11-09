@@ -50,8 +50,8 @@ python scripts/validate_migrations.py
 # Check with strict mode (warnings = errors)
 python scripts/validate_migrations.py --strict
 
-# Auto-fix where possible
-python scripts/validate_migrations.py --fix
+# Note: --fix flag exists but auto-fix functionality is not yet implemented
+# The validator will detect issues but manual fixes are required
 ```
 
 ### ✅ Step 2: Add GitHub Actions Workflow
@@ -84,14 +84,33 @@ git add alembic/versions/test.py
 git commit -m "test"  # Will validate before committing
 ```
 
-### ✅ Step 4: Update startup.sh (Optional Enhancement)
+### ✅ Step 4: Enhanced startup.sh (Already Implemented)
 
 The enhanced `start.sh` provides:
+- Automatic migration head merging via `auto_merge_migrations.py`
 - Better error detection and reporting
-- Smart parsing of migration errors
+- Smart retry logic (3 attempts)
 - Clearer diagnostic output
 
-**Already works with your current setup!**
+**Already implemented and working!**
+
+### ✅ Step 5: Auto-Merge Migration Script
+
+**File:** `scripts/auto_merge_migrations.py`
+
+This script automatically handles multiple migration heads:
+- Detects multiple heads
+- Creates merge migrations automatically
+- Fully idempotent (safe to run multiple times)
+- Used by both `start.sh` and GitHub Actions workflow
+
+**Usage:**
+```bash
+# Run manually if needed
+python scripts/auto_merge_migrations.py
+```
+
+**Note:** This script runs automatically during deployment and in CI, so manual execution is rarely needed.
 
 ---
 
@@ -113,7 +132,7 @@ The enhanced `start.sh` provides:
 **Catches:**
 - Everything from Layer 1
 - Migrations that fail on actual PostgreSQL
-- Multiple migration heads
+- Multiple migration heads (auto-merged via `auto_merge_migrations.py`)
 - Missing table dependencies
 
 **Blocks:** PR merge (configurable)
@@ -126,8 +145,13 @@ The enhanced `start.sh` provides:
 - Runtime migration failures
 - FK constraint violations
 - Missing tables
+- Multiple migration heads (auto-merged)
 
 **Blocks:** Nothing (logs errors, app still starts)
+**Features:**
+- Automatic head merging via `auto_merge_migrations.py`
+- Retry logic (3 attempts)
+- Better error reporting
 
 ---
 
@@ -211,8 +235,8 @@ python scripts/validate_migrations.py
 # See what's wrong
 python scripts/validate_migrations.py --strict
 
-# Attempt auto-fix (creates backups)
-python scripts/validate_migrations.py --fix
+# Note: --fix flag exists but auto-fix is not yet implemented
+# Manual fixes are required based on validator output
 ```
 
 ---
@@ -232,7 +256,10 @@ python scripts/validate_migrations.py --fix
 cp scripts/pre-commit-hook .git/hooks/pre-commit
 chmod +x .git/hooks/pre-commit
 
-# 4. Test it
+# 4. Verify auto-merge script exists
+# File: scripts/auto_merge_migrations.py (already present)
+
+# 5. Test it
 python scripts/validate_migrations.py
 ```
 
@@ -254,9 +281,14 @@ python scripts/validate_migrations.py
 # Check heads
 alembic heads
 
-# Merge them
+# Option 1: Automatic merge (recommended)
+python scripts/auto_merge_migrations.py
+
+# Option 2: Manual merge
 alembic merge -m "merge heads" <head1> <head2>
 ```
+
+**Note:** The `auto_merge_migrations.py` script automatically handles this during deployment and in CI, so manual intervention is rarely needed.
 
 ### "Empty migration detected"
 ```python
@@ -298,14 +330,14 @@ connection.execute(text("DROP TABLE IF EXISTS parent CASCADE"))
 
 ### Check Migration Health:
 ```bash
-# Quick check
+# Quick check (validates all migrations)
 python scripts/validate_migrations.py
 
-# Detailed check
+# Detailed check (warnings treated as errors)
 python scripts/validate_migrations.py --strict
 
-# Check specific migration
-python scripts/validate_migrations.py alembic/versions/abc123*.py
+# Note: File-specific validation is not supported
+# The validator checks all migrations in alembic/versions/
 ```
 
 ### View GitHub Action Results:
@@ -335,11 +367,12 @@ python scripts/validate_migrations.py alembic/versions/abc123*.py
 
 Want even more automation?
 
-1. **Auto-fix common issues** in validator
+1. **Auto-fix common issues** in validator (currently detects but doesn't fix)
 2. **Slack/Discord notifications** on migration failures
 3. **Migration complexity scoring**
 4. **Automatic downgrade generation**
 5. **Schema drift detection**
+6. **File-specific validation** (currently validates all migrations)
 
 ---
 
