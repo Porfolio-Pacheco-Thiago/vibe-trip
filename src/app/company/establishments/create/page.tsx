@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { BackButton } from '@/components/shared';
 import { Card } from '@/components/ui/card';
@@ -62,8 +62,6 @@ interface FormData {
   latitude: number;
   longitude: number;
   
-  // Específico de restaurante
-  capacity: string;
 }
 
 export default function CreateEstablishmentPage() {
@@ -76,7 +74,7 @@ export default function CreateEstablishmentPage() {
     type: 'restaurant',
     title: '',
     description: '',
-    contact_email: '',
+    contact_email: user?.email || '', // Pre-llenar con email del dueño/empresa
     contact_phone: '',
     website: '',
     instagram: '',
@@ -90,8 +88,14 @@ export default function CreateEstablishmentPage() {
     place_id: '',
     latitude: 0,
     longitude: 0,
-    capacity: '',
   });
+  
+  // Actualizar email si el usuario cambia
+  useEffect(() => {
+    if (user?.email && !formData.contact_email) {
+      setFormData(prev => ({ ...prev, contact_email: user.email || '' }));
+    }
+  }, [user?.email, formData.contact_email]);
 
   // Estado para coordenadas del mapa (sin ubicación inicial hasta que el usuario seleccione)
   const [mapCoordinates, setMapCoordinates] = useState<{ lat: number; lng: number }>({
@@ -142,27 +146,39 @@ export default function CreateEstablishmentPage() {
   };
 
   const validateBasicInfo = () => {
+    // Título es obligatorio para ambos tipos
     if (!formData.title.trim()) {
       toast({
         title: 'Campo obligatorio faltante',
-        description: 'Debes ingresar el nombre del establecimiento',
+        description: 'Debes ingresar el título del establecimiento',
         variant: 'destructive',
       });
       return false;
     }
     if (formData.title.trim().length < 3) {
       toast({
-        title: 'Nombre muy corto',
-        description: 'El nombre del establecimiento debe tener al menos 3 caracteres',
+        title: 'Título muy corto',
+        description: 'El título del establecimiento debe tener al menos 3 caracteres',
         variant: 'destructive',
       });
       return false;
     }
+    
+    // Descripción es obligatoria para ambos tipos
+    if (!formData.description.trim()) {
+      toast({
+        title: 'Campo obligatorio faltante',
+        description: 'Debes ingresar una descripción del establecimiento',
+        variant: 'destructive',
+      });
+      return false;
+    }
+    
     return true;
   };
 
   const validateContactInfo = () => {
-    // Email es obligatorio
+    // Email es obligatorio (sugerido: email del dueño/empresa)
     if (!formData.contact_email.trim()) {
       toast({
         title: 'Campo obligatorio faltante',
@@ -183,7 +199,8 @@ export default function CreateEstablishmentPage() {
       return false;
     }
 
-    // Validar website si se ingresó
+    // Teléfono es opcional - no validar si está vacío
+    // Website es opcional - validar formato solo si se ingresó
     if (formData.website.trim() && !formData.website.startsWith('http')) {
       toast({
         title: 'URL inválida',
@@ -193,11 +210,13 @@ export default function CreateEstablishmentPage() {
       return false;
     }
 
+    // Redes sociales son opcionales - no validar
+
     return true;
   };
 
   const validateLocationInfo = () => {
-    // Dirección es obligatoria
+    // Ubicación es obligatoria - debe tener dirección y coordenadas
     if (!formData.formatted_address.trim()) {
       toast({
         title: 'Campo obligatorio faltante',
@@ -207,7 +226,7 @@ export default function CreateEstablishmentPage() {
       return false;
     }
 
-    // Coordenadas son obligatorias
+    // Coordenadas son obligatorias (latitud y longitud)
     if (formData.latitude === 0 && formData.longitude === 0) {
       toast({
         title: 'Ubicación no seleccionada',
@@ -217,11 +236,50 @@ export default function CreateEstablishmentPage() {
       return false;
     }
 
-    // País es obligatorio
+    // País es parte de la ubicación y debe estar presente
     if (!formData.country.trim()) {
       toast({
         title: 'Campo obligatorio faltante',
         description: 'Debes ingresar el país',
+        variant: 'destructive',
+      });
+      return false;
+    }
+
+    // Locality es obligatorio según la API
+    if (!formData.locality.trim()) {
+      toast({
+        title: 'Campo obligatorio faltante',
+        description: 'Debes ingresar la ciudad/localidad',
+        variant: 'destructive',
+      });
+      return false;
+    }
+
+    // postal_code, additional_info son requeridos por la API
+    if (!formData.postal_code.trim()) {
+      toast({
+        title: 'Campo obligatorio faltante',
+        description: 'Debes ingresar el código postal',
+        variant: 'destructive',
+      });
+      return false;
+    }
+
+    if (!formData.additional_info.trim()) {
+      toast({
+        title: 'Campo obligatorio faltante',
+        description: 'Debes ingresar información adicional de ubicación',
+        variant: 'destructive',
+      });
+      return false;
+    }
+
+    // place_id es requerido por la API
+    if (!formData.place_id.trim()) {
+      toast({
+        title: 'Campo obligatorio faltante',
+        description: 'El Place ID es requerido. Por favor selecciona una ubicación en el mapa.',
         variant: 'destructive',
       });
       return false;
@@ -278,21 +336,21 @@ export default function CreateEstablishmentPage() {
         const restaurantData: RestaurantCreate = {
           owner_id: ownerId,
           title: formData.title,
-          description: formData.description || undefined,
-          capacity: formData.capacity ? parseInt(formData.capacity) : undefined,
-          contact_email: formData.contact_email || undefined,
-          contact_phone: formData.contact_phone || undefined,
-          website: formData.website || undefined,
-          social_networks: socialNetworks.length > 0 ? socialNetworks : undefined,
-          // Ubicación
-          formatted_address: formData.formatted_address || undefined,
-          locality: formData.locality || undefined,
-          postal_code: formData.postal_code || undefined,
-          country: formData.country || undefined,
-          additional_info: formData.additional_info || undefined,
-          place_id: formData.place_id || undefined,
+          description: formData.description.trim(), // Required - validated in validateBasicInfo
+          contact_email: formData.contact_email.trim(), // Required - validated in validateContactInfo
+          // Ubicación - Required by API
+          formatted_address: formData.formatted_address.trim(),
+          locality: formData.locality.trim(),
+          postal_code: formData.postal_code.trim(),
+          country: formData.country.trim(),
+          additional_info: formData.additional_info.trim(),
+          place_id: formData.place_id.trim(),
           latitude: formData.latitude,
           longitude: formData.longitude,
+          // Opcionales
+          contact_phone: formData.contact_phone.trim() || undefined,
+          website: formData.website.trim() || undefined,
+          social_networks: socialNetworks.length > 0 ? socialNetworks : undefined,
         };
 
         console.log('📤 Datos del restaurante a enviar:', restaurantData);
@@ -301,15 +359,15 @@ export default function CreateEstablishmentPage() {
         const toursAgencyData: ToursAgencyCreate = {
           owner_id: ownerId,
           title: formData.title,
-          description: formData.description || undefined,
-          contact_email: formData.contact_email || undefined,
-          // Ubicación
-          formatted_address: formData.formatted_address || undefined,
-          locality: formData.locality || undefined,
-          postal_code: formData.postal_code || undefined,
-          country: formData.country || undefined,
-          additional_info: formData.additional_info || undefined,
-          place_id: formData.place_id || undefined,
+          description: formData.description.trim(), // Required - validated in validateBasicInfo
+          contact_email: formData.contact_email.trim(), // Required - validated in validateContactInfo
+          // Ubicación - Required by API
+          formatted_address: formData.formatted_address.trim(),
+          locality: formData.locality.trim(),
+          postal_code: formData.postal_code.trim(),
+          country: formData.country.trim(),
+          additional_info: formData.additional_info.trim(),
+          place_id: formData.place_id.trim(),
           latitude: formData.latitude,
           longitude: formData.longitude,
         };
@@ -325,7 +383,8 @@ export default function CreateEstablishmentPage() {
       });
 
       // Redirigir a la página de edición para agregar imágenes, videos y menú
-      router.push(`/establishment/${createdEstablishment.id}/profile/edit?new=true`);
+      // Pasar el tipo de establecimiento como parámetro para usar el endpoint correcto
+      router.push(`/establishment/${createdEstablishment.id}/profile/edit?new=true&type=${formData.type}`);
     } catch (error) {
       console.error('❌ Error creating establishment:', error);
       
@@ -501,9 +560,9 @@ export default function CreateEstablishmentPage() {
 
                   {/* Descripción */}
                   <div className="space-y-2 mb-6">
-                    <Label htmlFor="description">
+                    <Label htmlFor="description" className="flex items-center gap-2">
                       Descripción
-                      <span className="text-xs text-muted-foreground ml-2">(Opcional)</span>
+                      <span className="text-red-500">*</span>
                     </Label>
                     <Textarea
                       id="description"
@@ -512,33 +571,14 @@ export default function CreateEstablishmentPage() {
                       placeholder="Describe tu establecimiento, servicios, especialidades..."
                       rows={4}
                       className="resize-none"
+                      required
                     />
-                    <p className="text-xs text-muted-foreground">Opcional • Ayuda a los usuarios a conocer tu establecimiento</p>
+                    <p className="text-xs text-muted-foreground">Obligatorio • Ayuda a los usuarios a conocer tu establecimiento</p>
                     <p className="text-xs text-muted-foreground">
                       Esta descripción aparecerá en el perfil público de tu establecimiento
                     </p>
                   </div>
 
-                  {/* Capacidad (solo para restaurantes) */}
-                  {formData.type === 'restaurant' && (
-                    <div className="space-y-2">
-                      <Label htmlFor="capacity" className="flex items-center gap-2">
-                        <Users className="w-4 h-4" />
-                        Capacidad (personas)
-                        <span className="text-xs text-muted-foreground ml-2">(Opcional)</span>
-                      </Label>
-                      <Input
-                        id="capacity"
-                        type="number"
-                        value={formData.capacity}
-                        onChange={(e) => handleChange('capacity', e.target.value)}
-                        placeholder="Ej: 50"
-                        min="1"
-                        className="text-base"
-                      />
-                      <p className="text-xs text-muted-foreground">Opcional • Número máximo de comensales</p>
-                    </div>
-                  )}
                 </div>
 
                 <div className="flex justify-end">
@@ -728,9 +768,9 @@ export default function CreateEstablishmentPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {/* Ciudad/Localidad */}
                       <div className="space-y-2">
-                        <Label htmlFor="locality">
+                        <Label htmlFor="locality" className="flex items-center gap-2">
                           Ciudad/Localidad
-                          <span className="text-xs text-muted-foreground ml-2">(Opcional)</span>
+                          <span className="text-red-500">*</span>
                         </Label>
                         <Input
                           id="locality"
@@ -738,15 +778,16 @@ export default function CreateEstablishmentPage() {
                           onChange={(e) => handleChange('locality', e.target.value)}
                           placeholder="Buenos Aires"
                           className="text-base"
+                          required
                         />
-                        <p className="text-xs text-muted-foreground">Se completa automáticamente desde el mapa</p>
+                        <p className="text-xs text-muted-foreground">Obligatorio • Se completa automáticamente desde el mapa</p>
                       </div>
 
                       {/* Código Postal */}
                       <div className="space-y-2">
-                        <Label htmlFor="postal_code">
+                        <Label htmlFor="postal_code" className="flex items-center gap-2">
                           Código Postal
-                          <span className="text-xs text-muted-foreground ml-2">(Opcional)</span>
+                          <span className="text-red-500">*</span>
                         </Label>
                         <Input
                           id="postal_code"
@@ -754,8 +795,9 @@ export default function CreateEstablishmentPage() {
                           onChange={(e) => handleChange('postal_code', e.target.value)}
                           placeholder="C1043"
                           className="text-base"
+                          required
                         />
-                        <p className="text-xs text-muted-foreground">Se completa automáticamente desde el mapa</p>
+                        <p className="text-xs text-muted-foreground">Obligatorio • Se completa automáticamente desde el mapa</p>
                       </div>
 
                       {/* País */}
@@ -777,9 +819,9 @@ export default function CreateEstablishmentPage() {
 
                       {/* Place ID (Google) */}
                       <div className="space-y-2">
-                        <Label htmlFor="place_id">
+                        <Label htmlFor="place_id" className="flex items-center gap-2">
                           Place ID (Google)
-                          <span className="text-xs text-muted-foreground ml-2">(Opcional)</span>
+                          <span className="text-red-500">*</span>
                         </Label>
                         <Input
                           id="place_id"
@@ -787,9 +829,10 @@ export default function CreateEstablishmentPage() {
                           onChange={(e) => handleChange('place_id', e.target.value)}
                           placeholder="ChIJ..."
                           className="text-base"
+                          required
                         />
                         <p className="text-xs text-muted-foreground">
-                          Opcional - ID de Google Places
+                          Obligatorio • Se completa automáticamente desde el mapa
                         </p>
                       </div>
                     </div>
@@ -798,9 +841,9 @@ export default function CreateEstablishmentPage() {
 
                     {/* Información Adicional */}
                     <div className="space-y-2">
-                      <Label htmlFor="additional_info">
+                      <Label htmlFor="additional_info" className="flex items-center gap-2">
                         Información Adicional de Ubicación
-                        <span className="text-xs text-muted-foreground ml-2">(Opcional)</span>
+                        <span className="text-red-500">*</span>
                       </Label>
                       <Textarea
                         id="additional_info"
@@ -809,7 +852,9 @@ export default function CreateEstablishmentPage() {
                         placeholder="Piso, departamento, referencias, etc."
                         rows={2}
                         className="resize-none"
+                        required
                       />
+                      <p className="text-xs text-muted-foreground">Obligatorio • Puede ser un texto descriptivo si no aplica</p>
                     </div>
 
                     {/* Mapa Interactivo */}
