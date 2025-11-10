@@ -94,6 +94,27 @@ export interface ToursAgencyOut {
   review_score?: number;
 }
 
+// Tipos para Tours - Según documentación backend
+export interface TourCreate {
+  agency_id: number;
+  title: string;
+  description?: string;
+  price?: number;
+  duration?: string;
+}
+
+export interface TourOut {
+  id: number;
+  agency_id: number;
+  title: string;
+  description?: string;
+  price?: number;
+  duration?: string;
+  review_score?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface EstablishmentAttributes {
   email?: string;
   name?: string;
@@ -356,43 +377,7 @@ export const establishmentService = {
   },
 
   // GET /api/v1/restaurants/ - Listar todos los restaurantes
-  // GET /api/v1/restaurants/owner/{owner_id} - Get Owner Restaurants
-  listRestaurants: async (token: string, ownerId?: number): Promise<RestaurantOut[]> => {
-    // If ownerId is provided, use the owner-specific endpoint
-    if (ownerId !== undefined) {
-      console.log(`🔵 Obteniendo restaurantes del owner ${ownerId}`);
-      const res = await safeFetch(
-        buildApiUrl(`/restaurants/owner/${ownerId}`),
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
-      );
-
-      let responseData: unknown = null;
-      try {
-        responseData = await res.json();
-        console.log('📥 Restaurantes recibidos:', responseData);
-      } catch (e) {
-        console.error('❌ Error al parsear respuesta JSON:', e);
-      }
-
-      if (!res.ok) {
-        console.error('🔴 Error HTTP:', res.status, res.statusText);
-        const msg = extractErrorMessageFromResponse(
-          responseData,
-          res.statusText || 'Error al obtener restaurantes'
-        );
-        throw new Error(msg);
-      }
-
-      return responseData as RestaurantOut[];
-    }
-
-    // If no ownerId provided, list all restaurants
-    console.log('🔵 Obteniendo lista de restaurantes');
+  listRestaurants: async (token: string): Promise<RestaurantOut[]> => {
     const res = await safeFetch(
       buildApiUrl('/restaurants/'),
       {
@@ -406,13 +391,11 @@ export const establishmentService = {
     let responseData: unknown = null;
     try {
       responseData = await res.json();
-      console.log('📥 Restaurantes recibidos:', responseData);
     } catch (e) {
-      console.error('❌ Error al parsear respuesta JSON:', e);
+      // Error parsing JSON
     }
 
     if (!res.ok) {
-      console.error('🔴 Error HTTP:', res.status, res.statusText);
       const msg = extractErrorMessageFromResponse(
         responseData,
         res.statusText || 'Error al obtener restaurantes'
@@ -423,39 +406,32 @@ export const establishmentService = {
     return responseData as RestaurantOut[];
   },
 
-  // GET /api/v1/tours-agencies/owner/{owner_id} - Get Owner Tours Agencies
-  listToursAgencies: async (token: string, ownerId?: number): Promise<ToursAgencyOut[]> => {
-    // If ownerId is provided, use the owner-specific endpoint
-    if (ownerId !== undefined) {
-      console.log(`🔵 Obteniendo agencias de tours del owner ${ownerId}`);
-      const res = await safeFetch(
-        buildApiUrl(`/tours-agencies/owner/${ownerId}`),
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        }
+  // GET /api/v1/tours-agencies/ - Listar todas las agencias de tours
+  // NOTA: Este endpoint no está disponible en el backend (405 Method Not Allowed)
+  // Usar getOwnerToursAgencies en su lugar
+  listToursAgencies: async (token: string): Promise<ToursAgencyOut[]> => {
+    const res = await safeFetch(
+      buildApiUrl('/tours-agencies/'),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+
+    let responseData: unknown = null;
+    try {
+      responseData = await res.json();
+    } catch (e) {
+      // Error parsing JSON
+    }
+
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al obtener agencias de tours'
       );
-
-      let responseData: unknown = null;
-      try {
-        responseData = await res.json();
-        console.log('📥 Agencias de tours recibidas:', responseData);
-      } catch (e) {
-        console.error('❌ Error al parsear respuesta JSON:', e);
-      }
-
-      if (!res.ok) {
-        console.error('🔴 Error HTTP:', res.status, res.statusText);
-        const msg = extractErrorMessageFromResponse(
-          responseData,
-          res.statusText || 'Error al obtener agencias de tours'
-        );
-        throw new Error(msg);
-      }
-
-      return responseData as ToursAgencyOut[];
+      throw new Error(msg);
     }
 
     // If no ownerId provided, we need to get the current user first
@@ -470,6 +446,376 @@ export const establishmentService = {
     } catch (error) {
       console.error('❌ Error obteniendo agencias de tours:', error);
       throw error;
+    }
+  },
+
+  // GET /api/v1/owners/{owner_id} - Obtener información del owner
+  getOwner: async (ownerId: number, token: string): Promise<any> => {
+    const res = await safeFetch(
+      buildApiUrl(`/owners/${ownerId}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error('No se pudo obtener el owner');
+    }
+
+    const data = await res.json();
+    return data;
+  },
+
+  // GET /api/v1/restaurants/owner/{owner_id} - Obtener restaurantes de un owner
+  getOwnerRestaurants: async (ownerId: number): Promise<RestaurantOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/owner/${ownerId}`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener restaurantes del owner ${ownerId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as RestaurantOut[];
+  },
+
+  // GET /api/v1/tours-agencies/owner/{owner_id} - Obtener agencias de un owner
+  getOwnerToursAgencies: async (ownerId: number): Promise<ToursAgencyOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/owner/${ownerId}`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener agencias del owner ${ownerId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as ToursAgencyOut[];
+  },
+
+  // GET /api/v1/tours/ - Listar todos los tours
+  listTours: async (token: string): Promise<TourOut[]> => {
+    const res = await safeFetch(
+      buildApiUrl('/tours/'),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      console.warn('No se pudieron obtener los tours');
+      return [];
+    }
+
+    const data = await res.json();
+    return data as TourOut[];
+  },
+
+  // GET /api/v1/tours/agency/{agency_id} - Obtener tours de una agencia
+  getAgencyTours: async (agencyId: number): Promise<TourOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours/agency/${agencyId}`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener tours de la agencia ${agencyId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as TourOut[];
+  },
+
+  // GET /api/v1/tours/{tour_id} - Obtener tour por ID
+  getTour: async (tourId: number, token: string): Promise<TourOut> => {
+    const res = await safeFetch(
+      buildApiUrl(`/tours/${tourId}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error('No se pudo obtener el tour');
+    }
+
+    const data = await res.json();
+    return data as TourOut;
+  },
+
+  // GET /api/v1/tours/{tour_id}/images - Obtener imágenes del tour
+  getTourImages: async (tourId: number): Promise<EstablishmentImageOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours/${tourId}/images`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener imágenes del tour ${tourId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut[];
+  },
+
+  // GET /api/v1/tours/{tour_id}/images/{image_id}/file - URL de imagen de tour
+  getTourImageUrl: (tourId: number, imageId: number): string => {
+    return buildApiUrl(`/tours/${tourId}/images/${imageId}/file`);
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id} - Obtener restaurante por ID
+  getRestaurant: async (restaurantId: number, token: string): Promise<RestaurantOut> => {
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/${restaurantId}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error('No se pudo obtener el restaurante');
+    }
+
+    const data = await res.json();
+    return data as RestaurantOut;
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id} - Obtener agencia por ID
+  getToursAgency: async (toursAgencyId: number, token: string): Promise<ToursAgencyOut> => {
+    const res = await safeFetch(
+      buildApiUrl(`/tours-agencies/${toursAgencyId}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error('No se pudo obtener la agencia de tours');
+    }
+
+    const data = await res.json();
+    return data as ToursAgencyOut;
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id}/images - Obtener imágenes del restaurante
+  getRestaurantImages: async (restaurantId: number): Promise<EstablishmentImageOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/images`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener imágenes del restaurante ${restaurantId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut[];
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id}/images - Obtener imágenes de la agencia
+  getToursAgencyImages: async (toursAgencyId: number): Promise<EstablishmentImageOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/images`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener imágenes de la agencia ${toursAgencyId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut[];
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id}/images/{image_id}/file - URL de imagen de restaurante
+  getRestaurantImageUrl: (restaurantId: number, imageId: number): string => {
+    return buildApiUrl(`/restaurants/${restaurantId}/images/${imageId}/file`);
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id}/images/{image_id}/file - URL de imagen de agencia
+  getToursAgencyImageUrl: (toursAgencyId: number, imageId: number): string => {
+    return buildApiUrl(`/tours-agencies/${toursAgencyId}/images/${imageId}/file`);
+  },
+
+  // POST /api/v1/restaurants/{restaurant_id}/images - Subir imagen de restaurante
+  uploadRestaurantImage: async (restaurantId: number, file: File, token: string): Promise<EstablishmentImageOut> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/images`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al subir imagen del restaurante');
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut;
+  },
+
+  // POST /api/v1/tours-agencies/{tours_agency_id}/images - Subir imagen de agencia
+  uploadToursAgencyImage: async (toursAgencyId: number, file: File, token: string): Promise<EstablishmentImageOut> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/images`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al subir imagen de la agencia');
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut;
+  },
+
+  // DELETE /api/v1/restaurants/{restaurant_id}/images/{image_id} - Eliminar imagen de restaurante
+  deleteRestaurantImage: async (restaurantId: number, imageId: number, token: string): Promise<void> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/images/${imageId}`), {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al eliminar imagen del restaurante');
+    }
+  },
+
+  // DELETE /api/v1/tours-agencies/{tours_agency_id}/images/{image_id} - Eliminar imagen de agencia
+  deleteToursAgencyImage: async (toursAgencyId: number, imageId: number, token: string): Promise<void> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/images/${imageId}`), {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al eliminar imagen de la agencia');
+    }
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id}/videos - Obtener videos del restaurante
+  getRestaurantVideos: async (restaurantId: number): Promise<EstablishmentVideoOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/videos`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener videos del restaurante ${restaurantId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentVideoOut[];
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id}/videos - Obtener videos de la agencia
+  getToursAgencyVideos: async (toursAgencyId: number): Promise<EstablishmentVideoOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/videos`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener videos de la agencia ${toursAgencyId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentVideoOut[];
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id}/videos/{video_id}/file - URL de video de restaurante
+  getRestaurantVideoUrl: (restaurantId: number, videoId: number): string => {
+    return buildApiUrl(`/restaurants/${restaurantId}/videos/${videoId}/file`);
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id}/videos/{video_id}/file - URL de video de agencia
+  getToursAgencyVideoUrl: (toursAgencyId: number, videoId: number): string => {
+    return buildApiUrl(`/tours-agencies/${toursAgencyId}/videos/${videoId}/file`);
+  },
+
+  // POST /api/v1/restaurants/{restaurant_id}/videos - Subir video de restaurante
+  uploadRestaurantVideo: async (restaurantId: number, file: File, token: string): Promise<EstablishmentVideoOut> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/videos`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al subir video del restaurante');
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentVideoOut;
+  },
+
+  // POST /api/v1/tours-agencies/{tours_agency_id}/videos - Subir video de agencia
+  uploadToursAgencyVideo: async (toursAgencyId: number, file: File, token: string): Promise<EstablishmentVideoOut> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/videos`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al subir video de la agencia');
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentVideoOut;
+  },
+
+  // DELETE /api/v1/restaurants/{restaurant_id}/videos/{video_id} - Eliminar video de restaurante
+  deleteRestaurantVideo: async (restaurantId: number, videoId: number, token: string): Promise<void> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/videos/${videoId}`), {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al eliminar video del restaurante');
+    }
+  },
+
+  // DELETE /api/v1/tours-agencies/{tours_agency_id}/videos/{video_id} - Eliminar video de agencia
+  deleteToursAgencyVideo: async (toursAgencyId: number, videoId: number, token: string): Promise<void> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/videos/${videoId}`), {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al eliminar video de la agencia');
     }
   },
 

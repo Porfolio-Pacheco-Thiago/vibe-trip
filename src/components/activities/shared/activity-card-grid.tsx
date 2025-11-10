@@ -19,6 +19,7 @@ interface ActivityCardGridProps {
   images: string[];
   showEditButton?: boolean;
   showDetailsButton?: boolean;
+  linkBasePath?: string;
 }
 
 /**
@@ -30,6 +31,7 @@ export default function ActivityCardGrid({
   images,
   showEditButton = false,
   showDetailsButton = true,
+  linkBasePath = '/activity',
 }: ActivityCardGridProps) {
   return (
     <div className="group flex flex-col rounded-xl border border-border bg-card p-5 shadow-md transition-shadow hover:shadow-lg min-h-[340px]">
@@ -68,7 +70,7 @@ export default function ActivityCardGrid({
         <div className="mt-4 flex flex-col gap-2">
           {showEditButton && (
             <Link
-              href={`/activity/${activity.id}/edit`}
+              href={`${linkBasePath}/${activity.id}/edit`}
               className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-secondary/10 text-secondary font-medium text-sm transition-all duration-200 hover:bg-secondary hover:text-white shadow-sm group/edit"
             >
               <Edit2 className="w-4 h-4" />
@@ -77,7 +79,7 @@ export default function ActivityCardGrid({
           )}
           {showDetailsButton && (
             <Link
-              href={`/activity/${activity.id}`}
+              href={`${linkBasePath}/${activity.id}`}
               className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white shadow-sm group/details"
             >
               <span>Ver detalles</span>

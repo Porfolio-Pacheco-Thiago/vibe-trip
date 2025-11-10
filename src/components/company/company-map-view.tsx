@@ -23,23 +23,35 @@ if (typeof window !== 'undefined' && L.Icon.Default) {
 
 interface CompanyMapViewProps {
   establishments: CompanyEstablishment[];
+  ownerLocation?: {
+    latitude: number;
+    longitude: number;
+    name: string;
+  } | null;
 }
 
-export default function CompanyMapView({ establishments }: CompanyMapViewProps) {
+export default function CompanyMapView({ establishments, ownerLocation }: CompanyMapViewProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
 
-  // Calculate center point of all establishments
+  // Calculate center point of all establishments and owner location
   const centerCoords = useMemo(() => {
-    if (establishments.length === 0) {
+    const points = [...establishments.map(e => ({ lat: e.coordinates.lat, lng: e.coordinates.lng }))];
+    
+    // Add owner location if it exists
+    if (ownerLocation && ownerLocation.latitude && ownerLocation.longitude) {
+      points.push({ lat: ownerLocation.latitude, lng: ownerLocation.longitude });
+    }
+    
+    if (points.length === 0) {
       return { lat: -34.6037389, lng: -58.3815704 }; // Buenos Aires default
     }
 
-    const avgLat = establishments.reduce((sum, est) => sum + est.coordinates.lat, 0) / establishments.length;
-    const avgLng = establishments.reduce((sum, est) => sum + est.coordinates.lng, 0) / establishments.length;
+    const avgLat = points.reduce((sum, p) => sum + p.lat, 0) / points.length;
+    const avgLng = points.reduce((sum, p) => sum + p.lng, 0) / points.length;
     
     return { lat: avgLat, lng: avgLng };
-  }, [establishments]);
+  }, [establishments, ownerLocation]);
 
   // Calculate appropriate zoom level based on establishment spread
   const initialZoom = useMemo(() => {
@@ -91,19 +103,78 @@ export default function CompanyMapView({ establishments }: CompanyMapViewProps) 
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
-          {establishments.map((establishment) => (
+          
+          {/* Owner Location Marker */}
+          {ownerLocation && ownerLocation.latitude && ownerLocation.longitude && (
             <Marker
-              key={establishment.id}
-              position={[establishment.coordinates.lat, establishment.coordinates.lng]}
+              key="owner-location"
+              position={[ownerLocation.latitude, ownerLocation.longitude]}
+              icon={L.divIcon({
+                className: 'custom-div-icon',
+                html: `<div style="background-color: #30cfcf; width: 32px; height: 32px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 7h10"/><path d="M7 12h10"/><path d="M7 17h10"/></svg>
+                </div>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 16],
+              })}
             >
               <Popup className="custom-popup">
                 <div className="p-2 min-w-[200px]">
                   <div className="mb-2">
-                    <Badge variant="secondary" className="mb-2">
-                      {getTypeIcon(establishment.type)}
-                      <span className="ml-1">{getTypeLabel(establishment.type)}</span>
+                    <Badge className="mb-2 bg-primary">
+                      <Building2 className="w-3 h-3 mr-1" />
+                      Sede de la empresa
                     </Badge>
                   </div>
+                  
+                  <h3 className="font-semibold text-sm mb-1 text-foreground">
+                    {ownerLocation.name}
+                  </h3>
+                  
+                  <p className="text-xs text-muted-foreground">
+                    Ubicación principal de la empresa
+                  </p>
+                </div>
+              </Popup>
+            </Marker>
+          )}
+          
+          {/* Establishment Markers */}
+          {establishments.map((establishment) => {
+            // Determinar color según tipo
+            const markerColor = establishment.type === 'restaurant' 
+              ? '#f97316' // orange-500
+              : '#10b981'; // green-500
+            const badgeBg = establishment.type === 'restaurant'
+              ? 'bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 text-white'
+              : 'bg-gradient-to-r from-green-500 to-emerald-500 text-white';
+            
+            return (
+              <Marker
+                key={establishment.id}
+                position={[establishment.coordinates.lat, establishment.coordinates.lng]}
+                icon={L.divIcon({
+                  className: 'custom-div-icon',
+                  html: `<div style="background-color: ${markerColor}; width: 28px; height: 28px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; cursor: pointer;">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                      ${establishment.type === 'restaurant' 
+                        ? '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>'
+                        : '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'
+                      }
+                    </svg>
+                  </div>`,
+                  iconSize: [28, 28],
+                  iconAnchor: [14, 14],
+                })}
+              >
+                <Popup className="custom-popup">
+                  <div className="p-2 min-w-[200px]">
+                    <div className="mb-2">
+                      <Badge className={`${badgeBg} border-0 mb-2`}>
+                        {getTypeIcon(establishment.type)}
+                        <span className="ml-1">{getTypeLabel(establishment.type)}</span>
+                      </Badge>
+                    </div>
                   
                   <h3 className="font-semibold text-sm mb-1 text-foreground">
                     {establishment.name}
@@ -130,19 +201,21 @@ export default function CompanyMapView({ establishments }: CompanyMapViewProps) 
                 </div>
               </Popup>
             </Marker>
-          ))}
+            );
+          })}
         </MapContainer>
       );
     };
   }, [centerCoords, initialZoom, establishments]);
 
-  if (establishments.length === 0) {
+  // Show message only if there are no establishments AND no owner location
+  if (establishments.length === 0 && !ownerLocation) {
     return (
       <div className="h-96 w-full rounded-lg border border-dashed border-border bg-muted/20 flex items-center justify-center">
         <div className="text-center">
           <MapPin className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
           <p className="text-sm text-muted-foreground">
-            No hay establecimientos para mostrar en el mapa
+            No hay ubicaciones para mostrar en el mapa
           </p>
         </div>
       </div>

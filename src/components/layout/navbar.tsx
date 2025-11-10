@@ -44,7 +44,6 @@ const roleNavItems: Record<UserRole, Array<{ href: string; label: string }>> = {
   ],
   company: [
     { href: '/company', label: 'Inicio' },
-    { href: '/activity', label: 'Actividades' }, // Solo para empresas
   ],
 };
 

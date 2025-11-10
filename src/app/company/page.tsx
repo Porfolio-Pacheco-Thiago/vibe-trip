@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import type { CompanyProfile, CompanyEstablishment, EstablishmentType } from '@/types/company';
@@ -12,7 +12,7 @@ import MetricCard from '@/components/shared/metric-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, Building2, DollarSign, Calendar, Star } from 'lucide-react';
+import { AlertCircle, Building2, DollarSign, Calendar, Star, Eye } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import dynamic from 'next/dynamic';
 
@@ -39,8 +39,8 @@ const mapOwnerToCompany = (owner: OwnerOut): CompanyProfile => {
   return {
     id: owner.id,
     name: owner.name || 'Empresa sin nombre',
-    // Si tiene profile_picture_url, usarla; si no, dejar vacío (el componente mostrará placeholder)
-    logo: owner.profile_picture_url || '',
+    // Construir URL completa para el logo
+    logo: ownerService.getOwnerProfilePictureUrl(owner.profile_picture_url) || '',
     description: owner.description || undefined,
     contact: {
       email: owner.contact_email || owner.email,
@@ -63,6 +63,7 @@ export default function CompanyProfilePage() {
 
   const [company, setCompany] = useState<CompanyProfile | null>(null);
   const [ownerData, setOwnerData] = useState<OwnerOut | null>(null);
+  const [ownerLocation, setOwnerLocation] = useState<{ latitude: number; longitude: number; name: string } | null>(null);
   const [establishments, setEstablishments] = useState<CompanyEstablishment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -88,75 +89,121 @@ export default function CompanyProfilePage() {
       try {
         // Obtener datos del owner actual
         const owner = await ownerService.getCurrentOwner(token);
-        console.log('✅ Owner data loaded:', owner);
         
         setOwnerData(owner);
         setCompany(mapOwnerToCompany(owner));
 
-        // Cargar restaurantes y agencias de tours del owner actual usando endpoints específicos del owner
-        const [restaurants, toursAgencies] = await Promise.all([
-          establishmentService.listRestaurants(token, owner.id).catch(() => []),
-          establishmentService.listToursAgencies(token, owner.id).catch(() => [])
+        // Cargar ubicación del owner
+        try {
+          const location = await ownerService.getOwnerLocation(owner.id, token);
+          if (location.latitude && location.longitude) {
+            setOwnerLocation({
+              latitude: location.latitude,
+              longitude: location.longitude,
+              name: owner.name || 'Sede de la empresa'
+            });
+          }
+        } catch (err) {
+          // Si no hay ubicación, no es un error crítico
+          console.warn('No se pudo cargar la ubicación del owner');
+        }
+
+        // Cargar restaurantes y agencias de tours del owner directamente
+        const [ownerRestaurants, ownerToursAgencies] = await Promise.all([
+          establishmentService.getOwnerRestaurants(owner.id).catch(() => []),
+          establishmentService.getOwnerToursAgencies(owner.id).catch(() => [])
         ]);
 
-        console.log('✅ Restaurants loaded from /restaurants/owner/{owner_id}:', restaurants.length);
-        console.log('✅ Tours agencies loaded from /tours-agencies/owner/{owner_id}:', toursAgencies.length);
-        console.log('✅ Total establishments (sum):', restaurants.length + toursAgencies.length);
-
-        // Both restaurants and toursAgencies are already filtered by ownerId in the API calls
-        const ownerRestaurants = restaurants;
-        const ownerToursAgencies = toursAgencies;
+        // Cargar imágenes para restaurantes y agencias en paralelo
+        const [restaurantsWithImages, agenciesWithImages] = await Promise.all([
+          Promise.all(
+            ownerRestaurants.map(async (r) => {
+              try {
+                const images = await establishmentService.getRestaurantImages(r.id);
+                return {
+                  ...r,
+                  imageUrl: images.length > 0 
+                    ? establishmentService.getRestaurantImageUrl(r.id, images[0].id)
+                    : undefined
+                };
+              } catch (error) {
+                return { ...r, imageUrl: undefined };
+              }
+            })
+          ),
+          Promise.all(
+            ownerToursAgencies.map(async (t) => {
+              try {
+                const images = await establishmentService.getToursAgencyImages(t.id);
+                return {
+                  ...t,
+                  imageUrl: images.length > 0 
+                    ? establishmentService.getToursAgencyImageUrl(t.id, images[0].id)
+                    : undefined
+                };
+              } catch (error) {
+                return { ...t, imageUrl: undefined };
+              }
+            })
+          )
+        ]);
 
         // Convertir a formato CompanyEstablishment
         const allEstablishments: CompanyEstablishment[] = [
-          ...ownerRestaurants.map(r => ({
+          ...restaurantsWithImages.map((r: any) => ({
             id: r.id,
             name: r.title,
             type: 'restaurant' as EstablishmentType,
-            image: '', // TODO: Agregar cuando tengamos imágenes
-            description: r.description || '',
+            image: r.imageUrl || '/images/placeholder-restaurant.jpg',
+            description: r.description || 'Sin descripción',
             address: r.formatted_address || 'Dirección no especificada',
-            city: r.locality || '',
-            country: r.country || '',
+            city: r.locality || 'Ciudad no especificada',
+            country: r.country || 'País no especificado',
             rating: r.review_score || 0,
-            reviews: 0, // TODO: Obtener desde API cuando esté disponible
-            coordinates: r.latitude && r.longitude ? { lat: r.latitude, lng: r.longitude } : { lat: 0, lng: 0 },
+            reviews: 0,
+            coordinates: {
+              lat: r.latitude || 0,
+              lng: r.longitude || 0
+            },
             companyId: owner.id,
           })),
-          ...ownerToursAgencies.map(t => ({
+          ...agenciesWithImages.map((t: any) => ({
             id: t.id,
             name: t.title,
             type: 'tour_agency' as EstablishmentType,
-            image: '', // TODO: Agregar cuando tengamos imágenes
-            description: t.description || '',
+            image: t.imageUrl || '/images/placeholder-tour.jpg',
+            description: t.description || 'Sin descripción',
             address: t.formatted_address || 'Dirección no especificada',
-            city: t.locality || '',
-            country: t.country || '',
+            city: t.locality || 'Ciudad no especificada',
+            country: t.country || 'País no especificado',
             rating: t.review_score || 0,
-            reviews: 0, // TODO: Obtener desde API cuando esté disponible
-            coordinates: t.latitude && t.longitude ? { lat: t.latitude, lng: t.longitude } : { lat: 0, lng: 0 },
+            reviews: 0,
+            coordinates: {
+              lat: t.latitude || 0,
+              lng: t.longitude || 0
+            },
             companyId: owner.id,
           }))
         ];
 
         setEstablishments(allEstablishments);
-        console.log('✅ Total establishments for owner (combined list):', allEstablishments.length);
-        console.log('✅ Breakdown - Restaurants:', ownerRestaurants.length, '| Tours Agencies:', ownerToursAgencies.length);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error al cargar los datos');
-        console.error('Error fetching company data:', err);
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, [authLoading, isLoggedIn, token, user, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, isLoggedIn, token, user?.role]);
 
-  // Filter establishments by type
-  const filteredEstablishments = selectedType === 'all' 
-    ? establishments 
-    : establishments.filter(est => est.type === selectedType);
+  // Filter establishments by type with memoization
+  const filteredEstablishments = useMemo(() => {
+    return selectedType === 'all' 
+      ? establishments 
+      : establishments.filter(est => est.type === selectedType);
+  }, [selectedType, establishments]);
 
   // Loading state
   if (loading) {
@@ -258,54 +305,31 @@ export default function CompanyProfilePage() {
             </div>
           </button>
 
-          {/* Add Establishment Button */}
-          <Button
-            onClick={() => router.push('/company/establishments/create')}
-            className="gap-2 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all"
-          >
-            <Building2 className="w-4 h-4" />
-            <span className="hidden sm:inline">Agregar Establecimiento</span>
-            <span className="sm:hidden">Agregar</span>
-          </Button>
+          {/* Action Buttons */}
+          <div className="flex gap-3">
+            <Button
+              onClick={() => ownerData && router.push(`/company/${ownerData.id}`)}
+              variant="outline"
+              disabled={!ownerData}
+              className="gap-2 border-primary/20 hover:bg-primary/5 hover:border-primary/40 shadow-sm hover:shadow-md transition-all"
+            >
+              <Eye className="w-4 h-4" />
+              <span className="hidden sm:inline">Ver Perfil Público</span>
+              <span className="sm:hidden">Ver Perfil</span>
+            </Button>
+            <Button
+              onClick={() => router.push('/company/establishments/create')}
+              className="gap-2 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all"
+            >
+              <Building2 className="w-4 h-4" />
+              <span className="hidden sm:inline">Agregar Establecimiento</span>
+              <span className="sm:hidden">Agregar</span>
+            </Button>
+          </div>
         </div>
 
         {/* Mobile Layout */}
         <div className="lg:hidden space-y-6">
-          {/* Metrics */}
-          <div className="grid grid-cols-1 gap-4">
-            <MetricCard
-              title="Establecimientos"
-              value={establishments.length}
-              subtitle={`${establishments.length} establecimiento${establishments.length !== 1 ? 's' : ''}`}
-              icon={Building2}
-              iconGradient="from-purple-500 to-pink-500"
-              showMockBadge={false}
-            />
-            <MetricCard
-              title="Ingresos Totales"
-              value={`$${company.metrics.totalRevenue.toLocaleString('es-AR')} USD`}
-              subtitle="Este mes"
-              icon={DollarSign}
-              iconGradient="from-cyan-500 to-teal-500"
-              showMockBadge={true}
-            />
-            <MetricCard
-              title="Reservaciones"
-              value={145}
-              subtitle="12 pendientes"
-              icon={Calendar}
-              iconGradient="from-blue-500 to-cyan-500"
-              showMockBadge={true}
-            />
-            <MetricCard
-              title="Calificación Promedio"
-              value="4.7"
-              subtitle="/ 5.0"
-              icon={Star}
-              iconGradient="from-yellow-500 to-orange-500"
-              showMockBadge={true}
-            />
-          </div>
 
           {/* Filter */}
           <EstablishmentTypeFilter 
@@ -317,9 +341,9 @@ export default function CompanyProfilePage() {
           <div className="animate-fadeIn delay-300">
             <h2 className="text-xl font-semibold text-foreground mb-4 flex items-center gap-2">
               <Building2 className="w-5 h-5" />
-              Ubicación de establecimientos
+              {ownerLocation ? 'Ubicaciones' : 'Ubicación de establecimientos'}
             </h2>
-            <CompanyMapView establishments={filteredEstablishments} />
+            <CompanyMapView establishments={filteredEstablishments} ownerLocation={ownerLocation} />
           </div>
 
           {/* Establishments List */}
@@ -334,41 +358,6 @@ export default function CompanyProfilePage() {
 
         {/* Desktop Layout */}
         <div className="hidden lg:block space-y-6">
-          {/* Metrics */}
-          <div className="grid grid-cols-4 gap-6">
-            <MetricCard
-              title="Establecimientos"
-              value={establishments.length}
-              subtitle={`${establishments.length} establecimiento${establishments.length !== 1 ? 's' : ''}`}
-              icon={Building2}
-              iconGradient="from-purple-500 to-pink-500"
-              showMockBadge={false}
-            />
-            <MetricCard
-              title="Ingresos Totales"
-              value={`$${company.metrics.totalRevenue.toLocaleString()}`}
-              subtitle="Período actual"
-              icon={DollarSign}
-              iconGradient="from-cyan-500 to-teal-500"
-              showMockBadge
-            />
-            <MetricCard
-              title="Reservaciones"
-              value={company.metrics.totalBookings.toString()}
-              subtitle="Total confirmadas"
-              icon={Calendar}
-              iconGradient="from-blue-500 to-cyan-500"
-              showMockBadge
-            />
-            <MetricCard
-              title="Calificación Promedio"
-              value={company.metrics.averageRating.toFixed(1)}
-              subtitle="De todos los establecimientos"
-              icon={Star}
-              iconGradient="from-yellow-500 to-orange-500"
-              showMockBadge
-            />
-          </div>
 
           {/* Filter Row */}
           <div className="flex items-center">
@@ -382,9 +371,9 @@ export default function CompanyProfilePage() {
           <div className="animate-fadeIn delay-300">
             <h2 className="text-2xl font-semibold text-foreground mb-4 flex items-center gap-2">
               <Building2 className="w-6 h-6" />
-              Ubicación de establecimientos
+              {ownerLocation ? 'Ubicaciones' : 'Ubicación de establecimientos'}
             </h2>
-            <CompanyMapView establishments={filteredEstablishments} />
+            <CompanyMapView establishments={filteredEstablishments} ownerLocation={ownerLocation} />
           </div>
 
           {/* Establishments List */}

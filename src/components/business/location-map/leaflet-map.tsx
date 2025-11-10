@@ -140,7 +140,6 @@ export default function LeafletMap({ coordinates, onCoordinatesChange, onAddress
               postal_code: data.address?.postcode,
               additional_info: data.address?.state || data.address?.suburb || data.address?.neighbourhood || data.address?.county,
             };
-            console.log('📍 Datos completos de ubicación capturados:', locationData);
             onLocationDataChange(locationData);
           }
         } catch {

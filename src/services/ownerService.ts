@@ -87,7 +87,6 @@ export const ownerService = {
    * GET /api/v1/owners/{owner_id} - Obtener información completa del owner
    */
   getOwnerById: async (ownerId: number, token: string): Promise<OwnerOut> => {
-    console.log('🔍 Fetching owner by ID:', ownerId);
     // helper safeFetch (local) - wrap native fetch to provide a friendlier error on network failure
     async function safeFetch(input: RequestInfo, init?: RequestInit) {
       try {
@@ -105,12 +104,10 @@ export const ownerService = {
 
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      console.error('❌ Error fetching owner:', errorData);
       throw new Error(errorData.detail || 'Error al obtener información del propietario');
     }
 
     const data = await res.json();
-    console.log('✅ Owner data retrieved:', data);
     return data as OwnerOut;
   },
 
@@ -118,8 +115,6 @@ export const ownerService = {
    * GET /api/v1/owners/{owner_id}/profile - Obtener atributos de perfil (solo texto)
    */
   getOwnerProfile: async (ownerId: number, token: string): Promise<OwnerProfileAttributes> => {
-    console.log('🔍 Fetching owner profile attributes:', ownerId);
-    
     const res = await safeFetch(buildApiUrl(`/owners/${ownerId}/profile`), {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -128,12 +123,10 @@ export const ownerService = {
 
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      console.error('❌ Error fetching owner profile:', errorData);
       throw new Error(errorData.detail || 'Error al obtener perfil del propietario');
     }
 
     const data = await res.json();
-    console.log('✅ Owner profile retrieved:', data);
     return data as OwnerProfileAttributes;
   },
 
@@ -141,8 +134,6 @@ export const ownerService = {
    * GET /api/v1/owners/{owner_id}/location - Obtener ubicación del owner
    */
   getOwnerLocation: async (ownerId: number, token: string): Promise<OwnerLocation> => {
-    console.log('🔍 Fetching owner location:', ownerId);
-    
     const res = await safeFetch(buildApiUrl(`/owners/${ownerId}/location`), {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -151,12 +142,10 @@ export const ownerService = {
 
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      console.error('❌ Error fetching owner location:', errorData);
       throw new Error(errorData.detail || 'Error al obtener ubicación del propietario');
     }
 
     const data = await res.json();
-    console.log('✅ Owner location retrieved:', data);
     return data as OwnerLocation;
   },
 
@@ -164,8 +153,6 @@ export const ownerService = {
    * GET /api/v1/owners/{owner_id}/profile-picture - Obtener info de foto de perfil
    */
   getOwnerProfilePicture: async (ownerId: number, token: string): Promise<OwnerProfilePictureInfo> => {
-    console.log('🔍 Fetching owner profile picture info:', ownerId);
-    
     const res = await safeFetch(buildApiUrl(`/owners/${ownerId}/profile-picture`), {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -174,12 +161,10 @@ export const ownerService = {
 
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      console.error('❌ Error fetching owner profile picture:', errorData);
       throw new Error(errorData.detail || 'Error al obtener foto de perfil');
     }
 
     const data = await res.json();
-    console.log('✅ Owner profile picture info retrieved:', data);
     return data as OwnerProfilePictureInfo;
   },
 
@@ -192,7 +177,6 @@ export const ownerService = {
     data: OwnerUpdateData,
     token: string
   ): Promise<OwnerOut> => {
-    console.log('📝 Updating owner:', ownerId, data);
 
     // Crear FormData para enviar
     const formData = new FormData();
@@ -224,12 +208,10 @@ export const ownerService = {
 
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      console.error('❌ Error updating owner:', errorData);
       throw new Error(errorData.detail || 'Error al actualizar propietario');
     }
 
     const responseData = await res.json();
-    console.log('✅ Owner updated successfully:', responseData);
     return responseData as OwnerOut;
   },
 
@@ -241,8 +223,6 @@ export const ownerService = {
     location: OwnerLocation,
     token: string
   ): Promise<OwnerLocation> => {
-    console.log('📍 Updating owner location:', ownerId, location);
-
     const res = await safeFetch(buildApiUrl(`/owners/${ownerId}/location`), {
       method: 'PUT',
       headers: {
@@ -254,12 +234,10 @@ export const ownerService = {
 
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
-      console.error('❌ Error updating owner location:', errorData);
       throw new Error(errorData.detail || 'Error al actualizar ubicación');
     }
 
     const responseData = await res.json();
-    console.log('✅ Owner location updated successfully:', responseData);
     return responseData as OwnerLocation;
   },
 
@@ -268,7 +246,6 @@ export const ownerService = {
    * Usa el endpoint /api/v1/auth/me y luego obtiene los datos completos
    */
   getCurrentOwner: async (token: string): Promise<OwnerOut> => {
-    console.log('🔍 Fetching current owner from JWT token');
     
     // Primero obtenemos el user desde auth/me
     const meRes = await safeFetch(buildApiUrl('/auth/me'), {
@@ -282,7 +259,6 @@ export const ownerService = {
     }
 
     const meData = await meRes.json();
-    console.log('✅ Current user from /auth/me:', meData);
 
     // El endpoint /auth/me devuelve el ID del owner
     const ownerId = meData.id;
@@ -293,5 +269,50 @@ export const ownerService = {
 
     // Ahora obtenemos los datos completos del owner
     return await ownerService.getOwnerById(ownerId, token);
+  },
+
+  /**
+   * Construir URL completa para la foto de perfil del owner
+   * El backend devuelve una ruta relativa, necesitamos construir la URL completa
+   * 
+   * IMPORTANTE: El backend devuelve URLs con /uploads/establishments/ pero las imágenes
+   * de owners están en /uploads/owners/. Este helper corrige automáticamente.
+   */
+  getOwnerProfilePictureUrl: (profilePictureUrl: string | null | undefined): string | null => {
+    if (!profilePictureUrl) return null;
+    
+    // Si ya es una URL completa (http/https), solo corregir el path si es necesario
+    if (profilePictureUrl.startsWith('http://') || profilePictureUrl.startsWith('https://')) {
+      // Aún así, corregir el path establishments -> owners
+      if (profilePictureUrl.includes('/uploads/establishments/')) {
+        return profilePictureUrl.replace('/uploads/establishments/', '/uploads/owners/');
+      }
+      return profilePictureUrl;
+    }
+    
+    // FIX CRÍTICO: El backend devuelve /uploads/establishments/ para owners
+    // Esto es un bug del backend - necesitamos corregirlo en el frontend
+    let correctedUrl = profilePictureUrl;
+    
+    // Remover el prefijo /api/v1 si existe (a veces el backend lo incluye)
+    if (correctedUrl.startsWith('/api/v1/')) {
+      correctedUrl = correctedUrl.replace('/api/v1/', '/');
+    }
+    
+    // Reemplazar establishments por owners
+    if (correctedUrl.includes('/uploads/establishments/')) {
+      correctedUrl = correctedUrl.replace('/uploads/establishments/', '/uploads/owners/');
+    }
+    
+    // Si no tiene el prefijo /uploads/, agregarlo
+    if (!correctedUrl.startsWith('/uploads/')) {
+      // Si solo es el nombre del archivo, agregar la ruta completa
+      if (!correctedUrl.startsWith('/')) {
+        correctedUrl = `/uploads/owners/${correctedUrl}`;
+      }
+    }
+    
+    // Construir la URL completa
+    return buildApiUrl(correctedUrl);
   },
 };

@@ -55,14 +55,18 @@ export default function ActivityMediaManager({
     const loadExistingMedia = async () => {
       try {
         setLoadingExisting(true);
+        console.log('📦 ActivityMediaManager: Loading media for activity:', activityId);
         const [images, videos] = await Promise.all([
           activityMediaService.getImages(activityId),
           activityMediaService.getVideos(activityId),
         ]);
+        console.log('✅ ActivityMediaManager: Loaded', images.length, 'images and', videos.length, 'videos');
+        console.log('🖼️ Images:', images);
+        console.log('🎥 Videos:', videos);
         setExistingImages(images);
         setExistingVideos(videos);
       } catch (err) {
-        console.error('Error loading existing media:', err);
+        console.error('❌ ActivityMediaManager: Error loading existing media:', err);
         // Don't show error for empty results
         if (err instanceof Error && !err.message.includes('404')) {
           setError('Error al cargar medios existentes');
@@ -310,6 +314,14 @@ export default function ActivityMediaManager({
 
   return (
     <div className="space-y-6">
+      {/* Loading State */}
+      {loadingExisting && (
+        <div className="flex items-center justify-center py-8 text-muted-foreground">
+          <Loader2 className="h-6 w-6 animate-spin mr-2" />
+          <span className="text-sm">Cargando imágenes y videos existentes...</span>
+        </div>
+      )}
+
       {/* Error Alert */}
       {error && (
         <Alert variant="destructive" appearance="light" close={true} onClose={() => setError(null)}>
@@ -332,6 +344,7 @@ export default function ActivityMediaManager({
       )}
 
       {/* PHOTOS SECTION */}
+      {!loadingExisting && (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <label className="flex items-center gap-2 text-sm font-medium">
@@ -494,8 +507,10 @@ export default function ActivityMediaManager({
           Formatos soportados: JPG, PNG, WebP, GIF • Máx {(MAX_IMAGE_SIZE / (1024 * 1024)).toFixed(0)}MB por archivo • Máx {MAX_IMAGES} imágenes
         </p>
       </div>
+      )}
 
       {/* VIDEOS SECTION */}
+      {!loadingExisting && (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <label className="flex items-center gap-2 text-sm font-medium">
@@ -656,6 +671,7 @@ export default function ActivityMediaManager({
           Formatos soportados: MP4, MPEG, MOV, AVI, WebM • Máx {(MAX_VIDEO_SIZE / (1024 * 1024)).toFixed(0)}MB por archivo • Máx {MAX_VIDEOS} videos
         </p>
       </div>
+      )}
     </div>
   );
 }

@@ -44,12 +44,10 @@ function VerifyEmailContent() {
 
   const handleVerificationSuccess = () => {
     // Custom success handler if needed
-    console.log('✅ Email verified successfully');
   };
 
   const handleResendSuccess = () => {
     // Custom resend success handler if needed
-    console.log('📧 Verification code resent');
   };
 
   return (

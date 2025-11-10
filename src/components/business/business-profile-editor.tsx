@@ -305,14 +305,59 @@ export default function BusinessProfileEditor() {
         };
         
         setProfile(newProfile);
+        // --- Precargar horarios ---
+        try {
+          const horariosData: Record<string, any> = await establishmentService.getOpeningHours(establishmentId);
+          const diasSemana = [
+            "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
+          ];
+          const diasMap = [
+            "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+          ];
+          const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
+          diasMap.forEach((dia, idx) => {
+            const open = horariosData[`${dia}_open_hour`];
+            const close = horariosData[`${dia}_close_hour`];
+            if (open && close) {
+              const inicio = open.length >= 5 ? open.slice(0,5) : "";
+              const fin = close.length >= 5 ? close.slice(0,5) : "";
+              const key = `${inicio}-${fin}`;
+              if (!bloques[key]) {
+                bloques[key] = { dias: [diasSemana[idx]], inicio, fin };
+              } else {
+                bloques[key].dias.push(diasSemana[idx]);
+              }
+            }
+          });
+          setProfile((prev) => ({
+            ...prev,
+            horarios: Object.values(bloques),
+          }));
+        } catch (e) {
+          console.warn("[fetchProfile] No hay horarios configurados o error al cargarlos:", e);
+        }
         
         // --- Precargar imágenes ---
         try {
-          const imagesList = await establishmentMediaService.getImages(establishmentId, establishmentType);
+          console.log(`📸 [precarga-fotos] Cargando imágenes para ${establishmentType} ID:${establishmentId}`);
+          
+          // Usar la API correcta según el tipo
+          const imagesList = establishmentType === 'restaurant'
+            ? await establishmentService.getRestaurantImages(establishmentId)
+            : await establishmentService.getToursAgencyImages(establishmentId);
+          
+          console.log(`✅ [precarga-fotos] Encontradas ${imagesList.length} imágenes`);
+          
           const photoFiles: File[] = [];
           for (const img of imagesList) {
             try {
-              const url = establishmentMediaService.getImageFileUrl(establishmentId, img.id, establishmentType);
+              // Usar la URL correcta según el tipo
+              const url = establishmentType === 'restaurant'
+                ? establishmentService.getRestaurantImageUrl(establishmentId, img.id)
+                : establishmentService.getToursAgencyImageUrl(establishmentId, img.id);
+              
+              console.log(`📎 [precarga-fotos] Descargando imagen desde: ${url}`);
+              
               const fileRes = await fetch(url, {
                 headers: { Authorization: `Bearer ${token}` },
               });
@@ -320,26 +365,46 @@ export default function BusinessProfileEditor() {
                 const blob = await fileRes.blob();
                 const file = new File([blob], img.original_filename || `foto-${img.id}.jpg`, { type: img.mime_type || blob.type });
                 photoFiles.push(file);
+                console.log(`✓ [precarga-fotos] Imagen ${img.id} descargada correctamente`);
+              } else {
+                console.warn(`⚠ [precarga-fotos] Error al descargar imagen ${img.id}: ${fileRes.status}`);
               }
             } catch (e) {
               console.error('[precarga-fotos] Error al descargar una imagen:', e);
             }
           }
+          
           setProfile((prev) => ({
             ...prev,
             media: { ...prev.media, photos: photoFiles },
           }));
+          
+          console.log(`🎉 [precarga-fotos] Total descargadas: ${photoFiles.length} imágenes`);
         } catch (e) {
-          console.error('[precarga-fotos] Error al precargar imágenes:', e);
+          console.warn('[precarga-fotos] No hay imágenes o error al cargarlas:', e);
         }
         
         // --- Precargar videos ---
         try {
-          const videosList = await establishmentMediaService.getVideos(establishmentId, establishmentType);
+          console.log(`🎥 [precarga-videos] Cargando videos para ${establishmentType} ID:${establishmentId}`);
+          
+          // Usar la API correcta según el tipo
+          const videosList = establishmentType === 'restaurant'
+            ? await establishmentService.getRestaurantVideos(establishmentId)
+            : await establishmentService.getToursAgencyVideos(establishmentId);
+          
+          console.log(`✅ [precarga-videos] Encontrados ${videosList.length} videos`);
+          
           const videoFiles: File[] = [];
           for (const vid of videosList) {
             try {
-              const url = establishmentMediaService.getVideoFileUrl(establishmentId, vid.id, establishmentType);
+              // Usar la URL correcta según el tipo
+              const url = establishmentType === 'restaurant'
+                ? establishmentService.getRestaurantVideoUrl(establishmentId, vid.id)
+                : establishmentService.getToursAgencyVideoUrl(establishmentId, vid.id);
+              
+              console.log(`📎 [precarga-videos] Descargando video desde: ${url}`);
+              
               const fileRes = await fetch(url, {
                 headers: { Authorization: `Bearer ${token}` },
               });
@@ -347,17 +412,23 @@ export default function BusinessProfileEditor() {
                 const blob = await fileRes.blob();
                 const file = new File([blob], vid.original_filename || `video-${vid.id}.mp4`, { type: vid.mime_type || blob.type });
                 videoFiles.push(file);
+                console.log(`✓ [precarga-videos] Video ${vid.id} descargado correctamente`);
+              } else {
+                console.warn(`⚠ [precarga-videos] Error al descargar video ${vid.id}: ${fileRes.status}`);
               }
             } catch (e) {
               console.error('[precarga-videos] Error al descargar un video:', e);
             }
           }
+          
           setProfile((prev) => ({
             ...prev,
             media: { ...prev.media, videos: videoFiles },
           }));
+          
+          console.log(`🎉 [precarga-videos] Total descargados: ${videoFiles.length} videos`);
         } catch (e) {
-          console.error('[precarga-videos] Error al precargar videos:', e);
+          console.warn('[precarga-videos] No hay videos o error al cargarlos:', e);
         }
         
       } catch (e) {
@@ -385,16 +456,31 @@ export default function BusinessProfileEditor() {
   }, [profile.website, profile.socialMedia.facebook, profile.socialMedia.instagram, profile.socialMedia.twitter]);
 
   // Validación para habilitar el botón de guardar cambios
-  const isProfileValid =
-    profile.name.trim().length > 0 &&
-    profile.type.trim().length > 0 &&
-    profile.description.trim().length > 0 &&
-    (profile.phone.trim().length > 0 || profile.email.trim().length > 0) &&
-    profile.address.trim().length > 0 &&
-    (profile.coordinates.lat !== 0 || profile.coordinates.lng !== 0) &&
-    // --- URLs válidas ---
-    !urlErrors.website && !urlErrors.facebook && !urlErrors.instagram && !urlErrors.twitter &&
-    Object.values(linkErrors).every((err) => !err);
+  const validationChecks = {
+    name: profile.name.trim().length > 0,
+    type: profile.type.trim().length > 0,
+    description: profile.description.trim().length > 0,
+    contact: profile.phone.trim().length > 0 || profile.email.trim().length > 0,
+    address: profile.address.trim().length > 0,
+    coordinates: profile.coordinates.lat !== 0 || profile.coordinates.lng !== 0,
+    media: profile.media.photos.length > 0 || profile.media.videos.length > 0,
+    urls: !urlErrors.website && !urlErrors.facebook && !urlErrors.instagram && !urlErrors.twitter && Object.values(linkErrors).every((err) => !err)
+  };
+
+  const isProfileValid = Object.values(validationChecks).every(check => check);
+  
+  // Calcular progreso del perfil
+  const totalFields = 7; // nombre, tipo, descripción, contacto, dirección, ubicación, multimedia
+  const completedFields = [
+    validationChecks.name,
+    validationChecks.type,
+    validationChecks.description,
+    validationChecks.contact,
+    validationChecks.address,
+    validationChecks.coordinates,
+    validationChecks.media
+  ].filter(Boolean).length;
+  const profileProgress = Math.round((completedFields / totalFields) * 100);
 
   const handleInputChange = (field: string, value: any) => {
     setProfile((prev) => ({ ...prev, [field]: value }))
@@ -499,7 +585,7 @@ export default function BusinessProfileEditor() {
       return;
     }
     
-    setHasChanges(false);
+    // NO resetear hasChanges aquí, solo al final si todo sale bien
     setSuccessMessage(null);
     setErrorMessage(null);
     setIsSaving(true);
@@ -558,15 +644,64 @@ export default function BusinessProfileEditor() {
     
     try {
       // Usar el endpoint correcto según el tipo de establecimiento
+      let result;
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
+      // Normalizar la URL base (quitar /api/v1 si existe para evitar duplicación)
+      const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
+      
       if (profile.establishmentType === 'restaurant') {
-        await establishmentService.updateRestaurant(profile.id, payload, token);
+        const endpoint = `${baseUrl}/api/v1/restaurants/${profile.id}`;
+        
+        const response = await fetch(endpoint, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.detail || `Error HTTP ${response.status}: ${response.statusText}`);
+        }
+        
+        result = await response.json();
+      } else if (profile.establishmentType === 'tours_agency') {
+        const endpoint = `${baseUrl}/api/v1/tours-agencies/${profile.id}`;
+        
+        const response = await fetch(endpoint, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify(payload),
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.detail || `Error HTTP ${response.status}: ${response.statusText}`);
+        }
+        
+        result = await response.json();
       } else {
-        await establishmentService.updateToursAgency(profile.id, payload, token);
+        throw new Error(`Tipo de establecimiento desconocido: ${profile.establishmentType}`);
       }
-    } catch (e) {
-      console.error("[handleSave] Error en updateEstablishment:", e);
-      const errorMessage = e instanceof Error ? e.message : 'Error desconocido al guardar el perfil';
-      setErrorMessage(`Error al guardar el perfil: ${errorMessage}`);
+    } catch (e: any) {
+      console.error("[handleSave] Error al guardar perfil:", e.message);
+      
+      let errorMsg = "Error desconocido al guardar el perfil";
+      
+      if (e?.message?.includes("Not found") || e?.message?.includes("404")) {
+        errorMsg = `Establecimiento no encontrado (ID: ${profile.id}). Puede que el establecimiento haya sido eliminado o no tengas permisos para editarlo.`;
+      } else if (e?.message) {
+        errorMsg = e.message;
+      } else if (e?.response?.data?.detail) {
+        errorMsg = e.response.data.detail;
+      }
+      
+      setErrorMessage("❌ Error al guardar el perfil: " + errorMsg);
       setIsSaving(false);
       return;
     }
@@ -605,41 +740,255 @@ export default function BusinessProfileEditor() {
       locationPayload.additional_info = profile.locationData.additional_info;
     }
     
-    console.log('📍 Enviando datos de ubicación al backend:', locationPayload);
-    
     try {
       // Usar el endpoint correcto según el tipo de establecimiento
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
+      const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
+      
+      let endpoint = '';
       if (profile.establishmentType === 'restaurant') {
-        await establishmentService.updateRestaurantLocation(profile.id, locationPayload, token);
-      } else {
-        await establishmentService.updateToursAgencyLocation(profile.id, locationPayload, token);
+        endpoint = `${baseUrl}/api/v1/restaurants/${profile.id}/location`;
+      } else if (profile.establishmentType === 'tours_agency') {
+        endpoint = `${baseUrl}/api/v1/tours-agencies/${profile.id}/location`;
       }
-    } catch (e) {
-      console.error("[handleSave] Error al actualizar ubicación:", e);
-      setErrorMessage("Error al guardar la ubicación del establecimiento");
+      
+      const response = await fetch(endpoint, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(locationPayload),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.detail || `Error HTTP ${response.status}: ${response.statusText}`);
+      }
+    } catch (e: any) {
+      console.error("[handleSave] Error al actualizar ubicación:", e.message);
+      const errorMsg = e?.message || e?.response?.data?.detail || "Error desconocido";
+      setErrorMessage("❌ Error al guardar la ubicación: " + errorMsg);
       setIsSaving(false);
       return;
     }
     // Guardar imágenes: borrar todas y subir las nuevas (opcional)
     try {
-      await establishmentMediaService.deleteAllImages(profile.id, token, profile.establishmentType);
-      if (profile.media.photos.length > 0) {
-        await establishmentMediaService.uploadImages(profile.id, profile.media.photos, token, profile.establishmentType);
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
+      const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
+      
+      const baseEndpoint = profile.establishmentType === 'restaurant' 
+        ? `${baseUrl}/api/v1/restaurants/${profile.id}/images`
+        : `${baseUrl}/api/v1/tours-agencies/${profile.id}/images`;
+      
+      // Primero obtener todas las imágenes actuales
+      const getResponse = await fetch(baseEndpoint, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      
+      if (getResponse.ok) {
+        const currentImages = await getResponse.json();
+        
+        // Eliminar cada imagen
+        for (const img of currentImages) {
+          await fetch(`${baseEndpoint}/${img.id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` },
+          });
+        }
       }
-    } catch (e) {
-      // Images are optional, so we log the error but don't stop the save process
-      console.warn("[handleSave] Warning: Error al actualizar imágenes (opcional):", e);
+      
+      // Subir nuevas imágenes
+      if (profile.media.photos.length > 0) {
+        for (const photo of profile.media.photos) {
+          const formData = new FormData();
+          formData.append('file', photo);
+          
+          const uploadResponse = await fetch(baseEndpoint, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: formData,
+          });
+          
+          if (!uploadResponse.ok) {
+            const errorData = await uploadResponse.json().catch(() => ({}));
+            throw new Error(errorData.detail || `Error al subir imagen: ${photo.name}`);
+          }
+        }
+      }
+    } catch (e: any) {
+      console.error("[handleSave] Error al actualizar imágenes:", e.message);
+      const errorMsg = e?.message || e?.response?.data?.detail || "Error desconocido";
+      setErrorMessage("❌ Error al guardar las imágenes: " + errorMsg);
+      setIsSaving(false);
+      return;
     }
     // Guardar videos: borrar todos y subir los nuevos (opcional)
     try {
-      await establishmentMediaService.deleteAllVideos(profile.id, token, profile.establishmentType);
-      if (profile.media.videos.length > 0) {
-        await establishmentMediaService.uploadVideos(profile.id, profile.media.videos, token, profile.establishmentType);
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
+      const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
+      
+      const baseEndpoint = profile.establishmentType === 'restaurant' 
+        ? `${baseUrl}/api/v1/restaurants/${profile.id}/videos`
+        : `${baseUrl}/api/v1/tours-agencies/${profile.id}/videos`;
+      
+      // Primero obtener todos los videos actuales
+      const getResponse = await fetch(baseEndpoint, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      });
+      
+      if (getResponse.ok) {
+        const currentVideos = await getResponse.json();
+        
+        // Eliminar cada video
+        for (const vid of currentVideos) {
+          await fetch(`${baseEndpoint}/${vid.id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` },
+          });
+        }
       }
-    } catch (e) {
-      // Videos are optional, so we log the error but don't stop the save process
-      console.warn("[handleSave] Warning: Error al actualizar videos (opcional):", e);
+      
+      // Subir nuevos videos
+      if (profile.media.videos.length > 0) {
+        for (const video of profile.media.videos) {
+          const formData = new FormData();
+          formData.append('file', video);
+          
+          const uploadResponse = await fetch(baseEndpoint, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: formData,
+          });
+          
+          if (!uploadResponse.ok) {
+            const errorData = await uploadResponse.json().catch(() => ({}));
+            throw new Error(errorData.detail || `Error al subir video: ${video.name}`);
+          }
+        }
+      }
+    } catch (e: any) {
+      console.error("[handleSave] Error al actualizar videos:", e.message);
+      const errorMsg = e?.message || e?.response?.data?.detail || "Error desconocido";
+      setErrorMessage("❌ Error al guardar los videos: " + errorMsg);
+      setIsSaving(false);
+      return;
     }
+    
+    // Guardar menú PDF (solo para restaurantes)
+    if (profile.establishmentType === 'restaurant' && profile.menuPdf) {
+      try {
+        const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
+        const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
+        
+        const formData = new FormData();
+        formData.append('file', profile.menuPdf);
+        
+        const response = await fetch(
+          `${baseUrl}/api/v1/restaurants/${profile.id}/menu`,
+          {
+            method: 'PUT',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+            },
+            body: formData,
+          }
+        );
+        
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new Error(errorData.detail || 'Error al subir el menú PDF');
+        }
+      } catch (e: any) {
+        console.error("[handleSave] Error al actualizar menú PDF:", e.message);
+        setErrorMessage("Error al guardar el menú PDF: " + (e?.message || "Error desconocido"));
+        setIsSaving(false);
+        return;
+      }
+    }
+    
+    // Guardar horarios de apertura (opcional - no bloquea si falla)
+    if (profile.horarios && profile.horarios.length > 0) {
+      try {
+        const diasMap = [
+          "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+        ];
+        const nombreDias = [
+          "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
+        ];
+        const horariosPayload: Record<string, string | null> = {};
+        diasMap.forEach((dia) => {
+          horariosPayload[`${dia}_open_hour`] = null;
+          horariosPayload[`${dia}_close_hour`] = null;
+        });
+        // Función para formatear a HH:mm:ss o null (backend acepta este formato)
+        function toBackendTime(val: string): string | null {
+          if (!val) return null;
+          // Si ya está en formato HH:mm, convertir a HH:mm:ss
+          if (/^\d{2}:\d{2}$/.test(val)) return `${val}:00`;
+          // Si ya tiene segundos, dejarlo así
+          if (/^\d{2}:\d{2}:\d{2}$/.test(val)) return val;
+          return val; // fallback
+        }
+        profile.horarios.forEach((bloque) => {
+          bloque.dias.forEach((diaNombre) => {
+            const idx = nombreDias.indexOf(diaNombre);
+            if (idx !== -1) {
+              const diaKey = diasMap[idx];
+              const inicio = toBackendTime(bloque.inicio);
+              const fin = toBackendTime(bloque.fin);
+              horariosPayload[`${diaKey}_open_hour`] = inicio;
+              horariosPayload[`${diaKey}_close_hour`] = fin;
+            }
+          });
+        });
+        const fullPayload = { establishment_id: profile.id, ...horariosPayload };
+        
+        // Determinar endpoint según tipo
+        const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
+        const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
+        
+        const horariosEndpoint = profile.establishmentType === 'restaurant'
+          ? `${baseUrl}/api/v1/restaurant-opening-hours`
+          : `${baseUrl}/api/v1/establishment-opening-hours`;
+        
+        // Intentar actualizar
+        const updateResponse = await fetch(`${horariosEndpoint}/${profile.id}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify(horariosPayload),
+        });
+        
+        if (updateResponse.ok) {
+          // Success - horarios actualizados
+        } else if (updateResponse.status === 404) {
+          // No existen, crear nuevos
+          const createResponse = await fetch(horariosEndpoint, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`,
+            },
+            body: JSON.stringify(fullPayload),
+          });
+          
+          if (!createResponse.ok) {
+            // Horarios no soportados - continuar sin error
+            console.warn('[handleSave] Endpoint de horarios no disponible (404)');
+          }
+        }
+      } catch (err: any) {
+        // Horarios son opcionales - solo advertir, no bloquear
+        console.warn('[handleSave] No se pudieron guardar los horarios (opcional):', err.message);
+      }
+    }
+    
+    // Si llegamos aquí, TODO se guardó exitosamente
+    // Ahora sí resetear el estado de cambios
+    setHasChanges(false);
     
     // Mostrar mensaje de éxito
     setSuccessMessage("¡Perfil guardado exitosamente!");
@@ -715,22 +1064,47 @@ export default function BusinessProfileEditor() {
 
       {/* New Establishment Info Banner */}
       {isNewEstablishment && (
-        <Alert className="mb-6 border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950">
+        <Alert className="mb-6 border-emerald-200 bg-gradient-to-r from-emerald-50 to-green-50 dark:border-emerald-800 dark:bg-emerald-950">
           <AlertIcon>
-            <CircleCheck className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+            <CircleCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
           </AlertIcon>
-          <AlertTitle className="text-blue-900 dark:text-blue-100">
-            ¡Establecimiento creado exitosamente!
+          <AlertTitle className="text-emerald-900 dark:text-emerald-100 text-lg font-bold">
+            ¡Establecimiento creado exitosamente! 🎉
           </AlertTitle>
-          <div className="mt-2 text-sm text-blue-800 dark:text-blue-200">
-            <p className="mb-2">
-              Ahora puedes completar tu perfil agregando:
+          <div className="mt-3 text-sm text-emerald-800 dark:text-emerald-200">
+            <p className="mb-3 font-medium">
+              Tu establecimiento ya está en el sistema. Ahora completá tu perfil para que los clientes puedan encontrarte:
             </p>
-            <ul className="list-disc list-inside space-y-1 ml-2">
-              <li>Imágenes de tu establecimiento (recomendado)</li>
-              <li>Videos promocionales (opcional)</li>
-              {profile.type === 'Gastronómico' && <li>Menú en PDF o JPG (opcional)</li>}
-            </ul>
+            <div className="grid md:grid-cols-2 gap-2">
+              <div className="flex items-start gap-2">
+                <span className="text-emerald-600 mt-0.5">✓</span>
+                <span>Fotos de alta calidad (obligatorio)</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-emerald-600 mt-0.5">✓</span>
+                <span>Descripción completa</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-emerald-600 mt-0.5">✓</span>
+                <span>Ubicación exacta en el mapa</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-emerald-600 mt-0.5">✓</span>
+                <span>Horarios de atención</span>
+              </div>
+              {profile.establishmentType === 'restaurant' && (
+                <>
+                  <div className="flex items-start gap-2">
+                    <span className="text-emerald-600 mt-0.5">✓</span>
+                    <span>Menú en PDF (opcional)</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-emerald-600 mt-0.5">✓</span>
+                    <span>Capacidad del local</span>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </Alert>
       )}
@@ -759,79 +1133,199 @@ export default function BusinessProfileEditor() {
 
             <div className="space-y-4">
               <div>
-                <Label htmlFor="business-name">Nombre del establecimiento *</Label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label htmlFor="business-name">Nombre del establecimiento *</Label>
+                  {validationChecks.name && (
+                    <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
+                      ✓ Completo
+                    </Badge>
+                  )}
+                </div>
                 <Input
                   id="business-name"
                   value={profile.name}
                   onChange={(e) => handleInputChange("name", e.target.value)}
                   placeholder="Ej: Café Central"
-                  className="mt-1.5"
+                  className={`mt-1.5 ${!validationChecks.name && profile.name ? 'border-yellow-400' : ''}`}
                 />
+                {!validationChecks.name && (
+                  <p className="mt-1 text-xs text-amber-600">⚠️ Campo obligatorio</p>
+                )}
               </div>
 
               <div>
-                <Label htmlFor="business-type">Tipo de establecimiento *</Label>
-                <Select value={profile.type} onValueChange={(value) => handleInputChange("type", value)}>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label htmlFor="business-type">Tipo de establecimiento *</Label>
+                  {validationChecks.type && (
+                    <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
+                      ✓ Completo
+                    </Badge>
+                  )}
+                </div>
+                <Select value={profile.type} onValueChange={(value) => handleInputChange("type", value)} disabled>
                   <SelectTrigger id="business-type" className="mt-1.5">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Restaurante">Restaurante</SelectItem>
-                    <SelectItem value="Hospedaje">Hospedaje</SelectItem>
-                    <SelectItem value="Actividad">Actividad</SelectItem>
+                    <SelectItem value="Agencia de Tours">Agencia de Tours</SelectItem>
                   </SelectContent>
                 </Select>
+                <p className="mt-1 text-xs text-muted-foreground">El tipo de establecimiento no se puede modificar</p>
               </div>
 
               <div>
-                <Label htmlFor="description">Descripción *</Label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label htmlFor="description">Descripción *</Label>
+                  {validationChecks.description && (
+                    <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
+                      ✓ Completo
+                    </Badge>
+                  )}
+                </div>
                 <Textarea
                   id="description"
                   value={profile.description}
-                  onChange={(e) => handleInputChange("description", e.target.value)}
-                  placeholder="Contale a los clientes sobre tu establecimiento..."
-                  rows={4}
-                  className="mt-1.5"
+                  onChange={(e) => {
+                    if (e.target.value.length <= 1000) {
+                      handleInputChange("description", e.target.value)
+                    }
+                  }}
+                  placeholder="Contale a los clientes sobre tu establecimiento... Describí qué te hace único, qué experiencias ofrecés, tu historia..."
+                  rows={6}
+                  className={`mt-1.5 ${!validationChecks.description && profile.description ? 'border-yellow-400' : ''}`}
                 />
-                <p className="mt-1.5 text-xs text-muted-foreground">{profile.description.length}/500 caracteres</p>
+                <div className="mt-1.5 flex items-center justify-between">
+                  <p className="text-xs text-muted-foreground">{profile.description.length}/1000 caracteres</p>
+                  {!validationChecks.description && (
+                    <p className="text-xs text-amber-600">⚠️ Campo obligatorio</p>
+                  )}
+                </div>
               </div>
               
               {/* Campos específicos de restaurante */}
               {profile.establishmentType === 'restaurant' && (
-                <>
+                <div className="border-t border-border pt-4 mt-6 space-y-4">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-lg">🍽️</span>
+                    <Label className="text-base font-semibold">Información del restaurante</Label>
+                  </div>
+                  
                   <div>
-                    <Label htmlFor="menuPdf">Menú (PDF)</Label>
-                    <div className="mt-1.5">
-                      {profile.menuPdfUrl && (
-                        <div className="mb-2 p-2 bg-muted rounded flex items-center justify-between">
-                          <span className="text-sm">Menú actual</span>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <Label htmlFor="capacity">Capacidad (opcional)</Label>
+                      {profile.capacity && profile.capacity > 0 && (
+                        <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
+                          ✓ {profile.capacity} personas
+                        </Badge>
+                      )}
+                    </div>
+                    <Input
+                      id="capacity"
+                      type="number"
+                      min="1"
+                      max="10000"
+                      value={profile.capacity || ''}
+                      onChange={(e) => handleInputChange("capacity", e.target.value ? Number(e.target.value) : undefined)}
+                      placeholder="Ej: 50"
+                      className="mt-1.5"
+                    />
+                    <p className="mt-1 text-xs text-muted-foreground">Capacidad máxima de comensales en tu restaurante</p>
+                  </div>
+                  
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <Label htmlFor="menuPdf">Menú (PDF - opcional)</Label>
+                      {(profile.menuPdfUrl || profile.menuPdf) && (
+                        <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
+                          ✓ Menú cargado
+                        </Badge>
+                      )}
+                    </div>
+                    
+                    {profile.menuPdfUrl && !profile.menuPdf && (
+                      <div className="mb-3 p-4 bg-gradient-to-br from-green-50 to-emerald-50 border border-green-200 rounded-lg">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100">
+                              <FileText className="h-5 w-5 text-green-600" />
+                            </div>
+                            <div>
+                              <p className="font-medium text-green-900">Menú actual subido</p>
+                              <p className="text-sm text-green-700">Los clientes pueden ver tu menú</p>
+                            </div>
+                          </div>
                           <Button
                             type="button"
                             variant="outline"
                             size="sm"
                             onClick={() => window.open(profile.menuPdfUrl, '_blank')}
+                            className="bg-white hover:bg-green-50"
                           >
+                            <Eye className="h-4 w-4 mr-1" />
                             Ver menú
                           </Button>
                         </div>
-                      )}
+                      </div>
+                    )}
+                    
+                    <div className="mt-1.5">
+                      <Label htmlFor="menuPdf" className="cursor-pointer">
+                        <div className="flex items-center justify-center w-full h-24 border-2 border-dashed border-border rounded-lg hover:border-primary/50 hover:bg-muted/50 transition-colors">
+                          <div className="text-center">
+                            <Upload className="mx-auto h-6 w-6 text-muted-foreground mb-1" />
+                            <p className="text-sm text-foreground font-medium">
+                              {profile.menuPdf ? '✓ ' + profile.menuPdf.name : 'Subir nuevo menú'}
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              PDF • Máx 10MB
+                            </p>
+                          </div>
+                        </div>
+                      </Label>
                       <Input
                         id="menuPdf"
                         type="file"
                         accept=".pdf"
+                        className="hidden"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           if (file) {
+                            // Validar tamaño (10MB)
+                            if (file.size > 10 * 1024 * 1024) {
+                              setErrorMessage('El archivo es muy grande. Máximo 10MB.');
+                              return;
+                            }
                             handleInputChange("menuPdf", file);
                             setHasChanges(true);
                           }
                         }}
-                        className="mt-1.5"
                       />
-                      <p className="mt-1 text-xs text-muted-foreground">Subí el menú del restaurante en formato PDF</p>
+                      {profile.menuPdf && (
+                        <div className="mt-2 flex items-center justify-between rounded-lg border border-border p-3 bg-muted/50">
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-4 w-4 text-primary" />
+                            <span className="text-sm text-foreground">{profile.menuPdf.name}</span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              handleInputChange("menuPdf", null);
+                              setHasChanges(true);
+                            }}
+                          >
+                            <XCircle className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      )}
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        💡 Subí el menú de tu restaurante para que los clientes puedan consultarlo antes de visitarte
+                      </p>
                     </div>
                   </div>
-                </>
+                </div>
               )}
             </div>
           </Card>
@@ -850,10 +1344,17 @@ export default function BusinessProfileEditor() {
 
             <div className="space-y-4">
               <div>
-                <Label htmlFor="phone" className="flex items-center gap-2">
-                  <Phone className="h-4 w-4 text-muted-foreground" />
-                  Teléfono *
-                </Label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label htmlFor="phone" className="flex items-center gap-2">
+                    <Phone className="h-4 w-4 text-muted-foreground" />
+                    Teléfono {profile.email.trim() ? '' : '*'}
+                  </Label>
+                  {profile.phone.trim().length > 0 && (
+                    <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
+                      ✓ Completo
+                    </Badge>
+                  )}
+                </div>
                 <Input
                   id="phone"
                   type="tel"
@@ -862,83 +1363,227 @@ export default function BusinessProfileEditor() {
                   placeholder="Ej: +54 11 1234-5678"
                   className="mt-1.5"
                 />
+                <p className="mt-1 text-xs text-muted-foreground">Formato recomendado: +54 11 1234-5678</p>
               </div>
 
               <div>
-                <Label htmlFor="email" className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-muted-foreground" />
-                  Correo electrónico *
-                </Label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label htmlFor="email" className="flex items-center gap-2">
+                    <Mail className="h-4 w-4 text-muted-foreground" />
+                    Correo electrónico {profile.phone.trim() ? '' : '*'}
+                  </Label>
+                  {profile.email.trim().length > 0 && (
+                    <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
+                      ✓ Completo
+                    </Badge>
+                  )}
+                </div>
                 <Input
                   id="email"
                   type="email"
                   value={profile.email}
                   onChange={(e) => handleInputChange("email", e.target.value)}
-                  placeholder="info@turestaurante.com"
+                  placeholder="contacto@tuestablecimiento.com"
                   className="mt-1.5"
                 />
-                <p className="mt-1 text-xs text-muted-foreground">* Debes ingresar teléfono o email (o ambos)</p>
+                {!validationChecks.contact && (
+                  <p className="mt-1 text-xs text-amber-600">⚠️ Debes ingresar teléfono o email (o ambos)</p>
+                )}
               </div>
 
               <div>
-                <Label htmlFor="website" className="flex items-center gap-2">
-                  <Globe className="h-4 w-4 text-muted-foreground" />
-                  Sitio web
-                </Label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label htmlFor="website" className="flex items-center gap-2">
+                    <Globe className="h-4 w-4 text-muted-foreground" />
+                    Sitio web (opcional)
+                  </Label>
+                  {profile.website.trim().length > 0 && !linkErrors.website && (
+                    <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
+                      ✓ Agregado
+                    </Badge>
+                  )}
+                </div>
                 <Input
                   id="website"
                   type="url"
                   value={profile.website}
                   onChange={(e) => handleInputChange("website", e.target.value)}
-                  placeholder="www.turestaurante.com"
-                  className="mt-1.5"
+                  placeholder="https://www.tuestablecimiento.com"
+                  className={`mt-1.5 ${linkErrors.website ? 'border-red-400' : ''}`}
                 />
-                {urlErrors.website && <p className="text-xs text-red-600 mt-1">{urlErrors.website}</p>}
+                <p className="mt-1 text-xs text-muted-foreground">Debe comenzar con http:// o https://</p>
                 {linkErrors.website && (
-                  <p className="text-xs text-destructive mt-1">{linkErrors.website}</p>
+                  <p className="text-xs text-red-600 mt-1">{linkErrors.website}</p>
                 )}
               </div>
 
-              <div className="border-t border-border pt-4">
-                <Label className="mb-3 block">Redes sociales</Label>
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Facebook className="h-5 w-5 text-blue-600" />
-                    <Input
-                      value={profile.socialMedia.facebook}
-                      onChange={(e) => handleSocialMediaChange("facebook", e.target.value)}
-                      placeholder="facebook.com/tunegocio"
-                    />
-                  </div>
-                  {urlErrors.facebook && <p className="text-xs text-red-600 ml-8 mt-1">{urlErrors.facebook}</p>}
-                  {linkErrors.facebook && (
-                    <p className="text-xs text-destructive ml-8 mt-1">{linkErrors.facebook}</p>
-                  )}
-                  <div className="flex items-center gap-2">
-                    <Instagram className="h-5 w-5 text-pink-500" />
-                    <Input
-                      value={profile.socialMedia.instagram}
-                      onChange={(e) => handleSocialMediaChange("instagram", e.target.value)}
-                      placeholder="@tunegocio"
-                    />
-                  </div>
-                  {urlErrors.instagram && <p className="text-xs text-red-600 ml-8 mt-1">{urlErrors.instagram}</p>}
-                  {linkErrors.instagram && (
-                    <p className="text-xs text-destructive ml-8 mt-1">{linkErrors.instagram}</p>
-                  )}
-                  <div className="flex items-center gap-2">
-                    <Twitter className="h-5 w-5 text-sky-400" />
-                    <Input
-                      value={profile.socialMedia.twitter}
-                      onChange={(e) => handleSocialMediaChange("twitter", e.target.value)}
-                      placeholder="@tunegocio"
-                    />
-                  </div>
-                  {urlErrors.twitter && <p className="text-xs text-red-600 ml-8 mt-1">{urlErrors.twitter}</p>}
-                  {linkErrors.twitter && (
-                    <p className="text-xs text-destructive ml-8 mt-1">{linkErrors.twitter}</p>
+              <div className="border-t border-border pt-4 mt-6">
+                <div className="flex items-center justify-between mb-3">
+                  <Label className="flex items-center gap-2">
+                    <span className="text-lg">🕒</span>
+                    Horarios de atención (opcional)
+                  </Label>
+                  {profile.horarios.length > 0 && (
+                    <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
+                      ✓ {profile.horarios.length} horario{profile.horarios.length !== 1 ? 's' : ''}
+                    </Badge>
                   )}
                 </div>
+                
+                {profile.horarios.length === 0 && (
+                  <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <p className="text-sm text-blue-800">
+                      💡 Agregá los horarios de atención para que tus clientes sepan cuándo visitarte
+                    </p>
+                  </div>
+                )}
+                
+                <div className="flex flex-col gap-4">
+                  {profile.horarios.map((horario: { dias: string[], inicio: string, fin: string }, idx: number) => (
+                    <div key={idx} className="flex flex-col gap-3 border rounded-lg p-4 bg-gradient-to-br from-muted/30 to-muted/10 shadow-sm">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-sm font-medium">Horario {idx + 1}</Label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeHorario(idx)}
+                          className="h-7 px-2 text-destructive hover:text-destructive hover:bg-red-50"
+                        >
+                          <XCircle className="h-4 w-4 mr-1" />
+                          Eliminar
+                        </Button>
+                      </div>
+                      
+                      <div>
+                        <Label className="text-xs text-muted-foreground mb-2 block">Días de la semana:</Label>
+                        <div className="flex flex-wrap gap-2">
+                          {diasSemana.map((dia) => {
+                            const seleccionado = horario.dias.includes(dia);
+                            return (
+                              <button
+                                type="button"
+                                key={dia}
+                                className={[
+                                  "px-3 py-1.5 rounded-md text-xs font-medium border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1",
+                                  seleccionado
+                                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                                    : "bg-background border-border text-muted-foreground hover:bg-primary/10 hover:border-primary/50"
+                                ].join(" ")}
+                                onClick={function(e) {
+                                  e.preventDefault();
+                                  handleDiasChange(idx, dia);
+                                }}
+                                aria-pressed={seleccionado}
+                              >
+                                {dia.slice(0, 3)}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      
+                      <div className="flex gap-3 items-center pt-2">
+                        <div className="flex-1">
+                          <Label htmlFor={`inicio-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Desde:</Label>
+                          <Input
+                            id={`inicio-${idx}`}
+                            type="time"
+                            value={horario.inicio}
+                            onChange={(e) => handleHorarioChange(idx, "inicio", e.target.value)}
+                            className="w-full"
+                          />
+                        </div>
+                        <div className="flex-1">
+                          <Label htmlFor={`fin-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Hasta:</Label>
+                          <Input
+                            id={`fin-${idx}`}
+                            type="time"
+                            value={horario.fin}
+                            onChange={(e) => handleHorarioChange(idx, "fin", e.target.value)}
+                            className="w-full"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={addHorario}
+                    className="w-full gap-2 border-dashed hover:border-primary hover:bg-primary/5"
+                  >
+                    <span className="text-lg">+</span>
+                    Agregar nuevo horario
+                  </Button>
+                </div>
+              </div>
+
+              <div className="border-t border-border pt-4 mt-6">
+                <div className="flex items-center justify-between mb-3">
+                  <Label className="block">Redes sociales (opcional)</Label>
+                  {(profile.socialMedia.facebook || profile.socialMedia.instagram || profile.socialMedia.twitter) && (
+                    <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
+                      ✓ Agregadas
+                    </Badge>
+                  )}
+                </div>
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Facebook className="h-5 w-5 text-blue-600 flex-shrink-0" />
+                      <div className="flex-1">
+                        <Input
+                          value={profile.socialMedia.facebook}
+                          onChange={(e) => handleSocialMediaChange("facebook", e.target.value)}
+                          placeholder="https://facebook.com/tunegocio"
+                          className={linkErrors.facebook ? 'border-red-400' : ''}
+                        />
+                      </div>
+                    </div>
+                    {linkErrors.facebook && (
+                      <p className="text-xs text-red-600 ml-7 mt-1">{linkErrors.facebook}</p>
+                    )}
+                  </div>
+                  
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Instagram className="h-5 w-5 text-pink-500 flex-shrink-0" />
+                      <div className="flex-1">
+                        <Input
+                          value={profile.socialMedia.instagram}
+                          onChange={(e) => handleSocialMediaChange("instagram", e.target.value)}
+                          placeholder="https://instagram.com/tunegocio"
+                          className={linkErrors.instagram ? 'border-red-400' : ''}
+                        />
+                      </div>
+                    </div>
+                    {linkErrors.instagram && (
+                      <p className="text-xs text-red-600 ml-7 mt-1">{linkErrors.instagram}</p>
+                    )}
+                  </div>
+                  
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Twitter className="h-5 w-5 text-sky-400 flex-shrink-0" />
+                      <div className="flex-1">
+                        <Input
+                          value={profile.socialMedia.twitter}
+                          onChange={(e) => handleSocialMediaChange("twitter", e.target.value)}
+                          placeholder="https://twitter.com/tunegocio"
+                          className={linkErrors.twitter ? 'border-red-400' : ''}
+                        />
+                      </div>
+                    </div>
+                    {linkErrors.twitter && (
+                      <p className="text-xs text-red-600 ml-7 mt-1">{linkErrors.twitter}</p>
+                    )}
+                  </div>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  💡 Agregá tus redes sociales para que los clientes puedan seguirte
+                </p>
               </div>
             </div>
           </Card>
@@ -957,7 +1602,14 @@ export default function BusinessProfileEditor() {
 
             <div className="space-y-4">
               <div>
-                <Label htmlFor="address">Dirección *</Label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <Label htmlFor="address">Dirección *</Label>
+                  {validationChecks.address && (
+                    <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
+                      ✓ Completo
+                    </Badge>
+                  )}
+                </div>
                 <Input
                   id="address"
                   value={profile.address}
@@ -967,62 +1619,100 @@ export default function BusinessProfileEditor() {
                   }}
                   onFocus={() => setAddressInputActive(true)}
                   onBlur={() => setTimeout(() => setAddressInputActive(false), 300)}
-                  placeholder="Ej: Av. Corrientes 1234, CABA"
-                  className="mt-1.5"
+                  placeholder="Ej: Av. Corrientes 1234, Ciudad Autónoma de Buenos Aires"
+                  className={`mt-1.5 ${!validationChecks.address && profile.address ? 'border-yellow-400' : ''}`}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">* Campo obligatorio</p>
+                {!validationChecks.address && (
+                  <p className="mt-1 text-xs text-amber-600">⚠️ Campo obligatorio</p>
+                )}
               </div>
 
-              <div className="overflow-hidden rounded-lg border border-border">
-                <LocationMap
-                  coordinates={profile.coordinates}
-                  onCoordinatesChange={(coords) => {
-                    setProfile((prev) => ({ ...prev, coordinates: coords }))
-                    setHasChanges(true)
-                  }}
-                  onAddressChange={(address) => {
-                    // Solo autocompletar si el usuario no está escribiendo
-                    if (!addressInputActive) {
-                      setProfile((prev) => ({ ...prev, address }))
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <Label>Ubicación en el mapa *</Label>
+                  {validationChecks.coordinates && (
+                    <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
+                      ✓ Ubicación marcada
+                    </Badge>
+                  )}
+                </div>
+                <div className="overflow-hidden rounded-lg border border-border">
+                  <LocationMap
+                    coordinates={profile.coordinates}
+                    onCoordinatesChange={(coords) => {
+                      setProfile((prev) => ({ ...prev, coordinates: coords }))
                       setHasChanges(true)
-                    }
-                  }}
-                  onLocationDataChange={(locationData) => {
-                    // Capturar TODOS los datos de geolocalización de Nominatim
-                    console.log('📍 Datos de ubicación recibidos en editor:', locationData);
-                    setProfile((prev) => ({ 
-                      ...prev, 
-                      locationData: {
-                        place_id: locationData.place_id,
-                        formatted_address: locationData.formatted_address,
-                        country: locationData.country,
-                        locality: locationData.locality,
-                        postal_code: locationData.postal_code,
-                        additional_info: locationData.additional_info,
+                    }}
+                    onAddressChange={(address) => {
+                      // Solo autocompletar si el usuario no está escribiendo
+                      if (!addressInputActive) {
+                        setProfile((prev) => ({ ...prev, address }))
+                        setHasChanges(true)
                       }
-                    }));
-                    setHasChanges(true);
-                  }}
-                  addressInput={profile.address}
-                  addressInputActive={addressInputActive}
-                  onAddressInputActiveChange={setAddressInputActive}
-                />
+                    }}
+                    onLocationDataChange={(locationData) => {
+                      // Capturar TODOS los datos de geolocalización de Nominatim
+                      setProfile((prev) => ({ 
+                        ...prev, 
+                        locationData: {
+                          place_id: locationData.place_id,
+                          formatted_address: locationData.formatted_address,
+                          country: locationData.country,
+                          locality: locationData.locality,
+                          postal_code: locationData.postal_code,
+                          additional_info: locationData.additional_info,
+                        }
+                      }));
+                      setHasChanges(true);
+                    }}
+                    addressInput={profile.address}
+                    addressInputActive={addressInputActive}
+                    onAddressInputActiveChange={setAddressInputActive}
+                  />
+                </div>
+                <div className="mt-2 space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    📍 Hacé click en el mapa para marcar la ubicación exacta de tu establecimiento
+                  </p>
+                  {!validationChecks.coordinates && (
+                    <p className="text-xs text-amber-600">⚠️ Debes marcar la ubicación en el mapa (obligatorio)</p>
+                  )}
+                  {profile.coordinates.lat !== 0 && profile.coordinates.lng !== 0 && (
+                    <p className="text-xs text-green-600 font-medium">
+                      ✓ Coordenadas: {profile.coordinates.lat.toFixed(6)}, {profile.coordinates.lng.toFixed(6)}
+                    </p>
+                  )}
+                </div>
               </div>
-              <p className="text-xs text-muted-foreground">* Hacé click en el mapa para marcar la ubicación exacta (obligatorio)</p>
             </div>
           </Card>
 
           {/* Media Gallery */}
           <Card className="border-border bg-card p-6">
-            <div className="mb-6 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-fuchsia-100 dark:bg-fuchsia-900 border border-border shadow">
-                <Upload className="h-5 w-5 text-primary" />
+            <div className="mb-6 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-fuchsia-100 dark:bg-fuchsia-900 border border-border shadow">
+                  <Upload className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-semibold text-foreground">Fotos y videos *</h2>
+                  <p className="text-sm text-muted-foreground">Subí al menos una imagen o video de tu establecimiento</p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-xl font-semibold text-foreground">Fotos y videos</h2>
-                <p className="text-sm text-muted-foreground">Subí imágenes o videos de tu establecimiento (opcional)</p>
-              </div>
+              {validationChecks.media && (
+                <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
+                  ✓ {profile.media.photos.length} foto{profile.media.photos.length !== 1 ? 's' : ''} {profile.media.videos.length > 0 ? `+ ${profile.media.videos.length} video${profile.media.videos.length !== 1 ? 's' : ''}` : ''}
+                </Badge>
+              )}
             </div>
+
+            {!validationChecks.media && (
+              <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                <p className="text-sm text-amber-800">
+                  ⚠️ Debes subir al menos una foto o video para mostrar tu establecimiento
+                </p>
+              </div>
+            )}
 
             <MediaGallery
               photos={profile.media.photos}
@@ -1036,110 +1726,72 @@ export default function BusinessProfileEditor() {
                 setHasChanges(true)
               }}
             />
+            
+            <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <p className="text-sm text-blue-800 font-medium mb-2">💡 Tips para mejores fotos:</p>
+              <ul className="text-xs text-blue-700 space-y-1 ml-4 list-disc">
+                <li>Usá fotos de alta calidad y bien iluminadas</li>
+                <li>Mostrá diferentes ángulos de tu establecimiento</li>
+                <li>Incluí fotos del interior, exterior y detalles únicos</li>
+                <li>Las primeras 3 fotos son las más importantes (se muestran primero)</li>
+              </ul>
+            </div>
           </Card>
-
-          {/* Menu PDF - Solo para restaurantes */}
-          {profile.type === 'Gastronómico' && (
-            <Card className="border-border bg-card p-6">
-              <div className="mb-6 flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-900 border border-border shadow">
-                  <Upload className="h-5 w-5 text-primary" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-semibold text-foreground">Menú (Opcional)</h2>
-                  <p className="text-sm text-muted-foreground">Subí tu menú en formato PDF o JPG</p>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                {profile.menuPdfUrl && !profile.menuPdf && (
-                  <div className="rounded-lg border border-border p-4 bg-muted/50">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded bg-primary/10">
-                          <Upload className="h-5 w-5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="font-medium text-foreground">Menú actual</p>
-                          <p className="text-sm text-muted-foreground">Ya tienes un menú subido</p>
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => window.open(profile.menuPdfUrl, '_blank')}
-                      >
-                        Ver menú
-                      </Button>
-                    </div>
-                  </div>
-                )}
-
-                <div>
-                  <Label htmlFor="menu-pdf" className="cursor-pointer">
-                    <div className="flex items-center justify-center w-full h-32 border-2 border-dashed border-border rounded-lg hover:border-primary/50 hover:bg-muted/50 transition-colors">
-                      <div className="text-center">
-                        <Upload className="mx-auto h-8 w-8 text-muted-foreground mb-2" />
-                        <p className="text-sm text-foreground font-medium">
-                          {profile.menuPdf ? profile.menuPdf.name : 'Subir menú'}
-                        </p>
-                        <p className="text-xs text-muted-foreground mt-1">
-                          PDF o JPG • Máx 10MB
-                        </p>
-                      </div>
-                    </div>
-                  </Label>
-                  <Input
-                    id="menu-pdf"
-                    type="file"
-                    accept=".pdf,.jpg,.jpeg,.png"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        // Validar tamaño (10MB)
-                        if (file.size > 10 * 1024 * 1024) {
-                          setErrorMessage('El archivo es muy grande. Máximo 10MB.');
-                          return;
-                        }
-                        setProfile((prev) => ({ ...prev, menuPdf: file }));
-                        setHasChanges(true);
-                      }
-                    }}
-                  />
-                </div>
-
-                {profile.menuPdf && (
-                  <div className="flex items-center justify-between rounded-lg border border-border p-3 bg-muted/50">
-                    <div className="flex items-center gap-2">
-                      <Upload className="h-4 w-4 text-primary" />
-                      <span className="text-sm text-foreground">{profile.menuPdf.name}</span>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        setProfile((prev) => ({ ...prev, menuPdf: null }));
-                        setHasChanges(true);
-                      }}
-                    >
-                      <XCircle className="h-4 w-4" />
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </Card>
-          )}
         </div>
 
         {/* Sidebar */}
         <div className="space-y-6">
-          {/* Action Buttons */}
-          <Card className="sticky top-4 border-border bg-card p-6">
-            <h3 className="mb-4 font-semibold text-foreground">Acciones</h3>
-            <div className="space-y-3">
+          {/* Progress Card */}
+          <Card className="border-border bg-card p-6">
+            <h3 className="mb-4 font-semibold text-foreground flex items-center gap-2">
+              <Building2 className="h-5 w-5 text-primary" />
+              Progreso del perfil
+            </h3>
+            
+            {/* Progress Bar */}
+            <div className="mb-4">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm text-muted-foreground">Completado</span>
+                <span className="text-sm font-bold text-foreground">{profileProgress}%</span>
+              </div>
+              <div className="h-3 bg-muted rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-gradient-to-r from-cyan-500 to-primary transition-all duration-500 ease-out"
+                  style={{ width: `${profileProgress}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Checklist */}
+            <div className="space-y-2 mb-4">
+              <div className={`flex items-center gap-2 text-sm ${validationChecks.name ? 'text-green-600' : 'text-muted-foreground'}`}>
+                {validationChecks.name ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                <span>Nombre</span>
+              </div>
+              <div className={`flex items-center gap-2 text-sm ${validationChecks.description ? 'text-green-600' : 'text-muted-foreground'}`}>
+                {validationChecks.description ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                <span>Descripción</span>
+              </div>
+              <div className={`flex items-center gap-2 text-sm ${validationChecks.contact ? 'text-green-600' : 'text-muted-foreground'}`}>
+                {validationChecks.contact ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                <span>Contacto</span>
+              </div>
+              <div className={`flex items-center gap-2 text-sm ${validationChecks.address ? 'text-green-600' : 'text-muted-foreground'}`}>
+                {validationChecks.address ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                <span>Dirección</span>
+              </div>
+              <div className={`flex items-center gap-2 text-sm ${validationChecks.coordinates ? 'text-green-600' : 'text-muted-foreground'}`}>
+                {validationChecks.coordinates ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                <span>Ubicación en mapa</span>
+              </div>
+              <div className={`flex items-center gap-2 text-sm ${validationChecks.media ? 'text-green-600' : 'text-muted-foreground'}`}>
+                {validationChecks.media ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                <span>Fotos/Videos</span>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="space-y-3 pt-4 border-t border-border">
               <Button
                 onClick={handleSave}
                 disabled={!hasChanges || !isProfileValid || isSaving}
@@ -1167,20 +1819,22 @@ export default function BusinessProfileEditor() {
                 Descartar cambios
               </Button>
             </div>
-            {hasChanges && <p className="mt-4 text-xs text-muted-foreground">Tienes cambios sin guardar</p>}
-            {!isProfileValid && (
-              <div className="mt-4 p-3 bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-                <p className="text-xs text-yellow-800 dark:text-yellow-200 font-medium mb-2">
-                  ⚠️ Campos obligatorios incompletos:
-                </p>
-                <ul className="text-xs text-yellow-700 dark:text-yellow-300 space-y-1 ml-4 list-disc">
-                  {!profile.name.trim() && <li>Nombre del establecimiento</li>}
-                  {!profile.type.trim() && <li>Tipo de establecimiento</li>}
-                  {!profile.description.trim() && <li>Descripción</li>}
-                  {!profile.phone.trim() && !profile.email.trim() && <li>Teléfono o email</li>}
-                  {!profile.address.trim() && <li>Dirección</li>}
-                  {(profile.coordinates.lat === 0 && profile.coordinates.lng === 0) && <li>Ubicación en el mapa</li>}
-                </ul>
+            
+            {hasChanges && !isSaving && (
+              <div className="mt-4 p-2 bg-blue-50 border border-blue-200 rounded text-center">
+                <p className="text-xs text-blue-700 font-medium">📝 Tienes cambios sin guardar</p>
+              </div>
+            )}
+            
+            {!hasChanges && !isSaving && profileProgress === 100 && !errorMessage && (
+              <div className="mt-4 p-2 bg-green-50 border border-green-200 rounded text-center">
+                <p className="text-xs text-green-700 font-medium">✓ Perfil completo</p>
+              </div>
+            )}
+            
+            {isSaving && (
+              <div className="mt-4 p-2 bg-cyan-50 border border-cyan-200 rounded text-center">
+                <p className="text-xs text-cyan-700 font-medium">⏳ Guardando...</p>
               </div>
             )}
           </Card>
