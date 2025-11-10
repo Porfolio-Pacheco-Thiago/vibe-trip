@@ -16,6 +16,7 @@ export default function ToursAgencyDetailPage() {
   
   const [agency, setAgency] = useState<ToursAgencyOut | null>(null);
   const [images, setImages] = useState<EstablishmentImageOut[]>([]);
+  const [ownerName, setOwnerName] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,6 +32,17 @@ export default function ToursAgencyDetailPage() {
         // Obtener imágenes
         const imagesData = await establishmentService.getToursAgencyImages(agencyId);
         setImages(imagesData);
+        
+        // Obtener nombre del owner/compañía
+        if (agencyData.owner_id) {
+          try {
+            const ownerData = await establishmentService.getOwner(agencyData.owner_id, '');
+            setOwnerName(ownerData?.name || ownerData?.email || 'la compañía');
+          } catch (err) {
+            console.warn('No se pudo cargar el nombre del owner');
+            setOwnerName('la compañía');
+          }
+        }
         
         setError(null);
       } catch (err) {
@@ -148,35 +160,44 @@ export default function ToursAgencyDetailPage() {
             )}
 
             {/* Link a perfil de compañía */}
-            <section className="relative overflow-hidden bg-gradient-to-br from-green-50 via-emerald-50 to-green-100 dark:from-green-900/20 dark:via-emerald-900/20 dark:to-green-900/30 rounded-2xl p-6 shadow-lg border border-green-200/50 dark:border-green-800/50 group hover:shadow-xl transition-all duration-300">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-green-400/20 to-emerald-400/20 rounded-full -mr-16 -mt-16 blur-2xl group-hover:scale-150 transition-transform duration-500"></div>
+            <section className="relative overflow-hidden bg-gradient-to-br from-[#30cfcf]/10 via-[#bfa2ff]/10 to-[#ffd166]/10 dark:from-[#30cfcf]/5 dark:via-[#bfa2ff]/5 dark:to-[#ffd166]/5 rounded-2xl p-8 shadow-xl border-2 border-[#30cfcf]/20 group hover:shadow-2xl hover:border-[#30cfcf]/40 transition-all duration-300">
+              {/* Animated background elements */}
+              <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-[#30cfcf]/20 to-[#bfa2ff]/20 rounded-full -mr-20 -mt-20 blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
+              <div className="absolute bottom-0 left-0 w-32 h-32 bg-gradient-to-tr from-[#ffd166]/15 to-transparent rounded-full -ml-16 -mb-16 blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
               
               <div className="relative">
-                <div className="flex items-start gap-4 mb-4">
-                  <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
-                    <Building2 className="w-7 h-7 text-white" />
+                <div className="flex items-start gap-5 mb-6">
+                  <div className="w-16 h-16 bg-gradient-to-br from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] rounded-2xl flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300">
+                    <Building2 className="w-8 h-8 text-white drop-shadow" />
                   </div>
                   <div className="flex-1">
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1.5 leading-tight">
+                    <h3 className="text-xl font-black bg-gradient-to-r from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] bg-clip-text text-transparent mb-2 leading-tight">
                       Explorá nuestra compañía
                     </h3>
-                    <p className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
-                      Descubrí todos nuestros restaurantes y agencias de tours
+                    <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed font-medium">
+                      Descubrí todos nuestros restaurantes y agencias de tours en un solo lugar
                     </p>
                   </div>
                 </div>
                 
-                <Link href={`/company/${agency.owner_id}`} className="block">
+                <Link href={`/company/${agency.owner_id}`} className="block group/button">
                   <Button 
-                    className="w-full bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white shadow-md group-hover:shadow-lg transition-all duration-300"
+                    className="w-full h-12 bg-gradient-to-r from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] hover:from-[#28b5b5] hover:via-[#30cfcf] hover:to-[#9f82ff] text-white font-bold text-base shadow-lg hover:shadow-xl transition-all duration-300 group-hover/button:scale-[1.02]"
                   >
-                    <Building2 className="w-4 h-4 mr-2" />
+                    <Building2 className="w-5 h-5 mr-2" />
                     Ver todos nuestros establecimientos
-                    <svg className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    <svg className="w-5 h-5 ml-2 group-hover/button:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                     </svg>
                   </Button>
                 </Link>
+                
+                {/* Decorative badge */}
+                <div className="mt-4 flex items-center justify-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
+                  <div className="w-2 h-2 bg-[#30cfcf] rounded-full animate-pulse"></div>
+                  <span>Parte de nuestra familia de establecimientos</span>
+                  <div className="w-2 h-2 bg-[#bfa2ff] rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
+                </div>
               </div>
             </section>
           </div>
