@@ -39,7 +39,6 @@ async def test_create_tours_agency_success(
     token = owner_with_token["token"]
     
     agency_data = {
-        "owner_id": owner.id,
         "title": "Test Tours Agency",
         "description": "Adventure tours and experiences",
         "contact_email": "agency@example.com",
@@ -76,7 +75,6 @@ async def test_create_tours_agency_unauthorized(
     owner = owner_with_token["owner"]
     
     agency_data = {
-        "owner_id": owner.id,
         "title": "Test Tours Agency",
         "description": "Adventure tours",
         "contact_email": "agency@example.com",
@@ -96,25 +94,14 @@ async def test_create_tours_agency_unauthorized(
 
 
 @pytest.mark.asyncio
-async def test_create_tours_agency_wrong_owner(
+async def test_create_tours_agency_uses_authenticated_owner(
     client: AsyncClient, owner_with_token, db_session: AsyncSession
 ):
-    """Test that creating a tours agency for another owner fails."""
+    """Test that creating a tours agency uses the authenticated owner's ID."""
+    owner = owner_with_token["owner"]
     token = owner_with_token["token"]
     
-    # Create another owner
-    other_owner = Owner(
-        email="other@example.com",
-        hashed_password=hash_password("password123!"),
-        name="Other Owner",
-        is_verified=True,
-    )
-    db_session.add(other_owner)
-    await db_session.commit()
-    await db_session.refresh(other_owner)
-    
     agency_data = {
-        "owner_id": other_owner.id,  # Different owner
         "title": "Test Tours Agency",
         "description": "Adventure tours",
         "contact_email": "agency@example.com",
@@ -134,7 +121,10 @@ async def test_create_tours_agency_wrong_owner(
         headers={"Authorization": f"Bearer {token}"}
     )
     
-    assert response.status_code == 403
+    assert response.status_code == 201
+    data = response.json()
+    # Verify the agency is created with the authenticated owner's ID
+    assert data["owner_id"] == owner.id
 
 
 @pytest.mark.asyncio

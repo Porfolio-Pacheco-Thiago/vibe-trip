@@ -39,7 +39,6 @@ async def test_create_restaurant_success(
     token = owner_with_token["token"]
     
     restaurant_data = {
-        "owner_id": owner.id,
         "title": "Test Restaurant",
         "description": "A great place to eat",
         "capacity": 50,
@@ -81,7 +80,6 @@ async def test_create_restaurant_unauthorized(
     owner = owner_with_token["owner"]
     
     restaurant_data = {
-        "owner_id": owner.id,
         "title": "Test Restaurant",
         "description": "A great place to eat",
         "capacity": 50,
@@ -102,25 +100,14 @@ async def test_create_restaurant_unauthorized(
 
 
 @pytest.mark.asyncio
-async def test_create_restaurant_wrong_owner(
+async def test_create_restaurant_uses_authenticated_owner(
     client: AsyncClient, owner_with_token, db_session: AsyncSession
 ):
-    """Test that creating a restaurant for another owner fails."""
+    """Test that creating a restaurant uses the authenticated owner's ID."""
+    owner = owner_with_token["owner"]
     token = owner_with_token["token"]
     
-    # Create another owner
-    other_owner = Owner(
-        email="other@example.com",
-        hashed_password=hash_password("password123!"),
-        name="Other Owner",
-        is_verified=True,
-    )
-    db_session.add(other_owner)
-    await db_session.commit()
-    await db_session.refresh(other_owner)
-    
     restaurant_data = {
-        "owner_id": other_owner.id,  # Different owner
         "title": "Test Restaurant",
         "description": "A great place to eat",
         "capacity": 50,
@@ -141,7 +128,10 @@ async def test_create_restaurant_wrong_owner(
         headers={"Authorization": f"Bearer {token}"}
     )
     
-    assert response.status_code == 403
+    assert response.status_code == 201
+    data = response.json()
+    # Verify the restaurant is created with the authenticated owner's ID
+    assert data["owner_id"] == owner.id
 
 
 @pytest.mark.asyncio

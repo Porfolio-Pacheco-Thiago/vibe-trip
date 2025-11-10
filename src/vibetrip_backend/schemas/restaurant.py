@@ -6,7 +6,6 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class RestaurantCreate(BaseModel):
-    owner_id: int
     description: str
     title: str
     capacity: int
