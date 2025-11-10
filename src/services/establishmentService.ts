@@ -15,20 +15,19 @@ async function safeFetch(input: RequestInfo, init?: RequestInit) {
 export interface RestaurantCreate {
   owner_id: number;
   title: string;
-  description?: string;
-  capacity?: number;
-  contact_email?: string;
+  description: string; // Required by API
+  contact_email: string; // Required by API
+  // Ubicación - Required by API
+  country: string;
+  locality: string; // Required by API
+  place_id: string; // Required by API
+  postal_code: string; // Required by API
+  additional_info: string; // Required by API
+  formatted_address: string; // Required by API
+  latitude: number; // Required by API
+  longitude: number; // Required by API
+  // Opcionales
   contact_phone?: string;
-  // Ubicación
-  country?: string;
-  locality?: string;
-  place_id?: string;
-  postal_code?: string;
-  additional_info?: string;
-  formatted_address?: string;
-  latitude?: number;
-  longitude?: number;
-  // Redes sociales y contacto
   social_networks?: string[];
   website?: string;
 }
@@ -62,17 +61,17 @@ export interface RestaurantOut {
 export interface ToursAgencyCreate {
   owner_id: number;
   title: string;
-  description?: string;
-  contact_email?: string;
-  // Ubicación
-  country?: string;
-  locality?: string;
-  place_id?: string;
-  postal_code?: string;
-  additional_info?: string;
-  formatted_address?: string;
-  latitude?: number;
-  longitude?: number;
+  description: string; // Required by API
+  contact_email: string; // Required by API
+  // Ubicación - Required by API
+  country: string;
+  locality: string; // Required by API
+  place_id: string; // Required by API
+  postal_code: string; // Required by API
+  additional_info: string; // Required by API
+  formatted_address: string; // Required by API
+  latitude: number; // Required by API
+  longitude: number; // Required by API
 }
 
 export interface ToursAgencyOut {
@@ -109,6 +108,26 @@ export interface EstablishmentAttributes {
   website?: string;
   social_networks?: string[]; // Ahora es un array de strings
   // Otros campos actualizables según backend
+}
+
+// Tipos para actualizar restaurantes y agencias de tours
+export interface RestaurantAttributes {
+  title?: string;
+  description?: string;
+  capacity?: number;
+  contact_phone?: string;
+  contact_email?: string;
+  social_networks?: string[];
+  website?: string;
+}
+
+export interface ToursAgencyAttributes {
+  title?: string;
+  description?: string;
+  contact_phone?: string;
+  contact_email?: string;
+  social_networks?: string[];
+  website?: string;
 }
 
 export interface EstablishmentOut {
@@ -369,37 +388,54 @@ export const establishmentService = {
     return responseData as RestaurantOut[];
   },
 
-  // GET /api/v1/tours-agencies/ - Listar todas las agencias de tours
-  listToursAgencies: async (token: string): Promise<ToursAgencyOut[]> => {
-    console.log('🔵 Obteniendo lista de agencias de tours');
-    const res = await safeFetch(
-      buildApiUrl('/tours-agencies/'),
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    let responseData: unknown = null;
-    try {
-      responseData = await res.json();
-      console.log('📥 Agencias de tours recibidas:', responseData);
-    } catch (e) {
-      console.error('❌ Error al parsear respuesta JSON:', e);
-    }
-
-    if (!res.ok) {
-      console.error('🔴 Error HTTP:', res.status, res.statusText);
-      const msg = extractErrorMessageFromResponse(
-        responseData,
-        res.statusText || 'Error al obtener agencias de tours'
+  // GET /api/v1/tours-agencies/owner/{owner_id} - Get Owner Tours Agencies
+  listToursAgencies: async (token: string, ownerId?: number): Promise<ToursAgencyOut[]> => {
+    // If ownerId is provided, use the owner-specific endpoint
+    if (ownerId !== undefined) {
+      console.log(`🔵 Obteniendo agencias de tours del owner ${ownerId}`);
+      const res = await safeFetch(
+        buildApiUrl(`/tours-agencies/owner/${ownerId}`),
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
       );
-      throw new Error(msg);
+
+      let responseData: unknown = null;
+      try {
+        responseData = await res.json();
+        console.log('📥 Agencias de tours recibidas:', responseData);
+      } catch (e) {
+        console.error('❌ Error al parsear respuesta JSON:', e);
+      }
+
+      if (!res.ok) {
+        console.error('🔴 Error HTTP:', res.status, res.statusText);
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener agencias de tours'
+        );
+        throw new Error(msg);
+      }
+
+      return responseData as ToursAgencyOut[];
     }
 
-    return responseData as ToursAgencyOut[];
+    // If no ownerId provided, we need to get the current user first
+    // This is a fallback for backward compatibility
+    console.warn('⚠️ listToursAgencies called without ownerId. Getting current user first...');
+    try {
+      const currentUser = await establishmentService.getCurrentUser(token);
+      if (currentUser.role !== 'company' || !currentUser.id) {
+        throw new Error('Usuario no es una empresa o no tiene ID');
+      }
+      return await establishmentService.listToursAgencies(token, currentUser.id);
+    } catch (error) {
+      console.error('❌ Error obteniendo agencias de tours:', error);
+      throw error;
+    }
   },
 
   // GET /api/v1/establishments - Listar establecimientos
@@ -461,14 +497,112 @@ export const establishmentService = {
     return responseData as EstablishmentOut;
   },
 
-  // PUT /api/v1/establishments/{establishment_id} - Actualizar datos del establecimiento
-  updateEstablishment: async (
-    establishmentId: number,
-    data: EstablishmentAttributes,
+  // PUT /api/v1/restaurants/{restaurant_id} - Actualizar restaurante
+  updateRestaurant: async (
+    restaurantId: number,
+    data: RestaurantAttributes,
     token: string
-  ): Promise<EstablishmentAttributes> => {
+  ): Promise<RestaurantOut> => {
+    console.log('🔵 Actualizando restaurante:', restaurantId, 'con datos:', JSON.stringify(data, null, 2));
+    
     const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}`),
+      buildApiUrl(`/restaurants/${restaurantId}`),
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(data),
+      }
+    );
+
+    let responseData: unknown = null;
+    let responseText: string = '';
+    
+    try {
+      // Intentar leer como texto primero para debugging
+      responseText = await res.text();
+      console.log('📥 Respuesta del servidor (texto):', responseText);
+      
+      // Intentar parsear como JSON
+      if (responseText.trim()) {
+        try {
+          responseData = JSON.parse(responseText);
+          console.log('📥 Respuesta del servidor (JSON):', JSON.stringify(responseData, null, 2));
+        } catch (parseError) {
+          console.error('❌ Error al parsear respuesta JSON:', parseError);
+          console.error('❌ Texto de respuesta:', responseText);
+          responseData = responseText; // Usar el texto como fallback
+        }
+      } else {
+        console.warn('⚠️ Respuesta vacía del servidor');
+        responseData = {};
+      }
+    } catch (e) {
+      console.error('❌ Error al leer respuesta:', e);
+    }
+
+    if (!res.ok) {
+      console.error('🔴 Error HTTP:', res.status, res.statusText);
+      console.error('🔴 URL:', buildApiUrl(`/restaurants/${restaurantId}`));
+      console.error('🔴 Payload enviado:', JSON.stringify(data, null, 2));
+      console.error('🔴 Datos de error:', responseData);
+      console.error('🔴 Texto de respuesta:', responseText);
+      
+      // Para errores 422, mostrar detalles de validación
+      if (res.status === 422) {
+        if (responseData && typeof responseData === 'object' && Object.keys(responseData).length > 0) {
+          console.error('🔴 Detalles de validación 422:', responseData);
+          if ('detail' in responseData) {
+            const detail = (responseData as any).detail;
+            console.error('🔴 Detail completo:', JSON.stringify(detail, null, 2));
+            
+            // Si es un array de errores de validación, formatear mensaje detallado
+            if (Array.isArray(detail)) {
+              const validationErrors = detail.map((err: any, index: number) => {
+                console.error(`🔴 Error ${index + 1}:`, JSON.stringify(err, null, 2));
+                const loc = Array.isArray(err.loc) ? err.loc.join('.') : 'campo';
+                const msg = err.msg || 'Error de validación';
+                return `${loc}: ${msg}`;
+              }).join('; ');
+              
+              const msg = validationErrors || extractErrorMessageFromResponse(
+                responseData,
+                res.statusText || 'Error de validación al actualizar restaurante'
+              );
+              throw new Error(msg);
+            }
+          }
+        } else {
+          // Si no hay detalles, el problema podría ser con el payload
+          console.error('🔴 Error 422 sin detalles. Verificar que el payload sea válido.');
+          throw new Error('Error de validación: El servidor rechazó los datos. Verifica que todos los campos sean válidos.');
+        }
+      }
+      
+      const msg = extractErrorMessageFromResponse(
+        responseData,
+        res.statusText || 'Error al actualizar restaurante'
+      );
+      console.error('🔴 Mensaje de error extraído:', msg);
+      throw new Error(msg);
+    }
+
+    console.log('✅ Restaurante actualizado exitosamente');
+    return responseData as RestaurantOut;
+  },
+
+  // PUT /api/v1/tours-agencies/{tours_agency_id} - Actualizar agencia de tours
+  updateToursAgency: async (
+    toursAgencyId: number,
+    data: ToursAgencyAttributes,
+    token: string
+  ): Promise<ToursAgencyOut> => {
+    console.log('🔵 Actualizando agencia de tours:', toursAgencyId, 'con datos:', JSON.stringify(data, null, 2));
+    
+    const res = await safeFetch(
+      buildApiUrl(`/tours-agencies/${toursAgencyId}`),
       {
         method: 'PUT',
         headers: {
@@ -482,19 +616,136 @@ export const establishmentService = {
     let responseData: unknown = null;
     try {
       responseData = await res.json();
-    } catch {}
+      console.log('📥 Respuesta del servidor:', JSON.stringify(responseData, null, 2));
+    } catch (e) {
+      console.error('❌ Error al parsear respuesta JSON:', e);
+    }
 
     if (!res.ok) {
+      console.error('🔴 Error HTTP:', res.status, res.statusText);
+      console.error('🔴 Datos de error:', responseData);
+      
+      // Para errores 422, mostrar detalles de validación
+      if (res.status === 422 && responseData && typeof responseData === 'object') {
+        console.error('🔴 Detalles de validación 422:', responseData);
+        if ('detail' in responseData) {
+          const detail = (responseData as any).detail;
+          console.error('🔴 Detail completo:', JSON.stringify(detail, null, 2));
+          
+          // Si es un array de errores de validación, formatear mensaje detallado
+          if (Array.isArray(detail)) {
+            const validationErrors = detail.map((err: any, index: number) => {
+              console.error(`🔴 Error ${index + 1}:`, JSON.stringify(err, null, 2));
+              const loc = Array.isArray(err.loc) ? err.loc.join('.') : 'campo';
+              const msg = err.msg || 'Error de validación';
+              return `${loc}: ${msg}`;
+            }).join('; ');
+            
+            const msg = validationErrors || extractErrorMessageFromResponse(
+              responseData,
+              res.statusText || 'Error de validación al actualizar agencia de tours'
+            );
+            throw new Error(msg);
+          }
+        }
+      }
+      
       const msg = extractErrorMessageFromResponse(
         responseData,
-        res.statusText || 'Error al actualizar establecimiento'
+        res.statusText || 'Error al actualizar agencia de tours'
       );
+      console.error('🔴 Mensaje de error extraído:', msg);
       throw new Error(msg);
     }
 
-    return responseData as EstablishmentAttributes;
+    console.log('✅ Agencia de tours actualizada exitosamente');
+    return responseData as ToursAgencyOut;
   },
 
+  // PUT /api/v1/restaurants/{restaurant_id}/location - Actualizar ubicación del restaurante
+  updateRestaurantLocation: async (
+    restaurantId: number,
+    location: { 
+      place_id?: string;
+      formatted_address?: string; 
+      latitude?: number; 
+      longitude?: number;
+      country?: string;
+      locality?: string;
+      postal_code?: string;
+      additional_info?: string;
+    },
+    token: string
+  ): Promise<any> => {
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/${restaurantId}/location`),
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(location),
+      }
+    );
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        await res.json().catch(() => ({})),
+        'Error actualizando ubicación del restaurante'
+      );
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  // PUT /api/v1/tours-agencies/{tours_agency_id}/location - Actualizar ubicación de la agencia de tours
+  updateToursAgencyLocation: async (
+    toursAgencyId: number,
+    location: { 
+      place_id?: string;
+      formatted_address?: string; 
+      latitude?: number; 
+      longitude?: number;
+      country?: string;
+      locality?: string;
+      postal_code?: string;
+      additional_info?: string;
+    },
+    token: string
+  ): Promise<any> => {
+    const res = await safeFetch(
+      buildApiUrl(`/tours-agencies/${toursAgencyId}/location`),
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(location),
+      }
+    );
+    if (!res.ok) {
+      const msg = extractErrorMessageFromResponse(
+        await res.json().catch(() => ({})),
+        'Error actualizando ubicación de la agencia de tours'
+      );
+      throw new Error(msg);
+    }
+    return res.json();
+  },
+
+  // DEPRECATED: Use updateRestaurant or updateToursAgency instead
+  // PUT /api/v1/establishments/{establishment_id} - Actualizar datos del establecimiento
+  updateEstablishment: async (
+    establishmentId: number,
+    data: EstablishmentAttributes,
+    token: string
+  ): Promise<EstablishmentAttributes> => {
+    console.warn('⚠️ updateEstablishment is deprecated. Use updateRestaurant or updateToursAgency instead.');
+    throw new Error('updateEstablishment is deprecated. Use updateRestaurant or updateToursAgency based on establishment type.');
+  },
+
+  // DEPRECATED: Use updateRestaurantLocation or updateToursAgencyLocation instead
   // PUT /api/v1/establishments/{establishment_id}/location - Actualizar ubicación del establecimiento
   updateEstablishmentLocation: async (
     establishmentId: number,
@@ -510,30 +761,35 @@ export const establishmentService = {
     },
     token: string
   ): Promise<any> => {
-    const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}/location`),
-      {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(location),
-      }
-    );
-    if (!res.ok) throw new Error('Error actualizando ubicación');
-    return res.json();
+    console.warn('⚠️ updateEstablishmentLocation is deprecated. Use updateRestaurantLocation or updateToursAgencyLocation instead.');
+    throw new Error('updateEstablishmentLocation is deprecated. Use updateRestaurantLocation or updateToursAgencyLocation based on establishment type.');
   },
 
-  // POST /api/v1/establishment-opening-hours - Crear horarios de apertura
+  // POST /api/v1/restaurants/{restaurant_id}/availability - Crear horarios de apertura (for restaurants)
+  // POST /api/v1/establishment-opening-hours - Crear horarios de apertura (for tours agencies - deprecated)
   createOpeningHours: async (
-    data: OpeningHoursCreate
+    data: OpeningHoursCreate,
+    establishmentType: 'restaurant' | 'tours_agency' = 'restaurant',
+    token?: string
   ): Promise<OpeningHoursOut> => {
-    const res = await safeFetch(buildApiUrl('/establishment-opening-hours'), {
+    // For restaurants, we need restaurant_id in the path, so we extract it from data
+    let endpoint: string;
+    if (establishmentType === 'restaurant' && 'restaurant_id' in data) {
+      endpoint = `/restaurants/${(data as any).restaurant_id}/availability`;
+    } else {
+      endpoint = '/establishment-opening-hours';
+    }
+    
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    
+    const res = await safeFetch(buildApiUrl(endpoint), {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify(data),
     });
 
@@ -569,18 +825,30 @@ export const establishmentService = {
     return responseData as OpeningHoursOut;
   },
 
-  // PUT /api/v1/establishment-opening-hours/{establishment_id} - Actualizar horarios
+  // PUT /api/v1/restaurants/{restaurant_id}/availability - Actualizar horarios (for restaurants)
+  // PUT /api/v1/establishment-opening-hours/{establishment_id} - Actualizar horarios (for tours agencies - deprecated)
   updateOpeningHours: async (
     establishmentId: number,
-    data: OpeningHoursUpdate
+    data: OpeningHoursUpdate,
+    establishmentType: 'restaurant' | 'tours_agency' = 'restaurant',
+    token?: string
   ): Promise<OpeningHoursOut> => {
+    const endpoint = establishmentType === 'restaurant' 
+      ? `/restaurants/${establishmentId}/availability`
+      : `/establishment-opening-hours/${establishmentId}`;
+    
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+    
     const res = await safeFetch(
-      buildApiUrl(`/establishment-opening-hours/${establishmentId}`),
+      buildApiUrl(endpoint),
       {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers,
         body: JSON.stringify(data),
       }
     );
@@ -609,12 +877,18 @@ export const establishmentService = {
     return responseData as OpeningHoursOut;
   },
 
-  // GET /api/v1/establishment-opening-hours/{establishment_id} - Obtener horarios
+  // GET /api/v1/restaurants/{restaurant_id}/availability - Obtener horarios (for restaurants)
+  // GET /api/v1/establishment-opening-hours/{establishment_id} - Obtener horarios (for tours agencies - deprecated)
   getOpeningHours: async (
-    establishmentId: number
+    establishmentId: number,
+    establishmentType: 'restaurant' | 'tours_agency' = 'restaurant'
   ): Promise<OpeningHoursOut> => {
+    const endpoint = establishmentType === 'restaurant' 
+      ? `/restaurants/${establishmentId}/availability`
+      : `/establishment-opening-hours/${establishmentId}`;
+    
     const res = await safeFetch(
-      buildApiUrl(`/establishment-opening-hours/${establishmentId}`),
+      buildApiUrl(endpoint),
       {
         method: 'GET',
         headers: {

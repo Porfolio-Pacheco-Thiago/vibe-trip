@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { establishmentService, type RestaurantOut, type ToursAgencyOut } from '@/services/establishmentService';
+import { ownerService } from '@/services/ownerService';
 import { BackButton } from '@/components/shared';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -63,13 +64,28 @@ export default function EstablishmentDetailsPage() {
       setError(null);
 
       try {
+        // Obtener el owner actual para usar su ID al buscar tours agencies
+        let currentOwnerId: number | undefined;
+        try {
+          const currentOwner = await ownerService.getCurrentOwner(token);
+          currentOwnerId = currentOwner.id;
+        } catch (e) {
+          console.warn('No se pudo obtener el owner actual:', e);
+        }
+        
         // Intentar obtener como restaurante primero
         const restaurants = await establishmentService.listRestaurants(token);
         let foundEstablishment = restaurants.find(r => r.id === establishmentId);
         
+        // Si encontramos un restaurant, usar su owner_id para buscar tours agencies
+        if (foundEstablishment) {
+          currentOwnerId = foundEstablishment.owner_id;
+        }
+        
         // Si no se encuentra, intentar con agencias de tours
         if (!foundEstablishment) {
-          const toursAgencies = await establishmentService.listToursAgencies(token);
+          // Usar ownerId si está disponible, de lo contrario el servicio usará fallback
+          const toursAgencies = await establishmentService.listToursAgencies(token, currentOwnerId);
           foundEstablishment = toursAgencies.find(t => t.id === establishmentId);
         }
 
