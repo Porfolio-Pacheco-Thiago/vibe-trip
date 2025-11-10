@@ -423,6 +423,26 @@ export const establishmentService = {
     return responseData as ToursAgencyOut[];
   },
 
+  // GET /api/v1/owners/{owner_id} - Obtener información del owner
+  getOwner: async (ownerId: number, token: string): Promise<any> => {
+    const res = await safeFetch(
+      buildApiUrl(`/owners/${ownerId}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error('No se pudo obtener el owner');
+    }
+
+    const data = await res.json();
+    return data;
+  },
+
   // GET /api/v1/restaurants/owner/{owner_id} - Obtener restaurantes de un owner
   getOwnerRestaurants: async (ownerId: number): Promise<RestaurantOut[]> => {
     const res = await safeFetch(buildApiUrl(`/restaurants/owner/${ownerId}`));

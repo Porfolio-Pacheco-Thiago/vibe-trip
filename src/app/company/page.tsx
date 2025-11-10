@@ -106,27 +106,77 @@ export default function CompanyProfilePage() {
         const ownerRestaurants = restaurants.filter(r => r.owner_id === owner.id);
         const ownerToursAgencies = toursAgencies.filter(t => t.owner_id === owner.id);
 
+        // Cargar imágenes para restaurantes
+        const restaurantsWithImages = await Promise.all(
+          ownerRestaurants.map(async (r) => {
+            try {
+              const images = await establishmentService.getRestaurantImages(r.id);
+              return {
+                ...r,
+                imageUrl: images.length > 0 
+                  ? establishmentService.getRestaurantImageUrl(r.id, images[0].id)
+                  : undefined
+              };
+            } catch (error) {
+              console.warn(`No se pudieron cargar imágenes para restaurante ${r.id}`);
+              return { ...r, imageUrl: undefined };
+            }
+          })
+        );
+
+        // Cargar imágenes para agencias
+        const agenciesWithImages = await Promise.all(
+          ownerToursAgencies.map(async (t) => {
+            try {
+              const images = await establishmentService.getToursAgencyImages(t.id);
+              return {
+                ...t,
+                imageUrl: images.length > 0 
+                  ? establishmentService.getToursAgencyImageUrl(t.id, images[0].id)
+                  : undefined
+              };
+            } catch (error) {
+              console.warn(`No se pudieron cargar imágenes para agencia ${t.id}`);
+              return { ...t, imageUrl: undefined };
+            }
+          })
+        );
+
         // Convertir a formato CompanyEstablishment
         const allEstablishments: CompanyEstablishment[] = [
-          ...ownerRestaurants.map(r => ({
+          ...restaurantsWithImages.map((r: any) => ({
             id: r.id,
             name: r.title,
             type: 'restaurant' as EstablishmentType,
+            image: r.imageUrl || '/images/placeholder-restaurant.jpg',
+            description: r.description || 'Sin descripción',
             address: r.formatted_address || 'Dirección no especificada',
+            city: r.locality || 'Ciudad no especificada',
+            country: r.country || 'País no especificado',
             rating: r.review_score || 0,
-            status: 'active' as const,
-            coordinates: r.latitude && r.longitude ? { lat: r.latitude, lng: r.longitude } : undefined,
-            imageUrl: undefined, // TODO: Agregar cuando tengamos imágenes
+            reviews: 0,
+            coordinates: {
+              lat: r.latitude || 0,
+              lng: r.longitude || 0
+            },
+            companyId: owner.id,
           })),
-          ...ownerToursAgencies.map(t => ({
+          ...agenciesWithImages.map((t: any) => ({
             id: t.id,
             name: t.title,
-            type: 'tours_agency' as EstablishmentType,
+            type: 'tour_agency' as EstablishmentType,
+            image: t.imageUrl || '/images/placeholder-tour.jpg',
+            description: t.description || 'Sin descripción',
             address: t.formatted_address || 'Dirección no especificada',
+            city: t.locality || 'Ciudad no especificada',
+            country: t.country || 'País no especificado',
             rating: t.review_score || 0,
-            status: 'active' as const,
-            coordinates: t.latitude && t.longitude ? { lat: t.latitude, lng: t.longitude } : undefined,
-            imageUrl: undefined, // TODO: Agregar cuando tengamos imágenes
+            reviews: 0,
+            coordinates: {
+              lat: t.latitude || 0,
+              lng: t.longitude || 0
+            },
+            companyId: owner.id,
           }))
         ];
 

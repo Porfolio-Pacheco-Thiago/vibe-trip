@@ -15,6 +15,7 @@ export default function CompanyPublicProfilePage() {
   
   const [restaurants, setRestaurants] = useState<RestaurantOut[]>([]);
   const [toursAgencies, setToursAgencies] = useState<ToursAgencyOut[]>([]);
+  const [ownerInfo, setOwnerInfo] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,11 +24,14 @@ export default function CompanyPublicProfilePage() {
       try {
         setLoading(true);
         
-        // Cargar restaurantes y agencias en paralelo
-        const [restaurantsData, agenciesData] = await Promise.all([
+        // Cargar información del owner, restaurantes y agencias en paralelo
+        const [ownerData, restaurantsData, agenciesData] = await Promise.all([
+          establishmentService.getOwner(ownerId, '').catch(() => null),
           establishmentService.getOwnerRestaurants(ownerId),
           establishmentService.getOwnerToursAgencies(ownerId),
         ]);
+        
+        setOwnerInfo(ownerData);
         
         // Cargar imágenes para cada restaurante
         const restaurantsWithImages = await Promise.all(
@@ -112,9 +116,8 @@ export default function CompanyPublicProfilePage() {
 
   const totalEstablishments = restaurants.length + toursAgencies.length;
   
-  // Obtener el primer establecimiento para info general
-  const firstEstablishment = restaurants[0] || toursAgencies[0];
-  const companyName = firstEstablishment?.title.split(' - ')[0] || 'Compañía';
+  // Obtener el nombre de la compañía del owner
+  const companyName = ownerInfo?.name || ownerInfo?.email?.split('@')[0] || 'Compañía';
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-blue-50/30 via-white to-purple-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
