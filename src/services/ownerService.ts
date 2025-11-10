@@ -283,7 +283,14 @@ export const ownerService = {
       return profilePictureUrl;
     }
     
+    // FIX: El backend a veces devuelve /uploads/establishments/ para owners
+    // Corregir esto hasta que el backend lo arregle
+    let correctedUrl = profilePictureUrl;
+    if (profilePictureUrl.includes('/uploads/establishments/')) {
+      correctedUrl = profilePictureUrl.replace('/uploads/establishments/', '/uploads/owners/');
+    }
+    
     // Si es una ruta relativa, construir la URL completa
-    return buildApiUrl(profilePictureUrl);
+    return buildApiUrl(correctedUrl);
   },
 };

@@ -121,9 +121,7 @@ export default function EditCompanyProfilePage() {
       
       // Cargar logo actual (construir URL completa)
       const logoUrl = ownerService.getOwnerProfilePictureUrl(ownerData.profile_picture_url);
-      if (logoUrl) {
-        setCurrentLogo(logoUrl);
-      }
+      setCurrentLogo(logoUrl || ''); // Siempre establecer, incluso si es vacío
       
       // Cargar ubicación
       try {
@@ -232,10 +230,12 @@ export default function EditCompanyProfilePage() {
         description: "Los datos generales se guardaron correctamente.",
       });
       
-      // Recargar datos
-      await loadOwnerData();
+      // Limpiar estados de preview antes de recargar
       setLogoFile(null);
       setLogoPreview(null);
+      
+      // Recargar datos
+      await loadOwnerData();
       
     } catch (error) {
       toast({
@@ -487,24 +487,29 @@ export default function EditCompanyProfilePage() {
         <TabsContent value="location">
           <Card className="p-8">
             <div className="space-y-6">
-              <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
-                <div className="flex gap-3">
-                  <MapPin className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0 mt-0.5" />
-                  <div>
-                    <h4 className="font-semibold text-blue-900 dark:text-blue-100 mb-1">
-                      Ubicación de tu empresa
-                    </h4>
-                    <p className="text-sm text-blue-800 dark:text-blue-200">
-                      Busca tu dirección o haz clic en el mapa para seleccionar la ubicación exacta.
-                      Las coordenadas se calcularán automáticamente.
-                    </p>
-                  </div>
-                </div>
+              {/* Campo de dirección */}
+              <div className="space-y-2">
+                <Label htmlFor="address">Dirección *</Label>
+                <Input
+                  id="address"
+                  value={addressInput}
+                  onChange={(e) => {
+                    setAddressInput(e.target.value);
+                    setAddressInputActive(true);
+                  }}
+                  onFocus={() => setAddressInputActive(true)}
+                  onBlur={() => setTimeout(() => setAddressInputActive(false), 300)}
+                  placeholder="Ej: Av. Corrientes 1234, Ciudad Autónoma de Buenos Aires"
+                  className="w-full"
+                />
+                <p className="text-xs text-muted-foreground">
+                  💡 Escribí la dirección o seleccioná en el mapa
+                </p>
               </div>
 
               {/* Mapa */}
               <div className="space-y-2">
-                <Label>Mapa interactivo</Label>
+                <Label>Ubicación en el mapa *</Label>
                 <div className="rounded-lg overflow-hidden border-2 border-border">
                   <LocationMap
                     coordinates={
@@ -519,6 +524,12 @@ export default function EditCompanyProfilePage() {
                         longitude: coords.lng,
                       }));
                     }}
+                    onAddressChange={(address) => {
+                      // Solo autocompletar si el usuario no está escribiendo
+                      if (!addressInputActive) {
+                        setAddressInput(address);
+                      }
+                    }}
                     onLocationDataChange={(data) => {
                       setLocationData({
                         place_id: data.place_id || null,
@@ -530,24 +541,68 @@ export default function EditCompanyProfilePage() {
                         postal_code: data.postal_code || null,
                         additional_info: locationData.additional_info,
                       });
-                      setAddressInput(data.formatted_address);
+                      // Solo actualizar el input si el usuario no está escribiendo
+                      if (!addressInputActive) {
+                        setAddressInput(data.formatted_address);
+                      }
                     }}
                     addressInput={addressInput}
                     addressInputActive={addressInputActive}
                     onAddressInputActiveChange={setAddressInputActive}
                   />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-                  <div className="flex items-center gap-2 text-sm">
-                    <div className="w-4 h-4 rounded-full bg-primary border-2 border-white shadow-md" />
-                    <span className="text-muted-foreground">Sede de la empresa</span>
-                  </div>
-                  {establishments.length > 0 && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <div className="w-4 h-4 rounded-full bg-blue-500 border-2 border-white shadow-md" />
-                      <span className="text-muted-foreground">Establecimientos ({establishments.length})</span>
-                    </div>
+                <div className="mt-2 space-y-1">
+                  <p className="text-xs text-muted-foreground">
+                    📍 Hacé clic en el mapa para marcar la ubicación exacta de tu empresa
+                  </p>
+                  {locationData.latitude && locationData.longitude && locationData.latitude !== 0 && locationData.longitude !== 0 && (
+                    <p className="text-xs text-green-600 font-medium">
+                      ✓ Coordenadas: {locationData.latitude.toFixed(6)}, {locationData.longitude.toFixed(6)}
+                    </p>
                   )}
+                </div>
+              </div>
+
+              {/* Detalles de ubicación */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="country">País</Label>
+                  <Input
+                    id="country"
+                    value={locationData.country || ''}
+                    readOnly
+                    placeholder="Se completa automáticamente"
+                    className="bg-muted"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Se detecta del mapa
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="locality">Ciudad</Label>
+                  <Input
+                    id="locality"
+                    value={locationData.locality || ''}
+                    readOnly
+                    placeholder="Se completa automáticamente"
+                    className="bg-muted"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Se detecta del mapa
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="postal_code">Código Postal</Label>
+                  <Input
+                    id="postal_code"
+                    value={locationData.postal_code || ''}
+                    readOnly
+                    placeholder="Se completa automáticamente"
+                    className="bg-muted"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Se detecta del mapa
+                  </p>
                 </div>
               </div>
 
@@ -562,29 +617,10 @@ export default function EditCompanyProfilePage() {
                   rows={2}
                   className="resize-none"
                 />
+                <p className="text-xs text-muted-foreground">
+                  Ej: Piso 5, Departamento B, Timbre 3
+                </p>
               </div>
-
-              {/* Coordenadas (solo lectura) */}
-              {locationData.latitude && locationData.longitude && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Latitud (calculada automáticamente)</Label>
-                    <Input
-                      value={locationData.latitude.toFixed(6)}
-                      readOnly
-                      className="bg-muted font-mono"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Longitud (calculada automáticamente)</Label>
-                    <Input
-                      value={locationData.longitude.toFixed(6)}
-                      readOnly
-                      className="bg-muted font-mono"
-                    />
-                  </div>
-                </div>
-              )}
 
               {/* Botón guardar */}
               <div className="flex justify-end pt-4 border-t">

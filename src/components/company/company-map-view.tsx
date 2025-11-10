@@ -23,23 +23,35 @@ if (typeof window !== 'undefined' && L.Icon.Default) {
 
 interface CompanyMapViewProps {
   establishments: CompanyEstablishment[];
+  ownerLocation?: {
+    latitude: number;
+    longitude: number;
+    name: string;
+  } | null;
 }
 
-export default function CompanyMapView({ establishments }: CompanyMapViewProps) {
+export default function CompanyMapView({ establishments, ownerLocation }: CompanyMapViewProps) {
   const router = useRouter();
   const [modalOpen, setModalOpen] = useState(false);
 
-  // Calculate center point of all establishments
+  // Calculate center point of all establishments and owner location
   const centerCoords = useMemo(() => {
-    if (establishments.length === 0) {
+    const points = [...establishments.map(e => ({ lat: e.coordinates.lat, lng: e.coordinates.lng }))];
+    
+    // Add owner location if it exists
+    if (ownerLocation && ownerLocation.latitude && ownerLocation.longitude) {
+      points.push({ lat: ownerLocation.latitude, lng: ownerLocation.longitude });
+    }
+    
+    if (points.length === 0) {
       return { lat: -34.6037389, lng: -58.3815704 }; // Buenos Aires default
     }
 
-    const avgLat = establishments.reduce((sum, est) => sum + est.coordinates.lat, 0) / establishments.length;
-    const avgLng = establishments.reduce((sum, est) => sum + est.coordinates.lng, 0) / establishments.length;
+    const avgLat = points.reduce((sum, p) => sum + p.lat, 0) / points.length;
+    const avgLng = points.reduce((sum, p) => sum + p.lng, 0) / points.length;
     
     return { lat: avgLat, lng: avgLng };
-  }, [establishments]);
+  }, [establishments, ownerLocation]);
 
   // Calculate appropriate zoom level based on establishment spread
   const initialZoom = useMemo(() => {
@@ -91,6 +103,43 @@ export default function CompanyMapView({ establishments }: CompanyMapViewProps) 
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+          
+          {/* Owner Location Marker */}
+          {ownerLocation && ownerLocation.latitude && ownerLocation.longitude && (
+            <Marker
+              key="owner-location"
+              position={[ownerLocation.latitude, ownerLocation.longitude]}
+              icon={L.divIcon({
+                className: 'custom-div-icon',
+                html: `<div style="background-color: #30cfcf; width: 32px; height: 32px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 8px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center;">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 7h10"/><path d="M7 12h10"/><path d="M7 17h10"/></svg>
+                </div>`,
+                iconSize: [32, 32],
+                iconAnchor: [16, 16],
+              })}
+            >
+              <Popup className="custom-popup">
+                <div className="p-2 min-w-[200px]">
+                  <div className="mb-2">
+                    <Badge className="mb-2 bg-primary">
+                      <Building2 className="w-3 h-3 mr-1" />
+                      Sede de la empresa
+                    </Badge>
+                  </div>
+                  
+                  <h3 className="font-semibold text-sm mb-1 text-foreground">
+                    {ownerLocation.name}
+                  </h3>
+                  
+                  <p className="text-xs text-muted-foreground">
+                    Ubicación principal de la empresa
+                  </p>
+                </div>
+              </Popup>
+            </Marker>
+          )}
+          
+          {/* Establishment Markers */}
           {establishments.map((establishment) => (
             <Marker
               key={establishment.id}
@@ -136,13 +185,14 @@ export default function CompanyMapView({ establishments }: CompanyMapViewProps) 
     };
   }, [centerCoords, initialZoom, establishments]);
 
-  if (establishments.length === 0) {
+  // Show message only if there are no establishments AND no owner location
+  if (establishments.length === 0 && !ownerLocation) {
     return (
       <div className="h-96 w-full rounded-lg border border-dashed border-border bg-muted/20 flex items-center justify-center">
         <div className="text-center">
           <MapPin className="w-12 h-12 text-muted-foreground mx-auto mb-3" />
           <p className="text-sm text-muted-foreground">
-            No hay establecimientos para mostrar en el mapa
+            No hay ubicaciones para mostrar en el mapa
           </p>
         </div>
       </div>

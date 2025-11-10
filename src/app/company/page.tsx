@@ -63,6 +63,7 @@ export default function CompanyProfilePage() {
 
   const [company, setCompany] = useState<CompanyProfile | null>(null);
   const [ownerData, setOwnerData] = useState<OwnerOut | null>(null);
+  const [ownerLocation, setOwnerLocation] = useState<{ latitude: number; longitude: number; name: string } | null>(null);
   const [establishments, setEstablishments] = useState<CompanyEstablishment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +92,21 @@ export default function CompanyProfilePage() {
         
         setOwnerData(owner);
         setCompany(mapOwnerToCompany(owner));
+
+        // Cargar ubicación del owner
+        try {
+          const location = await ownerService.getOwnerLocation(owner.id, token);
+          if (location.latitude && location.longitude) {
+            setOwnerLocation({
+              latitude: location.latitude,
+              longitude: location.longitude,
+              name: owner.name || 'Sede de la empresa'
+            });
+          }
+        } catch (err) {
+          // Si no hay ubicación, no es un error crítico
+          console.warn('No se pudo cargar la ubicación del owner');
+        }
 
         // Cargar restaurantes y agencias de tours del owner directamente
         const [ownerRestaurants, ownerToursAgencies] = await Promise.all([
@@ -325,9 +341,9 @@ export default function CompanyProfilePage() {
           <div className="animate-fadeIn delay-300">
             <h2 className="text-xl font-semibold text-foreground mb-4 flex items-center gap-2">
               <Building2 className="w-5 h-5" />
-              Ubicación de establecimientos
+              {ownerLocation ? 'Ubicaciones' : 'Ubicación de establecimientos'}
             </h2>
-            <CompanyMapView establishments={filteredEstablishments} />
+            <CompanyMapView establishments={filteredEstablishments} ownerLocation={ownerLocation} />
           </div>
 
           {/* Establishments List */}
@@ -355,9 +371,9 @@ export default function CompanyProfilePage() {
           <div className="animate-fadeIn delay-300">
             <h2 className="text-2xl font-semibold text-foreground mb-4 flex items-center gap-2">
               <Building2 className="w-6 h-6" />
-              Ubicación de establecimientos
+              {ownerLocation ? 'Ubicaciones' : 'Ubicación de establecimientos'}
             </h2>
-            <CompanyMapView establishments={filteredEstablishments} />
+            <CompanyMapView establishments={filteredEstablishments} ownerLocation={ownerLocation} />
           </div>
 
           {/* Establishments List */}

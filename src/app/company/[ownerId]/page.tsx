@@ -9,6 +9,8 @@ import { ownerService } from '@/services/ownerService';
 import { BackButton } from '@/components/shared';
 import { MapPin, Phone, Mail, Globe, Star, UtensilsCrossed, Plane, Building2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
+import CompanyMapView from '@/components/company/company-map-view';
+import type { CompanyEstablishment } from '@/types/company';
 
 export default function CompanyPublicProfilePage() {
   const params = useParams();
@@ -17,6 +19,8 @@ export default function CompanyPublicProfilePage() {
   const [restaurants, setRestaurants] = useState<RestaurantOut[]>([]);
   const [toursAgencies, setToursAgencies] = useState<ToursAgencyOut[]>([]);
   const [ownerInfo, setOwnerInfo] = useState<any>(null);
+  const [ownerLocation, setOwnerLocation] = useState<{ latitude: number; longitude: number; name: string } | null>(null);
+  const [mapEstablishments, setMapEstablishments] = useState<CompanyEstablishment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,6 +76,61 @@ export default function CompanyPublicProfilePage() {
         
         setRestaurants(restaurantsWithImages as any);
         setToursAgencies(agenciesWithImages as any);
+        
+        // Convertir establecimientos al formato del mapa
+        const establishments: CompanyEstablishment[] = [
+          ...restaurantsWithImages.map((r: any) => ({
+            id: r.id,
+            name: r.title,
+            type: 'restaurant' as const,
+            image: r.imageUrl || '/images/placeholder-restaurant.jpg',
+            description: r.description || 'Sin descripción',
+            address: r.formatted_address || 'Dirección no especificada',
+            city: r.locality || 'Ciudad no especificada',
+            country: r.country || 'País no especificado',
+            rating: r.review_score || 0,
+            reviews: 0,
+            coordinates: {
+              lat: r.latitude || 0,
+              lng: r.longitude || 0
+            },
+            companyId: ownerId,
+          })),
+          ...agenciesWithImages.map((a: any) => ({
+            id: a.id,
+            name: a.title,
+            type: 'tour_agency' as const,
+            image: a.imageUrl || '/images/placeholder-tour.jpg',
+            description: a.description || 'Sin descripción',
+            address: a.formatted_address || 'Dirección no especificada',
+            city: a.locality || 'Ciudad no especificada',
+            country: a.country || 'País no especificado',
+            rating: a.review_score || 0,
+            reviews: 0,
+            coordinates: {
+              lat: a.latitude || 0,
+              lng: a.longitude || 0
+            },
+            companyId: ownerId,
+          }))
+        ];
+        
+        setMapEstablishments(establishments);
+        
+        // Cargar ubicación del owner
+        try {
+          const location = await establishmentService.getOwner(ownerId, '');
+          if (location && location.latitude && location.longitude) {
+            setOwnerLocation({
+              latitude: location.latitude,
+              longitude: location.longitude,
+              name: location.name || 'Sede de la empresa'
+            });
+          }
+        } catch (err) {
+          console.warn('No se pudo cargar la ubicación del owner');
+        }
+        
         setError(null);
       } catch (err) {
         setError('No se pudo cargar la información de la compañía');
@@ -291,6 +350,29 @@ export default function CompanyPublicProfilePage() {
                 </div>
               </div>
             </Card>
+          </section>
+        )}
+
+        {/* Mapa de Ubicaciones */}
+        {(mapEstablishments.length > 0 || ownerLocation) && (
+          <section className="mb-16">
+            <div className="flex items-center gap-4 mb-8 pb-4 border-b-2 border-gradient-to-r from-blue-500 to-purple-500">
+              <div className="w-14 h-14 bg-gradient-to-br from-blue-500 to-purple-500 rounded-2xl flex items-center justify-center shadow-lg">
+                <MapPin className="w-7 h-7 text-white" />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                  Ubicaciones
+                </h2>
+                <p className="text-gray-600 dark:text-gray-400 text-lg mt-1">
+                  {ownerLocation && 'Sede de la empresa'}{ownerLocation && mapEstablishments.length > 0 && ' y '}{mapEstablishments.length > 0 && `${mapEstablishments.length} ${mapEstablishments.length === 1 ? 'establecimiento' : 'establecimientos'}`}
+                </p>
+              </div>
+            </div>
+            <CompanyMapView 
+              establishments={mapEstablishments} 
+              ownerLocation={ownerLocation}
+            />
           </section>
         )}
 
