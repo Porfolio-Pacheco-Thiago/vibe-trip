@@ -10,16 +10,13 @@ from vibetrip_backend.models.tourist import Tourist
 router = APIRouter()
 
 
-@router.post("/", status_code=status.HTTP_201_CREATED)
+@router.post("/reservations", status_code=status.HTTP_201_CREATED)
 async def create_tour_reservation(
     reservation_in: TourReservationBase,
     current_tourist: Tourist = Depends(get_current_tourist),
     db: AsyncSession = Depends(get_session),
 ):
     try:
-        if not isinstance(current_tourist, Tourist):
-            raise HTTPException(status_code=403, detail="Only tourists can create reservations")
-        
         result = await db.execute(
             select(TourSlot).where(
                 (TourSlot.tour_id == reservation_in.tour_id) &
@@ -39,10 +36,10 @@ async def create_tour_reservation(
 
         new_reservation = TourReservation(
             tour_id=reservation_in.tour_id,
-            tourist_id=reservation_in.tourist_id,
-            date=reservation_in.date,
-            time=reservation_in.time,
-            attendees=reservation_in.attendees  # corregido, antes estaba reservation_in.time
+            tourist_id=current_tourist.id,
+            reservation_date=reservation_in.date,
+            reservation_time=reservation_in.time,
+            attendees=reservation_in.attendees
         )
 
         db.add(new_reservation)
@@ -54,9 +51,7 @@ async def create_tour_reservation(
         return {"message": "Reservation created successfully"}
 
     except HTTPException:
-        # Si es una excepción que ya sabemos (404, 400, 403), la propagamos
         raise
     except Exception as e:
         await db.rollback()
-        # Esto te ayuda a debuggear el error real
         raise HTTPException(status_code=500, detail=f"Error creating reservation: {str(e)}")

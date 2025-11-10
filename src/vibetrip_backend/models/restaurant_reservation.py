@@ -9,8 +9,8 @@ class RestaurantReservation(Base):
     __tablename__ = "restaurant_reservation"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("tourist.id"), nullable=False)
-    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurant.id"), nullable=False)
+    user_id: Mapped[int] = mapped_column(ForeignKey("tourists.id"), nullable=False)
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurants.id"), nullable=False)
     reservation_date: Mapped[date] = mapped_column(Date, nullable=False)
     reservation_time: Mapped[time] = mapped_column(Time, nullable=False)
     attendees: Mapped[int] = mapped_column(Integer, nullable=False)

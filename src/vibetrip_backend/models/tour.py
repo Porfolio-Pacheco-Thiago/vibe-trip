@@ -1,11 +1,14 @@
 from decimal import Decimal
-from typing import Optional
+from typing import Optional, List, TYPE_CHECKING
 
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy import Float, ForeignKey, Integer, Numeric, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from vibetrip_backend.db.base import Base
+
+if TYPE_CHECKING:
+    from vibetrip_backend.models.tour_reservation import TourReservation
 
 
 class Tour(Base):
@@ -27,3 +30,6 @@ class Tour(Base):
     formatted_address: Mapped[str] = mapped_column(String(500))
     latitude: Mapped[float] = mapped_column(Float)
     longitude: Mapped[float] = mapped_column(Float)
+
+    # Relationships
+    reservations: Mapped[List["TourReservation"]] = relationship("TourReservation", back_populates="tour")
