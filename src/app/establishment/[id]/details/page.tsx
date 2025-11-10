@@ -89,6 +89,15 @@ export default function EstablishmentDetailsPage() {
       setError(null);
 
       try {
+        // Obtener el owner actual para usar su ID al buscar tours agencies
+        let currentOwnerId: number | undefined;
+        try {
+          const currentOwner = await ownerService.getCurrentOwner(token);
+          currentOwnerId = currentOwner.id;
+        } catch (e) {
+          console.warn('No se pudo obtener el owner actual:', e);
+        }
+        
         // Intentar obtener como restaurante primero
         const restaurants = await establishmentService.listRestaurants(token);
         let foundEstablishment = restaurants.find(r => r.id === establishmentId);

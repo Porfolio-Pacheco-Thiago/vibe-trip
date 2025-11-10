@@ -36,6 +36,7 @@ import ProfilePreview from "./profile-preview"
 import { useAuth } from '@/contexts/auth-context';
 import { establishmentService, type RestaurantOut, type ToursAgencyOut } from "@/services/establishmentService";
 import { establishmentMediaService } from "@/services/establishmentMediaService";
+import { ownerService } from '@/services/ownerService';
 
 // --- Validador de URLs tipo Google (debe empezar con http:// o https://) ---
 function isValidUrl(url: string): boolean {
@@ -87,14 +88,8 @@ interface BusinessProfile {
     videos: File[];
   };
   // Campos específicos de restaurante
-  capacity?: number;
   menuPdf?: File | null;
   menuPdfUrl?: string;
-  horarios: Array<{
-    dias: string[];
-    inicio: string;
-    fin: string;
-  }>;
 }
 
 export default function BusinessProfileEditor() {
@@ -139,10 +134,8 @@ export default function BusinessProfileEditor() {
       photos: [],
       videos: [],
     },
-    capacity: undefined,
     menuPdf: null,
     menuPdfUrl: undefined,
-    horarios: [],
   })
 
   // --- Estados de error para los campos de URL ---
@@ -199,25 +192,64 @@ export default function BusinessProfileEditor() {
       try {
         setLoading(true);
         
+        // Obtener el tipo desde los parámetros de URL si está disponible
+        const urlParams = new URLSearchParams(window.location.search);
+        const typeFromUrl = urlParams.get('type') as 'restaurant' | 'tours_agency' | null;
+        
         // Intentar cargar desde restaurants primero, luego tours agencies
         let foundEstablishment: RestaurantOut | ToursAgencyOut | null = null;
-        let establishmentType: 'restaurant' | 'tours_agency' = 'restaurant';
+        let establishmentType: 'restaurant' | 'tours_agency' = typeFromUrl || 'restaurant';
         
+        // Obtener el owner actual para usar su ID al buscar tours agencies
+        let currentOwnerId: number | undefined;
         try {
-          const restaurants = await establishmentService.listRestaurants(token);
-          foundEstablishment = restaurants.find(r => r.id === establishmentId) || null;
-          if (foundEstablishment) establishmentType = 'restaurant';
+          const currentOwner = await ownerService.getCurrentOwner(token);
+          currentOwnerId = currentOwner.id;
         } catch (e) {
-          console.log('No se encontró como restaurant, intentando tours agency');
+          console.warn('No se pudo obtener el owner actual:', e);
         }
         
-        if (!foundEstablishment) {
+        // Si tenemos el tipo desde la URL, usar solo ese endpoint
+        if (typeFromUrl === 'restaurant') {
           try {
-            const toursAgencies = await establishmentService.listToursAgencies(token);
+            const restaurants = await establishmentService.listRestaurants(token);
+            foundEstablishment = restaurants.find(r => r.id === establishmentId) || null;
+            if (foundEstablishment) establishmentType = 'restaurant';
+          } catch (e) {
+            console.error('Error al cargar restaurant:', e);
+          }
+        } else if (typeFromUrl === 'tours_agency') {
+          try {
+            // Usar ownerId si está disponible, de lo contrario el servicio usará fallback
+            const toursAgencies = await establishmentService.listToursAgencies(token, currentOwnerId);
             foundEstablishment = toursAgencies.find(t => t.id === establishmentId) || null;
             if (foundEstablishment) establishmentType = 'tours_agency';
           } catch (e) {
             console.error('Error al cargar tours agency:', e);
+          }
+        } else {
+          // Si no hay tipo en la URL, buscar en ambos (comportamiento anterior)
+          try {
+            const restaurants = await establishmentService.listRestaurants(token);
+            foundEstablishment = restaurants.find(r => r.id === establishmentId) || null;
+            if (foundEstablishment) {
+              establishmentType = 'restaurant';
+              // Si encontramos un restaurant, usar su owner_id para buscar tours agencies
+              currentOwnerId = foundEstablishment.owner_id;
+            }
+          } catch (e) {
+            console.log('No se encontró como restaurant, intentando tours agency');
+          }
+          
+          if (!foundEstablishment) {
+            try {
+              // Usar ownerId si está disponible, de lo contrario el servicio usará fallback
+              const toursAgencies = await establishmentService.listToursAgencies(token, currentOwnerId);
+              foundEstablishment = toursAgencies.find(t => t.id === establishmentId) || null;
+              if (foundEstablishment) establishmentType = 'tours_agency';
+            } catch (e) {
+              console.error('Error al cargar tours agency:', e);
+            }
           }
         }
         
@@ -264,14 +296,12 @@ export default function BusinessProfileEditor() {
           type: establishmentType === 'restaurant' ? 'Restaurante' : 'Agencia de Tours',
           establishmentType,
           socialMedia,
-          capacity: establishmentType === 'restaurant' ? (data as RestaurantOut).capacity : undefined,
           menuPdf: null,
           menuPdfUrl: establishmentType === 'restaurant' ? (data as RestaurantOut).menu_pdf_url : undefined,
           media: {
             photos: [],
             videos: [],
           },
-          horarios: [],
         };
         
         setProfile(newProfile);
@@ -465,55 +495,6 @@ export default function BusinessProfileEditor() {
     setHasChanges(true)
   }
 
-  // Funciones para manejar los horarios dinámicos
-  const diasSemana = [
-    "Lunes",
-    "Martes",
-    "Miércoles",
-    "Jueves",
-    "Viernes",
-    "Sábado",
-    "Domingo",
-  ]
-
-  const handleHorarioChange = (idx: number, field: "inicio" | "fin", value: string) => {
-    setProfile((prev) => {
-      const horarios = [...prev.horarios]
-      horarios[idx][field] = value
-      return { ...prev, horarios }
-    })
-    setHasChanges(true)
-  }
-
-  const handleDiasChange = (idx: number, dia: string) => {
-    setProfile((prev) => {
-      const horarios = prev.horarios.map((h, i) =>
-        i === idx
-          ? { ...h, dias: h.dias.includes(dia)
-              ? h.dias.filter((d) => d !== dia)
-              : [...h.dias, dia] }
-          : h
-      );
-      return { ...prev, horarios };
-    });
-    setHasChanges(true);
-  }
-
-  const addHorario = () => {
-    setProfile((prev) => ({
-      ...prev,
-      horarios: [...prev.horarios, { dias: [], inicio: "", fin: "" }],
-    }))
-    setHasChanges(true)
-  }
-
-  const removeHorario = (idx: number) => {
-    setProfile((prev) => {
-      const horarios = prev.horarios.filter((_, i) => i !== idx)
-      return { ...prev, horarios }
-    })
-    setHasChanges(true)
-  }
 
   const handleSave = async () => {
     // --- Validar URLs antes de guardar ---
@@ -603,16 +584,6 @@ export default function BusinessProfileEditor() {
       });
       return;
     }
-
-    if (profile.media.photos.length === 0 && profile.media.videos.length === 0) {
-      showAlert({
-        variant: 'destructive',
-        appearance: 'light',
-        title: 'Multimedia obligatoria',
-        description: 'Debes subir al menos una foto o video del establecimiento.',
-      });
-      return;
-    }
     
     // NO resetear hasChanges aquí, solo al final si todo sale bien
     setSuccessMessage(null);
@@ -633,24 +604,42 @@ export default function BusinessProfileEditor() {
     }
     
     // Construir payload según el tipo de establecimiento
+    // Solo incluir campos que tienen valores (no vacíos)
     const payload: Record<string, any> = {};
-    if (profile.phone) payload.contact_phone = profile.phone;
-    if (profile.email) payload.contact_email = profile.email;
-    if (profile.name) payload.title = profile.name;
-    if (profile.website) payload.website = profile.website;
-    if (profile.description) payload.description = profile.description;
+    if (profile.phone && profile.phone.trim()) payload.contact_phone = profile.phone.trim();
+    if (profile.email && profile.email.trim()) payload.contact_email = profile.email.trim();
+    if (profile.name && profile.name.trim()) payload.title = profile.name.trim();
+    if (profile.website && profile.website.trim()) payload.website = profile.website.trim();
+    if (profile.description && profile.description.trim()) payload.description = profile.description.trim();
     
     // Social networks solo si hay alguna
     const social_networks: string[] = [];
-    if (profile.socialMedia.facebook) social_networks.push(profile.socialMedia.facebook);
-    if (profile.socialMedia.instagram) social_networks.push(profile.socialMedia.instagram);
-    if (profile.socialMedia.twitter) social_networks.push(profile.socialMedia.twitter);
+    if (profile.socialMedia.facebook && profile.socialMedia.facebook.trim()) {
+      social_networks.push(profile.socialMedia.facebook.trim());
+    }
+    if (profile.socialMedia.instagram && profile.socialMedia.instagram.trim()) {
+      social_networks.push(profile.socialMedia.instagram.trim());
+    }
+    if (profile.socialMedia.twitter && profile.socialMedia.twitter.trim()) {
+      social_networks.push(profile.socialMedia.twitter.trim());
+    }
     if (social_networks.length > 0) payload.social_networks = social_networks;
     
     // Campos específicos de restaurante
     if (profile.establishmentType === 'restaurant') {
-      if (profile.capacity) payload.capacity = profile.capacity;
       // Menu PDF se sube por separado
+    }
+    
+    console.log('📤 [handleSave] Payload a enviar:', JSON.stringify(payload, null, 2));
+    console.log('📤 [handleSave] Tipo de establecimiento:', profile.establishmentType);
+    console.log('📤 [handleSave] Profile completo:', JSON.stringify(profile, null, 2));
+    
+    // Verificar que el payload no esté vacío
+    if (Object.keys(payload).length === 0) {
+      console.warn('⚠️ [handleSave] Payload vacío - no hay cambios para guardar');
+      setErrorMessage('No hay cambios para guardar');
+      setIsSaving(false);
+      return;
     }
     
     try {
@@ -783,7 +772,7 @@ export default function BusinessProfileEditor() {
       setIsSaving(false);
       return;
     }
-    // Guardar imágenes: borrar todas y subir las nuevas
+    // Guardar imágenes: borrar todas y subir las nuevas (opcional)
     try {
       const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
       const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
@@ -834,7 +823,7 @@ export default function BusinessProfileEditor() {
       setIsSaving(false);
       return;
     }
-    // Guardar videos: borrar todos y subir los nuevos
+    // Guardar videos: borrar todos y subir los nuevos (opcional)
     try {
       const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
       const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');

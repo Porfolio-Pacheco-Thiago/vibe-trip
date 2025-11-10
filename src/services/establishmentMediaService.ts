@@ -38,18 +38,29 @@ export interface EstablishmentVideo {
 
 export interface EstablishmentVideoUploadResponse extends EstablishmentVideo {}
 
+type EstablishmentType = 'restaurant' | 'tours_agency';
+
+function getMediaEndpoint(establishmentId: number, establishmentType: EstablishmentType, resource: 'images' | 'videos'): string {
+  if (establishmentType === 'restaurant') {
+    return `/restaurants/${establishmentId}/${resource}`;
+  }
+  // Tours agencies don't have media endpoints in the API, but we'll keep the generic endpoint as fallback
+  return `/establishments/${establishmentId}/${resource}`;
+}
+
 export const establishmentMediaService = {
   // IMÁGENES
-  // POST /api/v1/establishments/{establishment_id}/images
+  // POST /api/v1/restaurants/{restaurant_id}/images (for restaurants)
   uploadImage: async (
     establishmentId: number,
     file: File,
-    token: string
+    token: string,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<EstablishmentImageUploadResponse> => {
     const formData = new FormData();
     formData.append('file', file);
     const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}/images`),
+      buildApiUrl(getMediaEndpoint(establishmentId, establishmentType, 'images')),
       {
         method: 'POST',
         headers: {
@@ -72,12 +83,13 @@ export const establishmentMediaService = {
     return responseData as EstablishmentImageUploadResponse;
   },
 
-  // GET /api/v1/establishments/{establishment_id}/images
+  // GET /api/v1/restaurants/{restaurant_id}/images (for restaurants)
   getImages: async (
-    establishmentId: number
+    establishmentId: number,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<EstablishmentImage[]> => {
     const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}/images`),
+      buildApiUrl(getMediaEndpoint(establishmentId, establishmentType, 'images')),
       {
         method: 'GET',
       }
@@ -87,6 +99,10 @@ export const establishmentMediaService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
+      // If 404, return empty array (no images exist yet - this is fine)
+      if (res.status === 404) {
+        return [];
+      }
       const msg = extractErrorMessageFromResponse(
         responseData,
         res.statusText || 'Error al obtener imágenes'
@@ -96,14 +112,15 @@ export const establishmentMediaService = {
     return responseData as EstablishmentImage[];
   },
 
-  // DELETE /api/v1/establishments/{establishment_id}/images/{image_id}
+  // DELETE /api/v1/restaurants/{restaurant_id}/images/{image_id} (for restaurants)
   deleteImage: async (
     establishmentId: number,
     imageId: number,
-    token: string
+    token: string,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<void> => {
     const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}/images/${imageId}`),
+      buildApiUrl(`${getMediaEndpoint(establishmentId, establishmentType, 'images')}/${imageId}`),
       {
         method: 'DELETE',
         headers: {
@@ -124,23 +141,25 @@ export const establishmentMediaService = {
     }
   },
 
-  // GET /api/v1/establishments/{establishment_id}/images/{image_id}/file
+  // GET /api/v1/restaurants/{restaurant_id}/images/{image_id}/file (for restaurants)
   getImageFileUrl: (
     establishmentId: number,
-    imageId: number
+    imageId: number,
+    establishmentType: EstablishmentType = 'restaurant'
   ): string => {
-    return buildApiUrl(`/establishments/${establishmentId}/images/${imageId}/file`);
+    return buildApiUrl(`${getMediaEndpoint(establishmentId, establishmentType, 'images')}/${imageId}/file`);
   },
 
   // Borra todas las imágenes de un establecimiento
   deleteAllImages: async (
     establishmentId: number,
-    token: string
+    token: string,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<void> => {
     // Obtener todas las imágenes primero
-    const images = await establishmentMediaService.getImages(establishmentId);
+    const images = await establishmentMediaService.getImages(establishmentId, establishmentType);
     for (const img of images) {
-      await establishmentMediaService.deleteImage(establishmentId, img.id, token);
+      await establishmentMediaService.deleteImage(establishmentId, img.id, token, establishmentType);
     }
   },
 
@@ -148,27 +167,29 @@ export const establishmentMediaService = {
   uploadImages: async (
     establishmentId: number,
     files: File[],
-    token: string
+    token: string,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<EstablishmentImageUploadResponse[]> => {
     const results: EstablishmentImageUploadResponse[] = [];
     for (const file of files) {
-      const res = await establishmentMediaService.uploadImage(establishmentId, file, token);
+      const res = await establishmentMediaService.uploadImage(establishmentId, file, token, establishmentType);
       results.push(res);
     }
     return results;
   },
 
   // VIDEOS
-  // POST /api/v1/establishments/{establishment_id}/videos
+  // POST /api/v1/restaurants/{restaurant_id}/videos (for restaurants)
   uploadVideo: async (
     establishmentId: number,
     file: File,
-    token: string
+    token: string,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<EstablishmentVideoUploadResponse> => {
     const formData = new FormData();
     formData.append('file', file);
     const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}/videos`),
+      buildApiUrl(getMediaEndpoint(establishmentId, establishmentType, 'videos')),
       {
         method: 'POST',
         headers: {
@@ -191,12 +212,13 @@ export const establishmentMediaService = {
     return responseData as EstablishmentVideoUploadResponse;
   },
 
-  // GET /api/v1/establishments/{establishment_id}/videos
+  // GET /api/v1/restaurants/{restaurant_id}/videos (for restaurants)
   getVideos: async (
-    establishmentId: number
+    establishmentId: number,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<EstablishmentVideo[]> => {
     const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}/videos`),
+      buildApiUrl(getMediaEndpoint(establishmentId, establishmentType, 'videos')),
       {
         method: 'GET',
       }
@@ -206,6 +228,10 @@ export const establishmentMediaService = {
       responseData = await res.json();
     } catch {}
     if (!res.ok) {
+      // If 404, return empty array (no videos exist yet - this is fine)
+      if (res.status === 404) {
+        return [];
+      }
       const msg = extractErrorMessageFromResponse(
         responseData,
         res.statusText || 'Error al obtener videos'
@@ -215,14 +241,15 @@ export const establishmentMediaService = {
     return responseData as EstablishmentVideo[];
   },
 
-  // DELETE /api/v1/establishments/{establishment_id}/videos/{video_id}
+  // DELETE /api/v1/restaurants/{restaurant_id}/videos/{video_id} (for restaurants)
   deleteVideo: async (
     establishmentId: number,
     videoId: number,
-    token: string
+    token: string,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<void> => {
     const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}/videos/${videoId}`),
+      buildApiUrl(`${getMediaEndpoint(establishmentId, establishmentType, 'videos')}/${videoId}`),
       {
         method: 'DELETE',
         headers: {
@@ -243,22 +270,24 @@ export const establishmentMediaService = {
     }
   },
 
-  // GET /api/v1/establishments/{establishment_id}/videos/{video_id}/file
+  // GET /api/v1/restaurants/{restaurant_id}/videos/{video_id}/file (for restaurants)
   getVideoFileUrl: (
     establishmentId: number,
-    videoId: number
+    videoId: number,
+    establishmentType: EstablishmentType = 'restaurant'
   ): string => {
-    return buildApiUrl(`/establishments/${establishmentId}/videos/${videoId}/file`);
+    return buildApiUrl(`${getMediaEndpoint(establishmentId, establishmentType, 'videos')}/${videoId}/file`);
   },
 
   // Borra todos los videos de un establecimiento
   deleteAllVideos: async (
     establishmentId: number,
-    token: string
+    token: string,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<void> => {
-    const videos = await establishmentMediaService.getVideos(establishmentId);
+    const videos = await establishmentMediaService.getVideos(establishmentId, establishmentType);
     for (const vid of videos) {
-      await establishmentMediaService.deleteVideo(establishmentId, vid.id, token);
+      await establishmentMediaService.deleteVideo(establishmentId, vid.id, token, establishmentType);
     }
   },
 
@@ -266,11 +295,12 @@ export const establishmentMediaService = {
   uploadVideos: async (
     establishmentId: number,
     files: File[],
-    token: string
+    token: string,
+    establishmentType: EstablishmentType = 'restaurant'
   ): Promise<EstablishmentVideoUploadResponse[]> => {
     const results: EstablishmentVideoUploadResponse[] = [];
     for (const file of files) {
-      const res = await establishmentMediaService.uploadVideo(establishmentId, file, token);
+      const res = await establishmentMediaService.uploadVideo(establishmentId, file, token, establishmentType);
       results.push(res);
     }
     return results;
