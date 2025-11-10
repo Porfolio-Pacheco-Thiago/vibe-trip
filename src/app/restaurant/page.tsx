@@ -54,20 +54,32 @@ export default function RestaurantsPage() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    
-    console.log('📍 Fetching restaurants with filters:', { 
-      searchQuery, 
-      filters, 
-      mapBounds,
-      userLocation 
-    });
 
     establishmentService.listRestaurants('')
-      .then((restaurantsData) => {
-        console.log('✅ Restaurants loaded:', restaurantsData.length);
+      .then(async (restaurantsData) => {
+        if (!mounted) return;
+        
+        // Cargar imágenes para cada restaurante
+        const restaurantsWithImages = await Promise.all(
+          restaurantsData.map(async (restaurant) => {
+            try {
+              const images = await establishmentService.getRestaurantImages(restaurant.id);
+              return {
+                ...restaurant,
+                images,
+                imageUrl: images.length > 0 
+                  ? establishmentService.getRestaurantImageUrl(restaurant.id, images[0].id)
+                  : null
+              };
+            } catch (error) {
+              console.warn(`No se pudieron cargar imágenes para restaurante ${restaurant.id}`);
+              return { ...restaurant, images: [], imageUrl: null };
+            }
+          })
+        );
         
         if (mounted) {
-          setRestaurants(restaurantsData);
+          setRestaurants(restaurantsWithImages as any);
           setError(null);
         }
       })
@@ -86,7 +98,7 @@ export default function RestaurantsPage() {
     return () => {
       mounted = false;
     };
-  }, [searchQuery, filters, mapBounds, userLocation]);
+  }, []);
 
   // Función para obtener ubicación del usuario
   const getUserLocation = () => {
@@ -266,7 +278,7 @@ export default function RestaurantsPage() {
 
   // Convertir restaurantes al formato de actividades para usar los componentes existentes
   const restaurantsAsActivities = useMemo(() => {
-    return paginatedRestaurants.map((restaurant) => ({
+    return paginatedRestaurants.map((restaurant: any) => ({
       id: restaurant.id,
       name: restaurant.title,
       type: 'Restaurante',
@@ -284,7 +296,7 @@ export default function RestaurantsPage() {
           lng: restaurant.longitude || 0,
         },
       },
-      image: '/images/placeholder-restaurant.jpg',
+      image: restaurant.imageUrl || '/images/placeholder-restaurant.jpg',
     }));
   }, [paginatedRestaurants]);
 
@@ -738,7 +750,11 @@ export default function RestaurantsPage() {
           ) : filteredRestaurants.length > 0 ? (
             <>
               <div className="animate-fadeIn">
-                <ActivityList activities={restaurantsAsActivities} viewMode={viewMode} />
+                <ActivityList 
+                  activities={restaurantsAsActivities} 
+                  viewMode={viewMode}
+                  linkBasePath="/restaurant"
+                />
               </div>
               
               {/* Botón "Cargar más" */}

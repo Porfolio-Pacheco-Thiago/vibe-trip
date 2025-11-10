@@ -95,6 +95,27 @@ export interface ToursAgencyOut {
   review_score?: number;
 }
 
+// Tipos para Tours - Según documentación backend
+export interface TourCreate {
+  agency_id: number;
+  title: string;
+  description?: string;
+  price?: number;
+  duration?: string;
+}
+
+export interface TourOut {
+  id: number;
+  agency_id: number;
+  title: string;
+  description?: string;
+  price?: number;
+  duration?: string;
+  review_score?: number;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface EstablishmentAttributes {
   email?: string;
   name?: string;
@@ -400,6 +421,180 @@ export const establishmentService = {
     }
 
     return responseData as ToursAgencyOut[];
+  },
+
+  // GET /api/v1/restaurants/owner/{owner_id} - Obtener restaurantes de un owner
+  getOwnerRestaurants: async (ownerId: number): Promise<RestaurantOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/owner/${ownerId}`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener restaurantes del owner ${ownerId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as RestaurantOut[];
+  },
+
+  // GET /api/v1/tours-agencies/owner/{owner_id} - Obtener agencias de un owner
+  getOwnerToursAgencies: async (ownerId: number): Promise<ToursAgencyOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/owner/${ownerId}`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener agencias del owner ${ownerId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as ToursAgencyOut[];
+  },
+
+  // GET /api/v1/tours/ - Listar todos los tours
+  listTours: async (token: string): Promise<TourOut[]> => {
+    const res = await safeFetch(
+      buildApiUrl('/tours/'),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      console.warn('No se pudieron obtener los tours');
+      return [];
+    }
+
+    const data = await res.json();
+    return data as TourOut[];
+  },
+
+  // GET /api/v1/tours/agency/{agency_id} - Obtener tours de una agencia
+  getAgencyTours: async (agencyId: number): Promise<TourOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours/agency/${agencyId}`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener tours de la agencia ${agencyId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as TourOut[];
+  },
+
+  // GET /api/v1/tours/{tour_id} - Obtener tour por ID
+  getTour: async (tourId: number, token: string): Promise<TourOut> => {
+    const res = await safeFetch(
+      buildApiUrl(`/tours/${tourId}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error('No se pudo obtener el tour');
+    }
+
+    const data = await res.json();
+    return data as TourOut;
+  },
+
+  // GET /api/v1/tours/{tour_id}/images - Obtener imágenes del tour
+  getTourImages: async (tourId: number): Promise<EstablishmentImageOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours/${tourId}/images`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener imágenes del tour ${tourId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut[];
+  },
+
+  // GET /api/v1/tours/{tour_id}/images/{image_id}/file - URL de imagen de tour
+  getTourImageUrl: (tourId: number, imageId: number): string => {
+    return buildApiUrl(`/tours/${tourId}/images/${imageId}/file`);
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id} - Obtener restaurante por ID
+  getRestaurant: async (restaurantId: number, token: string): Promise<RestaurantOut> => {
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/${restaurantId}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error('No se pudo obtener el restaurante');
+    }
+
+    const data = await res.json();
+    return data as RestaurantOut;
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id} - Obtener agencia por ID
+  getToursAgency: async (toursAgencyId: number, token: string): Promise<ToursAgencyOut> => {
+    const res = await safeFetch(
+      buildApiUrl(`/tours-agencies/${toursAgencyId}`),
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      throw new Error('No se pudo obtener la agencia de tours');
+    }
+
+    const data = await res.json();
+    return data as ToursAgencyOut;
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id}/images - Obtener imágenes del restaurante
+  getRestaurantImages: async (restaurantId: number): Promise<EstablishmentImageOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/images`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener imágenes del restaurante ${restaurantId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut[];
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id}/images - Obtener imágenes de la agencia
+  getToursAgencyImages: async (toursAgencyId: number): Promise<EstablishmentImageOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/images`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener imágenes de la agencia ${toursAgencyId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut[];
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id}/images/{image_id}/file - URL de imagen de restaurante
+  getRestaurantImageUrl: (restaurantId: number, imageId: number): string => {
+    return buildApiUrl(`/restaurants/${restaurantId}/images/${imageId}/file`);
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id}/images/{image_id}/file - URL de imagen de agencia
+  getToursAgencyImageUrl: (toursAgencyId: number, imageId: number): string => {
+    return buildApiUrl(`/tours-agencies/${toursAgencyId}/images/${imageId}/file`);
   },
 
   // GET /api/v1/establishments - Listar establecimientos

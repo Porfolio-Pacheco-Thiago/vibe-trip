@@ -1,0 +1,273 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import Image from 'next/image';
+import Link from 'next/link';
+import { establishmentService, type RestaurantOut, type EstablishmentImageOut } from '@/services/establishmentService';
+import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/shared';
+import { MapPin, Phone, Mail, Globe, Star, Users, Calendar, Clock, Building2 } from 'lucide-react';
+
+export default function RestaurantDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const restaurantId = Number(params.id);
+  
+  const [restaurant, setRestaurant] = useState<RestaurantOut | null>(null);
+  const [images, setImages] = useState<EstablishmentImageOut[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const loadRestaurant = async () => {
+      try {
+        setLoading(true);
+        
+        // Obtener datos del restaurante
+        const restaurantData = await establishmentService.getRestaurant(restaurantId, '');
+        setRestaurant(restaurantData);
+        
+        // Obtener imágenes
+        const imagesData = await establishmentService.getRestaurantImages(restaurantId);
+        setImages(imagesData);
+        
+        setError(null);
+      } catch (err) {
+        console.error('Error loading restaurant:', err);
+        setError('No se pudo cargar la información del restaurante');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (restaurantId) {
+      loadRestaurant();
+    }
+  }, [restaurantId]);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="text-gray-600 dark:text-gray-400">Cargando restaurante...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !restaurant) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 flex items-center justify-center">
+        <div className="text-center max-w-md mx-auto p-8">
+          <div className="w-24 h-24 bg-gradient-to-br from-orange-500 to-red-500 rounded-full flex items-center justify-center mb-6 mx-auto">
+            <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
+            {error || 'Restaurante no encontrado'}
+          </h2>
+          <BackButton label="Volver a restaurantes" />
+        </div>
+      </div>
+    );
+  }
+
+  const firstImage = images.length > 0 
+    ? establishmentService.getRestaurantImageUrl(restaurantId, images[0].id)
+    : '/images/placeholder-restaurant.jpg';
+
+  return (
+    <main className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+      {/* Hero Section con Imagen */}
+      <div className="relative h-[400px] w-full">
+        <Image
+          src={firstImage}
+          alt={restaurant.title}
+          fill
+          className="object-cover"
+          priority
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent" />
+        
+        <div className="absolute top-6 left-6">
+          <BackButton variant="ghost" className="bg-white/90 hover:bg-white" />
+        </div>
+
+        <div className="absolute bottom-0 left-0 right-0 p-8 text-white">
+          <div className="max-w-7xl mx-auto">
+            <h1 className="text-4xl md:text-5xl font-bold mb-2">{restaurant.title}</h1>
+            {restaurant.review_score && (
+              <div className="flex items-center gap-2 text-lg">
+                <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+                <span className="font-semibold">{restaurant.review_score.toFixed(1)}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Contenido Principal */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Columna Principal */}
+          <div className="lg:col-span-2 space-y-8">
+            {/* Descripción */}
+            {restaurant.description && (
+              <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
+                <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Sobre el restaurante</h2>
+                <p className="text-gray-700 dark:text-gray-300 leading-relaxed">
+                  {restaurant.description}
+                </p>
+              </section>
+            )}
+
+            {/* Galería de Imágenes */}
+            {images.length > 1 && (
+              <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
+                <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Galería</h2>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  {images.map((image) => (
+                    <div key={image.id} className="relative h-48 rounded-lg overflow-hidden">
+                      <Image
+                        src={establishmentService.getRestaurantImageUrl(restaurantId, image.id)}
+                        alt={restaurant.title}
+                        fill
+                        className="object-cover hover:scale-110 transition-transform duration-300"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Menú PDF */}
+            {restaurant.menu_pdf_url && (
+              <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
+                <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Menú</h2>
+                <Button
+                  onClick={() => window.open(restaurant.menu_pdf_url, '_blank')}
+                  className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white"
+                >
+                  Ver Menú (PDF)
+                </Button>
+              </section>
+            )}
+
+            {/* Link a perfil de compañía */}
+            <section className="bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-900/20 dark:to-red-900/20 rounded-xl p-6 shadow-md border border-orange-200 dark:border-orange-800">
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-red-500 rounded-xl flex items-center justify-center">
+                  <Building2 className="w-8 h-8 text-white" />
+                </div>
+                <div className="flex-1">
+                  <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
+                    Ver todos los establecimientos de esta compañía
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-400 text-sm">
+                    Descubrí otros restaurantes y agencias de tours
+                  </p>
+                </div>
+                <Link href={`/company/${restaurant.owner_id}`}>
+                  <Button 
+                    variant="outline"
+                    className="border-orange-500 text-orange-600 hover:bg-orange-50 dark:border-orange-600 dark:text-orange-400 dark:hover:bg-orange-900/20"
+                  >
+                    Ver compañía
+                  </Button>
+                </Link>
+              </div>
+            </section>
+          </div>
+
+          {/* Sidebar de Información */}
+          <div className="space-y-6">
+            {/* Información de Contacto */}
+            <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md space-y-4">
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-4">Información</h3>
+              
+              {restaurant.capacity && (
+                <div className="flex items-start gap-3">
+                  <Users className="w-5 h-5 text-orange-500 mt-1 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-gray-900 dark:text-white">Capacidad</p>
+                    <p className="text-gray-600 dark:text-gray-400">{restaurant.capacity} personas</p>
+                  </div>
+                </div>
+              )}
+
+              {restaurant.formatted_address && (
+                <div className="flex items-start gap-3">
+                  <MapPin className="w-5 h-5 text-orange-500 mt-1 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-gray-900 dark:text-white">Dirección</p>
+                    <p className="text-gray-600 dark:text-gray-400">{restaurant.formatted_address}</p>
+                  </div>
+                </div>
+              )}
+
+              {restaurant.contact_phone && (
+                <div className="flex items-start gap-3">
+                  <Phone className="w-5 h-5 text-orange-500 mt-1 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-gray-900 dark:text-white">Teléfono</p>
+                    <a 
+                      href={`tel:${restaurant.contact_phone}`}
+                      className="text-orange-600 dark:text-orange-400 hover:underline"
+                    >
+                      {restaurant.contact_phone}
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {restaurant.contact_email && (
+                <div className="flex items-start gap-3">
+                  <Mail className="w-5 h-5 text-orange-500 mt-1 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-gray-900 dark:text-white">Email</p>
+                    <a 
+                      href={`mailto:${restaurant.contact_email}`}
+                      className="text-orange-600 dark:text-orange-400 hover:underline break-all"
+                    >
+                      {restaurant.contact_email}
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {restaurant.website && (
+                <div className="flex items-start gap-3">
+                  <Globe className="w-5 h-5 text-orange-500 mt-1 flex-shrink-0" />
+                  <div>
+                    <p className="font-medium text-gray-900 dark:text-white">Sitio Web</p>
+                    <a 
+                      href={restaurant.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-orange-600 dark:text-orange-400 hover:underline break-all"
+                    >
+                      {restaurant.website}
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Botón de Reserva */}
+            <Button 
+              onClick={() => router.push(`/booking/date?restaurantId=${restaurantId}`)}
+              size="lg"
+              className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white py-6 text-lg font-semibold shadow-lg"
+            >
+              <Calendar className="w-5 h-5 mr-2" />
+              Reservar Mesa
+            </Button>
+          </div>
+        </div>
+      </div>
+    </main>
+  );
+}

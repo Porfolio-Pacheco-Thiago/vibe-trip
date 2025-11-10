@@ -14,6 +14,7 @@ interface ActivityListProps {
   viewMode?: 'grid' | 'list';
   showEditButton?: boolean;
   currentEstablishmentId?: number;
+  linkBasePath?: string; // Para usar /restaurant o /tour en lugar de /activity
 }
 
 export default function ActivityList({ 
@@ -21,6 +22,7 @@ export default function ActivityList({
   viewMode = 'grid',
   showEditButton = false,
   currentEstablishmentId,
+  linkBasePath = '/activity',
 }: ActivityListProps) {
   const [activitiesWithImages, setActivitiesWithImages] = useState<Activity[]>(activities);
   const [loadingImages, setLoadingImages] = useState(false);
@@ -126,7 +128,7 @@ export default function ActivityList({
                     <div className="flex gap-2">
                       {showEditButton && (
                         <Link
-                          href={`/activity/${activity.id}/edit`}
+                          href={`${linkBasePath}/${activity.id}/edit`}
                           className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-secondary/10 text-secondary font-medium text-sm transition-all duration-200 hover:bg-secondary hover:text-white"
                         >
                           <Edit2 className="w-4 h-4" />
@@ -134,7 +136,7 @@ export default function ActivityList({
                         </Link>
                       )}
                       <Link
-                        href={`/activity/${activity.id}`}
+                        href={`${linkBasePath}/${activity.id}`}
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary/10 text-primary font-medium text-sm transition-all duration-200 hover:bg-primary hover:text-white"
                       >
                         Ver detalles
@@ -153,6 +155,7 @@ export default function ActivityList({
               images={images}
               showEditButton={showEditButton}
               showDetailsButton={true}
+              linkBasePath={linkBasePath}
             />
           );
         })}
