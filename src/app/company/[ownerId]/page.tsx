@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { establishmentService, type RestaurantOut, type ToursAgencyOut } from '@/services/establishmentService';
+import { ownerService } from '@/services/ownerService';
 import { BackButton } from '@/components/shared';
 import { MapPin, Phone, Mail, Globe, Star, UtensilsCrossed, Plane, Building2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -184,10 +185,10 @@ export default function CompanyPublicProfilePage() {
             <Card className="overflow-hidden border-2">
               <div className="p-8 lg:p-10">
                 <div className="flex items-start gap-6 mb-8">
-                  {ownerInfo.profile_picture_url ? (
+                  {ownerService.getOwnerProfilePictureUrl(ownerInfo.profile_picture_url) ? (
                     <div className="relative w-24 h-24 rounded-2xl overflow-hidden shadow-lg flex-shrink-0">
                       <Image
-                        src={ownerInfo.profile_picture_url}
+                        src={ownerService.getOwnerProfilePictureUrl(ownerInfo.profile_picture_url)!}
                         alt={companyName}
                         fill
                         className="object-cover"

@@ -28,7 +28,8 @@ const mapOwnerToCompany = (owner: OwnerOut): CompanyProfile => {
   return {
     id: owner.id,
     name: owner.name || 'Empresa sin nombre',
-    logo: owner.profile_picture_url || '',
+    // Construir URL completa para el logo
+    logo: ownerService.getOwnerProfilePictureUrl(owner.profile_picture_url) || '',
     description: owner.description || undefined,
     contact: {
       email: owner.contact_email || owner.email,

@@ -119,9 +119,10 @@ export default function EditCompanyProfilePage() {
         description: ownerData.description || '',
       });
       
-      // Cargar logo actual
-      if (ownerData.profile_picture_url) {
-        setCurrentLogo(ownerData.profile_picture_url);
+      // Cargar logo actual (construir URL completa)
+      const logoUrl = ownerService.getOwnerProfilePictureUrl(ownerData.profile_picture_url);
+      if (logoUrl) {
+        setCurrentLogo(logoUrl);
       }
       
       // Cargar ubicación

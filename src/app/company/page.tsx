@@ -39,8 +39,8 @@ const mapOwnerToCompany = (owner: OwnerOut): CompanyProfile => {
   return {
     id: owner.id,
     name: owner.name || 'Empresa sin nombre',
-    // Si tiene profile_picture_url, usarla; si no, dejar vacío (el componente mostrará placeholder)
-    logo: owner.profile_picture_url || '',
+    // Construir URL completa para el logo
+    logo: ownerService.getOwnerProfilePictureUrl(owner.profile_picture_url) || '',
     description: owner.description || undefined,
     contact: {
       email: owner.contact_email || owner.email,
@@ -92,15 +92,11 @@ export default function CompanyProfilePage() {
         setOwnerData(owner);
         setCompany(mapOwnerToCompany(owner));
 
-        // Cargar restaurantes y agencias de tours
-        const [restaurants, toursAgencies] = await Promise.all([
-          establishmentService.listRestaurants(token).catch(() => []),
-          establishmentService.listToursAgencies(token).catch(() => [])
+        // Cargar restaurantes y agencias de tours del owner directamente
+        const [ownerRestaurants, ownerToursAgencies] = await Promise.all([
+          establishmentService.getOwnerRestaurants(owner.id).catch(() => []),
+          establishmentService.getOwnerToursAgencies(owner.id).catch(() => [])
         ]);
-
-        // Filtrar solo los establecimientos del owner actual
-        const ownerRestaurants = restaurants.filter(r => r.owner_id === owner.id);
-        const ownerToursAgencies = toursAgencies.filter(t => t.owner_id === owner.id);
 
         // Cargar imágenes para restaurantes y agencias en paralelo
         const [restaurantsWithImages, agenciesWithImages] = await Promise.all([

@@ -359,7 +359,6 @@ export const establishmentService = {
 
   // GET /api/v1/restaurants/ - Listar todos los restaurantes
   listRestaurants: async (token: string): Promise<RestaurantOut[]> => {
-    console.log('🔵 Obteniendo lista de restaurantes');
     const res = await safeFetch(
       buildApiUrl('/restaurants/'),
       {
@@ -373,13 +372,11 @@ export const establishmentService = {
     let responseData: unknown = null;
     try {
       responseData = await res.json();
-      console.log('📥 Restaurantes recibidos:', responseData);
     } catch (e) {
-      console.error('❌ Error al parsear respuesta JSON:', e);
+      // Error parsing JSON
     }
 
     if (!res.ok) {
-      console.error('🔴 Error HTTP:', res.status, res.statusText);
       const msg = extractErrorMessageFromResponse(
         responseData,
         res.statusText || 'Error al obtener restaurantes'
@@ -391,8 +388,9 @@ export const establishmentService = {
   },
 
   // GET /api/v1/tours-agencies/ - Listar todas las agencias de tours
+  // NOTA: Este endpoint no está disponible en el backend (405 Method Not Allowed)
+  // Usar getOwnerToursAgencies en su lugar
   listToursAgencies: async (token: string): Promise<ToursAgencyOut[]> => {
-    console.log('🔵 Obteniendo lista de agencias de tours');
     const res = await safeFetch(
       buildApiUrl('/tours-agencies/'),
       {
@@ -406,13 +404,11 @@ export const establishmentService = {
     let responseData: unknown = null;
     try {
       responseData = await res.json();
-      console.log('📥 Agencias de tours recibidas:', responseData);
     } catch (e) {
-      console.error('❌ Error al parsear respuesta JSON:', e);
+      // Error parsing JSON
     }
 
     if (!res.ok) {
-      console.error('🔴 Error HTTP:', res.status, res.statusText);
       const msg = extractErrorMessageFromResponse(
         responseData,
         res.statusText || 'Error al obtener agencias de tours'

@@ -270,4 +270,20 @@ export const ownerService = {
     // Ahora obtenemos los datos completos del owner
     return await ownerService.getOwnerById(ownerId, token);
   },
+
+  /**
+   * Construir URL completa para la foto de perfil del owner
+   * El backend devuelve una ruta relativa, necesitamos construir la URL completa
+   */
+  getOwnerProfilePictureUrl: (profilePictureUrl: string | null | undefined): string | null => {
+    if (!profilePictureUrl) return null;
+    
+    // Si ya es una URL completa (http/https), retornarla tal cual
+    if (profilePictureUrl.startsWith('http://') || profilePictureUrl.startsWith('https://')) {
+      return profilePictureUrl;
+    }
+    
+    // Si es una ruta relativa, construir la URL completa
+    return buildApiUrl(profilePictureUrl);
+  },
 };
