@@ -16,14 +16,10 @@ import {
   Phone, 
   MapPin, 
   Globe, 
-  Pencil,
-  DollarSign,
-  Calendar,
-  Star,
-  Settings
+  Pencil
 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
-import EditCompanyDialog from '@/components/company/edit-company-dialog';
+import EditCompanyProfile from '@/components/company/edit-company-profile';
 
 /**
  * Convierte datos de OwnerOut (backend) a CompanyProfile (frontend)
@@ -92,36 +88,6 @@ export default function CompanyProfilePage() {
       fetchCompanyData();
     }
   }, [token, isLoggedIn, user, authLoading]);
-
-  /**
-   * Maneja el guardado de cambios en la información de la empresa
-   */
-  const handleSaveCompany = async (updatedCompany: Partial<CompanyProfile> & { logoFile?: File }) => {
-    if (!company || !token) return;
-
-    try {
-      // Preparar datos para enviar al backend
-      const updateData: Parameters<typeof ownerService.updateOwner>[1] = {
-        name: updatedCompany.name,
-        contact_phone: updatedCompany.contact?.phone,
-        contact_email: updatedCompany.contact?.email,
-        website: updatedCompany.contact?.website,
-        description: updatedCompany.description,
-        profile_picture: updatedCompany.logoFile, // Pasar el File object si existe
-      };
-      
-      const updatedOwner = await ownerService.updateOwner(company.id, updateData, token);
-      
-      // Actualizar estado local con los nuevos datos
-      const mappedCompany = mapOwnerToCompany(updatedOwner);
-      setCompany(mappedCompany);
-
-      console.log('✅ Company updated successfully');
-    } catch (error) {
-      console.error('❌ Error saving company:', error);
-      throw error; // Re-throw para que el dialog lo maneje
-    }
-  };
 
   // Loading state
   if (authLoading || loading) {
@@ -323,79 +289,24 @@ export default function CompanyProfilePage() {
             </div>
           </div>
 
-          {/* Statistics Section */}
-          <div className="p-8 lg:p-10 bg-muted/20 border-t border-border/50">
-            <h3 className="text-xl font-semibold text-foreground mb-6 flex items-center gap-2">
-              <DollarSign className="w-5 h-5 text-primary" />
-              Estadísticas
-            </h3>
-            
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="text-center p-6 rounded-xl bg-gradient-to-br from-cyan-500/10 to-teal-500/10 border border-cyan-500/20">
-                <DollarSign className="w-8 h-8 text-cyan-600 mx-auto mb-3" />
-                <p className="text-3xl font-bold text-foreground mb-1">
-                  ${company.metrics.totalRevenue.toLocaleString()}
-                </p>
-                <p className="text-sm text-muted-foreground">Ingresos Totales</p>
-              </div>
-              
-              <div className="text-center p-6 rounded-xl bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border border-blue-500/20">
-                <Calendar className="w-8 h-8 text-blue-600 mx-auto mb-3" />
-                <p className="text-3xl font-bold text-foreground mb-1">
-                  {company.metrics.totalBookings}
-                </p>
-                <p className="text-sm text-muted-foreground">Reservaciones</p>
-              </div>
-              
-              <div className="text-center p-6 rounded-xl bg-gradient-to-br from-yellow-500/10 to-orange-500/10 border border-yellow-500/20">
-                <Star className="w-8 h-8 text-yellow-600 mx-auto mb-3" />
-                <p className="text-3xl font-bold text-foreground mb-1">
-                  {company.metrics.averageRating.toFixed(1)}
-                </p>
-                <p className="text-sm text-muted-foreground">Calificación Promedio</p>
-              </div>
-            </div>
-          </div>
         </Card>
-
-        {/* Quick Actions */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Card className="p-6 hover:shadow-lg transition-shadow cursor-pointer border-border/50">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                <Building2 className="w-6 h-6 text-primary" />
-              </div>
-              <div>
-                <h4 className="font-semibold text-foreground">Establecimientos</h4>
-                <p className="text-sm text-muted-foreground">
-                  {company.establishmentIds.length} establecimiento{company.establishmentIds.length !== 1 ? 's' : ''}
-                </p>
-              </div>
-            </div>
-          </Card>
-
-          <Card className="p-6 hover:shadow-lg transition-shadow cursor-pointer border-border/50">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center">
-                <Settings className="w-6 h-6 text-primary" />
-              </div>
-              <div>
-                <h4 className="font-semibold text-foreground">Configuración</h4>
-                <p className="text-sm text-muted-foreground">
-                  Gestiona tu cuenta y preferencias
-                </p>
-              </div>
-            </div>
-          </Card>
-        </div>
       </div>
 
-      {/* Edit Company Dialog */}
-      <EditCompanyDialog
+      {/* Edit Company Profile */}
+      <EditCompanyProfile
         company={company}
         open={editDialogOpen}
         onOpenChange={setEditDialogOpen}
-        onSave={handleSaveCompany}
+        onSave={async () => {
+          // Recargar los datos después de guardar
+          if (token) {
+            const ownerData = await ownerService.getCurrentOwner(token);
+            const mappedCompany = mapOwnerToCompany(ownerData);
+            setCompany(mappedCompany);
+          }
+        }}
+        token={token || ''}
+        ownerId={company.id}
       />
     </div>
   );
