@@ -5,7 +5,6 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ToursAgencyCreate(BaseModel):
-    owner_id: int
     description: str
     title: str
     contact_email: str

@@ -181,14 +181,8 @@ async def create_restaurant(
     
     The restaurant will be associated with the authenticated owner.
     """
-    if payload.owner_id != current_owner.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permiso para crear un restaurante para otro dueño",
-        )
-
     restaurant = Restaurant(
-        owner_id=payload.owner_id,
+        owner_id=current_owner.id,
         description=payload.description,
         title=payload.title,
         capacity=payload.capacity,

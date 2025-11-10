@@ -30,14 +30,8 @@ async def create_tours_agency(
     
     The tours agency will be associated with the authenticated owner.
     """
-    if payload.owner_id != current_owner.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="No tienes permiso para crear una agencia de tours para otro dueño",
-        )
-
     tours_agency = ToursAgency(
-        owner_id=payload.owner_id,
+        owner_id=current_owner.id,
         description=payload.description,
         title=payload.title,
         contact_email=payload.contact_email,
