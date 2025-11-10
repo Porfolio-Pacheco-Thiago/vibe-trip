@@ -279,22 +279,14 @@ export const ownerService = {
    * de owners están en /uploads/owners/. Este helper corrige automáticamente.
    */
   getOwnerProfilePictureUrl: (profilePictureUrl: string | null | undefined): string | null => {
-    console.log('🔍 [DEBUG] getOwnerProfilePictureUrl INPUT:', profilePictureUrl);
-    
-    if (!profilePictureUrl) {
-      console.log('❌ [DEBUG] No profile picture URL provided');
-      return null;
-    }
+    if (!profilePictureUrl) return null;
     
     // Si ya es una URL completa (http/https), solo corregir el path si es necesario
     if (profilePictureUrl.startsWith('http://') || profilePictureUrl.startsWith('https://')) {
       // Aún así, corregir el path establishments -> owners
       if (profilePictureUrl.includes('/uploads/establishments/')) {
-        const fixed = profilePictureUrl.replace('/uploads/establishments/', '/uploads/owners/');
-        console.log('✅ [DEBUG] Fixed full URL from establishments to owners:', fixed);
-        return fixed;
+        return profilePictureUrl.replace('/uploads/establishments/', '/uploads/owners/');
       }
-      console.log('✅ [DEBUG] Using full URL as-is:', profilePictureUrl);
       return profilePictureUrl;
     }
     
@@ -305,13 +297,11 @@ export const ownerService = {
     // Remover el prefijo /api/v1 si existe (a veces el backend lo incluye)
     if (correctedUrl.startsWith('/api/v1/')) {
       correctedUrl = correctedUrl.replace('/api/v1/', '/');
-      console.log('🔧 [DEBUG] Removed /api/v1/ prefix:', correctedUrl);
     }
     
     // Reemplazar establishments por owners
     if (correctedUrl.includes('/uploads/establishments/')) {
       correctedUrl = correctedUrl.replace('/uploads/establishments/', '/uploads/owners/');
-      console.log('🔧 [DEBUG] Fixed path from establishments to owners:', correctedUrl);
     }
     
     // Si no tiene el prefijo /uploads/, agregarlo
@@ -319,13 +309,10 @@ export const ownerService = {
       // Si solo es el nombre del archivo, agregar la ruta completa
       if (!correctedUrl.startsWith('/')) {
         correctedUrl = `/uploads/owners/${correctedUrl}`;
-        console.log('🔧 [DEBUG] Added /uploads/owners/ prefix:', correctedUrl);
       }
     }
     
     // Construir la URL completa
-    const finalUrl = buildApiUrl(correctedUrl);
-    console.log('✅ [DEBUG] Final URL:', finalUrl);
-    return finalUrl;
+    return buildApiUrl(correctedUrl);
   },
 };

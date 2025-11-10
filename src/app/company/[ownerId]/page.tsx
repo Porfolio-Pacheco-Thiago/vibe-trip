@@ -37,9 +37,6 @@ export default function CompanyPublicProfilePage() {
           establishmentService.getOwnerToursAgencies(ownerId),
         ]);
         
-        console.log('📊 [DEBUG] Owner data received:', ownerData);
-        console.log('🖼️ [DEBUG] Owner profile_picture_url:', ownerData?.profile_picture_url);
-        
         setOwnerInfo(ownerData);
         
         // Cargar imágenes para restaurantes y agencias en paralelo
@@ -228,8 +225,8 @@ export default function CompanyPublicProfilePage() {
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
                 {restaurants.length > 0 && (
                   <div className="flex items-center gap-3 bg-white/20 backdrop-blur-md px-4 py-4 rounded-2xl border border-white/30 shadow-lg hover:bg-white/25 transition-all">
-                    <div className="w-12 h-12 bg-gradient-to-br from-[#ffd166] to-[#ffb833] rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
-                      <UtensilsCrossed className="w-6 h-6 text-gray-900" />
+                    <div className="w-12 h-12 bg-gradient-to-br from-orange-500 via-red-500 to-pink-500 rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
+                      <UtensilsCrossed className="w-6 h-6 text-white" />
                     </div>
                     <div>
                       <div className="text-3xl font-bold">{restaurants.length}</div>
@@ -239,7 +236,7 @@ export default function CompanyPublicProfilePage() {
                 )}
                 {toursAgencies.length > 0 && (
                   <div className="flex items-center gap-3 bg-white/20 backdrop-blur-md px-4 py-4 rounded-2xl border border-white/30 shadow-lg hover:bg-white/25 transition-all">
-                    <div className="w-12 h-12 bg-gradient-to-br from-[#bfa2ff] to-[#9f82ff] rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
+                    <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
                       <Plane className="w-6 h-6 text-white" />
                     </div>
                     <div>
@@ -438,14 +435,14 @@ export default function CompanyPublicProfilePage() {
                   </div>
                 )}
                 {restaurants.length > 0 && (
-                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#ffd166]/10 border border-[#ffd166]/30 rounded-full">
-                    <UtensilsCrossed className="w-4 h-4 text-[#ffd166]" />
+                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-orange-500/10 border border-orange-500/30 rounded-full">
+                    <UtensilsCrossed className="w-4 h-4 text-orange-600 dark:text-orange-500" />
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Restaurantes</span>
                   </div>
                 )}
                 {toursAgencies.length > 0 && (
-                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#bfa2ff]/10 border border-[#bfa2ff]/30 rounded-full">
-                    <Plane className="w-4 h-4 text-[#bfa2ff]" />
+                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-green-500/10 border border-green-500/30 rounded-full">
+                    <Plane className="w-4 h-4 text-green-600 dark:text-green-500" />
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Agencias</span>
                   </div>
                 )}
@@ -465,11 +462,11 @@ export default function CompanyPublicProfilePage() {
         {restaurants.length > 0 && (
           <section className="mb-16">
             <div className="flex items-center gap-4 mb-8">
-              <div className="w-14 h-14 bg-gradient-to-br from-[#ffd166] to-[#ffb833] rounded-2xl flex items-center justify-center shadow-lg">
-                <UtensilsCrossed className="w-7 h-7 text-gray-900" />
+              <div className="w-14 h-14 bg-gradient-to-br from-orange-500 via-red-500 to-pink-500 rounded-2xl flex items-center justify-center shadow-lg">
+                <UtensilsCrossed className="w-7 h-7 text-white" />
               </div>
               <div className="flex-1">
-                <h2 className="text-3xl lg:text-4xl font-black bg-gradient-to-r from-[#ffd166] to-[#ffb833] bg-clip-text text-transparent">
+                <h2 className="text-3xl lg:text-4xl font-black bg-gradient-to-r from-orange-500 via-red-500 to-orange-600 bg-clip-text text-transparent">
                   Nuestros Restaurantes
                 </h2>
                 <p className="text-gray-600 dark:text-gray-400 text-lg mt-1">
@@ -485,8 +482,8 @@ export default function CompanyPublicProfilePage() {
                   href={`/restaurant/${restaurant.id}`}
                   className="group"
                 >
-                  <Card className="overflow-hidden border-2 border-transparent hover:border-[#ffd166]/50 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2">
-                    <div className="relative h-64 bg-gradient-to-br from-[#ffd166]/20 to-[#ffb833]/20 overflow-hidden">
+                  <Card className="overflow-hidden border-2 border-transparent hover:border-orange-500/50 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2">
+                    <div className="relative h-64 bg-gradient-to-br from-orange-50 to-red-50 dark:from-orange-950/20 dark:to-red-950/20 overflow-hidden">
                       {restaurant.imageUrl ? (
                         <Image
                           src={restaurant.imageUrl}
@@ -496,19 +493,19 @@ export default function CompanyPublicProfilePage() {
                         />
                       ) : (
                         <div className="absolute inset-0 flex items-center justify-center">
-                          <UtensilsCrossed className="w-20 h-20 text-[#ffd166]/40" />
+                          <UtensilsCrossed className="w-20 h-20 text-orange-300 dark:text-orange-700" />
                         </div>
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent group-hover:from-black/80 transition-all duration-300" />
                       
                       {restaurant.review_score && (
                         <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm px-3.5 py-2 rounded-xl shadow-lg flex items-center gap-2 group-hover:scale-110 transition-transform">
-                          <Star className="w-5 h-5 fill-[#ffd166] text-[#ffd166]" />
+                          <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
                           <span className="font-black text-gray-900 dark:text-white text-lg">{restaurant.review_score.toFixed(1)}</span>
                         </div>
                       )}
                       
-                      <Badge className="absolute top-4 left-4 bg-gradient-to-r from-[#ffd166] to-[#ffb833] text-gray-900 border-0 shadow-lg px-3 py-1.5 text-xs font-bold hover:scale-105 transition-transform">
+                      <Badge className="absolute top-4 left-4 bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 text-white border-0 shadow-lg px-3 py-1.5 text-xs font-bold hover:scale-105 transition-transform">
                         <UtensilsCrossed className="w-3.5 h-3.5 mr-1.5" />
                         Restaurante
                       </Badge>
@@ -529,29 +526,29 @@ export default function CompanyPublicProfilePage() {
                       <div className="space-y-3 text-sm">
                         {restaurant.locality && (
                           <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
-                            <div className="w-9 h-9 bg-[#ffd166]/10 rounded-xl flex items-center justify-center flex-shrink-0">
-                              <MapPin className="w-4.5 h-4.5 text-[#ffd166]" />
+                            <div className="w-9 h-9 bg-orange-50 dark:bg-orange-950/30 rounded-xl flex items-center justify-center flex-shrink-0">
+                              <MapPin className="w-4.5 h-4.5 text-orange-600 dark:text-orange-500" />
                             </div>
                             <span className="truncate font-semibold">{restaurant.locality}, {restaurant.country}</span>
                           </div>
                         )}
                         {restaurant.contact_phone && (
                           <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
-                            <div className="w-9 h-9 bg-[#ffd166]/10 rounded-xl flex items-center justify-center flex-shrink-0">
-                              <Phone className="w-4.5 h-4.5 text-[#ffd166]" />
+                            <div className="w-9 h-9 bg-orange-50 dark:bg-orange-950/30 rounded-xl flex items-center justify-center flex-shrink-0">
+                              <Phone className="w-4.5 h-4.5 text-orange-600 dark:text-orange-500" />
                             </div>
                             <span className="font-semibold">{restaurant.contact_phone}</span>
                           </div>
                         )}
                       </div>
                       
-                      <div className="mt-4 pt-4 border-t-2 border-[#ffd166]/10">
+                      <div className="mt-4 pt-4 border-t-2 border-orange-100 dark:border-orange-950/30">
                         <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
                           <span className="flex items-center gap-1.5 font-medium">
                             <Clock className="w-3.5 h-3.5" />
                             Ver disponibilidad
                           </span>
-                          <ExternalLink className="w-4 h-4 text-[#ffd166] group-hover:translate-x-1 transition-transform" />
+                          <ExternalLink className="w-4 h-4 text-orange-600 dark:text-orange-500 group-hover:translate-x-1 transition-transform" />
                         </div>
                       </div>
                     </div>
@@ -566,11 +563,11 @@ export default function CompanyPublicProfilePage() {
         {toursAgencies.length > 0 && (
           <section className="mb-16">
             <div className="flex items-center gap-4 mb-8">
-              <div className="w-14 h-14 bg-gradient-to-br from-[#bfa2ff] to-[#9f82ff] rounded-2xl flex items-center justify-center shadow-lg">
+              <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
                 <Plane className="w-7 h-7 text-white" />
               </div>
               <div className="flex-1">
-                <h2 className="text-3xl lg:text-4xl font-black bg-gradient-to-r from-[#bfa2ff] to-[#9f82ff] bg-clip-text text-transparent">
+                <h2 className="text-3xl lg:text-4xl font-black bg-gradient-to-r from-green-500 via-emerald-500 to-green-600 bg-clip-text text-transparent">
                   Nuestras Agencias de Tours
                 </h2>
                 <p className="text-gray-600 dark:text-gray-400 text-lg mt-1">
@@ -586,8 +583,8 @@ export default function CompanyPublicProfilePage() {
                   href={`/tours-agency/${agency.id}`}
                   className="group"
                 >
-                  <Card className="overflow-hidden border-2 border-transparent hover:border-[#bfa2ff]/50 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2">
-                    <div className="relative h-64 bg-gradient-to-br from-[#bfa2ff]/20 to-[#9f82ff]/20 overflow-hidden">
+                  <Card className="overflow-hidden border-2 border-transparent hover:border-green-500/50 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2">
+                    <div className="relative h-64 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 overflow-hidden">
                       {agency.imageUrl ? (
                         <Image
                           src={agency.imageUrl}
@@ -597,19 +594,19 @@ export default function CompanyPublicProfilePage() {
                         />
                       ) : (
                         <div className="absolute inset-0 flex items-center justify-center">
-                          <Plane className="w-20 h-20 text-[#bfa2ff]/40" />
+                          <Plane className="w-20 h-20 text-green-300 dark:text-green-700" />
                         </div>
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent group-hover:from-black/80 transition-all duration-300" />
                       
                       {agency.review_score && (
                         <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm px-3.5 py-2 rounded-xl shadow-lg flex items-center gap-2 group-hover:scale-110 transition-transform">
-                          <Star className="w-5 h-5 fill-[#ffd166] text-[#ffd166]" />
+                          <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
                           <span className="font-black text-gray-900 dark:text-white text-lg">{agency.review_score.toFixed(1)}</span>
                         </div>
                       )}
                       
-                      <Badge className="absolute top-4 left-4 bg-gradient-to-r from-[#bfa2ff] to-[#9f82ff] text-white border-0 shadow-lg px-3 py-1.5 text-xs font-bold hover:scale-105 transition-transform">
+                      <Badge className="absolute top-4 left-4 bg-gradient-to-r from-green-500 to-emerald-500 text-white border-0 shadow-lg px-3 py-1.5 text-xs font-bold hover:scale-105 transition-transform">
                         <Plane className="w-3.5 h-3.5 mr-1.5" />
                         Agencia de Tours
                       </Badge>
@@ -630,29 +627,29 @@ export default function CompanyPublicProfilePage() {
                       <div className="space-y-3 text-sm">
                         {agency.locality && (
                           <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
-                            <div className="w-9 h-9 bg-[#bfa2ff]/10 rounded-xl flex items-center justify-center flex-shrink-0">
-                              <MapPin className="w-4.5 h-4.5 text-[#bfa2ff]" />
+                            <div className="w-9 h-9 bg-green-50 dark:bg-green-950/30 rounded-xl flex items-center justify-center flex-shrink-0">
+                              <MapPin className="w-4.5 h-4.5 text-green-600 dark:text-green-500" />
                             </div>
                             <span className="truncate font-semibold">{agency.locality}, {agency.country}</span>
                           </div>
                         )}
                         {agency.contact_phone && (
                           <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
-                            <div className="w-9 h-9 bg-[#bfa2ff]/10 rounded-xl flex items-center justify-center flex-shrink-0">
-                              <Phone className="w-4.5 h-4.5 text-[#bfa2ff]" />
+                            <div className="w-9 h-9 bg-green-50 dark:bg-green-950/30 rounded-xl flex items-center justify-center flex-shrink-0">
+                              <Phone className="w-4.5 h-4.5 text-green-600 dark:text-green-500" />
                             </div>
                             <span className="font-semibold">{agency.contact_phone}</span>
                           </div>
                         )}
                       </div>
                       
-                      <div className="mt-4 pt-4 border-t-2 border-[#bfa2ff]/10">
+                      <div className="mt-4 pt-4 border-t-2 border-green-100 dark:border-green-950/30">
                         <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
                           <span className="flex items-center gap-1.5 font-medium">
                             <Calendar className="w-3.5 h-3.5" />
                             Ver tours disponibles
                           </span>
-                          <ExternalLink className="w-4 h-4 text-[#bfa2ff] group-hover:translate-x-1 transition-transform" />
+                          <ExternalLink className="w-4 h-4 text-green-600 dark:text-green-500 group-hover:translate-x-1 transition-transform" />
                         </div>
                       </div>
                     </div>
