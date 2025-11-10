@@ -36,6 +36,7 @@ import ProfilePreview from "./profile-preview"
 import { useAuth } from '@/contexts/auth-context';
 import { establishmentService, type RestaurantOut, type ToursAgencyOut } from "@/services/establishmentService";
 import { establishmentMediaService } from "@/services/establishmentMediaService";
+import { ownerService } from '@/services/ownerService';
 
 // --- Validador de URLs tipo Google (debe empezar con http:// o https://) ---
 function isValidUrl(url: string): boolean {
@@ -87,14 +88,8 @@ interface BusinessProfile {
     videos: File[];
   };
   // Campos específicos de restaurante
-  capacity?: number;
   menuPdf?: File | null;
   menuPdfUrl?: string;
-  horarios: Array<{
-    dias: string[];
-    inicio: string;
-    fin: string;
-  }>;
 }
 
 export default function BusinessProfileEditor() {
@@ -139,10 +134,8 @@ export default function BusinessProfileEditor() {
       photos: [],
       videos: [],
     },
-    capacity: undefined,
     menuPdf: null,
     menuPdfUrl: undefined,
-    horarios: [],
   })
 
   // --- Estados de error para los campos de URL ---
@@ -199,25 +192,64 @@ export default function BusinessProfileEditor() {
       try {
         setLoading(true);
         
+        // Obtener el tipo desde los parámetros de URL si está disponible
+        const urlParams = new URLSearchParams(window.location.search);
+        const typeFromUrl = urlParams.get('type') as 'restaurant' | 'tours_agency' | null;
+        
         // Intentar cargar desde restaurants primero, luego tours agencies
         let foundEstablishment: RestaurantOut | ToursAgencyOut | null = null;
-        let establishmentType: 'restaurant' | 'tours_agency' = 'restaurant';
+        let establishmentType: 'restaurant' | 'tours_agency' = typeFromUrl || 'restaurant';
         
+        // Obtener el owner actual para usar su ID al buscar tours agencies
+        let currentOwnerId: number | undefined;
         try {
-          const restaurants = await establishmentService.listRestaurants(token);
-          foundEstablishment = restaurants.find(r => r.id === establishmentId) || null;
-          if (foundEstablishment) establishmentType = 'restaurant';
+          const currentOwner = await ownerService.getCurrentOwner(token);
+          currentOwnerId = currentOwner.id;
         } catch (e) {
-          console.log('No se encontró como restaurant, intentando tours agency');
+          console.warn('No se pudo obtener el owner actual:', e);
         }
         
-        if (!foundEstablishment) {
+        // Si tenemos el tipo desde la URL, usar solo ese endpoint
+        if (typeFromUrl === 'restaurant') {
           try {
-            const toursAgencies = await establishmentService.listToursAgencies(token);
+            const restaurants = await establishmentService.listRestaurants(token);
+            foundEstablishment = restaurants.find(r => r.id === establishmentId) || null;
+            if (foundEstablishment) establishmentType = 'restaurant';
+          } catch (e) {
+            console.error('Error al cargar restaurant:', e);
+          }
+        } else if (typeFromUrl === 'tours_agency') {
+          try {
+            // Usar ownerId si está disponible, de lo contrario el servicio usará fallback
+            const toursAgencies = await establishmentService.listToursAgencies(token, currentOwnerId);
             foundEstablishment = toursAgencies.find(t => t.id === establishmentId) || null;
             if (foundEstablishment) establishmentType = 'tours_agency';
           } catch (e) {
             console.error('Error al cargar tours agency:', e);
+          }
+        } else {
+          // Si no hay tipo en la URL, buscar en ambos (comportamiento anterior)
+          try {
+            const restaurants = await establishmentService.listRestaurants(token);
+            foundEstablishment = restaurants.find(r => r.id === establishmentId) || null;
+            if (foundEstablishment) {
+              establishmentType = 'restaurant';
+              // Si encontramos un restaurant, usar su owner_id para buscar tours agencies
+              currentOwnerId = foundEstablishment.owner_id;
+            }
+          } catch (e) {
+            console.log('No se encontró como restaurant, intentando tours agency');
+          }
+          
+          if (!foundEstablishment) {
+            try {
+              // Usar ownerId si está disponible, de lo contrario el servicio usará fallback
+              const toursAgencies = await establishmentService.listToursAgencies(token, currentOwnerId);
+              foundEstablishment = toursAgencies.find(t => t.id === establishmentId) || null;
+              if (foundEstablishment) establishmentType = 'tours_agency';
+            } catch (e) {
+              console.error('Error al cargar tours agency:', e);
+            }
           }
         }
         
@@ -264,56 +296,23 @@ export default function BusinessProfileEditor() {
           type: establishmentType === 'restaurant' ? 'Restaurante' : 'Agencia de Tours',
           establishmentType,
           socialMedia,
-          capacity: establishmentType === 'restaurant' ? (data as RestaurantOut).capacity : undefined,
           menuPdf: null,
           menuPdfUrl: establishmentType === 'restaurant' ? (data as RestaurantOut).menu_pdf_url : undefined,
           media: {
             photos: [],
             videos: [],
           },
-          horarios: [],
         };
         
         setProfile(newProfile);
-        // --- Precargar horarios ---
-        try {
-          const horariosData: Record<string, any> = await establishmentService.getOpeningHours(establishmentId);
-          const diasSemana = [
-            "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
-          ];
-          const diasMap = [
-            "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
-          ];
-          const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
-          diasMap.forEach((dia, idx) => {
-            const open = horariosData[`${dia}_open_hour`];
-            const close = horariosData[`${dia}_close_hour`];
-            if (open && close) {
-              const inicio = open.length >= 5 ? open.slice(0,5) : "";
-              const fin = close.length >= 5 ? close.slice(0,5) : "";
-              const key = `${inicio}-${fin}`;
-              if (!bloques[key]) {
-                bloques[key] = { dias: [diasSemana[idx]], inicio, fin };
-              } else {
-                bloques[key].dias.push(diasSemana[idx]);
-              }
-            }
-          });
-          setProfile((prev) => ({
-            ...prev,
-            horarios: Object.values(bloques),
-          }));
-        } catch (e) {
-          console.error("[fetchProfile] Error al obtener horarios:", e);
-        }
         
         // --- Precargar imágenes ---
         try {
-          const imagesList = await establishmentMediaService.getImages(establishmentId);
+          const imagesList = await establishmentMediaService.getImages(establishmentId, establishmentType);
           const photoFiles: File[] = [];
           for (const img of imagesList) {
             try {
-              const url = establishmentMediaService.getImageFileUrl(establishmentId, img.id);
+              const url = establishmentMediaService.getImageFileUrl(establishmentId, img.id, establishmentType);
               const fileRes = await fetch(url, {
                 headers: { Authorization: `Bearer ${token}` },
               });
@@ -336,11 +335,11 @@ export default function BusinessProfileEditor() {
         
         // --- Precargar videos ---
         try {
-          const videosList = await establishmentMediaService.getVideos(establishmentId);
+          const videosList = await establishmentMediaService.getVideos(establishmentId, establishmentType);
           const videoFiles: File[] = [];
           for (const vid of videosList) {
             try {
-              const url = establishmentMediaService.getVideoFileUrl(establishmentId, vid.id);
+              const url = establishmentMediaService.getVideoFileUrl(establishmentId, vid.id, establishmentType);
               const fileRes = await fetch(url, {
                 headers: { Authorization: `Bearer ${token}` },
               });
@@ -393,7 +392,6 @@ export default function BusinessProfileEditor() {
     (profile.phone.trim().length > 0 || profile.email.trim().length > 0) &&
     profile.address.trim().length > 0 &&
     (profile.coordinates.lat !== 0 || profile.coordinates.lng !== 0) &&
-    (profile.media.photos.length > 0 || profile.media.videos.length > 0) &&
     // --- URLs válidas ---
     !urlErrors.website && !urlErrors.facebook && !urlErrors.instagram && !urlErrors.twitter &&
     Object.values(linkErrors).every((err) => !err);
@@ -411,55 +409,6 @@ export default function BusinessProfileEditor() {
     setHasChanges(true)
   }
 
-  // Funciones para manejar los horarios dinámicos
-  const diasSemana = [
-    "Lunes",
-    "Martes",
-    "Miércoles",
-    "Jueves",
-    "Viernes",
-    "Sábado",
-    "Domingo",
-  ]
-
-  const handleHorarioChange = (idx: number, field: "inicio" | "fin", value: string) => {
-    setProfile((prev) => {
-      const horarios = [...prev.horarios]
-      horarios[idx][field] = value
-      return { ...prev, horarios }
-    })
-    setHasChanges(true)
-  }
-
-  const handleDiasChange = (idx: number, dia: string) => {
-    setProfile((prev) => {
-      const horarios = prev.horarios.map((h, i) =>
-        i === idx
-          ? { ...h, dias: h.dias.includes(dia)
-              ? h.dias.filter((d) => d !== dia)
-              : [...h.dias, dia] }
-          : h
-      );
-      return { ...prev, horarios };
-    });
-    setHasChanges(true);
-  }
-
-  const addHorario = () => {
-    setProfile((prev) => ({
-      ...prev,
-      horarios: [...prev.horarios, { dias: [], inicio: "", fin: "" }],
-    }))
-    setHasChanges(true)
-  }
-
-  const removeHorario = (idx: number) => {
-    setProfile((prev) => {
-      const horarios = prev.horarios.filter((_, i) => i !== idx)
-      return { ...prev, horarios }
-    })
-    setHasChanges(true)
-  }
 
   const handleSave = async () => {
     // --- Validar URLs antes de guardar ---
@@ -549,16 +498,6 @@ export default function BusinessProfileEditor() {
       });
       return;
     }
-
-    if (profile.media.photos.length === 0 && profile.media.videos.length === 0) {
-      showAlert({
-        variant: 'destructive',
-        appearance: 'light',
-        title: 'Multimedia obligatoria',
-        description: 'Debes subir al menos una foto o video del establecimiento.',
-      });
-      return;
-    }
     
     setHasChanges(false);
     setSuccessMessage(null);
@@ -579,31 +518,55 @@ export default function BusinessProfileEditor() {
     }
     
     // Construir payload según el tipo de establecimiento
+    // Solo incluir campos que tienen valores (no vacíos)
     const payload: Record<string, any> = {};
-    if (profile.phone) payload.contact_phone = profile.phone;
-    if (profile.email) payload.contact_email = profile.email;
-    if (profile.name) payload.title = profile.name;
-    if (profile.website) payload.website = profile.website;
-    if (profile.description) payload.description = profile.description;
+    if (profile.phone && profile.phone.trim()) payload.contact_phone = profile.phone.trim();
+    if (profile.email && profile.email.trim()) payload.contact_email = profile.email.trim();
+    if (profile.name && profile.name.trim()) payload.title = profile.name.trim();
+    if (profile.website && profile.website.trim()) payload.website = profile.website.trim();
+    if (profile.description && profile.description.trim()) payload.description = profile.description.trim();
     
     // Social networks solo si hay alguna
     const social_networks: string[] = [];
-    if (profile.socialMedia.facebook) social_networks.push(profile.socialMedia.facebook);
-    if (profile.socialMedia.instagram) social_networks.push(profile.socialMedia.instagram);
-    if (profile.socialMedia.twitter) social_networks.push(profile.socialMedia.twitter);
+    if (profile.socialMedia.facebook && profile.socialMedia.facebook.trim()) {
+      social_networks.push(profile.socialMedia.facebook.trim());
+    }
+    if (profile.socialMedia.instagram && profile.socialMedia.instagram.trim()) {
+      social_networks.push(profile.socialMedia.instagram.trim());
+    }
+    if (profile.socialMedia.twitter && profile.socialMedia.twitter.trim()) {
+      social_networks.push(profile.socialMedia.twitter.trim());
+    }
     if (social_networks.length > 0) payload.social_networks = social_networks;
     
     // Campos específicos de restaurante
     if (profile.establishmentType === 'restaurant') {
-      if (profile.capacity) payload.capacity = profile.capacity;
       // Menu PDF se sube por separado
     }
     
+    console.log('📤 [handleSave] Payload a enviar:', JSON.stringify(payload, null, 2));
+    console.log('📤 [handleSave] Tipo de establecimiento:', profile.establishmentType);
+    console.log('📤 [handleSave] Profile completo:', JSON.stringify(profile, null, 2));
+    
+    // Verificar que el payload no esté vacío
+    if (Object.keys(payload).length === 0) {
+      console.warn('⚠️ [handleSave] Payload vacío - no hay cambios para guardar');
+      setErrorMessage('No hay cambios para guardar');
+      setIsSaving(false);
+      return;
+    }
+    
     try {
-      await establishmentService.updateEstablishment(profile.id, payload, token);
+      // Usar el endpoint correcto según el tipo de establecimiento
+      if (profile.establishmentType === 'restaurant') {
+        await establishmentService.updateRestaurant(profile.id, payload, token);
+      } else {
+        await establishmentService.updateToursAgency(profile.id, payload, token);
+      }
     } catch (e) {
       console.error("[handleSave] Error en updateEstablishment:", e);
-      setErrorMessage("Error al guardar el perfil");
+      const errorMessage = e instanceof Error ? e.message : 'Error desconocido al guardar el perfil';
+      setErrorMessage(`Error al guardar el perfil: ${errorMessage}`);
       setIsSaving(false);
       return;
     }
@@ -645,101 +608,37 @@ export default function BusinessProfileEditor() {
     console.log('📍 Enviando datos de ubicación al backend:', locationPayload);
     
     try {
-      await establishmentService.updateEstablishmentLocation(profile.id, locationPayload, token);
+      // Usar el endpoint correcto según el tipo de establecimiento
+      if (profile.establishmentType === 'restaurant') {
+        await establishmentService.updateRestaurantLocation(profile.id, locationPayload, token);
+      } else {
+        await establishmentService.updateToursAgencyLocation(profile.id, locationPayload, token);
+      }
     } catch (e) {
       console.error("[handleSave] Error al actualizar ubicación:", e);
       setErrorMessage("Error al guardar la ubicación del establecimiento");
       setIsSaving(false);
       return;
     }
-    // Guardar imágenes: borrar todas y subir las nuevas
+    // Guardar imágenes: borrar todas y subir las nuevas (opcional)
     try {
-      await establishmentMediaService.deleteAllImages(profile.id, token);
+      await establishmentMediaService.deleteAllImages(profile.id, token, profile.establishmentType);
       if (profile.media.photos.length > 0) {
-        await establishmentMediaService.uploadImages(profile.id, profile.media.photos, token);
+        await establishmentMediaService.uploadImages(profile.id, profile.media.photos, token, profile.establishmentType);
       }
     } catch (e) {
-      console.error("[handleSave] Error al actualizar imágenes:", e);
-      setErrorMessage("Error al guardar las imágenes del establecimiento");
-      setIsSaving(false);
-      return;
+      // Images are optional, so we log the error but don't stop the save process
+      console.warn("[handleSave] Warning: Error al actualizar imágenes (opcional):", e);
     }
-    // Guardar videos: borrar todos y subir los nuevos
+    // Guardar videos: borrar todos y subir los nuevos (opcional)
     try {
-      await establishmentMediaService.deleteAllVideos(profile.id, token);
+      await establishmentMediaService.deleteAllVideos(profile.id, token, profile.establishmentType);
       if (profile.media.videos.length > 0) {
-        await establishmentMediaService.uploadVideos(profile.id, profile.media.videos, token);
+        await establishmentMediaService.uploadVideos(profile.id, profile.media.videos, token, profile.establishmentType);
       }
     } catch (e) {
-      console.error("[handleSave] Error al actualizar videos:", e);
-      setErrorMessage("Error al guardar los videos del establecimiento");
-      setIsSaving(false);
-      return;
-    }
-    // Guardar horarios de apertura
-    try {
-      const diasMap = [
-        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
-      ];
-      const nombreDias = [
-        "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
-      ];
-      const horariosPayload: Record<string, string | null> = {};
-      diasMap.forEach((dia) => {
-        horariosPayload[`${dia}_open_hour`] = null;
-        horariosPayload[`${dia}_close_hour`] = null;
-      });
-      // Función para formatear a HH:mm:ss.SSSZ o null
-      function toBackendTime(val: string): string | null {
-        if (!val) return null;
-        if (/^\d{2}:\d{2}$/.test(val)) return `${val}:00.000Z`;
-        if (/^\d{2}:\d{2}:\d{2}$/.test(val)) return `${val}.000Z`;
-        if (/^\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(val)) return val;
-        return val; // fallback
-      }
-      profile.horarios.forEach((bloque) => {
-        bloque.dias.forEach((diaNombre) => {
-          const idx = nombreDias.indexOf(diaNombre);
-          if (idx !== -1) {
-            const diaKey = diasMap[idx];
-            const inicio = toBackendTime(bloque.inicio);
-            const fin = toBackendTime(bloque.fin);
-            horariosPayload[`${diaKey}_open_hour`] = inicio;
-            horariosPayload[`${diaKey}_close_hour`] = fin;
-          }
-        });
-      });
-      const fullPayload = { establishment_id: profile.id, ...horariosPayload };
-      try {
-        await establishmentService.updateOpeningHours(profile.id, horariosPayload);
-      } catch (err: any) {
-        // Si es 404 o el mensaje indica que no existen horarios, intentar crear
-        const msg = err?.response?.data?.detail || err?.response?.data?.message || err?.message || "";
-        const notFound = (err && (err.status === 404 || err.response?.status === 404)) ||
-          (typeof msg === "string" && (
-            msg.toLowerCase().includes("no se encontraron horarios") ||
-            msg.toLowerCase().includes("horarios no encontrados")
-          ));
-        if (notFound) {
-          try {
-            await establishmentService.createOpeningHours(fullPayload);
-          } catch (e2: any) {
-            let msg2 = e2?.response?.data?.detail || e2?.response?.data?.message || e2?.message;
-            if (!msg2 && e2?.response?.data) msg2 = JSON.stringify(e2.response.data);
-            setErrorMessage("Error al crear los horarios de apertura: " + (msg2 || "Error desconocido"));
-            setIsSaving(false);
-            return;
-          }
-        } else {
-          setErrorMessage("Error al guardar los horarios de apertura: " + (msg || ""));
-          setIsSaving(false);
-          return;
-        }
-      }
-    } catch (e: any) {
-      setErrorMessage("Error al guardar los horarios de apertura: " + (e?.response?.data?.detail || e?.message || ""));
-      setIsSaving(false);
-      return;
+      // Videos are optional, so we log the error but don't stop the save process
+      console.warn("[handleSave] Warning: Error al actualizar videos (opcional):", e);
     }
     
     // Mostrar mensaje de éxito
@@ -831,7 +730,6 @@ export default function BusinessProfileEditor() {
               <li>Imágenes de tu establecimiento (recomendado)</li>
               <li>Videos promocionales (opcional)</li>
               {profile.type === 'Gastronómico' && <li>Menú en PDF o JPG (opcional)</li>}
-              <li>Horarios de atención</li>
             </ul>
           </div>
         </Alert>
@@ -901,20 +799,6 @@ export default function BusinessProfileEditor() {
               {/* Campos específicos de restaurante */}
               {profile.establishmentType === 'restaurant' && (
                 <>
-                  <div>
-                    <Label htmlFor="capacity">Capacidad (número de personas)</Label>
-                    <Input
-                      id="capacity"
-                      type="number"
-                      min="1"
-                      value={profile.capacity || ''}
-                      onChange={(e) => handleInputChange("capacity", e.target.value ? Number(e.target.value) : undefined)}
-                      placeholder="Ej: 50"
-                      className="mt-1.5"
-                    />
-                    <p className="mt-1 text-xs text-muted-foreground">Capacidad máxima del restaurante</p>
-                  </div>
-                  
                   <div>
                     <Label htmlFor="menuPdf">Menú (PDF)</Label>
                     <div className="mt-1.5">
@@ -1013,76 +897,6 @@ export default function BusinessProfileEditor() {
                 {linkErrors.website && (
                   <p className="text-xs text-destructive mt-1">{linkErrors.website}</p>
                 )}
-              </div>
-
-              <div>
-                <Label className="flex items-center gap-2 mb-1">
-                  <span className="h-4 w-4 text-muted-foreground">🕒</span>
-                  Horarios de atención
-                </Label>
-                <div className="flex flex-col gap-4">
-                  {profile.horarios.map((horario: { dias: string[], inicio: string, fin: string }, idx: number) => (
-                    <div key={idx} className="flex flex-col gap-2 border rounded p-3 bg-muted/30">
-                      <div className="flex flex-wrap gap-2 mb-2">
-                        {diasSemana.map((dia) => {
-                          const seleccionado = horario.dias.includes(dia);
-                          return (
-                            <button
-                              type="button"
-                              key={dia}
-                              className={[
-                                "px-2 py-1 rounded text-xs border transition-colors duration-100 focus:outline-none",
-                                seleccionado
-                                  ? "bg-cyan-500 text-white border-cyan-500"
-                                  : "bg-background border-border text-muted-foreground hover:bg-cyan-100 hover:text-cyan-900"
-                              ].join(" ")}
-                              onClick={function(e) {
-                                e.preventDefault();
-                                handleDiasChange(idx, dia);
-                              }}
-                              aria-pressed={seleccionado}
-                              tabIndex={0}
-                            >
-                              {dia.slice(0, 3)}
-                            </button>
-                          );
-                        })}
-                      </div>
-                      <div className="flex gap-2 items-center">
-                        <Label htmlFor={`inicio-${idx}`}>Desde</Label>
-                        <Input
-                          id={`inicio-${idx}`}
-                          type="time"
-                          value={horario.inicio}
-                          onChange={(e) => handleHorarioChange(idx, "inicio", e.target.value)}
-                          className="w-28"
-                        />
-                        <Label htmlFor={`fin-${idx}`}>Hasta</Label>
-                        <Input
-                          id={`fin-${idx}`}
-                          type="time"
-                          value={horario.fin}
-                          onChange={(e) => handleHorarioChange(idx, "fin", e.target.value)}
-                          className="w-28"
-                        />
-                        <button
-                          type="button"
-                          className="ml-2 text-destructive text-xs underline"
-                          onClick={() => removeHorario(idx)}
-                        >
-                          Quitar
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                  <button
-                    type="button"
-                    className="mt-2 px-3 py-1 rounded bg-primary text-primary-foreground text-xs w-fit"
-                    onClick={addHorario}
-                  >
-                    + Agregar horario
-                  </button>
-                </div>
               </div>
 
               <div className="border-t border-border pt-4">
@@ -1205,8 +1019,8 @@ export default function BusinessProfileEditor() {
                 <Upload className="h-5 w-5 text-primary" />
               </div>
               <div>
-                <h2 className="text-xl font-semibold text-foreground">Fotos y videos *</h2>
-                <p className="text-sm text-muted-foreground">Subí al menos una imagen o video de tu establecimiento</p>
+                <h2 className="text-xl font-semibold text-foreground">Fotos y videos</h2>
+                <p className="text-sm text-muted-foreground">Subí imágenes o videos de tu establecimiento (opcional)</p>
               </div>
             </div>
 
@@ -1366,7 +1180,6 @@ export default function BusinessProfileEditor() {
                   {!profile.phone.trim() && !profile.email.trim() && <li>Teléfono o email</li>}
                   {!profile.address.trim() && <li>Dirección</li>}
                   {(profile.coordinates.lat === 0 && profile.coordinates.lng === 0) && <li>Ubicación en el mapa</li>}
-                  {profile.media.photos.length === 0 && profile.media.videos.length === 0 && <li>Al menos una foto o video</li>}
                 </ul>
               </div>
             )}
