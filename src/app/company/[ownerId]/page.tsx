@@ -29,8 +29,46 @@ export default function CompanyPublicProfilePage() {
           establishmentService.getOwnerToursAgencies(ownerId),
         ]);
         
-        setRestaurants(restaurantsData);
-        setToursAgencies(agenciesData);
+        // Cargar imágenes para cada restaurante
+        const restaurantsWithImages = await Promise.all(
+          restaurantsData.map(async (restaurant) => {
+            try {
+              const images = await establishmentService.getRestaurantImages(restaurant.id);
+              return {
+                ...restaurant,
+                images,
+                imageUrl: images.length > 0 
+                  ? establishmentService.getRestaurantImageUrl(restaurant.id, images[0].id)
+                  : null
+              };
+            } catch (error) {
+              console.warn(`No se pudieron cargar imágenes para restaurante ${restaurant.id}`);
+              return { ...restaurant, images: [], imageUrl: null };
+            }
+          })
+        );
+
+        // Cargar imágenes para cada agencia
+        const agenciesWithImages = await Promise.all(
+          agenciesData.map(async (agency) => {
+            try {
+              const images = await establishmentService.getToursAgencyImages(agency.id);
+              return {
+                ...agency,
+                images,
+                imageUrl: images.length > 0 
+                  ? establishmentService.getToursAgencyImageUrl(agency.id, images[0].id)
+                  : null
+              };
+            } catch (error) {
+              console.warn(`No se pudieron cargar imágenes para agencia ${agency.id}`);
+              return { ...agency, images: [], imageUrl: null };
+            }
+          })
+        );
+        
+        setRestaurants(restaurantsWithImages as any);
+        setToursAgencies(agenciesWithImages as any);
         setError(null);
       } catch (err) {
         console.error('Error loading owner establishments:', err);
@@ -81,36 +119,55 @@ export default function CompanyPublicProfilePage() {
   return (
     <main className="min-h-screen bg-gradient-to-b from-blue-50/30 via-white to-purple-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
       {/* Hero Section */}
-      <div className="relative bg-gradient-to-r from-blue-600 via-purple-600 to-blue-600 dark:from-blue-900 dark:via-purple-900 dark:to-blue-900 py-16">
-        <div className="absolute inset-0 bg-black/10"></div>
+      <div className="relative bg-gradient-to-br from-blue-600 via-purple-600 to-indigo-700 dark:from-blue-900 dark:via-purple-900 dark:to-indigo-900 py-20 overflow-hidden">
+        <div className="absolute inset-0 bg-[url('/grid.svg')] opacity-10"></div>
+        <div className="absolute inset-0">
+          <div className="absolute top-0 left-1/4 w-96 h-96 bg-purple-500/30 rounded-full blur-3xl"></div>
+          <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-500/30 rounded-full blur-3xl"></div>
+        </div>
         
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mb-6">
-            <BackButton variant="ghost" className="bg-white/20 hover:bg-white/30 text-white" />
+          <div className="mb-8">
+            <BackButton variant="ghost" className="bg-white/20 hover:bg-white/30 text-white backdrop-blur-sm" />
           </div>
 
-          <div className="flex items-start gap-6">
-            <div className="w-24 h-24 bg-white dark:bg-gray-800 rounded-2xl flex items-center justify-center shadow-xl">
-              <Building2 className="w-12 h-12 text-blue-600" />
+          <div className="flex flex-col md:flex-row items-start gap-8">
+            <div className="w-28 h-28 bg-white dark:bg-gray-800 rounded-3xl flex items-center justify-center shadow-2xl ring-4 ring-white/20">
+              <Building2 className="w-14 h-14 text-blue-600" />
             </div>
             
             <div className="flex-1 text-white">
-              <h1 className="text-4xl md:text-5xl font-bold mb-3">{companyName}</h1>
-              <p className="text-xl text-blue-100 mb-4">
-                {totalEstablishments} {totalEstablishments === 1 ? 'establecimiento' : 'establecimientos'}
+              <div className="inline-block px-4 py-1.5 bg-white/20 backdrop-blur-sm rounded-full text-sm font-semibold mb-4">
+                Perfil de Compañía
+              </div>
+              <h1 className="text-5xl md:text-6xl font-bold mb-4 bg-clip-text text-transparent bg-gradient-to-r from-white to-blue-100">
+                {companyName}
+              </h1>
+              <p className="text-2xl text-blue-50 mb-6 font-light">
+                {totalEstablishments} {totalEstablishments === 1 ? 'establecimiento' : 'establecimientos'} • Turismo y Gastronomía
               </p>
               
-              <div className="flex flex-wrap gap-4 text-sm">
+              <div className="flex flex-wrap gap-3">
                 {restaurants.length > 0 && (
-                  <div className="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-full">
-                    <UtensilsCrossed className="w-4 h-4" />
-                    <span>{restaurants.length} {restaurants.length === 1 ? 'Restaurante' : 'Restaurantes'}</span>
+                  <div className="flex items-center gap-2.5 bg-white/25 backdrop-blur-md px-5 py-3 rounded-xl border border-white/20 shadow-lg">
+                    <div className="w-8 h-8 bg-gradient-to-br from-orange-400 to-red-500 rounded-lg flex items-center justify-center">
+                      <UtensilsCrossed className="w-4 h-4 text-white" />
+                    </div>
+                    <div>
+                      <div className="text-2xl font-bold">{restaurants.length}</div>
+                      <div className="text-xs text-blue-100">{restaurants.length === 1 ? 'Restaurante' : 'Restaurantes'}</div>
+                    </div>
                   </div>
                 )}
                 {toursAgencies.length > 0 && (
-                  <div className="flex items-center gap-2 bg-white/20 px-4 py-2 rounded-full">
-                    <Plane className="w-4 h-4" />
-                    <span>{toursAgencies.length} {toursAgencies.length === 1 ? 'Agencia' : 'Agencias'} de Tours</span>
+                  <div className="flex items-center gap-2.5 bg-white/25 backdrop-blur-md px-5 py-3 rounded-xl border border-white/20 shadow-lg">
+                    <div className="w-8 h-8 bg-gradient-to-br from-green-400 to-emerald-500 rounded-lg flex items-center justify-center">
+                      <Plane className="w-4 h-4 text-white" />
+                    </div>
+                    <div>
+                      <div className="text-2xl font-bold">{toursAgencies.length}</div>
+                      <div className="text-xs text-blue-100">{toursAgencies.length === 1 ? 'Agencia' : 'Agencias'}</div>
+                    </div>
                   </div>
                 )}
               </div>
@@ -123,59 +180,80 @@ export default function CompanyPublicProfilePage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Restaurantes */}
         {restaurants.length > 0 && (
-          <section className="mb-12">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-red-500 rounded-xl flex items-center justify-center">
-                <UtensilsCrossed className="w-6 h-6 text-white" />
+          <section className="mb-16">
+            <div className="flex items-center gap-4 mb-8 pb-4 border-b-2 border-gradient-to-r from-orange-500 to-red-500">
+              <div className="w-14 h-14 bg-gradient-to-br from-orange-500 to-red-500 rounded-2xl flex items-center justify-center shadow-lg">
+                <UtensilsCrossed className="w-7 h-7 text-white" />
               </div>
-              <div>
-                <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Restaurantes</h2>
-                <p className="text-gray-600 dark:text-gray-400">{restaurants.length} {restaurants.length === 1 ? 'restaurante disponible' : 'restaurantes disponibles'}</p>
+              <div className="flex-1">
+                <h2 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-orange-600 to-red-600 bg-clip-text text-transparent">
+                  Nuestros Restaurantes
+                </h2>
+                <p className="text-gray-600 dark:text-gray-400 text-lg mt-1">
+                  {restaurants.length} {restaurants.length === 1 ? 'restaurante disponible' : 'restaurantes disponibles'}
+                </p>
               </div>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {restaurants.map((restaurant) => (
+              {restaurants.map((restaurant: any) => (
                 <Link
                   key={restaurant.id}
                   href={`/restaurant/${restaurant.id}`}
                   className="group"
                 >
-                  <Card className="overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-105">
-                    <div className="relative h-48 bg-gradient-to-br from-orange-100 to-red-100 dark:from-orange-900/20 dark:to-red-900/20">
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <UtensilsCrossed className="w-16 h-16 text-orange-300 dark:text-orange-700" />
-                      </div>
-                      {restaurant.review_score && (
-                        <div className="absolute top-4 right-4 bg-white dark:bg-gray-800 px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
-                          <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                          <span className="font-semibold text-gray-900 dark:text-white">{restaurant.review_score.toFixed(1)}</span>
+                  <Card className="overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-2">
+                    <div className="relative h-56 bg-gradient-to-br from-orange-100 to-red-100 dark:from-orange-900/20 dark:to-red-900/20 overflow-hidden">
+                      {restaurant.imageUrl ? (
+                        <Image
+                          src={restaurant.imageUrl}
+                          alt={restaurant.title}
+                          fill
+                          className="object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <UtensilsCrossed className="w-16 h-16 text-orange-300 dark:text-orange-700" />
                         </div>
                       )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                      {restaurant.review_score && (
+                        <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5">
+                          <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                          <span className="font-bold text-gray-900 dark:text-white">{restaurant.review_score.toFixed(1)}</span>
+                        </div>
+                      )}
+                      <div className="absolute top-4 left-4 bg-gradient-to-r from-orange-500 to-red-500 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg">
+                        Restaurante
+                      </div>
                     </div>
                     
-                    <div className="p-6">
-                      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                    <div className="p-6 bg-white dark:bg-gray-800">
+                      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-1">
                         {restaurant.title}
                       </h3>
                       
                       {restaurant.description && (
-                        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4 line-clamp-2">
+                        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4 line-clamp-2 leading-relaxed">
                           {restaurant.description}
                         </p>
                       )}
                       
-                      <div className="space-y-2 text-sm">
+                      <div className="space-y-2.5 text-sm pt-2 border-t border-gray-100 dark:border-gray-700">
                         {restaurant.locality && (
                           <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                            <MapPin className="w-4 h-4 text-orange-500 flex-shrink-0" />
-                            <span className="truncate">{restaurant.locality}, {restaurant.country}</span>
+                            <div className="w-8 h-8 bg-orange-50 dark:bg-orange-900/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                              <MapPin className="w-4 h-4 text-orange-500" />
+                            </div>
+                            <span className="truncate font-medium">{restaurant.locality}, {restaurant.country}</span>
                           </div>
                         )}
                         {restaurant.contact_phone && (
                           <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                            <Phone className="w-4 h-4 text-orange-500 flex-shrink-0" />
-                            <span>{restaurant.contact_phone}</span>
+                            <div className="w-8 h-8 bg-orange-50 dark:bg-orange-900/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                              <Phone className="w-4 h-4 text-orange-500" />
+                            </div>
+                            <span className="font-medium">{restaurant.contact_phone}</span>
                           </div>
                         )}
                       </div>
@@ -190,58 +268,79 @@ export default function CompanyPublicProfilePage() {
         {/* Agencias de Tours */}
         {toursAgencies.length > 0 && (
           <section>
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center">
-                <Plane className="w-6 h-6 text-white" />
+            <div className="flex items-center gap-4 mb-8 pb-4 border-b-2 border-gradient-to-r from-green-500 to-emerald-500">
+              <div className="w-14 h-14 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
+                <Plane className="w-7 h-7 text-white" />
               </div>
-              <div>
-                <h2 className="text-3xl font-bold text-gray-900 dark:text-white">Agencias de Tours</h2>
-                <p className="text-gray-600 dark:text-gray-400">{toursAgencies.length} {toursAgencies.length === 1 ? 'agencia disponible' : 'agencias disponibles'}</p>
+              <div className="flex-1">
+                <h2 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-green-600 to-emerald-600 bg-clip-text text-transparent">
+                  Nuestras Agencias de Tours
+                </h2>
+                <p className="text-gray-600 dark:text-gray-400 text-lg mt-1">
+                  {toursAgencies.length} {toursAgencies.length === 1 ? 'agencia disponible' : 'agencias disponibles'}
+                </p>
               </div>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {toursAgencies.map((agency) => (
+              {toursAgencies.map((agency: any) => (
                 <Link
                   key={agency.id}
                   href={`/tours-agency/${agency.id}`}
                   className="group"
                 >
-                  <Card className="overflow-hidden transition-all duration-300 hover:shadow-xl hover:scale-105">
-                    <div className="relative h-48 bg-gradient-to-br from-green-100 to-emerald-100 dark:from-green-900/20 dark:to-emerald-900/20">
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <Plane className="w-16 h-16 text-green-300 dark:text-green-700" />
-                      </div>
-                      {agency.review_score && (
-                        <div className="absolute top-4 right-4 bg-white dark:bg-gray-800 px-3 py-1 rounded-full shadow-lg flex items-center gap-1">
-                          <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                          <span className="font-semibold text-gray-900 dark:text-white">{agency.review_score.toFixed(1)}</span>
+                  <Card className="overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-2">
+                    <div className="relative h-56 bg-gradient-to-br from-green-100 to-emerald-100 dark:from-green-900/20 dark:to-emerald-900/20 overflow-hidden">
+                      {agency.imageUrl ? (
+                        <Image
+                          src={agency.imageUrl}
+                          alt={agency.title}
+                          fill
+                          className="object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <Plane className="w-16 h-16 text-green-300 dark:text-green-700" />
                         </div>
                       )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+                      {agency.review_score && (
+                        <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5">
+                          <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                          <span className="font-bold text-gray-900 dark:text-white">{agency.review_score.toFixed(1)}</span>
+                        </div>
+                      )}
+                      <div className="absolute top-4 left-4 bg-gradient-to-r from-green-500 to-emerald-500 text-white px-3 py-1 rounded-full text-xs font-bold shadow-lg">
+                        Agencia de Tours
+                      </div>
                     </div>
                     
-                    <div className="p-6">
-                      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors">
+                    <div className="p-6 bg-white dark:bg-gray-800">
+                      <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 group-hover:text-green-600 dark:group-hover:text-green-400 transition-colors line-clamp-1">
                         {agency.title}
                       </h3>
                       
                       {agency.description && (
-                        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4 line-clamp-2">
+                        <p className="text-gray-600 dark:text-gray-400 text-sm mb-4 line-clamp-2 leading-relaxed">
                           {agency.description}
                         </p>
                       )}
                       
-                      <div className="space-y-2 text-sm">
+                      <div className="space-y-2.5 text-sm pt-2 border-t border-gray-100 dark:border-gray-700">
                         {agency.locality && (
                           <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                            <MapPin className="w-4 h-4 text-green-500 flex-shrink-0" />
-                            <span className="truncate">{agency.locality}, {agency.country}</span>
+                            <div className="w-8 h-8 bg-green-50 dark:bg-green-900/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                              <MapPin className="w-4 h-4 text-green-500" />
+                            </div>
+                            <span className="truncate font-medium">{agency.locality}, {agency.country}</span>
                           </div>
                         )}
                         {agency.contact_phone && (
                           <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
-                            <Phone className="w-4 h-4 text-green-500 flex-shrink-0" />
-                            <span>{agency.contact_phone}</span>
+                            <div className="w-8 h-8 bg-green-50 dark:bg-green-900/20 rounded-lg flex items-center justify-center flex-shrink-0">
+                              <Phone className="w-4 h-4 text-green-500" />
+                            </div>
+                            <span className="font-medium">{agency.contact_phone}</span>
                           </div>
                         )}
                       </div>
@@ -255,15 +354,17 @@ export default function CompanyPublicProfilePage() {
 
         {/* Sin establecimientos */}
         {totalEstablishments === 0 && (
-          <div className="text-center py-20">
-            <div className="w-24 h-24 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-6 mx-auto">
-              <Building2 className="w-12 h-12 text-gray-400" />
+          <div className="text-center py-20 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-3xl border-2 border-dashed border-gray-300 dark:border-gray-700">
+            <div className="w-32 h-32 bg-gradient-to-br from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded-full flex items-center justify-center mb-6 mx-auto shadow-lg">
+              <Building2 className="w-16 h-16 text-gray-500 dark:text-gray-400" />
             </div>
-            <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+            <h3 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
               Sin establecimientos
             </h3>
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-gray-600 dark:text-gray-400 text-lg max-w-md mx-auto">
               Esta compañía aún no tiene establecimientos registrados.
+              <br />
+              Volvé pronto para descubrir nuevas opciones.
             </p>
           </div>
         )}

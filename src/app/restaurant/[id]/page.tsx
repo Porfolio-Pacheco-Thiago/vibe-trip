@@ -157,25 +157,33 @@ export default function RestaurantDetailPage() {
             )}
 
             {/* Link a perfil de compañía */}
-            <section className="bg-gradient-to-r from-orange-50 to-red-50 dark:from-orange-900/20 dark:to-red-900/20 rounded-xl p-6 shadow-md border border-orange-200 dark:border-orange-800">
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-orange-500 to-red-500 rounded-xl flex items-center justify-center">
-                  <Building2 className="w-8 h-8 text-white" />
+            <section className="relative overflow-hidden bg-gradient-to-br from-orange-50 via-red-50 to-orange-100 dark:from-orange-900/20 dark:via-red-900/20 dark:to-orange-900/30 rounded-2xl p-6 shadow-lg border border-orange-200/50 dark:border-orange-800/50 group hover:shadow-xl transition-all duration-300">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-orange-400/20 to-red-400/20 rounded-full -mr-16 -mt-16 blur-2xl group-hover:scale-150 transition-transform duration-500"></div>
+              
+              <div className="relative">
+                <div className="flex items-start gap-4 mb-4">
+                  <div className="w-14 h-14 bg-gradient-to-br from-orange-500 to-red-500 rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
+                    <Building2 className="w-7 h-7 text-white" />
+                  </div>
+                  <div className="flex-1">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1.5 leading-tight">
+                      Explorá nuestra compañía
+                    </h3>
+                    <p className="text-gray-600 dark:text-gray-400 text-sm leading-relaxed">
+                      Descubrí todos nuestros restaurantes y agencias de tours
+                    </p>
+                  </div>
                 </div>
-                <div className="flex-1">
-                  <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-1">
-                    Ver todos los establecimientos de esta compañía
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400 text-sm">
-                    Descubrí otros restaurantes y agencias de tours
-                  </p>
-                </div>
-                <Link href={`/company/${restaurant.owner_id}`}>
+                
+                <Link href={`/company/${restaurant.owner_id}`} className="block">
                   <Button 
-                    variant="outline"
-                    className="border-orange-500 text-orange-600 hover:bg-orange-50 dark:border-orange-600 dark:text-orange-400 dark:hover:bg-orange-900/20"
+                    className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white shadow-md group-hover:shadow-lg transition-all duration-300"
                   >
-                    Ver compañía
+                    <Building2 className="w-4 h-4 mr-2" />
+                    Ver todos nuestros establecimientos
+                    <svg className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                    </svg>
                   </Button>
                 </Link>
               </div>
