@@ -9,6 +9,7 @@ from vibetrip_backend.api.v1 import (
     restaurants,
     tour_images,
     tour_videos,
+    tour_reservations,
     tourists,
     tours,
     tours_agencies,
@@ -39,3 +40,4 @@ api_router.include_router(
 api_router.include_router(
     tour_videos.router, prefix="/tours", tags=["tour-videos"]
 )
+api_router.include_router(tour_reservations.router, prefix="/tours", tags=["tour-reservations"])
