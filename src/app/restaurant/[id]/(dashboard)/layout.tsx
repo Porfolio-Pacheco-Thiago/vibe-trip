@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { PageLoading } from '@/components/shared/loading-wrappers';
 import { Button } from '@/components/ui/button';
+import { establishmentService } from '@/services/establishmentService';
 
 export default function RestaurantDashboardLayout({
   children,
@@ -22,10 +23,11 @@ export default function RestaurantDashboardLayout({
 }) {
   const params = useParams();
   const establishmentId = Number(params.id);
-  const { user, isLoggedIn, loading } = useAuth();
+  const { user, isLoggedIn, loading, token } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  const [establishmentName, setEstablishmentName] = useState<string>('');
 
   const isCompanyUser = user?.role === 'company';
 
@@ -35,6 +37,22 @@ export default function RestaurantDashboardLayout({
       router.push('/auth/login');
     }
   }, [isLoggedIn, loading, router]);
+
+  // Fetch establishment name
+  useEffect(() => {
+    const fetchEstablishmentName = async () => {
+      if (token && establishmentId) {
+        try {
+          const restaurant = await establishmentService.getRestaurant(establishmentId, token);
+          setEstablishmentName(restaurant.title || 'Restaurante');
+        } catch (error) {
+          console.error('Error fetching establishment name:', error);
+          setEstablishmentName('Restaurante');
+        }
+      }
+    };
+    fetchEstablishmentName();
+  }, [token, establishmentId]);
 
   if (!mounted || loading) {
     return <PageLoading />;
@@ -71,7 +89,7 @@ export default function RestaurantDashboardLayout({
                     <>
                       Bienvenido,{' '}
                       <span className="font-semibold">
-                        {user?.name || 'Establecimiento'}
+                        {establishmentName || 'Restaurante'}
                       </span>
                     </>
                   ) : (

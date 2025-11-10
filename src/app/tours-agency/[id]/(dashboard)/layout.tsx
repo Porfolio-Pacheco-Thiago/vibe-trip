@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { PageLoading } from '@/components/shared/loading-wrappers';
 import { Button } from '@/components/ui/button';
+import { establishmentService } from '@/services/establishmentService';
 
 export default function ToursAgencyDashboardLayout({
   children,
@@ -23,10 +24,11 @@ export default function ToursAgencyDashboardLayout({
 }) {
   const params = useParams();
   const establishmentId = Number(params.id);
-  const { user, isLoggedIn, loading } = useAuth();
+  const { user, isLoggedIn, loading, token } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
+  const [establishmentName, setEstablishmentName] = useState<string>('');
 
   const isCompanyUser = user?.role === 'company';
 
@@ -36,6 +38,22 @@ export default function ToursAgencyDashboardLayout({
       router.push('/auth/login');
     }
   }, [isLoggedIn, loading, router]);
+
+  // Fetch establishment name
+  useEffect(() => {
+    const fetchEstablishmentName = async () => {
+      if (token && establishmentId) {
+        try {
+          const toursAgency = await establishmentService.getToursAgency(establishmentId, token);
+          setEstablishmentName(toursAgency.title || 'Agencia de Tours');
+        } catch (error) {
+          console.error('Error fetching establishment name:', error);
+          setEstablishmentName('Agencia de Tours');
+        }
+      }
+    };
+    fetchEstablishmentName();
+  }, [token, establishmentId]);
 
   if (!mounted || loading) {
     return <PageLoading />;
@@ -72,7 +90,7 @@ export default function ToursAgencyDashboardLayout({
                     <>
                       Bienvenido,{' '}
                       <span className="font-semibold">
-                        {user?.name || 'Establecimiento'}
+                        {establishmentName || 'Agencia de Tours'}
                       </span>
                     </>
                   ) : (
