@@ -89,7 +89,7 @@ export default function ToursAgencyDetailPage() {
 
   const firstImage = images.length > 0 
     ? establishmentService.getToursAgencyImageUrl(agencyId, images[0].id)
-    : '/images/placeholder-tour.jpg';
+    : '/placeholder.svg';
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-green-50/30 via-white to-emerald-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">

@@ -21,7 +21,7 @@ export interface UploadingFile {
   preview: string;
   progress: number;
   error?: string;
-  uploaded?: any;
+  uploaded?: { id: number; url: string };
   type: 'image' | 'video';
 }
 

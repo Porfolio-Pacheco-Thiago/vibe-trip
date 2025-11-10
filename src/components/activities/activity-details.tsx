@@ -10,9 +10,10 @@ import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
+import { establishmentService, type EstablishmentOut, type RestaurantOut, type ToursAgencyOut } from '@/services/establishmentService';
 import { BackButton } from '@/components/shared';
 import dynamic from 'next/dynamic';
+import { getEstablishmentRoute, getEstablishmentPublicRoute } from '@/lib/establishment-routes';
 
 const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
 
@@ -34,17 +35,33 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
   const [loadingMedia, setLoadingMedia] = useState(true);
   const [isReserving, setIsReserving] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
-  const [establishment, setEstablishment] = useState<EstablishmentOut | null>(null);
+  const [establishment, setEstablishment] = useState<RestaurantOut | ToursAgencyOut | null>(null);
+  const [establishmentType, setEstablishmentType] = useState<'restaurant' | 'tours_agency' | null>(null);
   const [loadingEstablishment, setLoadingEstablishment] = useState(false);
   const carouselRefMobile = useRef<HTMLDivElement>(null);
   const carouselRefDesktop = useRef<HTMLDivElement>(null);
+
+  // Helper function to navigate to establishment
+  const navigateToEstablishment = (subpath: string = '') => {
+    if (!activity.establishmentId || !establishmentType) return;
+    
+    // For public-facing links (no subpath or '/public'), use type-specific public route
+    if (!subpath || subpath === '/public') {
+      const route = getEstablishmentPublicRoute(activity.establishmentId, establishmentType);
+      router.push(route);
+    } else {
+      // For admin paths, use the shared establishment route
+      const route = getEstablishmentRoute(activity.establishmentId, establishmentType, subpath);
+      router.push(route);
+    }
+  };
 
   // Computed location from establishment or fallback to activity location
   const locationData = establishment ? {
     country: establishment.country || activity.location.country,
     city: establishment.locality || activity.location.city,
     neighborhood: establishment.additional_info || activity.location.neighborhood,
-    address: establishment.formatted_address || establishment.address || activity.location.address,
+    address: establishment.formatted_address || activity.location.address,
     coordinates: {
       lat: establishment.latitude || activity.location.coordinates.lat,
       lng: establishment.longitude || activity.location.coordinates.lng,
@@ -63,7 +80,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
     setLoadingMedia(false);
   }, [activity.id]);
 
-  // Fetch establishment info
+  // Fetch establishment info and determine type
   useEffect(() => {
     const fetchEstablishment = async () => {
       if (!activity.establishmentId) {
@@ -72,8 +89,18 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
       
       setLoadingEstablishment(true);
       try {
-        const data = await establishmentService.getPublicEstablishment(activity.establishmentId);
-        setEstablishment(data);
+        // Try restaurant first
+        try {
+          const restaurant = await establishmentService.getRestaurant(activity.establishmentId, '');
+          setEstablishment(restaurant);
+          setEstablishmentType('restaurant');
+          return;
+        } catch {
+          // If not a restaurant, try tours agency
+          const toursAgency = await establishmentService.getToursAgency(activity.establishmentId, '');
+          setEstablishment(toursAgency);
+          setEstablishmentType('tours_agency');
+        }
       } catch (error) {
         console.error('Error fetching establishment:', error);
       } finally {
@@ -343,7 +370,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
           {activity.establishmentId && establishment && (
             <div className="bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-xl transition-all duration-300 hover:border-cyan-300 dark:hover:border-cyan-700 animate-fadeIn">
               <button
-                onClick={() => router.push(`/establishment/${activity.establishmentId}/public`)}
+                onClick={() => navigateToEstablishment('/public')}
                 className="w-full p-5 text-left hover:bg-gray-50 dark:hover:bg-gray-750 rounded-xl transition-all duration-300 group cursor-pointer"
               >
                 <div className="flex items-center gap-4">
@@ -354,12 +381,12 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   
                   <div className="flex-1 min-w-0">
                     <h3 className="text-base font-bold text-gray-900 dark:text-white truncate mb-2">
-                      {establishment.name}
+                      {establishment.title}
                     </h3>
                     
                     <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 mb-2">
                       <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
-                        {establishment.type}
+                        {establishmentType === 'restaurant' ? 'Restaurant' : 'Tours Agency'}
                       </span>
                     </div>
 
@@ -429,7 +456,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               Ubicación del{' '}
               {activity.establishmentId ? (
                 <button
-                  onClick={() => router.push(`/establishment/${activity.establishmentId}/public`)}
+                  onClick={() => navigateToEstablishment('/public')}
                   className="text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 hover:underline transition-colors duration-200"
                 >
                   Establecimiento
@@ -502,7 +529,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                     address={locationData.address}
                     neighbourhood={locationData.city || locationData.neighborhood}
                     country={locationData.country}
-                    establishmentType={establishment?.type as 'restaurant' | 'tours-agency' | null}
+                    establishmentType={establishmentType === 'restaurant' ? 'restaurant' : establishmentType === 'tours_agency' ? 'tours-agency' : null}
                   />
                 </div>
               </div>
@@ -740,7 +767,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               {activity.establishmentId && establishment && (
                 <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-md hover:shadow-xl transition-all duration-300 animate-fadeIn delay-150">
                   <button
-                    onClick={() => router.push(`/establishment/${activity.establishmentId}`)}
+                    onClick={() => navigateToEstablishment()}
                     className="w-full p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-750 rounded-2xl transition-all duration-300 group"
                   >
                     <div className="flex items-center gap-5">
@@ -752,13 +779,13 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 mb-2">
                           <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
-                            {establishment.name}
+                            {establishment.title}
                           </h3>
-                          {establishment.rating && (
+                          {establishment.review_score && (
                             <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-2 py-1 rounded-lg flex-shrink-0">
                               <Star className="h-4 w-4 text-yellow-600 dark:text-yellow-400 fill-current" />
                               <span className="text-sm font-semibold text-gray-900 dark:text-white">
-                                {establishment.rating}
+                                {establishment.review_score}
                               </span>
                             </div>
                           )}
@@ -766,7 +793,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                         
                         <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-2">
                           <span className="px-2 py-1 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
-                            {establishment.type}
+                            {establishmentType === 'restaurant' ? 'Restaurant' : 'Tours Agency'}
                           </span>
                         </div>
 
@@ -836,7 +863,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   Ubicación del{' '}
                   {activity.establishmentId ? (
                     <button
-                      onClick={() => router.push(`/establishment/${activity.establishmentId}/public`)}
+                      onClick={() => navigateToEstablishment('/public')}
                       className="text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 hover:underline transition-colors duration-200"
                     >
                       Establecimiento
@@ -911,7 +938,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                         address={locationData.address}
                         neighbourhood={locationData.city || locationData.neighborhood}
                         country={locationData.country}
-                        establishmentType={establishment?.type as 'restaurant' | 'tours-agency' | null}
+                        establishmentType={establishmentType === 'restaurant' ? 'restaurant' : establishmentType === 'tours_agency' ? 'tours-agency' : null}
                       />
                     </div>
                   </div>

@@ -13,6 +13,8 @@ import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { authService } from '@/services/authService';
+import { getEstablishmentRoute } from '@/lib/establishment-routes';
+import { establishmentService } from '@/services/establishmentService';
 
 interface EditActivityPageProps {
   params: Promise<{ id: string }>;
@@ -27,6 +29,7 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
   const { token } = useAuth();
   const [activityId, setActivityId] = useState<number | null>(null);
   const [establishmentId, setEstablishmentId] = useState<number | null>(null);
+  const [establishmentType, setEstablishmentType] = useState<'restaurant' | 'tours_agency' | null>(null);
 
   // Resolve params
   useEffect(() => {
@@ -38,19 +41,23 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
     resolveParams();
   }, [params]);
 
-  // Fetch establishment ID
+  // Fetch establishment ID and type
   useEffect(() => {
-    const fetchEstablishmentId = async () => {
+    const fetchEstablishmentData = async () => {
       if (token) {
         try {
-          const profile = await authService.getCurrentProfile(token);
-          setEstablishmentId((profile as any)?.id || null);
+          const profile = await establishmentService.getCurrentUser(token);
+          setEstablishmentId(profile?.id || null);
+          // Normalize type
+          if (profile.type === 'restaurant' || profile.type === 'tours_agency') {
+            setEstablishmentType(profile.type);
+          }
         } catch (error) {
-          console.error('Error fetching establishment ID:', error);
+          console.error('Error fetching establishment data:', error);
         }
       }
     };
-    fetchEstablishmentId();
+    fetchEstablishmentData();
   }, [token]);
 
   // Use ownership hook for verification and data loading
@@ -88,8 +95,8 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
               </div>
             </Alert>
             <div className="flex gap-4 mt-6">
-              {establishmentId ? (
-                <Link href={`/establishment/${establishmentId}/activities`} className="flex-1">
+              {establishmentId && establishmentType ? (
+                <Link href={getEstablishmentRoute(establishmentId, establishmentType, '/activities')} className="flex-1">
                   <Button className="w-full gap-2">
                     <ArrowLeft className="w-4 h-4" />
                     Ir a Mis Actividades
@@ -146,10 +153,9 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
               initialData={activity}
               activityId={activityId}
               onSuccess={() => {
-                // Use the establishmentId from the activity or from state
-                const estId = activity.establishmentId || establishmentId;
-                if (estId) {
-                  router.push(`/establishment/${estId}/activities`);
+                // Use the establishmentId and type from state
+                if (establishmentId && establishmentType) {
+                  router.push(getEstablishmentRoute(establishmentId, establishmentType, '/activities'));
                 } else {
                   router.push('/company');
                 }

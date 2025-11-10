@@ -77,12 +77,16 @@ export default function CompanyProfilePage() {
         const ownerData = await ownerService.getCurrentOwner(token);
         const mappedCompany = mapOwnerToCompany(ownerData);
         
+        // Debug: Log logo URL
+        console.log('📸 [Company Profile] Logo URL:', mappedCompany.logo);
+        console.log('📸 [Company Profile] Raw profile_picture_url:', ownerData.profile_picture_url);
+        
         setCompany(mappedCompany);
 
         // Cargar restaurantes y agencias de tours del owner actual usando endpoints específicos del owner
         const [restaurants, toursAgencies] = await Promise.all([
-          establishmentService.listRestaurants(token, ownerData.id).catch(() => []),
-          establishmentService.listToursAgencies(token, ownerData.id).catch(() => [])
+          establishmentService.getOwnerRestaurants(ownerData.id).catch(() => []),
+          establishmentService.getOwnerToursAgencies(ownerData.id).catch(() => [])
         ]);
 
         console.log('✅ Restaurants loaded from /restaurants/owner/{owner_id}:', restaurants.length);
@@ -190,12 +194,18 @@ export default function CompanyProfilePage() {
                       className="object-cover"
                       sizes="(max-width: 1024px) 128px, 160px"
                       onError={(e) => {
+                        console.error('❌ [Company Profile] Failed to load logo:', company.logo);
                         const target = e.target as HTMLImageElement;
                         target.style.display = 'none';
                       }}
                     />
                   ) : (
-                    <Building2 className="w-16 h-16 lg:w-20 lg:h-20 text-primary/60" />
+                    <>
+                      <Building2 className="w-16 h-16 lg:w-20 lg:h-20 text-primary/60" />
+                      {company.logo && !company.logo.startsWith('http') && (
+                        <div className="absolute bottom-0 text-xs text-red-500 bg-red-100 px-1">Invalid URL</div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

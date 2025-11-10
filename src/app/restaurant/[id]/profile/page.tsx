@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
 import { RouteGuard } from '@/components/auth/route-guard';
 import {
   Card,
@@ -38,16 +38,18 @@ import {
   Video,
   Hash,
   MapPinned,
+  Users,
 } from 'lucide-react';
 import {
   establishmentService,
-  type EstablishmentOut,
+  type RestaurantOut,
   type OpeningHoursOut,
 } from '@/services/establishmentService';
 import { establishmentMediaService } from '@/services/establishmentMediaService';
 import { useAuth } from '@/contexts/auth-context';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
+import { getEstablishmentRoute } from '@/lib/establishment-routes';
 
 const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
 
@@ -193,41 +195,47 @@ const DataField = ({
   </div>
 );
 
-interface EstablishmentProfile extends EstablishmentOut {
+interface EstablishmentProfile extends RestaurantOut {
   photos: string[];
   videos: string[];
   openingHours?: OpeningHoursOut | null;
 }
 
 export default function EstablishmentProfilePage() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const router = useRouter();
+  const params = useParams();
+  const establishmentIdFromUrl = Number(params.id);
   const [establishmentId, setEstablishmentId] = useState<number | null>(null);
+  const [establishmentType, setEstablishmentType] = useState<'restaurant' | 'tours_agency' | null>(null);
   const [profile, setProfile] = useState<EstablishmentProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadProfile = useCallback(async () => {
-    if (!token) {
+    if (!token || !establishmentIdFromUrl) {
       return;
     }
 
     setLoading(true);
     setLoadError(null);
     try {
-      const currentUser = await establishmentService.getCurrentUser(token);
-      if (currentUser.role !== 'company') {
+      // Verify user is a company
+      if (user?.role !== 'company') {
         throw new Error('El usuario autenticado no es una empresa.');
       }
 
-      const establishment = currentUser;
-      const estId = establishment.id ?? currentUser.id;
-      setEstablishmentId(estId);
+      // Load the specific establishment from the URL
+      const establishment = await establishmentService.getRestaurant(establishmentIdFromUrl, token);
+      setEstablishmentId(establishmentIdFromUrl);
+      
+      // Set establishment type (hardcoded for restaurant route)
+      setEstablishmentType('restaurant');
 
       // Cargar horarios
       let openingHours: OpeningHoursOut | null = null;
       try {
-        openingHours = await establishmentService.getOpeningHours(estId);
+        openingHours = await establishmentService.getOpeningHours(establishmentIdFromUrl);
       } catch (e) {
         console.error('Error al cargar horarios:', e);
       }
@@ -235,9 +243,9 @@ export default function EstablishmentProfilePage() {
       // Cargar imágenes
       let photos: string[] = [];
       try {
-        const imagesList = await establishmentMediaService.getImages(estId);
+        const imagesList = await establishmentMediaService.getImages(establishmentIdFromUrl);
         photos = imagesList.map(img => 
-          establishmentMediaService.getImageFileUrl(estId, img.id)
+          establishmentMediaService.getImageFileUrl(establishmentIdFromUrl, img.id)
         );
       } catch (e) {
         console.error('Error al cargar imágenes:', e);
@@ -246,9 +254,9 @@ export default function EstablishmentProfilePage() {
       // Cargar videos
       let videos: string[] = [];
       try {
-        const videosList = await establishmentMediaService.getVideos(estId);
+        const videosList = await establishmentMediaService.getVideos(establishmentIdFromUrl);
         videos = videosList.map(vid => 
-          establishmentMediaService.getVideoFileUrl(estId, vid.id)
+          establishmentMediaService.getVideoFileUrl(establishmentIdFromUrl, vid.id)
         );
       } catch (e) {
         console.error('Error al cargar videos:', e);
@@ -271,7 +279,7 @@ export default function EstablishmentProfilePage() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, user, establishmentIdFromUrl]);
 
   useEffect(() => {
     if (!token) {
@@ -323,9 +331,14 @@ export default function EstablishmentProfilePage() {
                   </p>
                 </div>
                 <Button 
-                  onClick={() => router.push(`/establishment/${establishmentId}/profile/edit`)} 
+                  onClick={() => {
+                    if (establishmentId && establishmentType) {
+                      router.push(getEstablishmentRoute(establishmentId, establishmentType, '/profile/edit'));
+                    }
+                  }}
                   size="lg"
                   className="gap-2"
+                  disabled={!establishmentId || !establishmentType}
                 >
                   <Edit2 className="h-4 w-4" />
                   Editar Datos
@@ -351,15 +364,12 @@ export default function EstablishmentProfilePage() {
                       <DataField 
                         icon={Store} 
                         label="Nombre del Establecimiento" 
-                        value={profile.name} 
+                        value={profile.title} 
                       />
                       <DataField 
                         icon={Building2} 
                         label="Tipo de Establecimiento" 
-                        value={profile.type === 'tour-operator' ? 'Operador Turístico' : 
-                               profile.type === 'restaurant' ? 'Restaurante' :
-                               profile.type === 'hotel' ? 'Hotel' :
-                               profile.type || null}
+                        value="Restaurante"
                       />
                       <DataField 
                         icon={Hash} 
@@ -371,6 +381,13 @@ export default function EstablishmentProfilePage() {
                         label="Place ID (Google)" 
                         value={profile.place_id} 
                       />
+                      {profile.capacity && (
+                        <DataField 
+                          icon={Users} 
+                          label="Capacidad" 
+                          value={`${profile.capacity} personas`} 
+                        />
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -418,12 +435,6 @@ export default function EstablishmentProfilePage() {
                       <div className="space-y-3">
                         <DataField 
                           icon={Mail} 
-                          label="Email Principal" 
-                          value={profile.email}
-                          href={profile.email ? `mailto:${profile.email}` : undefined}
-                        />
-                        <DataField 
-                          icon={Mail} 
                           label="Email de Contacto" 
                           value={profile.contact_email}
                           href={profile.contact_email ? `mailto:${profile.contact_email}` : undefined}
@@ -431,8 +442,8 @@ export default function EstablishmentProfilePage() {
                         <DataField 
                           icon={Phone} 
                           label="Teléfono de Contacto" 
-                          value={profile.contact_phone || profile.phone}
-                          href={profile.contact_phone || profile.phone ? `tel:${profile.contact_phone || profile.phone}` : undefined}
+                          value={profile.contact_phone}
+                          href={profile.contact_phone ? `tel:${profile.contact_phone}` : undefined}
                         />
                         <DataField 
                           icon={Globe} 
@@ -460,11 +471,11 @@ export default function EstablishmentProfilePage() {
                     <CardContent className="pt-6">
                       {profile.social_networks && profile.social_networks.length > 0 ? (
                         <div className="space-y-2">
-                          {profile.social_networks.map((link, index) => {
+                          {profile.social_networks.map((link) => {
                             const href = link.startsWith('http') ? link : `https://${link}`;
                             return (
                               <a
-                                key={`social-${index}`}
+                                key={link}
                                 href={href}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -511,12 +522,12 @@ export default function EstablishmentProfilePage() {
                       <DataField 
                         icon={MapPin} 
                         label="Dirección" 
-                        value={profile.address || parseStreetAddress(profile.formatted_address)}
+                        value={parseStreetAddress(profile.formatted_address)}
                       />
                       <DataField 
                         icon={Building2} 
                         label="Ciudad" 
-                        value={profile.city || parseCityName(profile.formatted_address)}
+                        value={parseCityName(profile.formatted_address) || profile.locality}
                       />
                       <DataField 
                         icon={Globe} 
@@ -556,8 +567,8 @@ export default function EstablishmentProfilePage() {
                         <div className="rounded-lg overflow-hidden border-2 border-border shadow-md">
                           <ReadOnlyMap 
                             coordinates={{ lat: profile.latitude, lng: profile.longitude }}
-                            address={profile.formatted_address || profile.address}
-                            neighbourhood={profile.city || profile.locality || profile.additional_info}
+                            address={profile.formatted_address || ''}
+                            neighbourhood={profile.locality || profile.additional_info || ''}
                             country={profile.country}
                           />
                         </div>
@@ -584,14 +595,14 @@ export default function EstablishmentProfilePage() {
                     <CardContent className="pt-6">
                       {profile.photos && profile.photos.length > 0 ? (
                         <div className="grid grid-cols-2 gap-3">
-                          {profile.photos.map((photo, index) => (
+                          {profile.photos.map((photo) => (
                             <div 
-                              key={`photo-${index}`}
+                              key={photo}
                               className="relative aspect-video rounded-lg overflow-hidden border border-border/50 bg-muted group cursor-pointer hover:shadow-md transition-all"
                             >
                               <Image 
                                 src={photo} 
-                                alt={`Foto ${index + 1}`}
+                                alt={`Foto del establecimiento`}
                                 fill
                                 className="object-cover group-hover:scale-105 transition-transform duration-300"
                               />
@@ -624,9 +635,9 @@ export default function EstablishmentProfilePage() {
                     <CardContent className="pt-6">
                       {profile.videos && profile.videos.length > 0 ? (
                         <div className="space-y-3">
-                          {profile.videos.map((video, index) => (
+                          {profile.videos.map((video) => (
                             <div 
-                              key={`video-${index}`}
+                              key={video}
                               className="relative aspect-video rounded-lg overflow-hidden border border-border/50 bg-black group"
                             >
                               <video 

@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Maximize2, X, MapPin, Star, Building2, UtensilsCrossed } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import { getEstablishmentRoute } from '@/lib/establishment-routes';
 
 // Fix Leaflet default icon
 declare let window: any;
@@ -73,20 +74,19 @@ export default function CompanyMapView({ establishments, ownerLocation }: Compan
   }, [establishments]);
 
   const getTypeLabel = (type: string) => {
-    return type === 'tour_agency' ? 'Agencia de tours' : 'Establecimiento gastronómico';
+    return type === 'tours_agency' ? 'Agencia de tours' : 'Establecimiento gastronómico';
   };
 
   const getTypeIcon = (type: string) => {
-    return type === 'tour_agency' 
+    return type === 'tours_agency' 
       ? <Building2 className="w-3 h-3" /> 
       : <UtensilsCrossed className="w-3 h-3" />;
   };
 
-  const handleNavigateToEstablishment = (establishmentId: number) => {
-    router.push(`/establishment/${establishmentId}/details`);
-  };
-
-  // Reusable map component
+  const handleEstablishmentClick = (establishment: CompanyEstablishment) => {
+    const route = getEstablishmentRoute(establishment.id, establishment.type, '/dashboard');
+    router.push(route);
+  };  // Reusable map component
   const MapView = useMemo(() => {
     return function MapViewImpl(props: { height?: string; zoom?: number }) {
       return (
@@ -151,7 +151,7 @@ export default function CompanyMapView({ establishments, ownerLocation }: Compan
             
             return (
               <Marker
-                key={establishment.id}
+                key={establishment.uniqueKey || `${establishment.type}-${establishment.id}`}
                 position={[establishment.coordinates.lat, establishment.coordinates.lng]}
                 icon={L.divIcon({
                   className: 'custom-div-icon',
@@ -194,7 +194,7 @@ export default function CompanyMapView({ establishments, ownerLocation }: Compan
                   <Button
                     size="sm"
                     className="w-full"
-                    onClick={() => handleNavigateToEstablishment(establishment.id)}
+                    onClick={() => handleEstablishmentClick(establishment)}
                   >
                     Ver detalles
                   </Button>

@@ -289,7 +289,7 @@ export default function InteractiveSearchMap({
                 </>
               ) : (
                 <>
-                  💡 <strong>Cómo usar:</strong> Haz clic en "Seleccionar Área" para activar el modo de selección. En este modo podrás dibujar un rectángulo sobre el mapa.
+                  💡 <strong>Cómo usar:</strong> Haz clic en &quot;Seleccionar Área&quot; para activar el modo de selección. En este modo podrás dibujar un rectángulo sobre el mapa.
                 </>
               )}
             </p>

@@ -24,7 +24,7 @@ const formatDisplayAddress = (
   neighbourhood?: string,
   country?: string
 ): string => {
-  let parts: string[] = [];
+  const parts: string[] = [];
   
   // 1. Extraer calle + altura de la dirección completa
   if (fullAddress) {

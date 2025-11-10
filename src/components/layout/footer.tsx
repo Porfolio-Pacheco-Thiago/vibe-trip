@@ -94,11 +94,16 @@ export function Footer() {
             <div>
               <h3 className="text-sm font-semibold">Seguinos</h3>
               <div className="mt-3 flex gap-2">
-                {[Github, Instagram, Twitter, Linkedin].map((Icon, idx) => (
+                {[
+                  { Icon: Github, name: 'github', label: 'github profile' },
+                  { Icon: Instagram, name: 'instagram', label: 'instagram profile' },
+                  { Icon: Twitter, name: 'twitter', label: 'twitter profile' },
+                  { Icon: Linkedin, name: 'linkedin', label: 'linkedin profile' }
+                ].map(({ Icon, name, label }) => (
                   <Link
-                    key={idx}
+                    key={name}
                     href="#"
-                    aria-label="Social"
+                    aria-label={label}
                     className="group rounded-md p-2 text-foreground/80 transition hover:-translate-y-1 hover:text-foreground"
                   >
                     <Icon className="h-4 w-4 transition-all group-hover:scale-110 group-hover:text-primary" />

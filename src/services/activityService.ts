@@ -17,10 +17,6 @@ export interface ActivityOut {
   tipo: 'alojamiento' | 'experiencia' | 'culinario';
   ubicacion?: string;
   precio?: number | string; // El backend puede devolver string
-  establishment_id?: number; // ID del establecimiento que creó la actividad
-  establecimiento_id?: number; // Variante alternativa del campo
-  owner_id?: number; // Otra posible variante
-  business_id?: number; // Otra posible variante
 }
 
 // Mapper: ActivityOut -> app's Activity shape
@@ -43,10 +39,9 @@ export type AppActivity = {
   description?: string;
   availableDates?: string[];
   media?: { photos: string[] };
-  establishmentId?: number; // ID del establecimiento
 };
 
-// Interfaz para filtros de actividades con soporte completo de la API
+// Interfaz para filtros de actividades con soporte de bounding box geográfico
 export interface ActivityFilters {
   skip?: number;
   limit?: number;
@@ -56,15 +51,10 @@ export interface ActivityFilters {
   max_precio?: number;
   min_calificacion?: number;
   max_calificacion?: number;
-  // Filtros geográficos - Bounding box
   min_lat?: number;  // Latitud mínima del bounding box (-90 a 90)
   max_lat?: number;  // Latitud máxima del bounding box (-90 a 90)
   min_lng?: number;  // Longitud mínima del bounding box (-180 a 180)
   max_lng?: number;  // Longitud máxima del bounding box (-180 a 180)
-  // Filtros geográficos - Radio
-  lat?: number;      // Latitud del centro para filtro de radio (-90 a 90)
-  lng?: number;      // Longitud del centro para filtro de radio (-180 a 180)
-  radius?: number;   // Radio en kilómetros (por defecto 5)
 }
 
 const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
@@ -76,9 +66,6 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
   const seed = a.id;
   const rating = 3 + ((seed * 7) % 20) / 10; // Rating entre 3.0 y 5.0
   const reviews = 50 + ((seed * 13) % 450); // Reviews entre 50 y 500
-
-  // Intentar obtener el establishment_id de cualquier variante posible
-  const establishmentId = a.establishment_id ?? a.establecimiento_id ?? a.owner_id ?? a.business_id;
 
   return {
     id: a.id,
@@ -99,7 +86,6 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
     description: a.descripcion,
     availableDates: [],
     media: { photos: ['/placeholder.svg'] },
-    establishmentId: establishmentId, // Usar la variante que exista
   };
 };
 
@@ -127,11 +113,6 @@ export const activityService = {
       if (filters.max_lat !== undefined) url.searchParams.append('max_lat', filters.max_lat.toString());
       if (filters.min_lng !== undefined) url.searchParams.append('min_lng', filters.min_lng.toString());
       if (filters.max_lng !== undefined) url.searchParams.append('max_lng', filters.max_lng.toString());
-      
-      // Filtros geográficos (radio)
-      if (filters.lat !== undefined) url.searchParams.append('lat', filters.lat.toString());
-      if (filters.lng !== undefined) url.searchParams.append('lng', filters.lng.toString());
-      if (filters.radius !== undefined) url.searchParams.append('radius', filters.radius.toString());
       
       console.log('🔍 Fetching activities from:', url.toString());
       
@@ -283,7 +264,7 @@ export const activityService = {
     return responseData as ActivityOut;
   },
 
-  // POST /api/v1/activities/ - Crea una nueva actividad (requiere JWT con role=company)
+  // POST /api/v1/activities/ - Crea una nueva actividad (requiere JWT con role=establishment)
   createActivity: async (
     activity: ActivityIn,
     token: string
@@ -321,7 +302,7 @@ export const activityService = {
     return responseData as ActivityOut;
   },
 
-  // PUT /api/v1/activities/{id} - Actualiza una actividad (requiere JWT con role=company)
+  // PUT /api/v1/activities/{id} - Actualiza una actividad (requiere JWT con role=establishment)
   updateActivity: async (
     id: number,
     activity: Partial<ActivityIn>,
@@ -390,56 +371,40 @@ export const activityService = {
       const { activityMediaService } = await import('./activityMediaService');
       const images = await activityMediaService.getImages(activityId);
       if (images.length > 0) {
-        return images.map(img =>
+        return images.map(img => 
           activityMediaService.getImageFileUrl(activityId, img.id)
         );
       }
       return [];
     } catch (error) {
-      // Silently fail for optional image loading - return empty array
-      // Only log in development mode
-      if (process.env.NODE_ENV === 'development') {
-        console.debug(`Could not load images for activity ${activityId} (API may be offline)`);
-      }
+      console.error(`Error loading images for activity ${activityId}:`, error);
       return [];
     }
   },
 
   // Helper: obtiene una actividad por ID y la mapea al formato de la app
   fetchAppActivityById: async (id: number): Promise<AppActivity> => {
-    console.log('🔍 fetchAppActivityById: Loading activity', id);
     const activity = await activityService.getActivityById(id);
-    console.log('📦 fetchAppActivityById: Got activity data:', activity);
     const appActivity = mapActivityOutToApp(activity);
     
     // Intentar cargar imágenes de la API
     try {
-      console.log('🖼️ fetchAppActivityById: Loading images for activity', id);
       const { activityMediaService } = await import('./activityMediaService');
       const images = await activityMediaService.getImages(id);
-      console.log('✅ fetchAppActivityById: Got', images.length, 'images:', images);
-      
       if (images.length > 0) {
-        const imageUrls = images.map(img => {
-          const url = activityMediaService.getImageFileUrl(id, img.id);
-          console.log('  📎 Image URL:', url);
-          return url;
-        });
+        const imageUrls = images.map(img => 
+          activityMediaService.getImageFileUrl(id, img.id)
+        );
         appActivity.media = { 
           photos: imageUrls 
         };
         appActivity.image = imageUrls[0]; // Primera imagen como principal
-        console.log('✨ fetchAppActivityById: Set main image to:', appActivity.image);
-        console.log('✨ fetchAppActivityById: Set photos:', appActivity.media.photos);
-      } else {
-        console.log('⚠️ fetchAppActivityById: No images found, using placeholder');
       }
     } catch (error) {
-      console.error('❌ fetchAppActivityById: Error loading activity images:', error);
+      console.error('Error loading activity images:', error);
       // Continuar con la imagen placeholder si hay error
     }
     
-    console.log('🎉 fetchAppActivityById: Returning activity with image:', appActivity.image);
     return appActivity;
   },
 

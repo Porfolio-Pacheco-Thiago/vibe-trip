@@ -292,7 +292,7 @@ export default function RestaurantsPage() {
           lng: restaurant.longitude || 0,
         },
       },
-      image: restaurant.imageUrl || '/images/placeholder-restaurant.jpg',
+      image: restaurant.imageUrl || '/placeholder.svg',
     }));
   }, [paginatedRestaurants]);
 

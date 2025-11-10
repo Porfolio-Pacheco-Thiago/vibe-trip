@@ -152,9 +152,10 @@ export default function CompanyProfilePage() {
         const allEstablishments: CompanyEstablishment[] = [
           ...restaurantsWithImages.map((r: any) => ({
             id: r.id,
+            uniqueKey: `restaurant-${r.id}`,
             name: r.title,
             type: 'restaurant' as EstablishmentType,
-            image: r.imageUrl || '/images/placeholder-restaurant.jpg',
+            image: r.imageUrl || '/placeholder.svg',
             description: r.description || 'Sin descripción',
             address: r.formatted_address || 'Dirección no especificada',
             city: r.locality || 'Ciudad no especificada',
@@ -169,9 +170,10 @@ export default function CompanyProfilePage() {
           })),
           ...agenciesWithImages.map((t: any) => ({
             id: t.id,
+            uniqueKey: `tours_agency-${t.id}`,
             name: t.title,
-            type: 'tour_agency' as EstablishmentType,
-            image: t.imageUrl || '/images/placeholder-tour.jpg',
+            type: 'tours_agency' as EstablishmentType,
+            image: t.imageUrl || '/placeholder.svg',
             description: t.description || 'Sin descripción',
             address: t.formatted_address || 'Dirección no especificada',
             city: t.locality || 'Ciudad no especificada',
