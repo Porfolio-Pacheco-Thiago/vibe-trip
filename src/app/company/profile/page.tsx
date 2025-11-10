@@ -16,10 +16,10 @@ import {
   Phone, 
   MapPin, 
   Globe, 
-  Pencil
+  Pencil,
+  Eye
 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
-import EditCompanyProfile from '@/components/company/edit-company-profile';
 
 /**
  * Convierte datos de OwnerOut (backend) a CompanyProfile (frontend)
@@ -51,7 +51,6 @@ export default function CompanyProfilePage() {
   const [company, setCompany] = useState<CompanyProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
 
   // Protección de ruta
   useEffect(() => {
@@ -137,14 +136,26 @@ export default function CompanyProfilePage() {
               Gestiona la información y configuración de tu empresa
             </p>
           </div>
-          <Button
-            onClick={() => setEditDialogOpen(true)}
-            size="lg"
-            className="gap-2 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all"
-          >
-            <Pencil className="w-4 h-4" />
-            Editar Información
-          </Button>
+          <div className="flex gap-3">
+            <Button
+              onClick={() => company && router.push(`/company/${company.id}`)}
+              size="lg"
+              variant="outline"
+              className="gap-2 shadow-md hover:shadow-lg transition-all"
+              disabled={!company}
+            >
+              <Eye className="w-4 h-4" />
+              Ver Perfil Público
+            </Button>
+            <Button
+              onClick={() => router.push('/company/profile/edit')}
+              size="lg"
+              className="gap-2 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all"
+            >
+              <Pencil className="w-4 h-4" />
+              Editar Información
+            </Button>
+          </div>
         </div>
 
         {/* Company Profile Card */}
@@ -291,23 +302,6 @@ export default function CompanyProfilePage() {
 
         </Card>
       </div>
-
-      {/* Edit Company Profile */}
-      <EditCompanyProfile
-        company={company}
-        open={editDialogOpen}
-        onOpenChange={setEditDialogOpen}
-        onSave={async () => {
-          // Recargar los datos después de guardar
-          if (token) {
-            const ownerData = await ownerService.getCurrentOwner(token);
-            const mappedCompany = mapOwnerToCompany(ownerData);
-            setCompany(mappedCompany);
-          }
-        }}
-        token={token || ''}
-        ownerId={company.id}
-      />
     </div>
   );
 }
