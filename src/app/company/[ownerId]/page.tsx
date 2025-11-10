@@ -37,6 +37,9 @@ export default function CompanyPublicProfilePage() {
           establishmentService.getOwnerToursAgencies(ownerId),
         ]);
         
+        console.log('📊 [DEBUG] Owner data received:', ownerData);
+        console.log('🖼️ [DEBUG] Owner profile_picture_url:', ownerData?.profile_picture_url);
+        
         setOwnerInfo(ownerData);
         
         // Cargar imágenes para restaurantes y agencias en paralelo

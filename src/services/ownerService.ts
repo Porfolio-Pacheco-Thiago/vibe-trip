@@ -274,23 +274,58 @@ export const ownerService = {
   /**
    * Construir URL completa para la foto de perfil del owner
    * El backend devuelve una ruta relativa, necesitamos construir la URL completa
+   * 
+   * IMPORTANTE: El backend devuelve URLs con /uploads/establishments/ pero las imágenes
+   * de owners están en /uploads/owners/. Este helper corrige automáticamente.
    */
   getOwnerProfilePictureUrl: (profilePictureUrl: string | null | undefined): string | null => {
-    if (!profilePictureUrl) return null;
+    console.log('🔍 [DEBUG] getOwnerProfilePictureUrl INPUT:', profilePictureUrl);
     
-    // Si ya es una URL completa (http/https), retornarla tal cual
+    if (!profilePictureUrl) {
+      console.log('❌ [DEBUG] No profile picture URL provided');
+      return null;
+    }
+    
+    // Si ya es una URL completa (http/https), solo corregir el path si es necesario
     if (profilePictureUrl.startsWith('http://') || profilePictureUrl.startsWith('https://')) {
+      // Aún así, corregir el path establishments -> owners
+      if (profilePictureUrl.includes('/uploads/establishments/')) {
+        const fixed = profilePictureUrl.replace('/uploads/establishments/', '/uploads/owners/');
+        console.log('✅ [DEBUG] Fixed full URL from establishments to owners:', fixed);
+        return fixed;
+      }
+      console.log('✅ [DEBUG] Using full URL as-is:', profilePictureUrl);
       return profilePictureUrl;
     }
     
-    // FIX: El backend a veces devuelve /uploads/establishments/ para owners
-    // Corregir esto hasta que el backend lo arregle
+    // FIX CRÍTICO: El backend devuelve /uploads/establishments/ para owners
+    // Esto es un bug del backend - necesitamos corregirlo en el frontend
     let correctedUrl = profilePictureUrl;
-    if (profilePictureUrl.includes('/uploads/establishments/')) {
-      correctedUrl = profilePictureUrl.replace('/uploads/establishments/', '/uploads/owners/');
+    
+    // Remover el prefijo /api/v1 si existe (a veces el backend lo incluye)
+    if (correctedUrl.startsWith('/api/v1/')) {
+      correctedUrl = correctedUrl.replace('/api/v1/', '/');
+      console.log('🔧 [DEBUG] Removed /api/v1/ prefix:', correctedUrl);
     }
     
-    // Si es una ruta relativa, construir la URL completa
-    return buildApiUrl(correctedUrl);
+    // Reemplazar establishments por owners
+    if (correctedUrl.includes('/uploads/establishments/')) {
+      correctedUrl = correctedUrl.replace('/uploads/establishments/', '/uploads/owners/');
+      console.log('🔧 [DEBUG] Fixed path from establishments to owners:', correctedUrl);
+    }
+    
+    // Si no tiene el prefijo /uploads/, agregarlo
+    if (!correctedUrl.startsWith('/uploads/')) {
+      // Si solo es el nombre del archivo, agregar la ruta completa
+      if (!correctedUrl.startsWith('/')) {
+        correctedUrl = `/uploads/owners/${correctedUrl}`;
+        console.log('🔧 [DEBUG] Added /uploads/owners/ prefix:', correctedUrl);
+      }
+    }
+    
+    // Construir la URL completa
+    const finalUrl = buildApiUrl(correctedUrl);
+    console.log('✅ [DEBUG] Final URL:', finalUrl);
+    return finalUrl;
   },
 };
