@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
+import { getEstablishmentRoute } from '@/lib/establishment-routes';
 import LocationMap, { LocationData } from '@/components/business/location-map';
 import { 
   establishmentService, 
@@ -383,8 +384,9 @@ export default function CreateEstablishmentPage() {
       });
 
       // Redirigir a la página de edición para agregar imágenes, videos y menú
-      // Pasar el tipo de establecimiento como parámetro para usar el endpoint correcto
-      router.push(`/establishment/${createdEstablishment.id}/profile/edit?new=true&type=${formData.type}`);
+      // Usar el tipo de establecimiento para generar la ruta correcta
+      const establishmentType = formData.type === 'restaurant' ? 'restaurant' : 'tours_agency';
+      router.push(getEstablishmentRoute(createdEstablishment.id, establishmentType, '/profile/edit?new=true'));
     } catch (error) {
       console.error('❌ Error creating establishment:', error);
       

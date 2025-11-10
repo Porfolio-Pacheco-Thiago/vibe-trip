@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useRouter, useParams } from "next/navigation"
+import { useRouter, useParams, usePathname } from "next/navigation"
 import { useAuthToken } from "@/hooks/use-auth-token"
 import { useAlert } from "@/hooks/use-alert"
 import { Button } from "@/components/ui/button"
@@ -51,6 +51,12 @@ function isValidUrl(url: string): boolean {
 
 type EstablishmentType = 'restaurant' | 'tours_agency';
 
+interface HorarioBloque {
+  dias: string[];
+  inicio: string;
+  fin: string;
+}
+
 interface BusinessProfile {
   id: number;
   name: string;
@@ -88,12 +94,15 @@ interface BusinessProfile {
     videos: File[];
   };
   // Campos específicos de restaurante
+  capacity?: number;
   menuPdf?: File | null;
   menuPdfUrl?: string;
+  horarios?: HorarioBloque[];
 }
 
 export default function BusinessProfileEditor() {
   const router = useRouter();
+  const pathname = usePathname();
   const params = useParams();
   const establishmentId = Number(params.id);
   const { token, user } = useAuth();
@@ -164,6 +173,54 @@ export default function BusinessProfileEditor() {
     }
   }
 
+  // Días de la semana para horarios
+  const diasSemana = [
+    "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
+  ];
+
+  // Funciones para gestionar horarios
+  const addHorario = () => {
+    setProfile(prev => ({
+      ...prev,
+      horarios: [
+        ...(prev.horarios || []),
+        { dias: [], inicio: "09:00", fin: "18:00" }
+      ]
+    }));
+    setHasChanges(true);
+  };
+
+  const removeHorario = (index: number) => {
+    setProfile(prev => ({
+      ...prev,
+      horarios: (prev.horarios || []).filter((_, idx) => idx !== index)
+    }));
+    setHasChanges(true);
+  };
+
+  const handleDiasChange = (horarioIdx: number, dia: string) => {
+    setProfile(prev => {
+      const newHorarios = [...(prev.horarios || [])];
+      const horario = newHorarios[horarioIdx];
+      if (horario.dias.includes(dia)) {
+        horario.dias = horario.dias.filter(d => d !== dia);
+      } else {
+        horario.dias = [...horario.dias, dia];
+      }
+      return { ...prev, horarios: newHorarios };
+    });
+    setHasChanges(true);
+  };
+
+  const handleHorarioChange = (horarioIdx: number, field: "inicio" | "fin", value: string) => {
+    setProfile(prev => {
+      const newHorarios = [...(prev.horarios || [])];
+      newHorarios[horarioIdx][field] = value;
+      return { ...prev, horarios: newHorarios };
+    });
+    setHasChanges(true);
+  };
+
   // Validar links cada vez que cambian
   useEffect(() => {
     setLinkErrors({
@@ -192,9 +249,18 @@ export default function BusinessProfileEditor() {
       try {
         setLoading(true);
         
-        // Obtener el tipo desde los parámetros de URL si está disponible
+        // Determinar el tipo desde la URL path (más confiable que query params)
+        // Ej: /tours-agency/2/profile/edit -> tours_agency
+        // Ej: /restaurant/2/profile/edit -> restaurant
+        const pathTypeFromUrl = pathname?.includes('/tours-agency/') ? 'tours_agency' : 
+                               pathname?.includes('/restaurant/') ? 'restaurant' : null;
+        
+        // También verificar query params como fallback
         const urlParams = new URLSearchParams(window.location.search);
-        const typeFromUrl = urlParams.get('type') as 'restaurant' | 'tours_agency' | null;
+        const queryTypeFromUrl = urlParams.get('type') as 'restaurant' | 'tours_agency' | null;
+        
+        // Priorizar el tipo desde el pathname
+        const typeFromUrl = pathTypeFromUrl || queryTypeFromUrl;
         
         // Intentar cargar desde restaurants primero, luego tours agencies
         let foundEstablishment: RestaurantOut | ToursAgencyOut | null = null;
@@ -221,7 +287,9 @@ export default function BusinessProfileEditor() {
         } else if (typeFromUrl === 'tours_agency') {
           try {
             // Usar ownerId si está disponible, de lo contrario el servicio usará fallback
-            const toursAgencies = await establishmentService.listToursAgencies(token, currentOwnerId);
+            const toursAgencies = currentOwnerId 
+              ? await establishmentService.getOwnerToursAgencies(currentOwnerId)
+              : await establishmentService.listToursAgencies(token);
             foundEstablishment = toursAgencies.find(t => t.id === establishmentId) || null;
             if (foundEstablishment) establishmentType = 'tours_agency';
           } catch (e) {
@@ -244,7 +312,9 @@ export default function BusinessProfileEditor() {
           if (!foundEstablishment) {
             try {
               // Usar ownerId si está disponible, de lo contrario el servicio usará fallback
-              const toursAgencies = await establishmentService.listToursAgencies(token, currentOwnerId);
+              const toursAgencies = currentOwnerId 
+                ? await establishmentService.getOwnerToursAgencies(currentOwnerId)
+                : await establishmentService.listToursAgencies(token);
               foundEstablishment = toursAgencies.find(t => t.id === establishmentId) || null;
               if (foundEstablishment) establishmentType = 'tours_agency';
             } catch (e) {
@@ -266,7 +336,7 @@ export default function BusinessProfileEditor() {
         const data = foundEstablishment;
         
         // Mapear social_networks array a objeto { facebook, instagram, twitter }
-        let socialMedia = { facebook: "", instagram: "", twitter: "" };
+        const socialMedia = { facebook: "", instagram: "", twitter: "" };
         if (Array.isArray(data.social_networks)) {
           data.social_networks.forEach((url: string) => {
             if (typeof url === "string") {
@@ -296,6 +366,7 @@ export default function BusinessProfileEditor() {
           type: establishmentType === 'restaurant' ? 'Restaurante' : 'Agencia de Tours',
           establishmentType,
           socialMedia,
+          capacity: establishmentType === 'restaurant' ? (data as RestaurantOut).capacity : undefined,
           menuPdf: null,
           menuPdfUrl: establishmentType === 'restaurant' ? (data as RestaurantOut).menu_pdf_url : undefined,
           media: {
@@ -443,7 +514,7 @@ export default function BusinessProfileEditor() {
       }
     };
     fetchProfile();
-  }, [isClient, token, establishmentId]);
+  }, [isClient, token, establishmentId, pathname]);
 
   // --- Validación de URLs en cada cambio ---
   useEffect(() => {
@@ -611,6 +682,7 @@ export default function BusinessProfileEditor() {
     if (profile.name && profile.name.trim()) payload.title = profile.name.trim();
     if (profile.website && profile.website.trim()) payload.website = profile.website.trim();
     if (profile.description && profile.description.trim()) payload.description = profile.description.trim();
+    if (profile.capacity && profile.capacity > 0) payload.capacity = profile.capacity;
     
     // Social networks solo si hay alguna
     const social_networks: string[] = [];
@@ -1423,14 +1495,14 @@ export default function BusinessProfileEditor() {
                     <span className="text-lg">🕒</span>
                     Horarios de atención (opcional)
                   </Label>
-                  {profile.horarios.length > 0 && (
+                  {profile.horarios && profile.horarios.length > 0 && (
                     <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
                       ✓ {profile.horarios.length} horario{profile.horarios.length !== 1 ? 's' : ''}
                     </Badge>
                   )}
                 </div>
                 
-                {profile.horarios.length === 0 && (
+                {(!profile.horarios || profile.horarios.length === 0) && (
                   <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                     <p className="text-sm text-blue-800">
                       💡 Agregá los horarios de atención para que tus clientes sepan cuándo visitarte
@@ -1439,7 +1511,7 @@ export default function BusinessProfileEditor() {
                 )}
                 
                 <div className="flex flex-col gap-4">
-                  {profile.horarios.map((horario: { dias: string[], inicio: string, fin: string }, idx: number) => (
+                  {profile.horarios?.map((horario: { dias: string[], inicio: string, fin: string }, idx: number) => (
                     <div key={idx} className="flex flex-col gap-3 border rounded-lg p-4 bg-gradient-to-br from-muted/30 to-muted/10 shadow-sm">
                       <div className="flex items-center justify-between">
                         <Label className="text-sm font-medium">Horario {idx + 1}</Label>

@@ -12,28 +12,28 @@ export function getErrorMessage(error: unknown): string {
   
   if (error && typeof error === 'object') {
     // Intentar obtener message property
-    if ('message' in error && typeof (error as any).message === 'string') {
-      return (error as any).message;
+    if ('message' in error && typeof error.message === 'string') {
+      return error.message;
     }
     
     // Intentar obtener description property
-    if ('description' in error && typeof (error as any).description === 'string') {
-      return (error as any).description;
+    if ('description' in error && typeof error.description === 'string') {
+      return error.description;
     }
     
     // Intentar obtener detail property
-    if ('detail' in error && typeof (error as any).detail === 'string') {
-      return (error as any).detail;
+    if ('detail' in error && typeof error.detail === 'string') {
+      return error.detail;
     }
     
     // Intentar obtener response data
-    if ('response' in error && (error as any).response?.data) {
-      const data = (error as any).response.data;
+    if ('response' in error && error.response && typeof error.response === 'object' && 'data' in error.response) {
+      const data = error.response.data;
       if (typeof data === 'string') return data;
-      if (typeof data === 'object' && 'message' in data) {
+      if (data && typeof data === 'object' && 'message' in data && typeof data.message === 'string') {
         return data.message;
       }
-      if (typeof data === 'object' && 'detail' in data) {
+      if (data && typeof data === 'object' && 'detail' in data && typeof data.detail === 'string') {
         return data.detail;
       }
     }

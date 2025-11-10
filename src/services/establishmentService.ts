@@ -1,6 +1,7 @@
 // Servicio para establecimientos y gestión de horarios en VibeTripFront
 import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
+import type { OwnerOut } from '@/services/ownerService';
 
 // Helper para normalizar errores de red
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -242,7 +243,7 @@ export interface EstablishmentImageOut {
   mime_type: string;
   created_at?: string;
 }
-export interface EstablishmentImageUploadResponse extends EstablishmentImageOut {}
+export type EstablishmentImageUploadResponse = EstablishmentImageOut;
 
 // Tipos para Videos
 export interface EstablishmentVideoOut {
@@ -255,7 +256,7 @@ export interface EstablishmentVideoOut {
   duration?: number;
   created_at?: string;
 }
-export interface EstablishmentVideoUploadResponse extends EstablishmentVideoOut {}
+export type EstablishmentVideoUploadResponse = EstablishmentVideoOut;
 
 export const establishmentService = {
   // POST /api/v1/restaurants/ - Crear restaurante
@@ -294,12 +295,12 @@ export const establishmentService = {
       if (res.status === 422 && responseData && typeof responseData === 'object') {
         console.error('🔴 Detalles de validación 422:', responseData);
         if ('detail' in responseData) {
-          const detail = (responseData as any).detail;
+          const detail = responseData.detail;
           console.error('🔴 Detail completo:', JSON.stringify(detail, null, 2));
           
           // Si es un array de errores de validación
           if (Array.isArray(detail)) {
-            detail.forEach((err: any, index: number) => {
+            detail.forEach((err, index: number) => {
               console.error(`🔴 Error ${index + 1}:`, JSON.stringify(err, null, 2));
             });
           }
@@ -353,12 +354,12 @@ export const establishmentService = {
       if (res.status === 422 && responseData && typeof responseData === 'object') {
         console.error('🔴 Detalles de validación 422:', responseData);
         if ('detail' in responseData) {
-          const detail = (responseData as any).detail;
+          const detail = responseData.detail;
           console.error('🔴 Detail completo:', JSON.stringify(detail, null, 2));
           
           // Si es un array de errores de validación
           if (Array.isArray(detail)) {
-            detail.forEach((err: any, index: number) => {
+            detail.forEach((err, index: number) => {
               console.error(`🔴 Error ${index + 1}:`, JSON.stringify(err, null, 2));
             });
           }
@@ -418,6 +419,7 @@ export const establishmentService = {
           Authorization: `Bearer ${token}`,
         },
       }
+    );
 
     let responseData: unknown = null;
     try {
@@ -442,7 +444,7 @@ export const establishmentService = {
       if (currentUser.role !== 'company' || !currentUser.id) {
         throw new Error('Usuario no es una empresa o no tiene ID');
       }
-      return await establishmentService.listToursAgencies(token, currentUser.id);
+      return await establishmentService.getOwnerToursAgencies(currentUser.id);
     } catch (error) {
       console.error('❌ Error obteniendo agencias de tours:', error);
       throw error;
@@ -450,7 +452,7 @@ export const establishmentService = {
   },
 
   // GET /api/v1/owners/{owner_id} - Obtener información del owner
-  getOwner: async (ownerId: number, token: string): Promise<any> => {
+  getOwner: async (ownerId: number, token: string): Promise<OwnerOut> => {
     const res = await safeFetch(
       buildApiUrl(`/owners/${ownerId}`),
       {

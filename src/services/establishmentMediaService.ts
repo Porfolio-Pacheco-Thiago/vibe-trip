@@ -22,7 +22,7 @@ export interface EstablishmentImage {
   created_at?: string;
 }
 
-export interface EstablishmentImageUploadResponse extends EstablishmentImage {}
+export type EstablishmentImageUploadResponse = EstablishmentImage;
 
 // Tipos para Videos
 export interface EstablishmentVideo {
@@ -36,7 +36,7 @@ export interface EstablishmentVideo {
   created_at?: string;
 }
 
-export interface EstablishmentVideoUploadResponse extends EstablishmentVideo {}
+export type EstablishmentVideoUploadResponse = EstablishmentVideo;
 
 type EstablishmentType = 'restaurant' | 'tours_agency';
 
@@ -44,8 +44,8 @@ function getMediaEndpoint(establishmentId: number, establishmentType: Establishm
   if (establishmentType === 'restaurant') {
     return `/restaurants/${establishmentId}/${resource}`;
   }
-  // Tours agencies don't have media endpoints in the API, but we'll keep the generic endpoint as fallback
-  return `/establishments/${establishmentId}/${resource}`;
+  // Tours agencies could have media endpoints in the API
+  return `/tours-agencies/${establishmentId}/${resource}`;
 }
 
 export const establishmentMediaService = {

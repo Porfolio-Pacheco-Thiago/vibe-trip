@@ -144,7 +144,7 @@ export default function RestaurantDetailPage() {
 
   const firstImage = images.length > 0 
     ? establishmentService.getRestaurantImageUrl(restaurantId, images[0].id)
-    : '/images/placeholder-restaurant.jpg';
+    : '/placeholder.svg';
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">

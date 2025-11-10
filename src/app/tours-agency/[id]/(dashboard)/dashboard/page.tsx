@@ -1,20 +1,15 @@
 'use client';
 
 import { useAuth } from '@/contexts/auth-context';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  TrendingUp,
-  Calendar,
   DollarSign,
+  Calendar,
   Star,
-  Settings,
-  LogOut,
   Plus,
-  ArrowLeft,
 } from 'lucide-react';
-import { PageLoading } from '@/components/shared/loading-wrappers';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -25,80 +20,51 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { activityService, type AppActivity } from '@/services/activityService';
-import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
-import { CircleAlert } from 'lucide-react';
+import { establishmentService, type TourOut } from '@/services/establishmentService';
 
-export default function EstablishmentDashboard() {
+export default function ToursAgencyDashboard() {
   const params = useParams();
   const establishmentId = Number(params.id);
-  const { user, isLoggedIn, loading, logout, token } = useAuth();
-  const router = useRouter();
-  const [mounted, setMounted] = useState(false);
-  const [activities, setActivities] = useState<AppActivity[]>([]);
-  const [activitiesLoading, setActivitiesLoading] = useState(true);
-  const [activitiesError, setActivitiesError] = useState<string | null>(null);
+  const { user, isLoggedIn } = useAuth();
+  const [tours, setTours] = useState<TourOut[]>([]);
+  const [toursLoading, setToursLoading] = useState(true);
+  const [toursError, setToursError] = useState<string | null>(null);
 
   // Check if user is a company
   const isCompanyUser = user?.role === 'company';
 
-  // Verificar autenticación
+  // Fetch tours when component mounts (for tours agencies)
   useEffect(() => {
-    setMounted(true);
-    if (!loading && !isLoggedIn) {
-      router.push('/auth/login');
-    }
-  }, [isLoggedIn, loading, router]);
-
-  // Fetch activities when component mounts
-  useEffect(() => {
-    const fetchActivities = async () => {
+    const fetchTours = async () => {
       if (!isLoggedIn || !establishmentId) {
         return;
       }
 
       try {
-        setActivitiesLoading(true);
-        setActivitiesError(null);
+        setToursLoading(true);
+        setToursError(null);
         
-        // Use token from auth context
-        if (!token) {
-          throw new Error('No se encontró el token de autenticación');
-        }
-        
-        const activitiesData = await activityService.fetchEstablishmentAppActivities(establishmentId, token);
-        setActivities(activitiesData);
+        // Fetch tours for this tours agency
+        const toursData = await establishmentService.getAgencyTours(establishmentId);
+        setTours(toursData);
       } catch (error) {
-        console.error('Error fetching activities:', error);
-        setActivitiesError(error instanceof Error ? error.message : 'Error al cargar actividades');
+        console.error('Error fetching tours:', error);
+        setToursError(error instanceof Error ? error.message : 'Error al cargar tours');
       } finally {
-        setActivitiesLoading(false);
+        setToursLoading(false);
       }
     };
 
-    if (mounted && isLoggedIn && token && establishmentId) {
-      fetchActivities();
+    if (isLoggedIn && establishmentId) {
+      fetchTours();
     }
-  }, [mounted, isLoggedIn, token, establishmentId]);
-
-  const handleLogout = () => {
-    logout();
-    router.push('/auth/login');
-  };
+  }, [isLoggedIn, establishmentId]);
 
   const renderMockBadge = (label = 'Maquetado') => (
     <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
       {label}
     </Badge>
   );
-
-  if (!mounted || loading) {
-    return <PageLoading />;
-  }
-
-  if (!isLoggedIn) {
-    return null;
-  }
 
   // Mock data - reemplazar con llamada a API
   const dashboardStats = {
@@ -111,77 +77,17 @@ export default function EstablishmentDashboard() {
   };
 
   return (
-    <main className="min-h-screen bg-background">
-      {/* Header - Only show user menu for company users */}
-      <div className="sticky top-0 z-50 bg-white/80 dark:bg-gray-800/80 backdrop-blur-md border-b border-gray-200 dark:border-gray-700">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              {!isCompanyUser && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => router.back()}
-                  className="gap-2"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  Volver
-                </Button>
-              )}
-              <div>
-                <h1 className="text-3xl font-bold text-gray-900 dark:text-white">
-                  Panel de Establecimiento
-                </h1>
-                <p className="text-gray-600 dark:text-gray-400 mt-1">
-                  {isCompanyUser ? (
-                    <>
-                      Bienvenido,{' '}
-                      <span className="font-semibold">
-                        {user?.name || 'Establecimiento'}
-                      </span>
-                    </>
-                  ) : (
-                    <>Vista del establecimiento</>
-                  )}
-                </p>
-              </div>
-            </div>
-            {isCompanyUser && (
-              <div className="flex items-center gap-3">
-                <Link href={`/establishment/${establishmentId}/profile`}>
-                  <Button variant="outline" size="icon">
-                    <Settings className="w-5 h-5" />
-                  </Button>
-                </Link>
-                <Button
-                  variant="outline"
-                  onClick={handleLogout}
-                  className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                >
-                  <LogOut className="w-4 h-4 mr-2" />
-                  Cerrar sesión
-                </Button>
-              </div>
-            )}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Alerta de error al cargar tours */}
+      {toursError && (
+        <div className="mb-6">
+          <div className="p-4 bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg text-red-800 dark:text-red-200">
+            {toursError}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Main Content */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Alerta de error al cargar actividades */}
-        {activitiesError && (
-          <div className="mb-6">
-            <Alert variant="destructive" appearance="light" close={true} onClose={() => setActivitiesError(null)}>
-              <AlertIcon>
-                <CircleAlert />
-              </AlertIcon>
-              <AlertTitle>{activitiesError}</AlertTitle>
-            </Alert>
-          </div>
-        )}
-
-        {/* Quick Stats */}
+      {/* Quick Stats */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
           {/* Revenue Card */}
           <Card className="relative overflow-hidden">
@@ -270,13 +176,21 @@ export default function EstablishmentDashboard() {
               <CardHeader>
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <CardTitle>Actividades</CardTitle>
-                    <CardDescription>Actividades del establecimiento</CardDescription>
+                    <CardTitle>Tours</CardTitle>
+                    <CardDescription>Tours de la agencia</CardDescription>
                   </div>
+                  {isCompanyUser && (
+                    <Link href={`/tours-agency/${establishmentId}/activities`}>
+                      <Button className="gap-2 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600">
+                        <Plus className="w-4 h-4" />
+                        Crear Nuevo Tour
+                      </Button>
+                    </Link>
+                  )}
                 </div>
               </CardHeader>
               <CardContent>
-                {activitiesLoading ? (
+                {toursLoading ? (
                   <div className="space-y-4">
                     {[1, 2, 3].map((i) => (
                       <div
@@ -291,59 +205,60 @@ export default function EstablishmentDashboard() {
                       </div>
                     ))}
                   </div>
-                ) : activities.length === 0 ? (
+                ) : tours.length === 0 ? (
                   <div className="text-center py-8">
                     <div className="mb-4">
                       <div className="mx-auto w-12 h-12 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mb-4">
                         <Plus className="w-6 h-6 text-gray-400" />
                       </div>
                       <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-                        Aún no hay actividades
+                        Aún no hay tours
                       </h3>
                       <p className="text-muted-foreground mb-4">
                         {isCompanyUser 
-                          ? 'Crea tu primera actividad para comenzar a recibir reservas'
-                          : 'Este establecimiento aún no tiene actividades publicadas'}
+                          ? 'Crea tu primer tour para comenzar a recibir reservas'
+                          : 'Esta agencia aún no tiene tours publicados'}
                       </p>
                     </div>
                     {isCompanyUser && (
-                      <Link href="/activity/create">
+                      <Link href={`/tours-agency/${establishmentId}/activities`}>
                         <Button className="gap-2">
                           <Plus className="w-4 h-4" />
-                          Crear mi primera actividad
+                          Crear mi primer tour
                         </Button>
                       </Link>
                     )}
                   </div>
                 ) : (
                   <div className="space-y-4">
-                    {activities.slice(0, 3).map((activity) => (
-                      <Link
-                        key={activity.id}
-                        href={`/activity/${activity.id}`}
+                    {tours.slice(0, 3).map((tour) => (
+                      <div
+                        key={tour.id}
                         className="block"
                       >
-                        <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer">
+                        <div className="flex items-center justify-between p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
                           <div>
                             <p className="font-medium text-gray-900 dark:text-white">
-                              {activity.name}
+                              {tour.title}
                             </p>
                             <p className="text-sm text-gray-500 dark:text-gray-400">
-                              {activity.reviews} reseñas • ${activity.price.toLocaleString()} USD
+                              {tour.duration || 'Duración no especificada'} • ${tour.price?.toLocaleString() || 'Precio no disponible'}
                             </p>
                           </div>
-                          <div className="flex items-center gap-1 text-yellow-500">
-                            <Star className="w-4 h-4 fill-current" />
-                            <span className="font-semibold">{activity.rating}</span>
-                          </div>
+                          {tour.review_score && (
+                            <div className="flex items-center gap-1 text-yellow-500">
+                              <Star className="w-4 h-4 fill-current" />
+                              <span className="font-semibold">{tour.review_score.toFixed(1)}</span>
+                            </div>
+                          )}
                         </div>
-                      </Link>
+                      </div>
                     ))}
                   </div>
                 )}
-                <Link href={`/establishment/${establishmentId}/activities`} className="block mt-4">
+                <Link href={`/tours-agency/${establishmentId}/activities`} className="block mt-4">
                   <Button variant="outline" className="w-full">
-                    Ver todas las actividades
+                    Ver todos los tours
                   </Button>
                 </Link>
               </CardContent>
@@ -408,16 +323,15 @@ export default function EstablishmentDashboard() {
                     </div>
                   ))}
                 </div>
-                <Link href={`/establishment/${establishmentId}/reservations`} className="block mt-4">
-                  <Button variant="outline" className="w-full">
-                    Ver todas las reservaciones
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-      </div>
-    </main>
+              <Link href={`/tours-agency/${establishmentId}/reservations`} className="block mt-4">
+                <Button variant="outline" className="w-full">
+                  Ver todas las reservaciones
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
   );
 }

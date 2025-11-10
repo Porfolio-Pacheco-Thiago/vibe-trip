@@ -14,7 +14,6 @@ import { Badge } from '@/components/ui/badge';
 import type { EstablishmentOut } from '@/services/establishmentService';
 import { establishmentMediaService, type EstablishmentImage } from '@/services/establishmentMediaService';
 import { activityService, type AppActivity } from '@/services/activityService';
-import { mockEstablishments } from '@/mocks/company-data';
 
 interface EstablishmentPublicProfileProps {
   establishment: EstablishmentOut;
@@ -28,9 +27,8 @@ export function EstablishmentPublicProfile({ establishment }: EstablishmentPubli
   const [loadingMedia, setLoadingMedia] = useState(true);
   const [loadingActivities, setLoadingActivities] = useState(true);
 
-  // Find company ID from mock data
-  const mockEstablishment = mockEstablishments.find(e => e.id === establishment.id);
-  const companyId = mockEstablishment?.companyId;
+  // Get owner_id from establishment (available in restaurant/tour agency data)
+  const ownerId = (establishment as any).owner_id;
 
   // Cargar imágenes
   useEffect(() => {
@@ -240,7 +238,7 @@ export function EstablishmentPublicProfile({ establishment }: EstablishmentPubli
           {/* Sidebar */}
           <div className="space-y-6">
             {/* Company Profile Card */}
-            {companyId && (
+            {ownerId && (
               <Card className="p-6 bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20 hover:shadow-lg transition-all">
                 <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
                   <Building2 className="h-5 w-5 text-primary" />
@@ -250,7 +248,7 @@ export function EstablishmentPublicProfile({ establishment }: EstablishmentPubli
                   Este establecimiento forma parte de una cadena. Explora todos nuestros locales.
                 </p>
                 <Button
-                  onClick={() => router.push(`/company/${companyId}`)}
+                  onClick={() => router.push(`/company/${ownerId}`)}
                   className="w-full group"
                   variant="default"
                 >
@@ -330,9 +328,9 @@ export function EstablishmentPublicProfile({ establishment }: EstablishmentPubli
                 <div className="mt-6 pt-6 border-t border-border">
                   <h4 className="text-sm font-semibold mb-3">Redes sociales</h4>
                   <div className="space-y-2">
-                    {establishment.social_networks.map((url, index) => (
+                    {establishment.social_networks.map((url) => (
                       <a
-                        key={index}
+                        key={url}
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"

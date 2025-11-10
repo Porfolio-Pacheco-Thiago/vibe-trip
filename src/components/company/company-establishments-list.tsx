@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { MapPin, Star, MessageCircle, Building2, UtensilsCrossed, ArrowRight } from 'lucide-react';
+import { getEstablishmentRoute } from '@/lib/establishment-routes';
 
 interface CompanyEstablishmentsListProps {
   establishments: CompanyEstablishment[];
@@ -16,17 +17,18 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
   const router = useRouter();
 
   const getTypeLabel = (type: string) => {
-    return type === 'tour_agency' ? 'Agencia de tours' : 'Establecimiento gastronómico';
+    return type === 'tours_agency' ? 'Agencia de tours' : 'Establecimiento gastronómico';
   };
 
   const getTypeIcon = (type: string) => {
-    return type === 'tour_agency' 
+    return type === 'tours_agency' 
       ? <Building2 className="w-3 h-3" /> 
       : <UtensilsCrossed className="w-3 h-3" />;
   };
 
-  const handleNavigate = (establishmentId: number) => {
-    router.push(`/establishment/${establishmentId}/details`);
+  const handleNavigate = (establishment: CompanyEstablishment) => {
+    const route = getEstablishmentRoute(establishment.id, establishment.type, '/dashboard');
+    router.push(route);
   };
 
   if (establishments.length === 0) {
@@ -53,10 +55,10 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
       {establishments.map((establishment, index) => (
         <Card 
-          key={establishment.id}
+          key={establishment.uniqueKey || `${establishment.type}-${establishment.id}`}
           className="group overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 cursor-pointer animate-fadeIn"
           style={{ animationDelay: `${index * 100}ms` }}
-          onClick={() => handleNavigate(establishment.id)}
+          onClick={() => handleNavigate(establishment)}
         >
           {/* Image */}
           <div className="relative h-48 lg:h-56 overflow-hidden bg-muted">
@@ -123,7 +125,7 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
               variant="outline"
               onClick={(e) => {
                 e.stopPropagation();
-                handleNavigate(establishment.id);
+                handleNavigate(establishment);
               }}
             >
               Ver detalles

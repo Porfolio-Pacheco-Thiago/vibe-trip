@@ -35,7 +35,7 @@ export default function AddEstablishmentDialog({
   const [isCreating, setIsCreating] = useState(false);
   const [formData, setFormData] = useState<NewEstablishment>({
     name: '',
-    type: 'tour_agency',
+    type: 'tours_agency',
     description: '',
     address: '',
     city: '',
@@ -67,7 +67,7 @@ export default function AddEstablishmentDialog({
       // Reset form
       setFormData({
         name: '',
-        type: 'tour_agency',
+        type: 'tours_agency',
         description: '',
         address: '',
         city: '',
@@ -88,7 +88,7 @@ export default function AddEstablishmentDialog({
   };
 
   const establishmentTypeLabels: Record<EstablishmentType, string> = {
-    tour_agency: 'Agencia de Turismo',
+    tours_agency: 'Agencia de Turismo',
     restaurant: 'Restaurante',
   };
 
@@ -131,7 +131,7 @@ export default function AddEstablishmentDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="tour_agency">
+                <SelectItem value="tours_agency">
                   <div className="flex items-center gap-2">
                     <Building2 className="w-4 h-4" />
                     Agencia de Turismo

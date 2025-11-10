@@ -20,7 +20,7 @@ export default function EstablishmentTypeFilter({
       icon: null 
     },
     { 
-      value: 'tour_agency', 
+      value: 'tours_agency', 
       label: 'Agencia de tours', 
       icon: <Building2 className="w-4 h-4" /> 
     },

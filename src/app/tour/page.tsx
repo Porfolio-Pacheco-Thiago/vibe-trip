@@ -286,7 +286,7 @@ export default function ToursPage() {
           lng: agency.longitude || 0,
         },
       },
-      image: '/images/placeholder-tour.jpg',
+      image: '/placeholder.svg',
     }));
   }, [paginatedToursAgencies]);
 
@@ -740,7 +740,7 @@ export default function ToursPage() {
           ) : filteredToursAgencies.length > 0 ? (
             <>
               <div className="animate-fadeIn">
-                <ActivityList activities={toursAsActivities} viewMode={viewMode} />
+                <ActivityList activities={toursAsActivities} viewMode={viewMode} linkBasePath="/tours-agency" />
               </div>
               
               {/* Botón "Cargar más" */}
