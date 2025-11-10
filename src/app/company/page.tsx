@@ -12,7 +12,7 @@ import MetricCard from '@/components/shared/metric-card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, Building2, DollarSign, Calendar, Star } from 'lucide-react';
+import { AlertCircle, Building2, DollarSign, Calendar, Star, Eye } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import dynamic from 'next/dynamic';
 
@@ -298,46 +298,30 @@ export default function CompanyProfilePage() {
             </div>
           </button>
 
-          {/* Add Establishment Button */}
-          <Button
-            onClick={() => router.push('/company/establishments/create')}
-            className="gap-2 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all"
-          >
-            <Building2 className="w-4 h-4" />
-            <span className="hidden sm:inline">Agregar Establecimiento</span>
-            <span className="sm:hidden">Agregar</span>
-          </Button>
+          {/* Action Buttons */}
+          <div className="flex gap-3">
+            <Button
+              onClick={() => router.push(`/company/${owner.id}`)}
+              variant="outline"
+              className="gap-2 border-primary/20 hover:bg-primary/5 hover:border-primary/40 shadow-sm hover:shadow-md transition-all"
+            >
+              <Eye className="w-4 h-4" />
+              <span className="hidden sm:inline">Ver Perfil Público</span>
+              <span className="sm:hidden">Ver Perfil</span>
+            </Button>
+            <Button
+              onClick={() => router.push('/company/establishments/create')}
+              className="gap-2 bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 shadow-lg hover:shadow-xl transition-all"
+            >
+              <Building2 className="w-4 h-4" />
+              <span className="hidden sm:inline">Agregar Establecimiento</span>
+              <span className="sm:hidden">Agregar</span>
+            </Button>
+          </div>
         </div>
 
         {/* Mobile Layout */}
         <div className="lg:hidden space-y-6">
-          {/* Metrics */}
-          <div className="grid grid-cols-1 gap-4">
-            <MetricCard
-              title="Ingresos Totales"
-              value={`$${company.metrics.totalRevenue.toLocaleString('es-AR')} USD`}
-              subtitle="Este mes"
-              icon={DollarSign}
-              iconGradient="from-cyan-500 to-teal-500"
-              showMockBadge={true}
-            />
-            <MetricCard
-              title="Reservaciones"
-              value={145}
-              subtitle="12 pendientes"
-              icon={Calendar}
-              iconGradient="from-blue-500 to-cyan-500"
-              showMockBadge={true}
-            />
-            <MetricCard
-              title="Calificación Promedio"
-              value="4.7"
-              subtitle="/ 5.0"
-              icon={Star}
-              iconGradient="from-yellow-500 to-orange-500"
-              showMockBadge={true}
-            />
-          </div>
 
           {/* Filter */}
           <EstablishmentTypeFilter 
@@ -366,33 +350,6 @@ export default function CompanyProfilePage() {
 
         {/* Desktop Layout */}
         <div className="hidden lg:block space-y-6">
-          {/* Metrics */}
-          <div className="grid grid-cols-3 gap-6">
-            <MetricCard
-              title="Ingresos Totales"
-              value={`$${company.metrics.totalRevenue.toLocaleString()}`}
-              subtitle="Período actual"
-              icon={DollarSign}
-              iconGradient="from-cyan-500 to-teal-500"
-              showMockBadge
-            />
-            <MetricCard
-              title="Reservaciones"
-              value={company.metrics.totalBookings.toString()}
-              subtitle="Total confirmadas"
-              icon={Calendar}
-              iconGradient="from-blue-500 to-cyan-500"
-              showMockBadge
-            />
-            <MetricCard
-              title="Calificación Promedio"
-              value={company.metrics.averageRating.toFixed(1)}
-              subtitle="De todos los establecimientos"
-              icon={Star}
-              iconGradient="from-yellow-500 to-orange-500"
-              showMockBadge
-            />
-          </div>
 
           {/* Filter Row */}
           <div className="flex items-center">
