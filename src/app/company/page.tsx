@@ -93,18 +93,18 @@ export default function CompanyProfilePage() {
         setOwnerData(owner);
         setCompany(mapOwnerToCompany(owner));
 
-        // Cargar restaurantes y agencias de tours del owner actual
+        // Cargar restaurantes y agencias de tours del owner actual usando endpoints específicos del owner
         const [restaurants, toursAgencies] = await Promise.all([
-          establishmentService.listRestaurants(token).catch(() => []),
+          establishmentService.listRestaurants(token, owner.id).catch(() => []),
           establishmentService.listToursAgencies(token, owner.id).catch(() => [])
         ]);
 
-        console.log('✅ Restaurants loaded:', restaurants);
-        console.log('✅ Tours agencies loaded:', toursAgencies);
+        console.log('✅ Restaurants loaded from /restaurants/owner/{owner_id}:', restaurants.length);
+        console.log('✅ Tours agencies loaded from /tours-agencies/owner/{owner_id}:', toursAgencies.length);
+        console.log('✅ Total establishments (sum):', restaurants.length + toursAgencies.length);
 
-        // Filtrar solo los establecimientos del owner actual
-        const ownerRestaurants = restaurants.filter(r => r.owner_id === owner.id);
-        // toursAgencies already filtered by ownerId in the API call, no need to filter again
+        // Both restaurants and toursAgencies are already filtered by ownerId in the API calls
+        const ownerRestaurants = restaurants;
         const ownerToursAgencies = toursAgencies;
 
         // Convertir a formato CompanyEstablishment
@@ -140,7 +140,8 @@ export default function CompanyProfilePage() {
         ];
 
         setEstablishments(allEstablishments);
-        console.log('✅ Total establishments for owner:', allEstablishments.length);
+        console.log('✅ Total establishments for owner (combined list):', allEstablishments.length);
+        console.log('✅ Breakdown - Restaurants:', ownerRestaurants.length, '| Tours Agencies:', ownerToursAgencies.length);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error al cargar los datos');
         console.error('Error fetching company data:', err);
@@ -273,6 +274,14 @@ export default function CompanyProfilePage() {
           {/* Metrics */}
           <div className="grid grid-cols-1 gap-4">
             <MetricCard
+              title="Establecimientos"
+              value={establishments.length}
+              subtitle={`${establishments.length} establecimiento${establishments.length !== 1 ? 's' : ''}`}
+              icon={Building2}
+              iconGradient="from-purple-500 to-pink-500"
+              showMockBadge={false}
+            />
+            <MetricCard
               title="Ingresos Totales"
               value={`$${company.metrics.totalRevenue.toLocaleString('es-AR')} USD`}
               subtitle="Este mes"
@@ -326,7 +335,15 @@ export default function CompanyProfilePage() {
         {/* Desktop Layout */}
         <div className="hidden lg:block space-y-6">
           {/* Metrics */}
-          <div className="grid grid-cols-3 gap-6">
+          <div className="grid grid-cols-4 gap-6">
+            <MetricCard
+              title="Establecimientos"
+              value={establishments.length}
+              subtitle={`${establishments.length} establecimiento${establishments.length !== 1 ? 's' : ''}`}
+              icon={Building2}
+              iconGradient="from-purple-500 to-pink-500"
+              showMockBadge={false}
+            />
             <MetricCard
               title="Ingresos Totales"
               value={`$${company.metrics.totalRevenue.toLocaleString()}`}
