@@ -178,6 +178,121 @@ export default function CompanyPublicProfilePage() {
 
       {/* Contenido Principal */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        {/* Información de la Compañía */}
+        {ownerInfo && (
+          <section className="mb-16">
+            <Card className="overflow-hidden border-2">
+              <div className="p-8 lg:p-10">
+                <div className="flex items-start gap-6 mb-8">
+                  {ownerInfo.profile_picture_url ? (
+                    <div className="relative w-24 h-24 rounded-2xl overflow-hidden shadow-lg flex-shrink-0">
+                      <Image
+                        src={ownerInfo.profile_picture_url}
+                        alt={companyName}
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-purple-500 rounded-2xl flex items-center justify-center shadow-lg flex-shrink-0">
+                      <Building2 className="w-12 h-12 text-white" />
+                    </div>
+                  )}
+                  
+                  <div className="flex-1">
+                    <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-3">
+                      Sobre {companyName}
+                    </h2>
+                    {ownerInfo.description && (
+                      <p className="text-gray-600 dark:text-gray-400 text-lg leading-relaxed">
+                        {ownerInfo.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Información de Contacto */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-6 border-t border-gray-200 dark:border-gray-700">
+                  {ownerInfo.contact_email && (
+                    <div className="flex items-center gap-4 p-4 rounded-xl bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/20 dark:to-indigo-950/20 border border-blue-200/50 dark:border-blue-800/50">
+                      <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
+                        <Mail className="w-6 h-6 text-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+                          Email
+                        </p>
+                        <a 
+                          href={`mailto:${ownerInfo.contact_email}`}
+                          className="text-gray-900 dark:text-white font-semibold hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate block"
+                        >
+                          {ownerInfo.contact_email}
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {ownerInfo.contact_phone && (
+                    <div className="flex items-center gap-4 p-4 rounded-xl bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 border border-green-200/50 dark:border-green-800/50">
+                      <div className="w-12 h-12 bg-gradient-to-br from-green-500 to-emerald-500 rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
+                        <Phone className="w-6 h-6 text-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+                          Teléfono
+                        </p>
+                        <a 
+                          href={`tel:${ownerInfo.contact_phone}`}
+                          className="text-gray-900 dark:text-white font-semibold hover:text-green-600 dark:hover:text-green-400 transition-colors truncate block"
+                        >
+                          {ownerInfo.contact_phone}
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {ownerInfo.formatted_address && (
+                    <div className="flex items-center gap-4 p-4 rounded-xl bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20 border border-purple-200/50 dark:border-purple-800/50">
+                      <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
+                        <MapPin className="w-6 h-6 text-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+                          Ubicación
+                        </p>
+                        <p className="text-gray-900 dark:text-white font-semibold line-clamp-2">
+                          {ownerInfo.formatted_address}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {ownerInfo.website && (
+                    <div className="flex items-center gap-4 p-4 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-950/20 dark:to-amber-950/20 border border-orange-200/50 dark:border-orange-800/50">
+                      <div className="w-12 h-12 bg-gradient-to-br from-orange-500 to-amber-500 rounded-xl flex items-center justify-center shadow-md flex-shrink-0">
+                        <Globe className="w-6 h-6 text-white" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+                          Sitio Web
+                        </p>
+                        <a 
+                          href={ownerInfo.website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-gray-900 dark:text-white font-semibold hover:text-orange-600 dark:hover:text-orange-400 transition-colors truncate block"
+                        >
+                          {ownerInfo.website.replace(/^https?:\/\//, '')}
+                        </a>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </Card>
+          </section>
+        )}
+
         {/* Restaurantes */}
         {restaurants.length > 0 && (
           <section className="mb-16">
