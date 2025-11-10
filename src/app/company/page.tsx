@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import type { CompanyProfile, CompanyEstablishment, EstablishmentType } from '@/types/company';
@@ -88,7 +88,6 @@ export default function CompanyProfilePage() {
       try {
         // Obtener datos del owner actual
         const owner = await ownerService.getCurrentOwner(token);
-        console.log('✅ Owner data loaded:', owner);
         
         setOwnerData(owner);
         setCompany(mapOwnerToCompany(owner));
@@ -99,48 +98,43 @@ export default function CompanyProfilePage() {
           establishmentService.listToursAgencies(token).catch(() => [])
         ]);
 
-        console.log('✅ Restaurants loaded:', restaurants);
-        console.log('✅ Tours agencies loaded:', toursAgencies);
-
         // Filtrar solo los establecimientos del owner actual
         const ownerRestaurants = restaurants.filter(r => r.owner_id === owner.id);
         const ownerToursAgencies = toursAgencies.filter(t => t.owner_id === owner.id);
 
-        // Cargar imágenes para restaurantes
-        const restaurantsWithImages = await Promise.all(
-          ownerRestaurants.map(async (r) => {
-            try {
-              const images = await establishmentService.getRestaurantImages(r.id);
-              return {
-                ...r,
-                imageUrl: images.length > 0 
-                  ? establishmentService.getRestaurantImageUrl(r.id, images[0].id)
-                  : undefined
-              };
-            } catch (error) {
-              console.warn(`No se pudieron cargar imágenes para restaurante ${r.id}`);
-              return { ...r, imageUrl: undefined };
-            }
-          })
-        );
-
-        // Cargar imágenes para agencias
-        const agenciesWithImages = await Promise.all(
-          ownerToursAgencies.map(async (t) => {
-            try {
-              const images = await establishmentService.getToursAgencyImages(t.id);
-              return {
-                ...t,
-                imageUrl: images.length > 0 
-                  ? establishmentService.getToursAgencyImageUrl(t.id, images[0].id)
-                  : undefined
-              };
-            } catch (error) {
-              console.warn(`No se pudieron cargar imágenes para agencia ${t.id}`);
-              return { ...t, imageUrl: undefined };
-            }
-          })
-        );
+        // Cargar imágenes para restaurantes y agencias en paralelo
+        const [restaurantsWithImages, agenciesWithImages] = await Promise.all([
+          Promise.all(
+            ownerRestaurants.map(async (r) => {
+              try {
+                const images = await establishmentService.getRestaurantImages(r.id);
+                return {
+                  ...r,
+                  imageUrl: images.length > 0 
+                    ? establishmentService.getRestaurantImageUrl(r.id, images[0].id)
+                    : undefined
+                };
+              } catch (error) {
+                return { ...r, imageUrl: undefined };
+              }
+            })
+          ),
+          Promise.all(
+            ownerToursAgencies.map(async (t) => {
+              try {
+                const images = await establishmentService.getToursAgencyImages(t.id);
+                return {
+                  ...t,
+                  imageUrl: images.length > 0 
+                    ? establishmentService.getToursAgencyImageUrl(t.id, images[0].id)
+                    : undefined
+                };
+              } catch (error) {
+                return { ...t, imageUrl: undefined };
+              }
+            })
+          )
+        ]);
 
         // Convertir a formato CompanyEstablishment
         const allEstablishments: CompanyEstablishment[] = [
@@ -181,22 +175,23 @@ export default function CompanyProfilePage() {
         ];
 
         setEstablishments(allEstablishments);
-        console.log('✅ Total establishments for owner:', allEstablishments.length);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error al cargar los datos');
-        console.error('Error fetching company data:', err);
       } finally {
         setLoading(false);
       }
     };
 
     fetchData();
-  }, [authLoading, isLoggedIn, token, user, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, isLoggedIn, token, user?.role]);
 
-  // Filter establishments by type
-  const filteredEstablishments = selectedType === 'all' 
-    ? establishments 
-    : establishments.filter(est => est.type === selectedType);
+  // Filter establishments by type with memoization
+  const filteredEstablishments = useMemo(() => {
+    return selectedType === 'all' 
+      ? establishments 
+      : establishments.filter(est => est.type === selectedType);
+  }, [selectedType, establishments]);
 
   // Loading state
   if (loading) {
@@ -301,8 +296,9 @@ export default function CompanyProfilePage() {
           {/* Action Buttons */}
           <div className="flex gap-3">
             <Button
-              onClick={() => router.push(`/company/${owner.id}`)}
+              onClick={() => ownerData && router.push(`/company/${ownerData.id}`)}
               variant="outline"
+              disabled={!ownerData}
               className="gap-2 border-primary/20 hover:bg-primary/5 hover:border-primary/40 shadow-sm hover:shadow-md transition-all"
             >
               <Eye className="w-4 h-4" />

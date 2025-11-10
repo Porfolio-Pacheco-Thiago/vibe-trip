@@ -73,7 +73,6 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Submit presionado', formData);
     const newErrors: { [k: string]: string } = {};
 
     if (!formData.email)

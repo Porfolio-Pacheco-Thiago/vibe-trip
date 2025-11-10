@@ -33,49 +33,46 @@ export default function CompanyPublicProfilePage() {
         
         setOwnerInfo(ownerData);
         
-        // Cargar imágenes para cada restaurante
-        const restaurantsWithImages = await Promise.all(
-          restaurantsData.map(async (restaurant) => {
-            try {
-              const images = await establishmentService.getRestaurantImages(restaurant.id);
-              return {
-                ...restaurant,
-                images,
-                imageUrl: images.length > 0 
-                  ? establishmentService.getRestaurantImageUrl(restaurant.id, images[0].id)
-                  : null
-              };
-            } catch (error) {
-              console.warn(`No se pudieron cargar imágenes para restaurante ${restaurant.id}`);
-              return { ...restaurant, images: [], imageUrl: null };
-            }
-          })
-        );
-
-        // Cargar imágenes para cada agencia
-        const agenciesWithImages = await Promise.all(
-          agenciesData.map(async (agency) => {
-            try {
-              const images = await establishmentService.getToursAgencyImages(agency.id);
-              return {
-                ...agency,
-                images,
-                imageUrl: images.length > 0 
-                  ? establishmentService.getToursAgencyImageUrl(agency.id, images[0].id)
-                  : null
-              };
-            } catch (error) {
-              console.warn(`No se pudieron cargar imágenes para agencia ${agency.id}`);
-              return { ...agency, images: [], imageUrl: null };
-            }
-          })
-        );
+        // Cargar imágenes para restaurantes y agencias en paralelo
+        const [restaurantsWithImages, agenciesWithImages] = await Promise.all([
+          Promise.all(
+            restaurantsData.map(async (restaurant) => {
+              try {
+                const images = await establishmentService.getRestaurantImages(restaurant.id);
+                return {
+                  ...restaurant,
+                  images,
+                  imageUrl: images.length > 0 
+                    ? establishmentService.getRestaurantImageUrl(restaurant.id, images[0].id)
+                    : null
+                };
+              } catch (error) {
+                return { ...restaurant, images: [], imageUrl: null };
+              }
+            })
+          ),
+          Promise.all(
+            agenciesData.map(async (agency) => {
+              try {
+                const images = await establishmentService.getToursAgencyImages(agency.id);
+                return {
+                  ...agency,
+                  images,
+                  imageUrl: images.length > 0 
+                    ? establishmentService.getToursAgencyImageUrl(agency.id, images[0].id)
+                    : null
+                };
+              } catch (error) {
+                return { ...agency, images: [], imageUrl: null };
+              }
+            })
+          )
+        ]);
         
         setRestaurants(restaurantsWithImages as any);
         setToursAgencies(agenciesWithImages as any);
         setError(null);
       } catch (err) {
-        console.error('Error loading owner establishments:', err);
         setError('No se pudo cargar la información de la compañía');
       } finally {
         setLoading(false);

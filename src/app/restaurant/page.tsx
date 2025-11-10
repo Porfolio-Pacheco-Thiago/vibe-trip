@@ -72,7 +72,6 @@ export default function RestaurantsPage() {
                   : null
               };
             } catch (error) {
-              console.warn(`No se pudieron cargar imágenes para restaurante ${restaurant.id}`);
               return { ...restaurant, images: [], imageUrl: null };
             }
           })
@@ -84,7 +83,6 @@ export default function RestaurantsPage() {
         }
       })
       .catch((err: unknown) => {
-        console.error('❌ Error al cargar restaurantes:', err);
         if (mounted) {
           setError(getErrorMessage(err));
         }
@@ -125,10 +123,8 @@ export default function RestaurantsPage() {
           title: 'Ubicación obtenida',
           description: `Latitud: ${location.lat.toFixed(4)}°, Longitud: ${location.lng.toFixed(4)}°`,
         });
-        console.log('✅ Ubicación del usuario:', location);
       },
       (error) => {
-        console.error('❌ Error obteniendo ubicación:', error);
         
         let errorMessage = 'No se pudo obtener tu ubicación';
         let errorTitle = 'Error de ubicación';
@@ -813,7 +809,6 @@ export default function RestaurantsPage() {
           establishments={restaurants as any}
           activities={[]}
           onBoundsChange={(bounds) => {
-            console.log('🗺️ Área seleccionada en el mapa:', bounds);
             setMapBounds(bounds);
             setShowMap(false);
           }}

@@ -82,15 +82,12 @@ export default function LoginPage() {
       if (res && typeof res === 'object' && 'access_token' in res) {
         const accessToken = res.access_token;
 
-        console.log('🔑 Login successful, token received');
-
         // Obtener datos del usuario y su role desde /api/v1/auth/me
         let userRole: 'tourist' | 'company' = 'tourist';
         let userEmail = formData.email;
         let userName = '';
 
         try {
-          console.log('👤 Fetching user data from /api/v1/auth/me...');
           const profile = await authService.getCurrentProfile(accessToken);
 
           if (profile && typeof profile === 'object') {
@@ -103,19 +100,10 @@ export default function LoginPage() {
                 : 'tourist';
             userEmail = (profileData.email as string) || userEmail;
             userName = (profileData.name as string) || '';
-
-            console.log('✅ User data from /api/v1/auth/me:', {
-              role: userRole,
-              email: userEmail,
-              name: userName,
-            });
           }
         } catch (err) {
-          console.error('❌ Error fetching user profile:', err);
-          console.log('⚠️ Fallback: Using detectUserType');
           // Si falla, intentar detectar el role con el método
           userRole = await authService.detectUserType(accessToken);
-          console.log('⚠️ Role detected:', userRole);
         }
 
         const userPayload = {
@@ -124,13 +112,7 @@ export default function LoginPage() {
           role: userRole,
         };
 
-        console.log('💾 Saving to auth context:', userPayload);
         login(userPayload, accessToken, rememberMe);
-
-        console.log(
-          '🚀 Redirecting to:',
-          userRole === 'company' ? '/company' : '/'
-        );
 
         // Redirigir según el rol del usuario
         if (userRole === 'company') {
