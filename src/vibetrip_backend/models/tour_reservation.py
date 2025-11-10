@@ -9,7 +9,7 @@ class TourReservation(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     tourist_id: Mapped[int] = mapped_column(ForeignKey("tourists.id"), nullable=False)
-    tour_id: Mapped[int] = mapped_column(ForeignKey("tour.id"), nullable=False)
+    tour_id: Mapped[int] = mapped_column(ForeignKey("tours.id"), nullable=False)
     reservation_date: Mapped[date] = mapped_column(Date, nullable=False)
     reservation_time: Mapped[time] = mapped_column(Time, nullable=False)
     attendees: Mapped[int] = mapped_column(Integer, nullable=False)

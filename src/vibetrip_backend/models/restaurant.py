@@ -1,13 +1,16 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Optional, TYPE_CHECKING
 
 from sqlalchemy import JSON, Boolean, DateTime
 from sqlalchemy import Enum as SQLEnum
 from sqlalchemy import Float, ForeignKey, Index, Integer, String, Text
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from vibetrip_backend.db.base import Base
+
+if TYPE_CHECKING:
+    from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 
 
 class Restaurant(Base):
@@ -40,5 +43,8 @@ class Restaurant(Base):
     menu_pdf_uploaded_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+    # Relationships
+    reservations: Mapped[List["RestaurantReservation"]] = relationship("RestaurantReservation", back_populates="restaurant")
 
     __table_args__ = (Index("idx_restaurants_lat_lng", "latitude", "longitude"),)
