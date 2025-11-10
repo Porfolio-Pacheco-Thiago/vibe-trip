@@ -60,17 +60,23 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
         >
           {/* Image */}
           <div className="relative h-48 lg:h-56 overflow-hidden bg-muted">
-            <Image
-              src={establishment.image}
-              alt={establishment.name}
-              fill
-              className="object-cover transition-transform duration-300 group-hover:scale-110"
-              sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                target.src = '/placeholder.svg';
-              }}
-            />
+            {establishment.image && establishment.image.trim() ? (
+              <Image
+                src={establishment.image}
+                alt={establishment.name}
+                fill
+                className="object-cover transition-transform duration-300 group-hover:scale-110"
+                sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                onError={(e) => {
+                  const target = e.target as HTMLImageElement;
+                  target.src = '/placeholder.svg';
+                }}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-muted to-muted/50">
+                <Building2 className="w-16 h-16 text-muted-foreground/50" />
+              </div>
+            )}
             
             {/* Type Badge */}
             <Badge 

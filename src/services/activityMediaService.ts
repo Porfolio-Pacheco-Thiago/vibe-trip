@@ -49,12 +49,20 @@ export interface ActivityVideoUploadResponse {
 }
 
 export const activityMediaService = {
-  // POST /api/v1/activities/{id}/images - Subir imagen
+  // NOTE: Activity image/video endpoints are NOT available in the API
+  // The API only supports /restaurants/{id}/images and /tours/{id}/images
+  // These methods will fail until activity endpoints are added to the backend
+  
+  // POST /api/v1/activities/{id}/images - Subir imagen (NOT IMPLEMENTED IN API)
   uploadImage: async (
     activityId: number,
     file: File,
     token: string
   ): Promise<ActivityImageUploadResponse> => {
+    throw new Error('Activity image upload endpoint is not available in the API. Activities do not have their own image endpoints.');
+    
+    // Original implementation (disabled):
+    /*
     const formData = new FormData();
     formData.append('file', file);
     
@@ -83,12 +91,20 @@ export const activityMediaService = {
     }
     
     return responseData as ActivityImageUploadResponse;
+    */
   },
 
-  // GET /api/v1/activities/{id}/images - Listar todas las imágenes
+  // GET /api/v1/activities/{id}/images - Listar todas las imágenes (NOT IMPLEMENTED IN API)
   getImages: async (
     activityId: number
   ): Promise<ActivityImageOut[]> => {
+    // Activity image endpoints are not available in the API
+    // Return empty array instead of throwing to prevent UI errors
+    console.warn(`Activity image endpoint not available. Activity ID: ${activityId}`);
+    return [];
+    
+    // Original implementation (disabled):
+    /*
     const res = await safeFetch(
       buildApiUrl(`/activities/${activityId}/images`),
       {
@@ -110,14 +126,19 @@ export const activityMediaService = {
     }
     
     return responseData as ActivityImageOut[];
+    */
   },
 
-  // DELETE /api/v1/activities/{id}/images/{image_id} - Eliminar imagen
+  // DELETE /api/v1/activities/{id}/images/{image_id} - Eliminar imagen (NOT IMPLEMENTED IN API)
   deleteImage: async (
     activityId: number,
     imageId: number,
     token: string
   ): Promise<void> => {
+    throw new Error('Activity image delete endpoint is not available in the API.');
+    
+    // Original implementation (disabled):
+    /*
     const res = await safeFetch(
       buildApiUrl(`/activities/${activityId}/images/${imageId}`),
       {
@@ -139,14 +160,18 @@ export const activityMediaService = {
       );
       throw new Error(msg);
     }
+    */
   },
 
-  // GET /api/v1/activities/{id}/images/{image_id}/file - Obtener URL del archivo
+  // GET /api/v1/activities/{id}/images/{image_id}/file - Obtener URL del archivo (NOT IMPLEMENTED IN API)
   getImageFileUrl: (
     activityId: number,
     imageId: number
   ): string => {
-    return buildApiUrl(`/activities/${activityId}/images/${imageId}/file`);
+    // Activity image endpoints are not available in the API
+    console.warn(`Activity image file URL endpoint not available. Activity ID: ${activityId}, Image ID: ${imageId}`);
+    return '';
+    // Original: return buildApiUrl(`/activities/${activityId}/images/${imageId}/file`);
   },
 
   // Sube múltiples imágenes a la actividad
@@ -175,12 +200,16 @@ export const activityMediaService = {
   },
 
   // VIDEOS
-  // POST /api/v1/activities/{id}/videos - Subir video
+  // POST /api/v1/activities/{id}/videos - Subir video (NOT IMPLEMENTED IN API)
   uploadVideo: async (
     activityId: number,
     file: File,
     token: string
   ): Promise<ActivityVideoUploadResponse> => {
+    throw new Error('Activity video upload endpoint is not available in the API. Activities do not have their own video endpoints.');
+    
+    // Original implementation (disabled):
+    /*
     const formData = new FormData();
     formData.append('file', file);
     
@@ -209,12 +238,20 @@ export const activityMediaService = {
     }
     
     return responseData as ActivityVideoUploadResponse;
+    */
   },
 
-  // GET /api/v1/activities/{id}/videos - Listar todos los videos
+  // GET /api/v1/activities/{id}/videos - Listar todos los videos (NOT IMPLEMENTED IN API)
   getVideos: async (
     activityId: number
   ): Promise<ActivityVideoOut[]> => {
+    // Activity video endpoints are not available in the API
+    // Return empty array instead of throwing to prevent UI errors
+    console.warn(`Activity video endpoint not available. Activity ID: ${activityId}`);
+    return [];
+    
+    // Original implementation (disabled):
+    /*
     const res = await safeFetch(
       buildApiUrl(`/activities/${activityId}/videos`),
       {
@@ -236,14 +273,19 @@ export const activityMediaService = {
     }
     
     return responseData as ActivityVideoOut[];
+    */
   },
 
-  // DELETE /api/v1/activities/{id}/videos/{video_id} - Eliminar video
+  // DELETE /api/v1/activities/{id}/videos/{video_id} - Eliminar video (NOT IMPLEMENTED IN API)
   deleteVideo: async (
     activityId: number,
     videoId: number,
     token: string
   ): Promise<void> => {
+    throw new Error('Activity video delete endpoint is not available in the API.');
+    
+    // Original implementation (disabled):
+    /*
     const res = await safeFetch(
       buildApiUrl(`/activities/${activityId}/videos/${videoId}`),
       {
@@ -265,14 +307,18 @@ export const activityMediaService = {
       );
       throw new Error(msg);
     }
+    */
   },
 
-  // GET /api/v1/activities/{id}/videos/{video_id}/file - Obtener URL del archivo
+  // GET /api/v1/activities/{id}/videos/{video_id}/file - Obtener URL del archivo (NOT IMPLEMENTED IN API)
   getVideoFileUrl: (
     activityId: number,
     videoId: number
   ): string => {
-    return buildApiUrl(`/activities/${activityId}/videos/${videoId}/file`);
+    // Activity video endpoints are not available in the API
+    console.warn(`Activity video file URL endpoint not available. Activity ID: ${activityId}, Video ID: ${videoId}`);
+    return '';
+    // Original: return buildApiUrl(`/activities/${activityId}/videos/${videoId}/file`);
   },
 
   // Sube múltiples videos a la actividad

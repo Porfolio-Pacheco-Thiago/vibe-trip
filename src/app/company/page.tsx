@@ -93,10 +93,10 @@ export default function CompanyProfilePage() {
         setOwnerData(owner);
         setCompany(mapOwnerToCompany(owner));
 
-        // Cargar restaurantes y agencias de tours
+        // Cargar restaurantes y agencias de tours del owner actual
         const [restaurants, toursAgencies] = await Promise.all([
           establishmentService.listRestaurants(token).catch(() => []),
-          establishmentService.listToursAgencies(token).catch(() => [])
+          establishmentService.listToursAgencies(token, owner.id).catch(() => [])
         ]);
 
         console.log('✅ Restaurants loaded:', restaurants);
@@ -104,7 +104,8 @@ export default function CompanyProfilePage() {
 
         // Filtrar solo los establecimientos del owner actual
         const ownerRestaurants = restaurants.filter(r => r.owner_id === owner.id);
-        const ownerToursAgencies = toursAgencies.filter(t => t.owner_id === owner.id);
+        // toursAgencies already filtered by ownerId in the API call, no need to filter again
+        const ownerToursAgencies = toursAgencies;
 
         // Convertir a formato CompanyEstablishment
         const allEstablishments: CompanyEstablishment[] = [
@@ -112,21 +113,29 @@ export default function CompanyProfilePage() {
             id: r.id,
             name: r.title,
             type: 'restaurant' as EstablishmentType,
+            image: '', // TODO: Agregar cuando tengamos imágenes
+            description: r.description || '',
             address: r.formatted_address || 'Dirección no especificada',
+            city: r.locality || '',
+            country: r.country || '',
             rating: r.review_score || 0,
-            status: 'active' as const,
-            coordinates: r.latitude && r.longitude ? { lat: r.latitude, lng: r.longitude } : undefined,
-            imageUrl: undefined, // TODO: Agregar cuando tengamos imágenes
+            reviews: 0, // TODO: Obtener desde API cuando esté disponible
+            coordinates: r.latitude && r.longitude ? { lat: r.latitude, lng: r.longitude } : { lat: 0, lng: 0 },
+            companyId: owner.id,
           })),
           ...ownerToursAgencies.map(t => ({
             id: t.id,
             name: t.title,
-            type: 'tours_agency' as EstablishmentType,
+            type: 'tour_agency' as EstablishmentType,
+            image: '', // TODO: Agregar cuando tengamos imágenes
+            description: t.description || '',
             address: t.formatted_address || 'Dirección no especificada',
+            city: t.locality || '',
+            country: t.country || '',
             rating: t.review_score || 0,
-            status: 'active' as const,
-            coordinates: t.latitude && t.longitude ? { lat: t.latitude, lng: t.longitude } : undefined,
-            imageUrl: undefined, // TODO: Agregar cuando tengamos imágenes
+            reviews: 0, // TODO: Obtener desde API cuando esté disponible
+            coordinates: t.latitude && t.longitude ? { lat: t.latitude, lng: t.longitude } : { lat: 0, lng: 0 },
+            companyId: owner.id,
           }))
         ];
 

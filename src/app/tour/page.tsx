@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { establishmentService, type ToursAgencyOut } from '@/services/establishmentService';
 import { getErrorMessage } from '@/lib/error-handler';
 import { useAlert } from '@/hooks/use-alert';
+import { useAuth } from '@/contexts/auth-context';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
 import LocationFilter from '@/components/filters/location-filter';
@@ -25,6 +26,7 @@ const PAGE_SIZE = 18;
 
 export default function ToursPage() {
   const { showAlert } = useAlert();
+  const { token } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [toursAgencies, setToursAgencies] = useState<ToursAgencyOut[]>([]);
@@ -53,6 +55,18 @@ export default function ToursPage() {
   // Cargar agencias de tours
   useEffect(() => {
     let mounted = true;
+    
+    // Si no hay token, no podemos cargar las agencias de tours
+    // ya que el endpoint requiere autenticación
+    if (!token) {
+      console.warn('⚠️ No hay token disponible. No se pueden cargar agencias de tours.');
+      if (mounted) {
+        setError('Se requiere autenticación para cargar las agencias de tours.');
+        setLoading(false);
+      }
+      return;
+    }
+    
     setLoading(true);
     
     console.log('📍 Fetching tours agencies with filters:', { 
@@ -62,7 +76,7 @@ export default function ToursPage() {
       userLocation 
     });
 
-    establishmentService.listToursAgencies('')
+    establishmentService.listToursAgencies(token)
       .then((toursData) => {
         console.log('✅ Tours agencies loaded:', toursData.length);
         
@@ -86,7 +100,7 @@ export default function ToursPage() {
     return () => {
       mounted = false;
     };
-  }, [searchQuery, filters, mapBounds, userLocation]);
+  }, [token, searchQuery, filters, mapBounds, userLocation]);
 
   // Función para obtener ubicación del usuario
   const getUserLocation = () => {

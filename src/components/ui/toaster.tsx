@@ -21,21 +21,25 @@ export function Toaster() {
         
         return (
           <Toast key={id} {...props}>
-            <div className="flex items-start gap-3 w-full">
+            <div className="flex items-start gap-3 w-full min-w-0">
               {/* Ícono según el tipo de toast */}
               <div className="shrink-0 mt-0.5">
                 {isDestructive ? (
-                  <AlertCircle className="w-5 h-5 text-red-500" />
+                  <AlertCircle className="w-5 h-5 text-destructive-foreground" />
                 ) : (
                   <CheckCircle2 className="w-5 h-5 text-green-500" />
                 )}
               </div>
               
               {/* Contenido */}
-              <div className="grid gap-1 flex-1">
-                {title && <ToastTitle>{title}</ToastTitle>}
+              <div className="grid gap-1 flex-1 min-w-0">
+                {title && (
+                  <ToastTitle className="break-words">{title}</ToastTitle>
+                )}
                 {description && (
-                  <ToastDescription>{description}</ToastDescription>
+                  <ToastDescription className="break-words">
+                    {description}
+                  </ToastDescription>
                 )}
               </div>
             </div>
