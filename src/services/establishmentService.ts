@@ -613,6 +613,182 @@ export const establishmentService = {
     return buildApiUrl(`/tours-agencies/${toursAgencyId}/images/${imageId}/file`);
   },
 
+  // POST /api/v1/restaurants/{restaurant_id}/images - Subir imagen de restaurante
+  uploadRestaurantImage: async (restaurantId: number, file: File, token: string): Promise<EstablishmentImageOut> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/images`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al subir imagen del restaurante');
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut;
+  },
+
+  // POST /api/v1/tours-agencies/{tours_agency_id}/images - Subir imagen de agencia
+  uploadToursAgencyImage: async (toursAgencyId: number, file: File, token: string): Promise<EstablishmentImageOut> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/images`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al subir imagen de la agencia');
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentImageOut;
+  },
+
+  // DELETE /api/v1/restaurants/{restaurant_id}/images/{image_id} - Eliminar imagen de restaurante
+  deleteRestaurantImage: async (restaurantId: number, imageId: number, token: string): Promise<void> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/images/${imageId}`), {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al eliminar imagen del restaurante');
+    }
+  },
+
+  // DELETE /api/v1/tours-agencies/{tours_agency_id}/images/{image_id} - Eliminar imagen de agencia
+  deleteToursAgencyImage: async (toursAgencyId: number, imageId: number, token: string): Promise<void> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/images/${imageId}`), {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al eliminar imagen de la agencia');
+    }
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id}/videos - Obtener videos del restaurante
+  getRestaurantVideos: async (restaurantId: number): Promise<EstablishmentVideoOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/videos`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener videos del restaurante ${restaurantId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentVideoOut[];
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id}/videos - Obtener videos de la agencia
+  getToursAgencyVideos: async (toursAgencyId: number): Promise<EstablishmentVideoOut[]> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/videos`));
+    
+    if (!res.ok) {
+      console.warn(`No se pudieron obtener videos de la agencia ${toursAgencyId}`);
+      return [];
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentVideoOut[];
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id}/videos/{video_id}/file - URL de video de restaurante
+  getRestaurantVideoUrl: (restaurantId: number, videoId: number): string => {
+    return buildApiUrl(`/restaurants/${restaurantId}/videos/${videoId}/file`);
+  },
+
+  // GET /api/v1/tours-agencies/{tours_agency_id}/videos/{video_id}/file - URL de video de agencia
+  getToursAgencyVideoUrl: (toursAgencyId: number, videoId: number): string => {
+    return buildApiUrl(`/tours-agencies/${toursAgencyId}/videos/${videoId}/file`);
+  },
+
+  // POST /api/v1/restaurants/{restaurant_id}/videos - Subir video de restaurante
+  uploadRestaurantVideo: async (restaurantId: number, file: File, token: string): Promise<EstablishmentVideoOut> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/videos`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al subir video del restaurante');
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentVideoOut;
+  },
+
+  // POST /api/v1/tours-agencies/{tours_agency_id}/videos - Subir video de agencia
+  uploadToursAgencyVideo: async (toursAgencyId: number, file: File, token: string): Promise<EstablishmentVideoOut> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/videos`), {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+      body: formData,
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al subir video de la agencia');
+    }
+    
+    const data = await res.json();
+    return data as EstablishmentVideoOut;
+  },
+
+  // DELETE /api/v1/restaurants/{restaurant_id}/videos/{video_id} - Eliminar video de restaurante
+  deleteRestaurantVideo: async (restaurantId: number, videoId: number, token: string): Promise<void> => {
+    const res = await safeFetch(buildApiUrl(`/restaurants/${restaurantId}/videos/${videoId}`), {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al eliminar video del restaurante');
+    }
+  },
+
+  // DELETE /api/v1/tours-agencies/{tours_agency_id}/videos/{video_id} - Eliminar video de agencia
+  deleteToursAgencyVideo: async (toursAgencyId: number, videoId: number, token: string): Promise<void> => {
+    const res = await safeFetch(buildApiUrl(`/tours-agencies/${toursAgencyId}/videos/${videoId}`), {
+      method: 'DELETE',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    
+    if (!res.ok) {
+      throw new Error('Error al eliminar video de la agencia');
+    }
+  },
+
   // GET /api/v1/establishments - Listar establecimientos
   listEstablishments: async (token: string): Promise<EstablishmentOut[]> => {
     const res = await safeFetch(

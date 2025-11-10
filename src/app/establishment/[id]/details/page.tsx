@@ -3,13 +3,14 @@
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
-import { establishmentService, type RestaurantOut, type ToursAgencyOut } from '@/services/establishmentService';
+import { establishmentService, type RestaurantOut, type ToursAgencyOut, type EstablishmentImageOut, type EstablishmentVideoOut } from '@/services/establishmentService';
 import { BackButton } from '@/components/shared';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertTitle } from '@/components/ui/alert-1';
+import Image from 'next/image';
 import {
   Building2,
   MapPin,
@@ -26,6 +27,7 @@ import {
   AlertCircle,
   Image as ImageIcon,
   Video,
+  Clock,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 
@@ -44,6 +46,23 @@ const ReadOnlyMap = dynamic(
 
 type EstablishmentData = RestaurantOut | ToursAgencyOut;
 
+interface OpeningHours {
+  monday_open_hour?: string;
+  monday_close_hour?: string;
+  tuesday_open_hour?: string;
+  tuesday_close_hour?: string;
+  wednesday_open_hour?: string;
+  wednesday_close_hour?: string;
+  thursday_open_hour?: string;
+  thursday_close_hour?: string;
+  friday_open_hour?: string;
+  friday_close_hour?: string;
+  saturday_open_hour?: string;
+  saturday_close_hour?: string;
+  sunday_open_hour?: string;
+  sunday_close_hour?: string;
+}
+
 export default function EstablishmentDetailsPage() {
   const params = useParams();
   const router = useRouter();
@@ -54,10 +73,17 @@ export default function EstablishmentDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
+  const [images, setImages] = useState<EstablishmentImageOut[]>([]);
+  const [videos, setVideos] = useState<EstablishmentVideoOut[]>([]);
+  const [horarios, setHorarios] = useState<OpeningHours | null>(null);
+  const [establishmentType, setEstablishmentType] = useState<'restaurant' | 'tours-agency' | null>(null);
 
+  // 🏢 Fetch establishment data
   useEffect(() => {
     const fetchEstablishment = async () => {
       if (!token || !establishmentId) return;
+      
+      console.log(`🏢 [details] Cargando establecimiento ID:${establishmentId}`);
 
       setLoading(true);
       setError(null);
@@ -66,24 +92,36 @@ export default function EstablishmentDetailsPage() {
         // Intentar obtener como restaurante primero
         const restaurants = await establishmentService.listRestaurants(token);
         let foundEstablishment = restaurants.find(r => r.id === establishmentId);
+        let detectedType: 'restaurant' | 'tours-agency' | null = null;
         
-        // Si no se encuentra, intentar con agencias de tours
-        if (!foundEstablishment) {
+        if (foundEstablishment) {
+          detectedType = 'restaurant';
+          console.log(`✅ [details] Encontrado como RESTAURANT`);
+        } else {
+          // Si no se encuentra, intentar con agencias de tours
           const toursAgencies = await establishmentService.listToursAgencies(token);
           foundEstablishment = toursAgencies.find(t => t.id === establishmentId);
+          if (foundEstablishment) {
+            detectedType = 'tours-agency';
+            console.log(`✅ [details] Encontrado como TOURS AGENCY`);
+          }
         }
 
         if (!foundEstablishment) {
+          console.error('❌ [details] Establecimiento NO encontrado');
           setError('Establecimiento no encontrado');
           return;
         }
 
         setEstablishment(foundEstablishment);
+        setEstablishmentType(detectedType);
         
-        // Verificar si el usuario es el dueño
-        setIsOwner(foundEstablishment.owner_id === user?.id);
+        // Verificar si el usuario es el dueño (simplificado por ahora)
+        const ownerStatus = false; // TODO: Implementar verificación de propietario
+        setIsOwner(ownerStatus);
+        console.log(`🔑 [details] Es propietario: ${ownerStatus}`);
       } catch (err) {
-        console.error('Error fetching establishment:', err);
+        console.error('❌ [details] Error fetching establishment:', err);
         setError(err instanceof Error ? err.message : 'Error al cargar el establecimiento');
       } finally {
         setLoading(false);
@@ -92,6 +130,72 @@ export default function EstablishmentDetailsPage() {
 
     fetchEstablishment();
   }, [token, establishmentId, user]);
+
+  // 📸 Fetch images
+  useEffect(() => {
+    const fetchImages = async () => {
+      if (!establishmentId || !establishmentType) return;
+
+      console.log(`📸 [details] Cargando imágenes para ${establishmentType} ID:${establishmentId}`);
+
+      try {
+        const imagesList = establishmentType === 'restaurant'
+          ? await establishmentService.getRestaurantImages(establishmentId)
+          : await establishmentService.getToursAgencyImages(establishmentId);
+        
+        console.log(`✅ [details] Encontradas ${imagesList.length} imágenes`);
+        setImages(imagesList);
+      } catch (err) {
+        console.error('❌ [details] Error cargando imágenes:', err);
+        setImages([]);
+      }
+    };
+
+    fetchImages();
+  }, [establishmentId, establishmentType]);
+
+  // 🎥 Fetch videos
+  useEffect(() => {
+    const fetchVideos = async () => {
+      if (!establishmentId || !establishmentType) return;
+
+      console.log(`🎥 [details] Cargando videos para ${establishmentType} ID:${establishmentId}`);
+
+      try {
+        const videosList = establishmentType === 'restaurant'
+          ? await establishmentService.getRestaurantVideos(establishmentId)
+          : await establishmentService.getToursAgencyVideos(establishmentId);
+        
+        console.log(`✅ [details] Encontrados ${videosList.length} videos`);
+        setVideos(videosList);
+      } catch (err) {
+        console.error('❌ [details] Error cargando videos:', err);
+        setVideos([]);
+      }
+    };
+
+    fetchVideos();
+  }, [establishmentId, establishmentType]);
+
+  // ⏰ Fetch horarios
+  useEffect(() => {
+    const fetchHorarios = async () => {
+      if (!establishmentId) return;
+
+      console.log(`⏰ [details] Cargando horarios para ID:${establishmentId}`);
+
+      try {
+        const horariosData = await establishmentService.getOpeningHours(establishmentId);
+        console.log(`✅ [details] Horarios cargados:`, horariosData);
+        setHorarios(horariosData);
+      } catch (err) {
+        console.error('❌ [details] Error cargando horarios:', err);
+        setHorarios(null);
+      }
+    };
+
+    fetchHorarios();
+  }, [establishmentId]);
 
   const handleEdit = () => {
     router.push(`/establishment/${establishmentId}/profile/edit`);
@@ -300,7 +404,7 @@ export default function EstablishmentDetailsPage() {
                 </div>
               )}
 
-              {/* Mapa */}
+              {/* Mapa - EXACTAMENTE igual al de inicio con íconos y colores */}
               {establishment.latitude && establishment.longitude ? (
                 <div className="mt-4 pt-4 border-t">
                   <ReadOnlyMap
@@ -308,7 +412,7 @@ export default function EstablishmentDetailsPage() {
                       lat: establishment.latitude,
                       lng: establishment.longitude
                     }}
-                    zoom={15}
+                    establishmentType={establishmentType}
                   />
                 </div>
               ) : (
@@ -370,6 +474,46 @@ export default function EstablishmentDetailsPage() {
             </CardContent>
           </Card>
 
+          {/* Horarios de Apertura */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Clock className="w-5 h-5" />
+                Horarios de Apertura
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {horarios && Object.keys(horarios).some(key => horarios[key as keyof OpeningHours]) ? (
+                <div className="space-y-3">
+                  {[
+                    { day: 'Lunes', open: horarios.monday_open_hour, close: horarios.monday_close_hour },
+                    { day: 'Martes', open: horarios.tuesday_open_hour, close: horarios.tuesday_close_hour },
+                    { day: 'Miércoles', open: horarios.wednesday_open_hour, close: horarios.wednesday_close_hour },
+                    { day: 'Jueves', open: horarios.thursday_open_hour, close: horarios.thursday_close_hour },
+                    { day: 'Viernes', open: horarios.friday_open_hour, close: horarios.friday_close_hour },
+                    { day: 'Sábado', open: horarios.saturday_open_hour, close: horarios.saturday_close_hour },
+                    { day: 'Domingo', open: horarios.sunday_open_hour, close: horarios.sunday_close_hour },
+                  ].map(({ day, open, close }) => (
+                    <div key={day} className="flex justify-between items-center py-2 border-b last:border-0">
+                      <span className="font-medium text-sm">{day}</span>
+                      {open && close ? (
+                        <span className="text-sm text-muted-foreground">
+                          {open} - {close}
+                        </span>
+                      ) : (
+                        <span className="text-sm text-muted-foreground italic">Cerrado</span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground italic text-center py-4">
+                  No hay horarios configurados
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Información Específica de Restaurante */}
           {isRestaurant(establishment) && (
             <Card>
@@ -422,42 +566,87 @@ export default function EstablishmentDetailsPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-6">
-                {/* Imágenes */}
+                {/* Imágenes - DINÁMICAS desde API */}
                 <div>
                   <div className="flex items-center gap-2 mb-3">
                     <ImageIcon className="w-4 h-4 text-muted-foreground" />
-                    <h3 className="font-medium">Imágenes</h3>
+                    <h3 className="font-medium">Imágenes ({images.length})</h3>
                   </div>
-                  <div className="text-center py-8 bg-muted/20 rounded-lg border-2 border-dashed">
-                    <ImageIcon className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground italic">
-                      No hay imágenes cargadas
-                    </p>
-                    {isOwner && (
-                      <p className="text-xs text-muted-foreground mt-2">
-                        Puedes agregar imágenes desde la sección de edición
+                  {images.length > 0 ? (
+                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                      {images.map((image) => {
+                        const imageUrl = establishmentType === 'restaurant'
+                          ? establishmentService.getRestaurantImageUrl(establishmentId, image.id)
+                          : establishmentService.getToursAgencyImageUrl(establishmentId, image.id);
+                        
+                        return (
+                          <div key={image.id} className="relative aspect-square rounded-lg overflow-hidden border bg-muted/20">
+                            <Image
+                              src={imageUrl}
+                              alt={'Imagen del establecimiento'}
+                              fill
+                              className="object-cover hover:scale-105 transition-transform duration-300"
+                              sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 bg-muted/20 rounded-lg border-2 border-dashed">
+                      <ImageIcon className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
+                      <p className="text-sm text-muted-foreground italic">
+                        No hay imágenes cargadas
                       </p>
-                    )}
-                  </div>
+                      {isOwner && (
+                        <p className="text-xs text-muted-foreground mt-2">
+                          Puedes agregar imágenes desde la sección de edición
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
-                {/* Videos */}
+                {/* Videos - DINÁMICOS desde API */}
                 <div>
                   <div className="flex items-center gap-2 mb-3">
                     <Video className="w-4 h-4 text-muted-foreground" />
-                    <h3 className="font-medium">Videos</h3>
+                    <h3 className="font-medium">Videos ({videos.length})</h3>
                   </div>
-                  <div className="text-center py-8 bg-muted/20 rounded-lg border-2 border-dashed">
-                    <Video className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
-                    <p className="text-sm text-muted-foreground italic">
-                      No hay videos cargados
-                    </p>
-                    {isOwner && (
-                      <p className="text-xs text-muted-foreground mt-2">
-                        Puedes agregar videos desde la sección de edición
+                  {videos.length > 0 ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {videos.map((video) => {
+                        const videoUrl = establishmentType === 'restaurant'
+                          ? establishmentService.getRestaurantVideoUrl(establishmentId, video.id)
+                          : establishmentService.getToursAgencyVideoUrl(establishmentId, video.id);
+                        
+                        return (
+                          <div key={video.id} className="relative aspect-video rounded-lg overflow-hidden border bg-black">
+                            <video
+                              src={videoUrl}
+                              controls
+                              className="w-full h-full"
+                              preload="metadata"
+                            >
+                              Tu navegador no soporta el tag de video.
+                            </video>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-center py-8 bg-muted/20 rounded-lg border-2 border-dashed">
+                      <Video className="w-12 h-12 text-muted-foreground mx-auto mb-2" />
+                      <p className="text-sm text-muted-foreground italic">
+                        No hay videos cargados
                       </p>
-                    )}
-                  </div>
+                      {isOwner && (
+                        <p className="text-xs text-muted-foreground mt-2">
+                          Puedes agregar videos desde la sección de edición
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             </CardContent>

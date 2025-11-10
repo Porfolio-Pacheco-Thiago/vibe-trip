@@ -4,10 +4,20 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { establishmentService, type RestaurantOut, type EstablishmentImageOut } from '@/services/establishmentService';
+import dynamic from 'next/dynamic';
+import { establishmentService, type RestaurantOut, type EstablishmentImageOut, type EstablishmentVideoOut, type OpeningHoursOut } from '@/services/establishmentService';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
-import { MapPin, Phone, Mail, Globe, Star, Users, Calendar, Clock, Building2 } from 'lucide-react';
+import { MapPin, Phone, Mail, Globe, Star, Users, Calendar, Clock, Building2, Facebook, Instagram, Twitter, Video, AlertCircle } from 'lucide-react';
+
+// Cargar mapa dinámicamente (solo en cliente)
+const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
+
+interface SocialNetworks {
+  facebook?: string;
+  instagram?: string;
+  twitter?: string;
+}
 
 export default function RestaurantDetailPage() {
   const params = useParams();
@@ -16,6 +26,9 @@ export default function RestaurantDetailPage() {
   
   const [restaurant, setRestaurant] = useState<RestaurantOut | null>(null);
   const [images, setImages] = useState<EstablishmentImageOut[]>([]);
+  const [videos, setVideos] = useState<EstablishmentVideoOut[]>([]);
+  const [openingHours, setOpeningHours] = useState<OpeningHoursOut | null>(null);
+  const [socialNetworks, setSocialNetworks] = useState<SocialNetworks>({});
   const [ownerName, setOwnerName] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,29 +37,71 @@ export default function RestaurantDetailPage() {
     const loadRestaurant = async () => {
       try {
         setLoading(true);
+        console.log(`🏪 [RestaurantDetail] Cargando restaurante ID: ${restaurantId}`);
         
-        // Obtener datos del restaurante
+        // 1. Obtener datos del restaurante
         const restaurantData = await establishmentService.getRestaurant(restaurantId, '');
+        console.log('✅ [RestaurantDetail] Datos del restaurante cargados:', restaurantData);
         setRestaurant(restaurantData);
         
-        // Obtener imágenes
-        const imagesData = await establishmentService.getRestaurantImages(restaurantId);
-        setImages(imagesData);
+        // 2. Obtener imágenes
+        try {
+          const imagesData = await establishmentService.getRestaurantImages(restaurantId);
+          console.log(`📸 [RestaurantDetail] Imágenes encontradas: ${imagesData.length}`);
+          setImages(imagesData);
+        } catch (err) {
+          console.warn('⚠️ [RestaurantDetail] No hay imágenes disponibles:', err);
+          setImages([]);
+        }
         
-        // Obtener nombre del owner/compañía
+        // 3. Obtener videos
+        try {
+          const videosData = await establishmentService.getRestaurantVideos(restaurantId);
+          console.log(`🎥 [RestaurantDetail] Videos encontrados: ${videosData.length}`);
+          setVideos(videosData);
+        } catch (err) {
+          console.warn('⚠️ [RestaurantDetail] No hay videos disponibles:', err);
+          setVideos([]);
+        }
+        
+        // 4. Obtener horarios de apertura
+        try {
+          const hoursData = await establishmentService.getOpeningHours(restaurantId);
+          console.log('🕒 [RestaurantDetail] Horarios cargados:', hoursData);
+          setOpeningHours(hoursData);
+        } catch (err) {
+          console.warn('⚠️ [RestaurantDetail] No hay horarios configurados:', err);
+          setOpeningHours(null);
+        }
+        
+        // 5. Procesar redes sociales
+        if (restaurantData.social_networks && Array.isArray(restaurantData.social_networks)) {
+          const socials: SocialNetworks = {};
+          restaurantData.social_networks.forEach((url: string) => {
+            if (url.includes('facebook.com')) socials.facebook = url;
+            else if (url.includes('instagram.com')) socials.instagram = url;
+            else if (url.includes('twitter.com')) socials.twitter = url;
+          });
+          console.log('📱 [RestaurantDetail] Redes sociales:', socials);
+          setSocialNetworks(socials);
+        }
+        
+        // 6. Obtener nombre del owner/compañía
         if (restaurantData.owner_id) {
           try {
             const ownerData = await establishmentService.getOwner(restaurantData.owner_id, '');
             setOwnerName(ownerData?.name || ownerData?.email || 'la compañía');
+            console.log('👤 [RestaurantDetail] Owner cargado:', ownerName);
           } catch (err) {
-            console.warn('No se pudo cargar el nombre del owner');
+            console.warn('⚠️ [RestaurantDetail] No se pudo cargar el nombre del owner');
             setOwnerName('la compañía');
           }
         }
         
+        console.log('🎉 [RestaurantDetail] Carga completa exitosa');
         setError(null);
       } catch (err) {
-        console.error('Error loading restaurant:', err);
+        console.error('❌ [RestaurantDetail] Error loading restaurant:', err);
         setError('No se pudo cargar la información del restaurante');
       } finally {
         setLoading(false);
@@ -137,9 +192,14 @@ export default function RestaurantDetailPage() {
             )}
 
             {/* Galería de Imágenes */}
-            {images.length > 1 && (
-              <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
-                <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Galería</h2>
+            <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
+              <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white flex items-center gap-2">
+                📸 Galería de Imágenes
+                {images.length > 0 && (
+                  <span className="text-sm font-normal text-gray-500">({images.length} {images.length === 1 ? 'imagen' : 'imágenes'})</span>
+                )}
+              </h2>
+              {images.length > 0 ? (
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   {images.map((image) => (
                     <div key={image.id} className="relative h-48 rounded-lg overflow-hidden">
@@ -152,8 +212,43 @@ export default function RestaurantDetailPage() {
                     </div>
                   ))}
                 </div>
-              </section>
-            )}
+              ) : (
+                <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg border border-gray-200 dark:border-gray-600">
+                  <AlertCircle className="w-5 h-5 text-gray-400" />
+                  <p className="text-gray-600 dark:text-gray-400">No hay imágenes disponibles para este restaurante</p>
+                </div>
+              )}
+            </section>
+
+            {/* Videos */}
+            <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
+              <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white flex items-center gap-2">
+                🎥 Videos
+                {videos.length > 0 && (
+                  <span className="text-sm font-normal text-gray-500">({videos.length} {videos.length === 1 ? 'video' : 'videos'})</span>
+                )}
+              </h2>
+              {videos.length > 0 ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {videos.map((video) => (
+                    <div key={video.id} className="relative rounded-lg overflow-hidden bg-black">
+                      <video
+                        controls
+                        className="w-full h-auto"
+                        src={establishmentService.getRestaurantVideoUrl(restaurantId, video.id)}
+                      >
+                        Tu navegador no soporta videos
+                      </video>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg border border-gray-200 dark:border-gray-600">
+                  <AlertCircle className="w-5 h-5 text-gray-400" />
+                  <p className="text-gray-600 dark:text-gray-400">No hay videos disponibles para este restaurante</p>
+                </div>
+              )}
+            </section>
 
             {/* Menú PDF */}
             {restaurant.menu_pdf_url && (

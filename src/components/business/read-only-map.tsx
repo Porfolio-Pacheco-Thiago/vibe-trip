@@ -6,6 +6,7 @@ interface ReadOnlyMapProps {
   address?: string;
   neighbourhood?: string;
   country?: string;
+  establishmentType?: 'restaurant' | 'tours-agency' | null;
 }
 
 const LeafletReadOnlyMap = dynamic<ReadOnlyMapProps>(

@@ -407,27 +407,39 @@ export const activityService = {
 
   // Helper: obtiene una actividad por ID y la mapea al formato de la app
   fetchAppActivityById: async (id: number): Promise<AppActivity> => {
+    console.log('🔍 fetchAppActivityById: Loading activity', id);
     const activity = await activityService.getActivityById(id);
+    console.log('📦 fetchAppActivityById: Got activity data:', activity);
     const appActivity = mapActivityOutToApp(activity);
     
     // Intentar cargar imágenes de la API
     try {
+      console.log('🖼️ fetchAppActivityById: Loading images for activity', id);
       const { activityMediaService } = await import('./activityMediaService');
       const images = await activityMediaService.getImages(id);
+      console.log('✅ fetchAppActivityById: Got', images.length, 'images:', images);
+      
       if (images.length > 0) {
-        const imageUrls = images.map(img => 
-          activityMediaService.getImageFileUrl(id, img.id)
-        );
+        const imageUrls = images.map(img => {
+          const url = activityMediaService.getImageFileUrl(id, img.id);
+          console.log('  📎 Image URL:', url);
+          return url;
+        });
         appActivity.media = { 
           photos: imageUrls 
         };
         appActivity.image = imageUrls[0]; // Primera imagen como principal
+        console.log('✨ fetchAppActivityById: Set main image to:', appActivity.image);
+        console.log('✨ fetchAppActivityById: Set photos:', appActivity.media.photos);
+      } else {
+        console.log('⚠️ fetchAppActivityById: No images found, using placeholder');
       }
     } catch (error) {
-      console.error('Error loading activity images:', error);
+      console.error('❌ fetchAppActivityById: Error loading activity images:', error);
       // Continuar con la imagen placeholder si hay error
     }
     
+    console.log('🎉 fetchAppActivityById: Returning activity with image:', appActivity.image);
     return appActivity;
   },
 

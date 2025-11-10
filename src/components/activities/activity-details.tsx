@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { activityMediaService, type ActivityImageOut, type ActivityVideoOut } from '@/services/activityMediaService';
 import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
 import { BackButton } from '@/components/shared';
 import dynamic from 'next/dynamic';
@@ -32,8 +31,6 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
   const { isLoggedIn } = useAuth();
   const { setSelectedActivity } = useBooking();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [activityImages, setActivityImages] = useState<ActivityImageOut[]>([]);
-  const [activityVideos, setActivityVideos] = useState<ActivityVideoOut[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(true);
   const [isReserving, setIsReserving] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
@@ -56,25 +53,14 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
     email: establishment.contact_email || activity.location.email,
   } : activity.location;
 
-  // Fetch activity images and videos
+  // Las imágenes ya vienen cargadas en activity.image y activity.media.photos
+  // gracias a fetchAppActivityById que las precarga
   useEffect(() => {
-    const fetchMedia = async () => {
-      try {
-        const [images, videos] = await Promise.all([
-          activityMediaService.getImages(activity.id),
-          activityMediaService.getVideos(activity.id),
-        ]);
-        setActivityImages(images);
-        setActivityVideos(videos);
-      } catch (error) {
-        console.error('Error fetching activity media:', error);
-        // Continue with default image if there's an error
-      } finally {
-        setLoadingMedia(false);
-      }
-    };
-
-    fetchMedia();
+    console.log('📸 Activity media loaded from API:');
+    console.log('  - Main image:', activity.image);
+    console.log('  - Photos:', activity.media?.photos?.length || 0);
+    console.log('  - All photos:', activity.media?.photos);
+    setLoadingMedia(false);
   }, [activity.id]);
 
   // Fetch establishment info
@@ -123,29 +109,19 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
     }, 300);
   };
 
-  // Prepare media array with both images and videos
-  const mediaItems: MediaItem[] = [
-    // Add API images
-    ...activityImages.map((img) => ({
-      type: 'image' as const,
-      url: activityMediaService.getImageFileUrl(activity.id, img.id),
-      id: img.id,
+  // Use images that come already loaded from activity object (from fetchAppActivityById)
+  const allMedia: MediaItem[] = [
+    // Use photos from activity.media.photos (already loaded by fetchAppActivityById)
+    ...(activity.media?.photos || []).map(url => ({ 
+      type: 'image' as const, 
+      url 
     })),
-    // Add API videos
-    ...activityVideos.map((vid) => ({
-      type: 'video' as const,
-      url: activityMediaService.getVideoFileUrl(activity.id, vid.id),
-      id: vid.id,
-    })),
+    // Fallback to activity.image if no media.photos
+    ...((!activity.media?.photos || activity.media.photos.length === 0) && activity.image 
+      ? [{ type: 'image' as const, url: activity.image }]
+      : []
+    ),
   ];
-  
-  // If no API media, use fallback from activity object
-  const allMedia = mediaItems.length > 0 
-    ? mediaItems
-    : [
-        ...(activity.media?.photos || [activity.image]).map(url => ({ type: 'image' as const, url })),
-        ...(activity.media?.videos || []).map(url => ({ type: 'video' as const, url })),
-      ];
 
   // Determine if the activity actually has meaningful media to show.
   // Treat single placeholder images as no-media so the media box hides.
@@ -526,6 +502,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                     address={locationData.address}
                     neighbourhood={locationData.city || locationData.neighborhood}
                     country={locationData.country}
+                    establishmentType={establishment?.type as 'restaurant' | 'tours-agency' | null}
                   />
                 </div>
               </div>
@@ -934,6 +911,7 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                         address={locationData.address}
                         neighbourhood={locationData.city || locationData.neighborhood}
                         country={locationData.country}
+                        establishmentType={establishment?.type as 'restaurant' | 'tours-agency' | null}
                       />
                     </div>
                   </div>

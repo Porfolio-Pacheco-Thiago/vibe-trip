@@ -304,16 +304,30 @@ export default function BusinessProfileEditor() {
             horarios: Object.values(bloques),
           }));
         } catch (e) {
-          console.error("[fetchProfile] Error al obtener horarios:", e);
+          console.warn("[fetchProfile] No hay horarios configurados o error al cargarlos:", e);
         }
         
         // --- Precargar imágenes ---
         try {
-          const imagesList = await establishmentMediaService.getImages(establishmentId);
+          console.log(`📸 [precarga-fotos] Cargando imágenes para ${establishmentType} ID:${establishmentId}`);
+          
+          // Usar la API correcta según el tipo
+          const imagesList = establishmentType === 'restaurant'
+            ? await establishmentService.getRestaurantImages(establishmentId)
+            : await establishmentService.getToursAgencyImages(establishmentId);
+          
+          console.log(`✅ [precarga-fotos] Encontradas ${imagesList.length} imágenes`);
+          
           const photoFiles: File[] = [];
           for (const img of imagesList) {
             try {
-              const url = establishmentMediaService.getImageFileUrl(establishmentId, img.id);
+              // Usar la URL correcta según el tipo
+              const url = establishmentType === 'restaurant'
+                ? establishmentService.getRestaurantImageUrl(establishmentId, img.id)
+                : establishmentService.getToursAgencyImageUrl(establishmentId, img.id);
+              
+              console.log(`📎 [precarga-fotos] Descargando imagen desde: ${url}`);
+              
               const fileRes = await fetch(url, {
                 headers: { Authorization: `Bearer ${token}` },
               });
@@ -321,26 +335,46 @@ export default function BusinessProfileEditor() {
                 const blob = await fileRes.blob();
                 const file = new File([blob], img.original_filename || `foto-${img.id}.jpg`, { type: img.mime_type || blob.type });
                 photoFiles.push(file);
+                console.log(`✓ [precarga-fotos] Imagen ${img.id} descargada correctamente`);
+              } else {
+                console.warn(`⚠ [precarga-fotos] Error al descargar imagen ${img.id}: ${fileRes.status}`);
               }
             } catch (e) {
               console.error('[precarga-fotos] Error al descargar una imagen:', e);
             }
           }
+          
           setProfile((prev) => ({
             ...prev,
             media: { ...prev.media, photos: photoFiles },
           }));
+          
+          console.log(`🎉 [precarga-fotos] Total descargadas: ${photoFiles.length} imágenes`);
         } catch (e) {
-          console.error('[precarga-fotos] Error al precargar imágenes:', e);
+          console.warn('[precarga-fotos] No hay imágenes o error al cargarlas:', e);
         }
         
         // --- Precargar videos ---
         try {
-          const videosList = await establishmentMediaService.getVideos(establishmentId);
+          console.log(`🎥 [precarga-videos] Cargando videos para ${establishmentType} ID:${establishmentId}`);
+          
+          // Usar la API correcta según el tipo
+          const videosList = establishmentType === 'restaurant'
+            ? await establishmentService.getRestaurantVideos(establishmentId)
+            : await establishmentService.getToursAgencyVideos(establishmentId);
+          
+          console.log(`✅ [precarga-videos] Encontrados ${videosList.length} videos`);
+          
           const videoFiles: File[] = [];
           for (const vid of videosList) {
             try {
-              const url = establishmentMediaService.getVideoFileUrl(establishmentId, vid.id);
+              // Usar la URL correcta según el tipo
+              const url = establishmentType === 'restaurant'
+                ? establishmentService.getRestaurantVideoUrl(establishmentId, vid.id)
+                : establishmentService.getToursAgencyVideoUrl(establishmentId, vid.id);
+              
+              console.log(`📎 [precarga-videos] Descargando video desde: ${url}`);
+              
               const fileRes = await fetch(url, {
                 headers: { Authorization: `Bearer ${token}` },
               });
@@ -348,17 +382,23 @@ export default function BusinessProfileEditor() {
                 const blob = await fileRes.blob();
                 const file = new File([blob], vid.original_filename || `video-${vid.id}.mp4`, { type: vid.mime_type || blob.type });
                 videoFiles.push(file);
+                console.log(`✓ [precarga-videos] Video ${vid.id} descargado correctamente`);
+              } else {
+                console.warn(`⚠ [precarga-videos] Error al descargar video ${vid.id}: ${fileRes.status}`);
               }
             } catch (e) {
               console.error('[precarga-videos] Error al descargar un video:', e);
             }
           }
+          
           setProfile((prev) => ({
             ...prev,
             media: { ...prev.media, videos: videoFiles },
           }));
+          
+          console.log(`🎉 [precarga-videos] Total descargados: ${videoFiles.length} videos`);
         } catch (e) {
-          console.error('[precarga-videos] Error al precargar videos:', e);
+          console.warn('[precarga-videos] No hay videos o error al cargarlos:', e);
         }
         
       } catch (e) {
