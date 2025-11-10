@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import type { CompanyProfile } from '@/types/company';
 import { ownerService, type OwnerOut } from '@/services/ownerService';
+import { establishmentService } from '@/services/establishmentService';
 import { BackButton } from '@/components/shared';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card } from '@/components/ui/card';
@@ -53,6 +54,7 @@ export default function CompanyProfilePage() {
   const router = useRouter();
   const { user, isLoggedIn, loading: authLoading, token } = useAuth();
   const [company, setCompany] = useState<CompanyProfile | null>(null);
+  const [establishmentsCount, setEstablishmentsCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
@@ -80,6 +82,20 @@ export default function CompanyProfilePage() {
         const mappedCompany = mapOwnerToCompany(ownerData);
         
         setCompany(mappedCompany);
+
+        // Cargar restaurantes y agencias de tours del owner actual usando endpoints específicos del owner
+        const [restaurants, toursAgencies] = await Promise.all([
+          establishmentService.listRestaurants(token, ownerData.id).catch(() => []),
+          establishmentService.listToursAgencies(token, ownerData.id).catch(() => [])
+        ]);
+
+        console.log('✅ Restaurants loaded from /restaurants/owner/{owner_id}:', restaurants.length);
+        console.log('✅ Tours agencies loaded from /tours-agencies/owner/{owner_id}:', toursAgencies.length);
+        console.log('✅ Total establishments (sum):', restaurants.length + toursAgencies.length);
+
+        // Calcular el total de establecimientos
+        const totalCount = restaurants.length + toursAgencies.length;
+        setEstablishmentsCount(totalCount);
       } catch (err) {
         console.error('❌ Error fetching company data:', err);
         setError(err instanceof Error ? err.message : 'Error al cargar los datos de la empresa');
@@ -368,7 +384,7 @@ export default function CompanyProfilePage() {
               <div>
                 <h4 className="font-semibold text-foreground">Establecimientos</h4>
                 <p className="text-sm text-muted-foreground">
-                  {company.establishmentIds.length} establecimiento{company.establishmentIds.length !== 1 ? 's' : ''}
+                  {establishmentsCount} establecimiento{establishmentsCount !== 1 ? 's' : ''}
                 </p>
               </div>
             </div>

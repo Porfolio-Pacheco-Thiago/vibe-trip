@@ -356,7 +356,42 @@ export const establishmentService = {
   },
 
   // GET /api/v1/restaurants/ - Listar todos los restaurantes
-  listRestaurants: async (token: string): Promise<RestaurantOut[]> => {
+  // GET /api/v1/restaurants/owner/{owner_id} - Get Owner Restaurants
+  listRestaurants: async (token: string, ownerId?: number): Promise<RestaurantOut[]> => {
+    // If ownerId is provided, use the owner-specific endpoint
+    if (ownerId !== undefined) {
+      console.log(`🔵 Obteniendo restaurantes del owner ${ownerId}`);
+      const res = await safeFetch(
+        buildApiUrl(`/restaurants/owner/${ownerId}`),
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      let responseData: unknown = null;
+      try {
+        responseData = await res.json();
+        console.log('📥 Restaurantes recibidos:', responseData);
+      } catch (e) {
+        console.error('❌ Error al parsear respuesta JSON:', e);
+      }
+
+      if (!res.ok) {
+        console.error('🔴 Error HTTP:', res.status, res.statusText);
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener restaurantes'
+        );
+        throw new Error(msg);
+      }
+
+      return responseData as RestaurantOut[];
+    }
+
+    // If no ownerId provided, list all restaurants
     console.log('🔵 Obteniendo lista de restaurantes');
     const res = await safeFetch(
       buildApiUrl('/restaurants/'),
