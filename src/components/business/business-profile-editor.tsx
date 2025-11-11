@@ -93,8 +93,8 @@ interface BusinessProfile {
     photos: File[];
     videos: File[];
   };
-  // Campos específicos de restaurante
   capacity?: number;
+  duration?: number; // in minutes
   menuPdf?: File | null;
   menuPdfUrl?: string;
   horarios?: HorarioBloque[];
@@ -200,13 +200,15 @@ export default function BusinessProfileEditor() {
 
   const handleDiasChange = (horarioIdx: number, dia: string) => {
     setProfile(prev => {
-      const newHorarios = [...(prev.horarios || [])];
-      const horario = newHorarios[horarioIdx];
-      if (horario.dias.includes(dia)) {
-        horario.dias = horario.dias.filter(d => d !== dia);
-      } else {
-        horario.dias = [...horario.dias, dia];
-      }
+      const prevHorarios = prev.horarios || [];
+      const newHorarios = prevHorarios.map((h, idx) => {
+        if (idx !== horarioIdx) return h;
+        const diasActuales = Array.isArray(h.dias) ? h.dias : [];
+        const nuevaLista = diasActuales.includes(dia)
+          ? diasActuales.filter(d => d !== dia)
+          : [...diasActuales, dia];
+        return { ...h, dias: nuevaLista };
+      });
       return { ...prev, horarios: newHorarios };
     });
     setHasChanges(true);
@@ -378,20 +380,25 @@ export default function BusinessProfileEditor() {
         setProfile(newProfile);
         // --- Precargar horarios ---
         try {
-          const horariosData: Record<string, any> = await establishmentService.getOpeningHours(establishmentId);
+          const horariosData: Record<string, any> = await establishmentService.getOpeningHours(establishmentId, establishmentType);
           const diasSemana = [
             "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
           ];
           const diasMap = [
             "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
           ];
+          
+          // Helper function to convert hour integer to HH:mm format
+          const hourToTimeString = (hour: number): string => {
+            return hour.toString().padStart(2, '0') + ':00';
+          };
+          
           const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
           diasMap.forEach((dia, idx) => {
-            const open = horariosData[`${dia}_open_hour`];
-            const close = horariosData[`${dia}_close_hour`];
-            if (open && close) {
-              const inicio = open.length >= 5 ? open.slice(0,5) : "";
-              const fin = close.length >= 5 ? close.slice(0,5) : "";
+            const dayData = horariosData[dia];
+            if (dayData && typeof dayData.opening_hour === 'number' && typeof dayData.closing_hour === 'number') {
+              const inicio = hourToTimeString(dayData.opening_hour);
+              const fin = hourToTimeString(dayData.closing_hour);
               const key = `${inicio}-${fin}`;
               if (!bloques[key]) {
                 bloques[key] = { dias: [diasSemana[idx]], inicio, fin };
@@ -400,8 +407,15 @@ export default function BusinessProfileEditor() {
               }
             }
           });
+          
+          // Update capacity and duration from the response
+          const capacity = typeof horariosData.capacity === 'number' ? horariosData.capacity : undefined;
+          const duration = typeof horariosData.duration === 'number' ? horariosData.duration : undefined;
+          
           setProfile((prev) => ({
             ...prev,
+            capacity: capacity,
+            duration: duration,
             horarios: Object.values(bloques),
           }));
         } catch (e) {
@@ -532,25 +546,53 @@ export default function BusinessProfileEditor() {
     type: profile.type.trim().length > 0,
     description: profile.description.trim().length > 0,
     contact: profile.phone.trim().length > 0 || profile.email.trim().length > 0,
+    capacity: profile.capacity && profile.capacity > 0,
+    duration: profile.duration && profile.duration > 0,
+    opening_hours: profile.horarios && profile.horarios.length > 0,
     address: profile.address.trim().length > 0,
     coordinates: profile.coordinates.lat !== 0 || profile.coordinates.lng !== 0,
     media: profile.media.photos.length > 0 || profile.media.videos.length > 0,
     urls: !urlErrors.website && !urlErrors.facebook && !urlErrors.instagram && !urlErrors.twitter && Object.values(linkErrors).every((err) => !err)
   };
 
-  const isProfileValid = Object.values(validationChecks).every(check => check);
-  
-  // Calcular progreso del perfil
-  const totalFields = 7; // nombre, tipo, descripción, contacto, dirección, ubicación, multimedia
-  const completedFields = [
-    validationChecks.name,
-    validationChecks.type,
-    validationChecks.description,
-    validationChecks.contact,
-    validationChecks.address,
-    validationChecks.coordinates,
-    validationChecks.media
-  ].filter(Boolean).length;
+  let isProfileValid = false;
+  let totalFields = 10;
+  let completedFields = 0;
+  if (profile.establishmentType === 'tours_agency') {
+    // For tours agencies we require only: name, type, description, contact, address and coordinates
+    isProfileValid = Boolean(
+      validationChecks.name &&
+      validationChecks.type &&
+      validationChecks.description &&
+      validationChecks.contact &&
+      validationChecks.address &&
+      validationChecks.coordinates
+    );
+    totalFields = 6;
+    completedFields = [
+      validationChecks.name,
+      validationChecks.type,
+      validationChecks.description,
+      validationChecks.contact,
+      validationChecks.address,
+      validationChecks.coordinates
+    ].filter(Boolean).length;
+  } else {
+    // For restaurants keep the more strict checks (including opening hours, duration, media, etc.)
+    isProfileValid = Object.values(validationChecks).every(check => Boolean(check));
+    completedFields = [
+      validationChecks.name,
+      validationChecks.type,
+      validationChecks.description,
+      validationChecks.contact,
+      validationChecks.capacity,
+      validationChecks.duration,
+      validationChecks.opening_hours,
+      validationChecks.address,
+      validationChecks.coordinates,
+      validationChecks.media
+    ].filter(Boolean).length;
+  }
   const profileProgress = Math.round((completedFields / totalFields) * 100);
 
   const handleInputChange = (field: string, value: any) => {
@@ -706,13 +748,9 @@ export default function BusinessProfileEditor() {
     console.log('📤 [handleSave] Tipo de establecimiento:', profile.establishmentType);
     console.log('📤 [handleSave] Profile completo:', JSON.stringify(profile, null, 2));
     
-    // Verificar que el payload no esté vacío
-    if (Object.keys(payload).length === 0) {
-      console.warn('⚠️ [handleSave] Payload vacío - no hay cambios para guardar');
-      setErrorMessage('No hay cambios para guardar');
-      setIsSaving(false);
-      return;
-    }
+    // Verificar si hay cambios en campos principales. Si no hay, continuamos
+    // porque puede que solo se quieran guardar horarios/ubicación/medios.
+    const hasProfilePayload = Object.keys(payload).length > 0;
     
     try {
       // Usar el endpoint correcto según el tipo de establecimiento
@@ -721,44 +759,49 @@ export default function BusinessProfileEditor() {
       // Normalizar la URL base (quitar /api/v1 si existe para evitar duplicación)
       const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
       
-      if (profile.establishmentType === 'restaurant') {
-        const endpoint = `${baseUrl}/api/v1/restaurants/${profile.id}`;
-        
-        const response = await fetch(endpoint, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
-        });
-        
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.detail || `Error HTTP ${response.status}: ${response.statusText}`);
+      if (hasProfilePayload) {
+        if (profile.establishmentType === 'restaurant') {
+          const endpoint = `${baseUrl}/api/v1/restaurants/${profile.id}`;
+
+          const response = await fetch(endpoint, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`,
+            },
+            body: JSON.stringify(payload),
+          });
+
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || `Error HTTP ${response.status}: ${response.statusText}`);
+          }
+
+          result = await response.json();
+        } else if (profile.establishmentType === 'tours_agency') {
+          const endpoint = `${baseUrl}/api/v1/tours-agencies/${profile.id}`;
+
+          const response = await fetch(endpoint, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`,
+            },
+            body: JSON.stringify(payload),
+          });
+
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || `Error HTTP ${response.status}: ${response.statusText}`);
+          }
+
+          result = await response.json();
+        } else {
+          throw new Error(`Tipo de establecimiento desconocido: ${profile.establishmentType}`);
         }
-        
-        result = await response.json();
-      } else if (profile.establishmentType === 'tours_agency') {
-        const endpoint = `${baseUrl}/api/v1/tours-agencies/${profile.id}`;
-        
-        const response = await fetch(endpoint, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
-        });
-        
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.detail || `Error HTTP ${response.status}: ${response.statusText}`);
-        }
-        
-        result = await response.json();
       } else {
-        throw new Error(`Tipo de establecimiento desconocido: ${profile.establishmentType}`);
+        // No hay cambios en datos principales; continuar con horarios/ubicación/medios
+        console.log('⚠️ [handleSave] No hay cambios en el payload principal; se procederá a guardar horarios/ubicación/medios si hay cambios.');
       }
     } catch (e: any) {
       console.error("[handleSave] Error al guardar perfil:", e.message);
@@ -988,73 +1031,72 @@ export default function BusinessProfileEditor() {
         const nombreDias = [
           "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
         ];
-        const horariosPayload: Record<string, string | null> = {};
-        diasMap.forEach((dia) => {
-          horariosPayload[`${dia}_open_hour`] = null;
-          horariosPayload[`${dia}_close_hour`] = null;
-        });
-        // Función para formatear a HH:mm:ss o null (backend acepta este formato)
-        function toBackendTime(val: string): string | null {
-          if (!val) return null;
-          // Si ya está en formato HH:mm, convertir a HH:mm:ss
-          if (/^\d{2}:\d{2}$/.test(val)) return `${val}:00`;
-          // Si ya tiene segundos, dejarlo así
-          if (/^\d{2}:\d{2}:\d{2}$/.test(val)) return val;
-          return val; // fallback
+
+        // Función para convertir tiempo "HH:mm" a hora entera (0-23)
+        function timeStringToHour(val: string): number | undefined {
+          if (!val) return undefined;
+          // Extraer la hora de formatos como "09:00", "09:00:00", "9:00"
+          const match = val.match(/^(\d{1,2}):/);
+          if (match) {
+            const hour = parseInt(match[1], 10);
+            if (hour >= 0 && hour <= 23) {
+              return hour;
+            }
+          }
+          return undefined;
         }
+
+        // Construir payload en forma nested según EstablishmentAvailabilityBase
+        // { capacity: number, duration: number, monday?: { opening_hour: number, closing_hour: number }, ... }
+        const capacityNum = profile.capacity && profile.capacity > 0 ? profile.capacity : 1;
+        const durationNum = profile.duration && profile.duration > 0 ? profile.duration : 1;
+
+        const availabilityPayload: Record<string, any> = {
+          capacity: capacityNum,
+          duration: durationNum,
+        };
+
         profile.horarios.forEach((bloque) => {
+          const inicioHour = timeStringToHour(bloque.inicio);
+          const finHour = timeStringToHour(bloque.fin);
           bloque.dias.forEach((diaNombre) => {
             const idx = nombreDias.indexOf(diaNombre);
             if (idx !== -1) {
-              const diaKey = diasMap[idx];
-              const inicio = toBackendTime(bloque.inicio);
-              const fin = toBackendTime(bloque.fin);
-              horariosPayload[`${diaKey}_open_hour`] = inicio;
-              horariosPayload[`${diaKey}_close_hour`] = fin;
+              const diaKey = diasMap[idx]; // monday, tuesday, ...
+              // Inicializar si no existe
+              if (!availabilityPayload[diaKey]) availabilityPayload[diaKey] = {};
+              if (inicioHour !== undefined) availabilityPayload[diaKey].opening_hour = inicioHour;
+              if (finHour !== undefined) availabilityPayload[diaKey].closing_hour = finHour;
             }
           });
         });
-        const fullPayload = { establishment_id: profile.id, ...horariosPayload };
-        
-        // Determinar endpoint según tipo
-        const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
-        const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
-        
-        const horariosEndpoint = profile.establishmentType === 'restaurant'
-          ? `${baseUrl}/api/v1/restaurant-opening-hours`
-          : `${baseUrl}/api/v1/establishment-opening-hours`;
-        
-        // Intentar actualizar
-        const updateResponse = await fetch(`${horariosEndpoint}/${profile.id}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`,
-          },
-          body: JSON.stringify(horariosPayload),
-        });
-        
-        if (updateResponse.ok) {
-          // Success - horarios actualizados
-        } else if (updateResponse.status === 404) {
-          // No existen, crear nuevos
-          const createResponse = await fetch(horariosEndpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`,
-            },
-            body: JSON.stringify(fullPayload),
-          });
-          
-          if (!createResponse.ok) {
-            // Horarios no soportados - continuar sin error
-            console.warn('[handleSave] Endpoint de horarios no disponible (404)');
+
+        // Prefer using the service helpers so endpoint logic stays centralized
+        try {
+          await establishmentService.updateOpeningHours(establishmentId, availabilityPayload as any, (profile.establishmentType as 'restaurant' | 'tours_agency'), token);
+        } catch (updateErr: any) {
+          // If update failed because resource not found, try create
+          const msg = String(updateErr?.message || updateErr || '');
+          if (/not found|no se encontraron horarios|404/i.test(msg)) {
+            try {
+              const createPayload: Record<string, any> = { ...availabilityPayload };
+              createPayload.establishment_id = profile.id;
+              createPayload.capacity = capacityNum;
+              createPayload.duration = durationNum;
+
+              await establishmentService.createOpeningHours(establishmentId, createPayload as any, (profile.establishmentType as 'restaurant' | 'tours_agency'), token);
+            } catch (createErr: any) {
+              // Ignore creation errors (horarios are optional)
+              console.warn('[handleSave] No se pudieron crear los horarios (opcional):', createErr?.message || createErr);
+            }
+          } else {
+            // Other errors are non-blocking but report
+            console.warn('[handleSave] No se pudieron actualizar los horarios (opcional):', updateErr?.message || updateErr);
           }
         }
       } catch (err: any) {
         // Horarios son opcionales - solo advertir, no bloquear
-        console.warn('[handleSave] No se pudieron guardar los horarios (opcional):', err.message);
+        console.warn('[handleSave] No se pudieron guardar los horarios (opcional):', err?.message || err);
       }
     }
     
@@ -1160,10 +1202,6 @@ export default function BusinessProfileEditor() {
                 <span className="text-emerald-600 mt-0.5">✓</span>
                 <span>Ubicación exacta en el mapa</span>
               </div>
-              <div className="flex items-start gap-2">
-                <span className="text-emerald-600 mt-0.5">✓</span>
-                <span>Horarios de atención</span>
-              </div>
               {profile.establishmentType === 'restaurant' && (
                 <>
                   <div className="flex items-start gap-2">
@@ -1173,6 +1211,10 @@ export default function BusinessProfileEditor() {
                   <div className="flex items-start gap-2">
                     <span className="text-emerald-600 mt-0.5">✓</span>
                     <span>Capacidad del local</span>
+                  </div>
+                  <div className="flex items-start gap-2">
+                    <span className="text-emerald-600 mt-0.5">✓</span>
+                    <span>Horarios de atención</span>
                   </div>
                 </>
               )}
@@ -1285,7 +1327,7 @@ export default function BusinessProfileEditor() {
                   
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <Label htmlFor="capacity">Capacidad (opcional)</Label>
+                      <Label htmlFor="capacity">Capacidad</Label>
                       {profile.capacity && profile.capacity > 0 && (
                         <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
                           ✓ {profile.capacity} personas
@@ -1305,6 +1347,31 @@ export default function BusinessProfileEditor() {
                     <p className="mt-1 text-xs text-muted-foreground">Capacidad máxima de comensales en tu restaurante</p>
                   </div>
                   
+                  <div className="w-full">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <Label htmlFor="duration">Duración promedio de la visita (minutos)</Label>
+                      {profile.duration && profile.duration > 0 && (
+                        <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
+                          ✓ {profile.duration} minutos
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="w-full">
+                      <Input
+                        id="duration"
+                        type="number"
+                        min="10"
+                        max="480"
+                        value={profile.duration || ''}
+                        onChange={(e) => handleInputChange("duration", e.target.value ? Number(e.target.value) : undefined)}
+                        placeholder="Ej: 90"
+                        className="mt-1.5 w-full"
+                      />
+                      <p className="mt-1 text-xs text-muted-foreground">Duración promedio de la visita de un cliente en tu restaurante</p>
+                    </div>
+                  </div>
+
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <Label htmlFor="menuPdf">Menú (PDF - opcional)</Label>
@@ -1489,108 +1556,110 @@ export default function BusinessProfileEditor() {
                 )}
               </div>
 
-              <div className="border-t border-border pt-4 mt-6">
-                <div className="flex items-center justify-between mb-3">
-                  <Label className="flex items-center gap-2">
-                    <span className="text-lg">🕒</span>
-                    Horarios de atención (opcional)
-                  </Label>
-                  {profile.horarios && profile.horarios.length > 0 && (
-                    <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
-                      ✓ {profile.horarios.length} horario{profile.horarios.length !== 1 ? 's' : ''}
-                    </Badge>
-                  )}
-                </div>
-                
-                {(!profile.horarios || profile.horarios.length === 0) && (
-                  <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                    <p className="text-sm text-blue-800">
-                      💡 Agregá los horarios de atención para que tus clientes sepan cuándo visitarte
-                    </p>
+              {profile.establishmentType === 'restaurant' && (
+                <div className="border-t border-border pt-4 mt-6">
+                  <div className="flex items-center justify-between mb-3">
+                    <Label className="flex items-center gap-2">
+                      <span className="text-lg">🕒</span>
+                      Horarios de atención (opcional)
+                    </Label>
+                    {profile.horarios && profile.horarios.length > 0 && (
+                      <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
+                        ✓ {profile.horarios.length} horario{profile.horarios.length !== 1 ? 's' : ''}
+                      </Badge>
+                    )}
                   </div>
-                )}
-                
-                <div className="flex flex-col gap-4">
-                  {profile.horarios?.map((horario: { dias: string[], inicio: string, fin: string }, idx: number) => (
-                    <div key={idx} className="flex flex-col gap-3 border rounded-lg p-4 bg-gradient-to-br from-muted/30 to-muted/10 shadow-sm">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-sm font-medium">Horario {idx + 1}</Label>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => removeHorario(idx)}
-                          className="h-7 px-2 text-destructive hover:text-destructive hover:bg-red-50"
-                        >
-                          <XCircle className="h-4 w-4 mr-1" />
-                          Eliminar
-                        </Button>
-                      </div>
-                      
-                      <div>
-                        <Label className="text-xs text-muted-foreground mb-2 block">Días de la semana:</Label>
-                        <div className="flex flex-wrap gap-2">
-                          {diasSemana.map((dia) => {
-                            const seleccionado = horario.dias.includes(dia);
-                            return (
-                              <button
-                                type="button"
-                                key={dia}
-                                className={[
-                                  "px-3 py-1.5 rounded-md text-xs font-medium border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1",
-                                  seleccionado
-                                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
-                                    : "bg-background border-border text-muted-foreground hover:bg-primary/10 hover:border-primary/50"
-                                ].join(" ")}
-                                onClick={function(e) {
-                                  e.preventDefault();
-                                  handleDiasChange(idx, dia);
-                                }}
-                                aria-pressed={seleccionado}
-                              >
-                                {dia.slice(0, 3)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                      
-                      <div className="flex gap-3 items-center pt-2">
-                        <div className="flex-1">
-                          <Label htmlFor={`inicio-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Desde:</Label>
-                          <Input
-                            id={`inicio-${idx}`}
-                            type="time"
-                            value={horario.inicio}
-                            onChange={(e) => handleHorarioChange(idx, "inicio", e.target.value)}
-                            className="w-full"
-                          />
-                        </div>
-                        <div className="flex-1">
-                          <Label htmlFor={`fin-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Hasta:</Label>
-                          <Input
-                            id={`fin-${idx}`}
-                            type="time"
-                            value={horario.fin}
-                            onChange={(e) => handleHorarioChange(idx, "fin", e.target.value)}
-                            className="w-full"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
                   
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={addHorario}
-                    className="w-full gap-2 border-dashed hover:border-primary hover:bg-primary/5"
-                  >
-                    <span className="text-lg">+</span>
-                    Agregar nuevo horario
-                  </Button>
+                  {(!profile.horarios || profile.horarios.length === 0) && (
+                    <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                      <p className="text-sm text-blue-800">
+                        💡 Agregá los horarios de atención para que tus clientes sepan cuándo visitarte
+                      </p>
+                    </div>
+                  )}
+                  
+                  <div className="flex flex-col gap-4">
+                    {profile.horarios?.map((horario: { dias: string[], inicio: string, fin: string }, idx: number) => (
+                      <div key={idx} className="flex flex-col gap-3 border rounded-lg p-4 bg-gradient-to-br from-muted/30 to-muted/10 shadow-sm">
+                        <div className="flex items-center justify-between">
+                          <Label className="text-sm font-medium">Horario {idx + 1}</Label>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => removeHorario(idx)}
+                            className="h-7 px-2 text-destructive hover:text-destructive hover:bg-red-50"
+                          >
+                            <XCircle className="h-4 w-4 mr-1" />
+                            Eliminar
+                          </Button>
+                        </div>
+                        
+                        <div>
+                          <Label className="text-xs text-muted-foreground mb-2 block">Días de la semana:</Label>
+                          <div className="flex flex-wrap gap-2">
+                            {diasSemana.map((dia) => {
+                              const seleccionado = horario.dias.includes(dia);
+                              return (
+                                <button
+                                  type="button"
+                                  key={dia}
+                                  className={[
+                                    "px-3 py-1.5 rounded-md text-xs font-medium border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1",
+                                    seleccionado
+                                      ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                                      : "bg-background border-border text-muted-foreground hover:bg-primary/10 hover:border-primary/50"
+                                  ].join(" ")}
+                                  onClick={function(e) {
+                                    e.preventDefault();
+                                    handleDiasChange(idx, dia);
+                                  }}
+                                  aria-pressed={seleccionado}
+                                >
+                                  {dia.slice(0, 3)}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                        
+                        <div className="flex gap-3 items-center pt-2">
+                          <div className="flex-1">
+                            <Label htmlFor={`inicio-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Desde:</Label>
+                            <Input
+                              id={`inicio-${idx}`}
+                              type="time"
+                              value={horario.inicio}
+                              onChange={(e) => handleHorarioChange(idx, "inicio", e.target.value)}
+                              className="w-full"
+                            />
+                          </div>
+                          <div className="flex-1">
+                            <Label htmlFor={`fin-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Hasta:</Label>
+                            <Input
+                              id={`fin-${idx}`}
+                              type="time"
+                              value={horario.fin}
+                              onChange={(e) => handleHorarioChange(idx, "fin", e.target.value)}
+                              className="w-full"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                    
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={addHorario}
+                      className="w-full gap-2 border-dashed hover:border-primary hover:bg-primary/5"
+                    >
+                      <span className="text-lg">+</span>
+                      Agregar nuevo horario
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="border-t border-border pt-4 mt-6">
                 <div className="flex items-center justify-between mb-3">
@@ -1760,55 +1829,57 @@ export default function BusinessProfileEditor() {
           </Card>
 
           {/* Media Gallery */}
-          <Card className="border-border bg-card p-6">
-            <div className="mb-6 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-fuchsia-100 dark:bg-fuchsia-900 border border-border shadow">
-                  <Upload className="h-5 w-5 text-primary" />
+          {profile.establishmentType === 'restaurant' && (
+            <Card className="border-border bg-card p-6">
+              <div className="mb-6 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-fuchsia-100 dark:bg-fuchsia-900 border border-border shadow">
+                    <Upload className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-semibold text-foreground">Fotos y videos *</h2>
+                    <p className="text-sm text-muted-foreground">Subí al menos una imagen o video de tu establecimiento</p>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="text-xl font-semibold text-foreground">Fotos y videos *</h2>
-                  <p className="text-sm text-muted-foreground">Subí al menos una imagen o video de tu establecimiento</p>
-                </div>
+                {validationChecks.media && (
+                  <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
+                    ✓ {profile.media.photos.length} foto{profile.media.photos.length !== 1 ? 's' : ''} {profile.media.videos.length > 0 ? `+ ${profile.media.videos.length} video${profile.media.videos.length !== 1 ? 's' : ''}` : ''}
+                  </Badge>
+                )}
               </div>
-              {validationChecks.media && (
-                <Badge variant="outline" className="text-green-600 border-green-300 bg-green-50">
-                  ✓ {profile.media.photos.length} foto{profile.media.photos.length !== 1 ? 's' : ''} {profile.media.videos.length > 0 ? `+ ${profile.media.videos.length} video${profile.media.videos.length !== 1 ? 's' : ''}` : ''}
-                </Badge>
+
+              {!validationChecks.media && (
+                <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <p className="text-sm text-amber-800">
+                    ⚠️ Debes subir al menos una foto o video para mostrar tu establecimiento
+                  </p>
+                </div>
               )}
-            </div>
 
-            {!validationChecks.media && (
-              <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
-                <p className="text-sm text-amber-800">
-                  ⚠️ Debes subir al menos una foto o video para mostrar tu establecimiento
-                </p>
+              <MediaGallery
+                photos={profile.media.photos}
+                videos={profile.media.videos}
+                onPhotosChange={(photos) => {
+                  setProfile((prev) => ({ ...prev, media: { ...prev.media, photos } }))
+                  setHasChanges(true)
+                }}
+                onVideosChange={(videos) => {
+                  setProfile((prev) => ({ ...prev, media: { ...prev.media, videos } }))
+                  setHasChanges(true)
+                }}
+              />
+              
+              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <p className="text-sm text-blue-800 font-medium mb-2">💡 Tips para mejores fotos:</p>
+                <ul className="text-xs text-blue-700 space-y-1 ml-4 list-disc">
+                  <li>Usá fotos de alta calidad y bien iluminadas</li>
+                  <li>Mostrá diferentes ángulos de tu establecimiento</li>
+                  <li>Incluí fotos del interior, exterior y detalles únicos</li>
+                  <li>Las primeras 3 fotos son las más importantes (se muestran primero)</li>
+                </ul>
               </div>
-            )}
-
-            <MediaGallery
-              photos={profile.media.photos}
-              videos={profile.media.videos}
-              onPhotosChange={(photos) => {
-                setProfile((prev) => ({ ...prev, media: { ...prev.media, photos } }))
-                setHasChanges(true)
-              }}
-              onVideosChange={(videos) => {
-                setProfile((prev) => ({ ...prev, media: { ...prev.media, videos } }))
-                setHasChanges(true)
-              }}
-            />
-            
-            <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-              <p className="text-sm text-blue-800 font-medium mb-2">💡 Tips para mejores fotos:</p>
-              <ul className="text-xs text-blue-700 space-y-1 ml-4 list-disc">
-                <li>Usá fotos de alta calidad y bien iluminadas</li>
-                <li>Mostrá diferentes ángulos de tu establecimiento</li>
-                <li>Incluí fotos del interior, exterior y detalles únicos</li>
-                <li>Las primeras 3 fotos son las más importantes (se muestran primero)</li>
-              </ul>
-            </div>
-          </Card>
+            </Card>
+          )}
         </div>
 
         {/* Sidebar */}
@@ -1848,6 +1919,22 @@ export default function BusinessProfileEditor() {
                 {validationChecks.contact ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
                 <span>Contacto</span>
               </div>
+              {profile.establishmentType === 'restaurant' && (
+                <>
+                  <div className={`flex items-center gap-2 text-sm ${validationChecks.capacity ? 'text-green-600' : 'text-muted-foreground'}`}>
+                    {validationChecks.capacity ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                    <span>Capacidad</span>
+                  </div>
+                  <div className={`flex items-center gap-2 text-sm ${validationChecks.duration ? 'text-green-600' : 'text-muted-foreground'}`}>
+                    {validationChecks.duration ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                    <span>Duración promedio de la visita</span>
+                  </div>
+                  <div className={`flex items-center gap-2 text-sm ${validationChecks.opening_hours ? 'text-green-600' : 'text-muted-foreground'}`}>
+                    {validationChecks.opening_hours ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                    <span>Horarios de atención</span>
+                  </div>
+                </>
+              )}
               <div className={`flex items-center gap-2 text-sm ${validationChecks.address ? 'text-green-600' : 'text-muted-foreground'}`}>
                 {validationChecks.address ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
                 <span>Dirección</span>
@@ -1856,10 +1943,12 @@ export default function BusinessProfileEditor() {
                 {validationChecks.coordinates ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
                 <span>Ubicación en mapa</span>
               </div>
-              <div className={`flex items-center gap-2 text-sm ${validationChecks.media ? 'text-green-600' : 'text-muted-foreground'}`}>
-                {validationChecks.media ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
-                <span>Fotos/Videos</span>
-              </div>
+              {profile.establishmentType === 'restaurant' && (
+                <div className={`flex items-center gap-2 text-sm ${validationChecks.media ? 'text-green-600' : 'text-muted-foreground'}`}>
+                  {validationChecks.media ? <CircleCheck className="h-4 w-4" /> : <CircleAlert className="h-4 w-4" />}
+                  <span>Fotos/Videos</span>
+                </div>
+              )}
             </div>
 
             {/* Action Buttons */}

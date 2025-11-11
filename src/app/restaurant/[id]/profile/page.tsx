@@ -43,7 +43,7 @@ import {
 import {
   establishmentService,
   type RestaurantOut,
-  type OpeningHoursOut,
+  type EstablishmentAvailabilityOut,
 } from '@/services/establishmentService';
 import { establishmentMediaService } from '@/services/establishmentMediaService';
 import { useAuth } from '@/contexts/auth-context';
@@ -54,17 +54,23 @@ import { getEstablishmentRoute } from '@/lib/establishment-routes';
 const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
 
 // Helper para formatear horarios
-const formatSchedule = (openingHours: OpeningHoursOut | null) => {
+const formatSchedule = (openingHours: EstablishmentAvailabilityOut | null) => {
   if (!openingHours) return null;
   
+  // Helper to convert hour number (0-23) to "HH:mm" string
+  const hourToTimeString = (hour: number | undefined): string | undefined => {
+    if (typeof hour !== 'number') return undefined;
+    return hour.toString().padStart(2, '0') + ':00';
+  };
+  
   const days = [
-    { name: 'Lunes', open: openingHours.monday_open_hour, close: openingHours.monday_close_hour },
-    { name: 'Martes', open: openingHours.tuesday_open_hour, close: openingHours.tuesday_close_hour },
-    { name: 'Miércoles', open: openingHours.wednesday_open_hour, close: openingHours.wednesday_close_hour },
-    { name: 'Jueves', open: openingHours.thursday_open_hour, close: openingHours.thursday_close_hour },
-    { name: 'Viernes', open: openingHours.friday_open_hour, close: openingHours.friday_close_hour },
-    { name: 'Sábado', open: openingHours.saturday_open_hour, close: openingHours.saturday_close_hour },
-    { name: 'Domingo', open: openingHours.sunday_open_hour, close: openingHours.sunday_close_hour },
+    { name: 'Lunes', open: hourToTimeString(openingHours.monday?.opening_hour), close: hourToTimeString(openingHours.monday?.closing_hour) },
+    { name: 'Martes', open: hourToTimeString(openingHours.tuesday?.opening_hour), close: hourToTimeString(openingHours.tuesday?.closing_hour) },
+    { name: 'Miércoles', open: hourToTimeString(openingHours.wednesday?.opening_hour), close: hourToTimeString(openingHours.wednesday?.closing_hour) },
+    { name: 'Jueves', open: hourToTimeString(openingHours.thursday?.opening_hour), close: hourToTimeString(openingHours.thursday?.closing_hour) },
+    { name: 'Viernes', open: hourToTimeString(openingHours.friday?.opening_hour), close: hourToTimeString(openingHours.friday?.closing_hour) },
+    { name: 'Sábado', open: hourToTimeString(openingHours.saturday?.opening_hour), close: hourToTimeString(openingHours.saturday?.closing_hour) },
+    { name: 'Domingo', open: hourToTimeString(openingHours.sunday?.opening_hour), close: hourToTimeString(openingHours.sunday?.closing_hour) },
   ];
   
   return days;
@@ -198,7 +204,7 @@ const DataField = ({
 interface EstablishmentProfile extends RestaurantOut {
   photos: string[];
   videos: string[];
-  openingHours?: OpeningHoursOut | null;
+  openingHours?: EstablishmentAvailabilityOut | null;
 }
 
 export default function EstablishmentProfilePage() {
@@ -233,9 +239,9 @@ export default function EstablishmentProfilePage() {
       setEstablishmentType('restaurant');
 
       // Cargar horarios
-      let openingHours: OpeningHoursOut | null = null;
+      let openingHours: EstablishmentAvailabilityOut | null = null;
       try {
-        openingHours = await establishmentService.getOpeningHours(establishmentIdFromUrl);
+        openingHours = await establishmentService.getOpeningHours(establishmentIdFromUrl, 'restaurant');
       } catch (e) {
         console.error('Error al cargar horarios:', e);
       }
@@ -386,6 +392,13 @@ export default function EstablishmentProfilePage() {
                           icon={Users} 
                           label="Capacidad" 
                           value={`${profile.capacity} personas`} 
+                        />
+                      )}
+                      {profile.openingHours?.duration && (
+                        <DataField
+                          icon={Clock}
+                          label="Duración Estimada de Visita"
+                          value={`${profile.openingHours.duration} minutos`}
                         />
                       )}
                     </div>
