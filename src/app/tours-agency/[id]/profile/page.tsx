@@ -200,11 +200,7 @@ const DataField = ({
   </div>
 );
 
-interface EstablishmentProfile extends ToursAgencyOut {
-  photos: string[];
-  videos: string[];
-  openingHours?: EstablishmentAvailabilityOut | null;
-}
+interface EstablishmentProfile extends ToursAgencyOut {}
 
 export default function EstablishmentProfilePage() {
   const { token, user } = useAuth();
@@ -237,41 +233,8 @@ export default function EstablishmentProfilePage() {
       // Set establishment type (hardcoded for tours-agency route)
       setEstablishmentType('tours_agency');
 
-      // Cargar horarios
-      let openingHours: EstablishmentAvailabilityOut | null = null;
-      try {
-        openingHours = await establishmentService.getOpeningHours(establishmentIdFromUrl, 'tours_agency');
-      } catch (e) {
-        console.error('Error al cargar horarios:', e);
-      }
-
-            // Cargar imágenes
-      let photos: string[] = [];
-      try {
-        const imagesList = await establishmentMediaService.getImages(establishmentIdFromUrl);
-        photos = imagesList.map(img => 
-          establishmentMediaService.getImageFileUrl(establishmentIdFromUrl, img.id)
-        );
-      } catch (e) {
-        console.error('Error al cargar imágenes:', e);
-      }
-
-      // Cargar videos
-      let videos: string[] = [];
-      try {
-        const videosList = await establishmentMediaService.getVideos(establishmentIdFromUrl);
-        videos = videosList.map(vid => 
-          establishmentMediaService.getVideoFileUrl(establishmentIdFromUrl, vid.id)
-        );
-      } catch (e) {
-        console.error('Error al cargar videos:', e);
-      }
-
       const sanitizedProfile: EstablishmentProfile = {
-        ...establishment,
-        photos,
-        videos,
-        openingHours,
+        ...establishment
       };
 
       setProfile(sanitizedProfile);
