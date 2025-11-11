@@ -45,7 +45,7 @@ async def create_restaurant_reservation(
         matching_slot = next((s for s in slots if s.start_time == reservation_time), None)
 
         if not matching_slot:
-            raise HTTPException(status_code=400, detail="El horario no coincide con ningún slot disponible")
+            raise HTTPException(status_code=404, detail="Slot not found for the requested date and time")
 
         slot = matching_slot        
 
