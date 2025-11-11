@@ -3,7 +3,7 @@ from typing import List, Optional
 import math
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from sqlalchemy import select, and_, false
+from sqlalchemy import select, and_, false, delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -660,6 +660,42 @@ async def create_restaurant_availability(
     await db.commit()
     await db.refresh(availability)
     
+     # 5️⃣ Generar automáticamente RestaurantSlots para los próximos 30 días
+    today = date.today()
+    end_date = today + timedelta(days=7)  # Generar 2 semanas de slots
+    duration = timedelta(hours=availability.duration)
+
+    weekday_open_close = {
+        0: (availability.monday_open_hour, availability.monday_close_hour),
+        1: (availability.tuesday_open_hour, availability.tuesday_close_hour),
+        2: (availability.wednesday_open_hour, availability.wednesday_close_hour),
+        3: (availability.thursday_open_hour, availability.thursday_close_hour),
+        4: (availability.friday_open_hour, availability.friday_close_hour),
+        5: (availability.saturday_open_hour, availability.saturday_close_hour),
+        6: (availability.sunday_open_hour, availability.sunday_close_hour),
+    }
+
+    for day_offset in range((end_date - today).days + 1):
+        current_date = today + timedelta(days=day_offset)
+        weekday = current_date.weekday()
+        open_hour, close_hour = weekday_open_close.get(weekday, (None, None))
+        if not open_hour or not close_hour:
+            continue
+
+        current_time = datetime.combine(current_date, open_hour)
+        close_time = datetime.combine(current_date, close_hour)
+
+        while current_time + duration <= close_time:
+            slot = RestaurantSlot(
+                restaurant_id=restaurant_id,
+                slot_date=current_date,
+                start_time=current_time.time(),
+                current_capacity=availability.capacity,
+            )
+            db.add(slot)
+            current_time += duration
+
+    await db.commit()
     # Convert back to response format
     return RestaurantAvailabilityOut(
         restaurant_id=availability.restaurant_id,
@@ -747,6 +783,43 @@ async def update_restaurant_availability(
     await db.commit()
     await db.refresh(availability)
     
+    await db.execute(
+        delete(RestaurantSlot).where(RestaurantSlot.restaurant_id == restaurant_id, RestaurantSlot.slot_date >= date.today())
+    )
+    await db.commit()
+
+    # 6️⃣ Regenerar nuevos slots
+    days_to_generate = 7
+    duration_hours = payload.duration
+    weekday_fields = {
+        0: (availability.monday_open_hour, availability.monday_close_hour),
+        1: (availability.tuesday_open_hour, availability.tuesday_close_hour),
+        2: (availability.wednesday_open_hour, availability.wednesday_close_hour),
+        3: (availability.thursday_open_hour, availability.thursday_close_hour),
+        4: (availability.friday_open_hour, availability.friday_close_hour),
+        5: (availability.saturday_open_hour, availability.saturday_close_hour),
+        6: (availability.sunday_open_hour, availability.sunday_close_hour),
+    }
+
+    today = date.today()
+    for i in range(days_to_generate):
+        current_date = today + timedelta(days=i)
+        weekday = current_date.weekday()
+        open_hour, close_hour = weekday_fields[weekday]
+
+        if open_hour and close_hour:
+            current_time = datetime.combine(current_date, open_hour)
+            end_time = datetime.combine(current_date, close_hour)
+            while current_time < end_time:
+                db.add(RestaurantSlot(
+                    restaurant_id=restaurant_id,
+                    slot_date=current_date,
+                    start_time=current_time.time(),
+                    current_capacity=payload.capacity,
+                ))
+                current_time += timedelta(hours=duration_hours)
+
+    await db.commit()
     # Convert back to response format
     return RestaurantAvailabilityOut(
         restaurant_id=availability.restaurant_id,

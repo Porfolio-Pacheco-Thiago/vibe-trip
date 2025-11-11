@@ -17,17 +17,27 @@ async def create_tour_reservation(
     db: AsyncSession = Depends(get_session),
 ):
     try:
+        print(
+    "📅 Debug filters:",
+    reservation_in.tour_id,
+    reservation_in.date,
+    reservation_in.time
+)
         result = await db.execute(
-            select(TourSlot).where(
-                (TourSlot.tour_id == reservation_in.tour_id) &
-                (TourSlot.slot_date == reservation_in.date) &
+            select(TourSlot)
+            .where(
+                (TourSlot.tour_id == reservation_in.tour_id) 
+                &
+                (TourSlot.slot_date == reservation_in.date) 
+                &
                 (TourSlot.start_time == reservation_in.time)
             )
         )
-        slot: TourSlot = result.scalars().first()
+        
+        slot: TourSlot | None = result.scalar_one_or_none()
 
         if not slot:
-            raise HTTPException(status_code=404, detail="Tour slot not found")
+            raise HTTPException(status_code=404, detail=f"Tour slot not found {slot}")
 
         if slot.current_capacity < reservation_in.attendees:
             raise HTTPException(status_code=400, detail="Not enough capacity for this slot")

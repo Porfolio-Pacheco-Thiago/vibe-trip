@@ -3,7 +3,7 @@ from typing import List, Optional
 import math
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, delete
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -594,6 +594,42 @@ async def create_tour_availability(
     await db.commit()
     await db.refresh(availability)
     
+    # 🧩 Generar automáticamente los TourSlot para los próximos 7 días
+    days_ahead = 7
+    today = datetime.utcnow().date()
+
+    # Mapear días de la semana a los campos del modelo
+    day_map = {
+        0: (availability.monday_open_hour, availability.monday_close_hour),
+        1: (availability.tuesday_open_hour, availability.tuesday_close_hour),
+        2: (availability.wednesday_open_hour, availability.wednesday_close_hour),
+        3: (availability.thursday_open_hour, availability.thursday_close_hour),
+        4: (availability.friday_open_hour, availability.friday_close_hour),
+        5: (availability.saturday_open_hour, availability.saturday_close_hour),
+        6: (availability.sunday_open_hour, availability.sunday_close_hour),
+    }
+
+    for i in range(days_ahead):
+        current_date = today + timedelta(days=i)
+        weekday = current_date.weekday()
+        open_hour, close_hour = day_map[weekday]
+
+        if open_hour and close_hour:
+            current_time = datetime.combine(current_date, open_hour)
+            close_time = datetime.combine(current_date, close_hour)
+
+            while current_time < close_time:
+                db.add(
+                    TourSlot(
+                        tour_id=tour_id,
+                        slot_date=current_date,             # YYYY-MM-DD
+                        start_time=current_time.time(),     # HH:MM:SS
+                        current_capacity=availability.capacity,
+                    )
+                )
+                current_time += timedelta(hours=availability.duration)
+
+    await db.commit()
     # Convert back to response format
     return TourAvailabilityOut(
         tour_id=availability.tour_id,
@@ -692,6 +728,51 @@ async def update_tour_availability(
     await db.commit()
     await db.refresh(availability)
     
+    from datetime import datetime, timedelta
+
+    today = datetime.utcnow().date()
+
+    # Borrar todos los slots futuros (sin tocar los del pasado)
+    await db.execute(
+        delete(TourSlot).where(
+            TourSlot.tour_id == tour_id,
+            TourSlot.slot_date >= today,
+        )
+    )
+
+    # Regenerar los próximos 7 días de slots
+    days_ahead = 7
+    day_map = {
+        0: (availability.monday_open_hour, availability.monday_close_hour),
+        1: (availability.tuesday_open_hour, availability.tuesday_close_hour),
+        2: (availability.wednesday_open_hour, availability.wednesday_close_hour),
+        3: (availability.thursday_open_hour, availability.thursday_close_hour),
+        4: (availability.friday_open_hour, availability.friday_close_hour),
+        5: (availability.saturday_open_hour, availability.saturday_close_hour),
+        6: (availability.sunday_open_hour, availability.sunday_close_hour),
+    }
+
+    for i in range(days_ahead):
+        current_date = today + timedelta(days=i)
+        weekday = current_date.weekday()
+        open_hour, close_hour = day_map[weekday]
+
+        if open_hour and close_hour:
+            current_time = datetime.combine(current_date, open_hour)
+            close_time = datetime.combine(current_date, close_hour)
+
+            while current_time < close_time:
+                db.add(
+                    TourSlot(
+                        tour_id=tour_id,
+                        slot_date=current_date,             # YYYY-MM-DD
+                        start_time=current_time.time(),     # HH:MM:SS
+                        current_capacity=availability.capacity,
+                    )
+                )
+                current_time += timedelta(hours=availability.duration)
+
+    await db.commit()
     # Convert back to response format
     return TourAvailabilityOut(
         tour_id=availability.tour_id,

@@ -18,17 +18,43 @@ async def create_restaurant_reservation(
     db: AsyncSession = Depends(get_session),
 ):
     try:
+        from datetime import time as time_type
+
+        # --- Buscar todos los slots de ese restaurante y fecha ---
         result = await db.execute(
             select(RestaurantSlot).where(
                 (RestaurantSlot.restaurant_id == reservation_in.restaurant_id) &
-                (RestaurantSlot.slot_date == reservation_in.date) &
-                (RestaurantSlot.start_time == reservation_in.time)
+                (RestaurantSlot.slot_date == reservation_in.date)
             )
         )
-        slot: RestaurantSlot = result.scalars().first()
+        slots = result.scalars().all()
 
-        if not slot:
-            raise HTTPException(status_code=404, detail="Restaurant slot not found")
+        print("=== DEBUG SLOTS ===")
+        for s in slots:
+            print(f"Slot: {s.start_time} (type={type(s.start_time)})")
+        print(f"Requested time: {reservation_in.time} (type={type(reservation_in.time)})")
+
+        # --- Asegurar que reservation_in.time sea un objeto time ---
+        if isinstance(reservation_in.time, str):
+            h, m, s = map(int, reservation_in.time.split(":"))
+            reservation_time = time_type(h, m, s)
+        else:
+            reservation_time = reservation_in.time
+
+        # --- Buscar coincidencia exacta ---
+        matching_slot = next((s for s in slots if s.start_time == reservation_time), None)
+
+        if not matching_slot:
+            raise HTTPException(status_code=400, detail="El horario no coincide con ningún slot disponible")
+
+        slot = matching_slot        
+
+        if slot is None:
+            raise HTTPException(
+            status_code=404,
+            detail=f"No existe un slot exactamente a las {reservation_in.time} para este restaurante"
+        )
+        print(slot.start_time)
 
         if slot.current_capacity < reservation_in.attendees:
             raise HTTPException(status_code=400, detail="Not enough capacity for this slot")
