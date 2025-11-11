@@ -1,0 +1,21 @@
+from datetime import date, time
+from sqlalchemy import ForeignKey, Integer, Date, Time
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from vibetrip_backend.db.base import Base
+
+
+class RestaurantReservation(Base):
+    __tablename__ = "restaurant_reservation"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("tourists.id"), nullable=False)
+    restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurants.id"), nullable=False)
+    reservation_date: Mapped[date] = mapped_column(Date, nullable=False)
+    reservation_time: Mapped[time] = mapped_column(Time, nullable=False)
+    attendees: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+    # Relaciones ORM (no crean columnas)
+    user = relationship("Tourist", back_populates="restaurant_reservations")
+    restaurant = relationship("Restaurant", back_populates="reservations")

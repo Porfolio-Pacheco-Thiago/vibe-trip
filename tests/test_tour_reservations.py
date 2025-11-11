@@ -1,0 +1,280 @@
+"""Tests for tour reservation management."""
+
+from datetime import date, time
+from decimal import Decimal
+
+import pytest
+import pytest_asyncio
+from httpx import AsyncClient
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from vibetrip_backend.core.roles import ROLES
+from vibetrip_backend.core.security import create_access_token, hash_password
+from vibetrip_backend.models.owner import Owner
+from vibetrip_backend.models.tour import Tour
+from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
+from vibetrip_backend.models.tour_slot import TourSlot
+from vibetrip_backend.models.tourist import Tourist
+from vibetrip_backend.models.tours_agency import ToursAgency
+
+
+@pytest_asyncio.fixture
+async def tourist_user(db_session: AsyncSession):
+    """Create a verified tourist user."""
+    tourist = Tourist(
+        email="tourist@example.com",
+        hashed_password=hash_password("password123!"),
+        is_verified=True,
+    )
+    db_session.add(tourist)
+    await db_session.commit()
+    await db_session.refresh(tourist)
+
+    token = create_access_token(sub=str(tourist.id), role=ROLES.TOURIST)
+    return {"tourist": tourist, "token": token}
+
+
+@pytest_asyncio.fixture
+async def owner_user(db_session: AsyncSession):
+    """Create a verified owner user."""
+    owner = Owner(
+        email="owner@example.com",
+        hashed_password=hash_password("password123!"),
+        name="Test Owner",
+        is_verified=True,
+    )
+    db_session.add(owner)
+    await db_session.commit()
+    await db_session.refresh(owner)
+
+    token = create_access_token(sub=str(owner.id), role=ROLES.OWNER)
+    return {"owner": owner, "token": token}
+
+
+@pytest_asyncio.fixture
+async def tour_with_slot(db_session: AsyncSession, owner_user):
+    """Create a tour with an available slot."""
+    owner = owner_user["owner"]
+
+    agency = ToursAgency(
+        owner_id=owner.id,
+        title="Test Tours Agency",
+        description="Adventure tours",
+        contact_email="agency@example.com",
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1426",
+        additional_info="Floor 3",
+        formatted_address="Av. Corrientes 1234, Buenos Aires",
+        latitude=-34.6037,
+        longitude=-58.3816,
+    )
+    db_session.add(agency)
+    await db_session.commit()
+    await db_session.refresh(agency)
+
+    tour = Tour(
+        agency_id=agency.id,
+        title="City Walking Tour",
+        description="Explore the city",
+        price=Decimal("29.99"),
+        capacity=15,
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1002",
+        additional_info="Meeting point: Plaza",
+        formatted_address="Plaza de Mayo, Buenos Aires",
+        latitude=-34.6083,
+        longitude=-58.3712,
+    )
+    db_session.add(tour)
+    await db_session.commit()
+    await db_session.refresh(tour)
+
+    # Create a slot with available capacity
+    slot = TourSlot(
+        tour_id=tour.id,
+        slot_date=date(2025, 12, 15),
+        start_time=time(10, 0),
+        current_capacity=10,
+    )
+    db_session.add(slot)
+    await db_session.commit()
+    await db_session.refresh(slot)
+
+    return {"tour": tour, "slot": slot, "agency": agency}
+
+
+@pytest.mark.asyncio
+async def test_create_tour_reservation_success(
+    client: AsyncClient, tourist_user, tour_with_slot, db_session: AsyncSession
+):
+    """Test successfully creating a tour reservation as a tourist."""
+    tour = tour_with_slot["tour"]
+    slot = tour_with_slot["slot"]
+    token = tourist_user["token"]
+
+    reservation_data = {
+        "tour_id": tour.id,
+        "date": "2025-12-15",
+        "time": "10:00:00",
+        "attendees": 3,
+    }
+
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 201
+    assert response.json()["message"] == "Reservation created successfully"
+
+    # Verify slot capacity was updated
+    await db_session.refresh(slot)
+    assert slot.current_capacity == 7  # 10 - 3
+
+
+@pytest.mark.asyncio
+async def test_create_tour_reservation_without_token(
+    client: AsyncClient, tour_with_slot
+):
+    """Test creating a tour reservation without authentication fails."""
+    tour = tour_with_slot["tour"]
+
+    reservation_data = {
+        "tour_id": tour.id,
+        "date": "2025-12-15",
+        "time": "10:00:00",
+        "attendees": 3,
+    }
+
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_create_tour_reservation_as_owner_fails(
+    client: AsyncClient, owner_user, tour_with_slot
+):
+    """Test creating a tour reservation as an owner fails."""
+    tour = tour_with_slot["tour"]
+    token = owner_user["token"]
+
+    reservation_data = {
+        "tour_id": tour.id,
+        "date": "2025-12-15",
+        "time": "10:00:00",
+        "attendees": 3,
+    }
+
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 403
+    assert "tourist" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_create_tour_reservation_slot_not_found(
+    client: AsyncClient, tourist_user, tour_with_slot
+):
+    """Test creating a reservation for a non-existent slot fails."""
+    tour = tour_with_slot["tour"]
+    token = tourist_user["token"]
+
+    reservation_data = {
+        "tour_id": tour.id,
+        "date": "2025-12-20",  # Different date, slot doesn't exist
+        "time": "10:00:00",
+        "attendees": 3,
+    }
+
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 404
+    assert "slot not found" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_create_tour_reservation_insufficient_capacity(
+    client: AsyncClient, tourist_user, tour_with_slot, db_session: AsyncSession
+):
+    """Test creating a reservation with insufficient capacity fails."""
+    tour = tour_with_slot["tour"]
+    token = tourist_user["token"]
+
+    reservation_data = {
+        "tour_id": tour.id,
+        "date": "2025-12-15",
+        "time": "10:00:00",
+        "attendees": 15,  # More than available capacity (10)
+    }
+
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 400
+    assert "capacity" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_multiple_tour_reservations_update_capacity(
+    client: AsyncClient, tourist_user, tour_with_slot, db_session: AsyncSession
+):
+    """Test multiple reservations correctly update slot capacity."""
+    tour = tour_with_slot["tour"]
+    slot = tour_with_slot["slot"]
+    token = tourist_user["token"]
+
+    # First reservation
+    reservation_data_1 = {
+        "tour_id": tour.id,
+        "date": "2025-12-15",
+        "time": "10:00:00",
+        "attendees": 3,
+    }
+
+    response1 = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data_1,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response1.status_code == 201
+    await db_session.refresh(slot)
+    assert slot.current_capacity == 7  # 10 - 3
+
+    # Second reservation
+    reservation_data_2 = {
+        "tour_id": tour.id,
+        "date": "2025-12-15",
+        "time": "10:00:00",
+        "attendees": 4,
+    }
+
+    response2 = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data_2,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response2.status_code == 201
+    await db_session.refresh(slot)
+    assert slot.current_capacity == 3  # 7 - 4
