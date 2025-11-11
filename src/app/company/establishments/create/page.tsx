@@ -44,6 +44,7 @@ interface FormData {
   type: EstablishmentType;
   title: string;
   description: string;
+  capacity: number; // Requerido para restaurantes
   
   // Contacto
   contact_email: string;
@@ -75,6 +76,7 @@ export default function CreateEstablishmentPage() {
     type: 'restaurant',
     title: '',
     description: '',
+    capacity: 50, // Valor por defecto para restaurantes
     contact_email: user?.email || '', // Pre-llenar con email del dueño/empresa
     contact_phone: '',
     website: '',
@@ -173,6 +175,26 @@ export default function CreateEstablishmentPage() {
         variant: 'destructive',
       });
       return false;
+    }
+    
+    // Capacidad es obligatoria solo para restaurantes
+    if (formData.type === 'restaurant') {
+      if (!formData.capacity || formData.capacity < 1) {
+        toast({
+          title: 'Campo obligatorio faltante',
+          description: 'Debes especificar la capacidad del restaurante (mínimo 1 persona)',
+          variant: 'destructive',
+        });
+        return false;
+      }
+      if (formData.capacity > 1000) {
+        toast({
+          title: 'Capacidad muy alta',
+          description: 'La capacidad no puede ser superior a 1000 personas',
+          variant: 'destructive',
+        });
+        return false;
+      }
     }
     
     return true;

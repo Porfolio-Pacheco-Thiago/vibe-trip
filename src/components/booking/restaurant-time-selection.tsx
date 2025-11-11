@@ -172,81 +172,93 @@ export default function RestaurantTimeSelection({ restaurant }: RestaurantTimeSe
 
   return (
     <main className="min-h-screen bg-background">
-      <div className="mx-auto max-w-4xl px-4 py-6 lg:py-8">
+      <div className="mx-auto max-w-6xl px-4 py-6 lg:py-8">
         <BackButton variant="minimal" className="mb-6" />
 
         <h1 className="mb-6 text-2xl font-bold text-foreground lg:text-3xl">
           Reservar Mesa
         </h1>
 
-        <div className="grid gap-6 lg:grid-cols-2">
-          {/* Restaurant Summary */}
-          <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
-            <div className="flex gap-4">
-              <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-md lg:h-32 lg:w-32">
-                <Image
-                  src="/placeholder.svg"
-                  alt={restaurant.title}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-              <div className="flex-1">
-                <h2 className="mb-2 font-bold text-foreground lg:text-lg">
-                  {restaurant.title}
-                </h2>
-                <p className="mb-2 text-sm text-muted-foreground">
-                  {restaurant.description}
-                </p>
-                <div className="flex items-center gap-1 text-sm text-muted-foreground">
+        {/* Restaurant Summary - Full Width */}
+        <div className="mb-6 rounded-lg border border-border bg-card p-6 shadow-sm">
+          <div className="flex gap-6">
+            <div className="relative h-32 w-32 flex-shrink-0 overflow-hidden rounded-lg lg:h-40 lg:w-40">
+              <Image
+                src="/placeholder.svg"
+                alt={restaurant.title}
+                fill
+                className="object-cover"
+                priority
+              />
+            </div>
+            <div className="flex-1">
+              <h2 className="mb-3 text-xl font-bold text-foreground lg:text-2xl">
+                {restaurant.title}
+              </h2>
+              <p className="mb-3 text-base text-muted-foreground leading-relaxed">
+                {restaurant.description || 'Disfruta de una experiencia gastronómica única en nuestro restaurante.'}
+              </p>
+              <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                <div className="flex items-center gap-2">
                   <Users className="h-4 w-4" />
-                  <span>Capacidad: {restaurant.capacity || 'No especificada'}</span>
+                  <span>Capacidad: {restaurant.capacity || '8 personas por mesa'}</span>
                 </div>
+                {restaurant.formatted_address && (
+                  <div className="flex items-center gap-2">
+                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span>{restaurant.formatted_address}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>        {/* Calendar - Full Width */}
+        <div className="mb-6 rounded-lg border border-border bg-card p-6 shadow-sm">
+          <div className="mb-6 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-foreground">
+              Seleccionar Fecha
+            </h2>
+            <div className="flex items-center gap-3">
+              <span className="text-base font-medium text-muted-foreground">
+                {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+              </span>
+              <div className="flex gap-1">
+                <button
+                  onClick={previousMonth}
+                  className="rounded-lg p-2 hover:bg-accent transition-colors"
+                  aria-label="Mes anterior"
+                >
+                  <ChevronLeft className="h-5 w-5" />
+                </button>
+                <button
+                  onClick={nextMonth}
+                  className="rounded-lg p-2 hover:bg-accent transition-colors"
+                  aria-label="Mes siguiente"
+                >
+                  <ChevronRight className="h-5 w-5" />
+                </button>
               </div>
             </div>
           </div>
 
-          {/* Calendar */}
-          <div className="rounded-lg border border-border bg-card p-4 shadow-sm lg:col-span-2">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-foreground">
-                Seleccionar Fecha
-              </h2>
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-muted-foreground">
-                  {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
-                </span>
-                <div className="flex gap-1">
-                  <button
-                    onClick={previousMonth}
-                    className="rounded-md p-2 hover:bg-accent"
-                    aria-label="Mes anterior"
-                  >
-                    <ChevronLeft className="h-5 w-5" />
-                  </button>
-                  <button
-                    onClick={nextMonth}
-                    className="rounded-md p-2 hover:bg-accent"
-                    aria-label="Mes siguiente"
-                  >
-                    <ChevronRight className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Calendar Grid */}
-            <div className="grid grid-cols-7 gap-2 mb-6">
+          {/* Calendar Grid */}
+          <div className="mb-6">
+            <div className="grid grid-cols-7 gap-2 mb-2">
               {/* Day Names */}
               {dayNames.map((day) => (
                 <div
                   key={day}
-                  className="py-2 text-center text-sm font-medium text-muted-foreground"
+                  className="py-3 text-center text-sm font-semibold text-muted-foreground"
                 >
                   {day}
                 </div>
               ))}
+            </div>
 
+            <div className="grid grid-cols-7 gap-2">
               {/* Empty cells for days before month starts */}
               {Array.from({ length: startingDayOfWeek }).map((_, index) => (
                 <div key={`empty-${index}`} />
@@ -264,6 +276,7 @@ export default function RestaurantTimeSelection({ restaurant }: RestaurantTimeSe
                 const today = new Date();
                 today.setHours(0, 0, 0, 0);
                 const isPast = date < today;
+                const isToday = date.toDateString() === today.toDateString();
 
                 return (
                   <button
@@ -271,10 +284,14 @@ export default function RestaurantTimeSelection({ restaurant }: RestaurantTimeSe
                     onClick={() => handleDateClick(date)}
                     disabled={isPast}
                     className={`
-                      aspect-square rounded-md p-2 text-sm transition-colors
-                      ${selected ? 'bg-primary font-bold text-primary-foreground' : ''}
-                      ${!selected && !isPast ? 'hover:bg-accent text-foreground' : ''}
-                      ${isPast ? 'cursor-not-allowed text-muted-foreground/30' : ''}
+                      aspect-square rounded-lg p-3 text-sm font-medium transition-all hover:scale-105
+                      ${selected 
+                        ? 'bg-primary text-primary-foreground shadow-lg ring-2 ring-primary/20' 
+                        : !isPast 
+                          ? 'bg-card hover:bg-accent text-foreground border border-border hover:border-primary/50' 
+                          : 'cursor-not-allowed text-muted-foreground/30 bg-muted/50'
+                      }
+                      ${isToday && !selected ? 'ring-2 ring-blue-200 bg-blue-50' : ''}
                     `}
                   >
                     {day}
@@ -282,74 +299,130 @@ export default function RestaurantTimeSelection({ restaurant }: RestaurantTimeSe
                 );
               })}
             </div>
-
-            {/* Selected Date Display */}
-            <div className="mb-4 rounded-lg bg-tertiary/20 p-4">
-              <p className="text-center text-foreground">
-                <span className="font-medium">Fecha seleccionada: </span>
-                <span className="font-bold">
-                  {formatSelectedDate(selectedDate)}
-                </span>
-              </p>
-            </div>
           </div>
 
-          {/* Time Slots */}
-          <div className="rounded-lg border border-border bg-card p-4 shadow-sm lg:col-span-2">
-            <h2 className="mb-4 text-lg font-bold text-foreground flex items-center gap-2">
-              <Clock className="h-5 w-5" />
-              Horarios Disponibles
-            </h2>
-            
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-              {timeSlots.map((slot) => {
-                const isAvailable = slot.availableSpots > 0;
-                const isSelected = selectedTimeSlot === slot.time;
-                
-                return (
-                  <button
-                    key={slot.time}
-                    onClick={() => isAvailable && setSelectedTimeSlot(slot.time)}
-                    disabled={!isAvailable}
-                    className={`
-                      relative p-3 rounded-lg border transition-all
-                      ${isSelected 
-                        ? 'bg-primary text-primary-foreground border-primary' 
-                        : isAvailable 
-                          ? 'bg-card hover:bg-accent border-border text-foreground' 
-                          : 'bg-muted border-border text-muted-foreground cursor-not-allowed opacity-60'
-                      }
-                      ${!isAvailable ? 'line-through' : ''}
-                    `}
-                  >
-                    <div className="text-center">
-                      <div className="font-semibold text-lg mb-1">
-                        {slot.time}
-                      </div>
-                      <div className="text-xs">
-                        {isAvailable 
-                          ? `${slot.availableSpots} ${slot.availableSpots === 1 ? 'lugar disponible' : 'lugares disponibles'}`
-                          : 'Lleno'
-                        }
-                      </div>
-                    </div>
-                    {!isAvailable && (
-                      <div className="absolute inset-0 flex items-center justify-center">
-                        <div className="w-full h-0.5 bg-muted-foreground transform rotate-12"></div>
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            
-            {timeSlots.length === 0 && (
-              <div className="text-center py-8 text-muted-foreground">
-                <Clock className="h-12 w-12 mx-auto mb-3 opacity-50" />
-                <p>No hay horarios disponibles para esta fecha</p>
+          {/* Selected Date Display */}
+          <div className="rounded-lg bg-blue-50 border border-blue-200 p-4">
+            <p className="text-center text-blue-800">
+              <span className="font-medium">📅 Fecha seleccionada: </span>
+              <span className="font-bold">
+                {formatSelectedDate(selectedDate)}
+              </span>
+            </p>
+          </div>
+        </div>
+
+        {/* Time Slots - Full Width */}
+        <div className="rounded-lg border border-border bg-card p-6 shadow-sm">
+          <h2 className="mb-6 text-xl font-bold text-foreground flex items-center gap-2">
+            <Clock className="h-6 w-6" />
+            Horarios Disponibles para {formatSelectedDate(selectedDate)}
+          </h2>
+          
+          {/* Separar horarios por categorías */}
+          <div className="space-y-6">
+            {/* Horarios de Almuerzo */}
+            <div>
+              <h3 className="mb-3 text-base font-semibold text-foreground">Almuerzo</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                {timeSlots
+                  .filter(slot => parseInt(slot.time.split(':')[0]) < 16)
+                  .map((slot) => {
+                    const isAvailable = slot.availableSpots > 0;
+                    const isSelected = selectedTimeSlot === slot.time;
+                    
+                    return (
+                      <button
+                        key={slot.time}
+                        onClick={() => isAvailable && setSelectedTimeSlot(slot.time)}
+                        disabled={!isAvailable}
+                        className={`
+                          relative p-4 rounded-lg border transition-all hover:scale-105
+                          ${isSelected 
+                            ? 'bg-primary text-primary-foreground border-primary shadow-lg ring-2 ring-primary/20' 
+                            : isAvailable 
+                              ? 'bg-card hover:bg-accent border-border text-foreground hover:border-primary/50' 
+                              : 'bg-muted border-border text-muted-foreground cursor-not-allowed opacity-50'
+                          }
+                        `}
+                      >
+                        <div className="text-center">
+                          <div className="font-bold text-lg mb-1">
+                            {slot.time}
+                          </div>
+                          <div className="text-xs font-medium">
+                            {isAvailable 
+                              ? `${slot.availableSpots} ${slot.availableSpots === 1 ? 'lugar' : 'lugares'}`
+                              : 'Lleno'
+                            }
+                          </div>
+                        </div>
+                        {!isAvailable && (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="w-full h-px bg-destructive"></div>
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
               </div>
-            )}
+            </div>
+
+            {/* Horarios de Cena */}
+            <div>
+              <h3 className="mb-3 text-base font-semibold text-foreground">Cena</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+                {timeSlots
+                  .filter(slot => parseInt(slot.time.split(':')[0]) >= 16)
+                  .map((slot) => {
+                    const isAvailable = slot.availableSpots > 0;
+                    const isSelected = selectedTimeSlot === slot.time;
+                    
+                    return (
+                      <button
+                        key={slot.time}
+                        onClick={() => isAvailable && setSelectedTimeSlot(slot.time)}
+                        disabled={!isAvailable}
+                        className={`
+                          relative p-4 rounded-lg border transition-all hover:scale-105
+                          ${isSelected 
+                            ? 'bg-primary text-primary-foreground border-primary shadow-lg ring-2 ring-primary/20' 
+                            : isAvailable 
+                              ? 'bg-card hover:bg-accent border-border text-foreground hover:border-primary/50' 
+                              : 'bg-muted border-border text-muted-foreground cursor-not-allowed opacity-50'
+                          }
+                        `}
+                      >
+                        <div className="text-center">
+                          <div className="font-bold text-lg mb-1">
+                            {slot.time}
+                          </div>
+                          <div className="text-xs font-medium">
+                            {isAvailable 
+                              ? `${slot.availableSpots} ${slot.availableSpots === 1 ? 'lugar' : 'lugares'}`
+                              : 'Lleno'
+                            }
+                          </div>
+                        </div>
+                        {!isAvailable && (
+                          <div className="absolute inset-0 flex items-center justify-center">
+                            <div className="w-full h-px bg-destructive"></div>
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
           </div>
+          
+          {timeSlots.length === 0 && (
+            <div className="text-center py-12 text-muted-foreground">
+              <Clock className="h-16 w-16 mx-auto mb-4 opacity-30" />
+              <p className="text-lg">No hay horarios disponibles para esta fecha</p>
+              <p className="text-sm">Por favor, selecciona otra fecha</p>
+            </div>
+          )}
         </div>
 
         {/* Selected Time Display */}

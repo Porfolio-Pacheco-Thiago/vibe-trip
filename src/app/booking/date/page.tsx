@@ -2,40 +2,46 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { establishmentService, type RestaurantOut } from '@/services/establishmentService';
-import RestaurantTimeSelection from '@/components/booking/restaurant-time-selection';
+import { bookingService, type BookingEntity } from '@/services/bookingService';
+import BookingTimeSelection from '@/components/booking/booking-time-selection';
 import { BackButton } from '@/components/shared';
 
-export default function RestaurantBookingDatePage() {
+export default function BookingDatePage() {
   const searchParams = useSearchParams();
-  const restaurantId = searchParams.get('restaurantId');
   
-  const [restaurant, setRestaurant] = useState<RestaurantOut | null>(null);
+  const [bookingEntity, setBookingEntity] = useState<BookingEntity | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const loadRestaurant = async () => {
-      if (!restaurantId) {
-        setError('ID del restaurante no encontrado');
-        setLoading(false);
-        return;
-      }
-
+    const loadBookingEntity = async () => {
       try {
         setLoading(true);
-        const restaurantData = await establishmentService.getRestaurant(Number(restaurantId), '');
-        setRestaurant(restaurantData);
+        
+        const bookingInfo = bookingService.getBookingType(searchParams);
+        if (!bookingInfo) {
+          setError('Parámetros de reserva no válidos. Se necesita restaurantId o tourId.');
+          setLoading(false);
+          return;
+        }
+
+        console.log(`🎯 [Booking] Cargando ${bookingInfo.type} ID: ${bookingInfo.id}`);
+        
+        const entity = await bookingService.getBookingEntity(bookingInfo.type, bookingInfo.id);
+        setBookingEntity(entity);
+        
+        console.log('✅ [Booking] Entidad cargada:', entity);
       } catch (err) {
-        console.error('Error cargando restaurante:', err);
-        setError('Error al cargar la información del restaurante');
+        console.error('❌ [Booking] Error cargando entidad:', err);
+        const errorMessage = err instanceof Error ? err.message : 'Error desconocido';
+        setError(`Error al cargar la información: ${errorMessage}`);
       } finally {
         setLoading(false);
       }
     };
 
-    loadRestaurant();
-  }, [restaurantId]);
+    loadBookingEntity();
+  }, [searchParams]);
 
   if (loading) {
     return (
@@ -45,7 +51,7 @@ export default function RestaurantBookingDatePage() {
           <div className="flex items-center justify-center py-12">
             <div className="text-center">
               <div className="mb-4 h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto"></div>
-              <p className="text-muted-foreground">Cargando información del restaurante...</p>
+              <p className="text-muted-foreground">Cargando información...</p>
             </div>
           </div>
         </div>
@@ -53,15 +59,15 @@ export default function RestaurantBookingDatePage() {
     );
   }
 
-  if (error || !restaurant) {
+  if (error || !bookingEntity) {
     return (
       <main className="min-h-screen bg-background">
         <div className="mx-auto max-w-4xl px-4 py-6 lg:py-8">
           <BackButton variant="minimal" className="mb-6" />
           <div className="flex items-center justify-center py-12">
             <div className="text-center">
-              <p className="text-destructive mb-4">⚠️ {error || 'Restaurante no encontrado'}</p>
-              <p className="text-muted-foreground">Por favor, intenta nuevamente</p>
+              <p className="text-destructive mb-4">⚠️ {error || 'Información no encontrada'}</p>
+              <p className="text-muted-foreground">Por favor, intenta nuevamente o verifica la URL</p>
             </div>
           </div>
         </div>
@@ -69,5 +75,5 @@ export default function RestaurantBookingDatePage() {
     );
   }
 
-  return <RestaurantTimeSelection restaurant={restaurant} />;
+  return <BookingTimeSelection entity={bookingEntity} />;
 }

@@ -58,6 +58,22 @@ export interface RestaurantOut {
   menu_pdf_uploaded_at?: string;
 }
 
+// Tipos para disponibilidad de horarios
+export interface TimeSlot {
+  time: string;
+  available_capacity: number;
+  total_capacity: number;
+}
+
+export interface DaySlots {
+  [dayOfWeek: string]: string[] | TimeSlot[];
+}
+
+export interface AvailabilityResponse {
+  date?: string;
+  slots: DaySlots | TimeSlot[];
+}
+
 // Tipos para Tours Agency - Según documentación backend
 export interface ToursAgencyCreate {
   owner_id: number;
@@ -96,24 +112,31 @@ export interface ToursAgencyOut {
 }
 
 // Tipos para Tours - Según documentación backend
+export interface TourOut {
+  id: number;
+  agency_id: number;
+  description: string;
+  title: string;
+  capacity: number;
+  price: string;
+  score?: number | null;
+  country: string;
+  locality: string;
+  place_id: string;
+  postal_code: string;
+  additional_info: string;
+  formatted_address: string;
+  latitude: number;
+  longitude: number;
+}
+
+// Tipos para Tours - Según documentación backend
 export interface TourCreate {
   agency_id: number;
   title: string;
   description?: string;
   price?: number;
   duration?: string;
-}
-
-export interface TourOut {
-  id: number;
-  agency_id: number;
-  title: string;
-  description?: string;
-  price?: number;
-  duration?: string;
-  review_score?: number;
-  created_at?: string;
-  updated_at?: string;
 }
 
 export interface EstablishmentAttributes {
@@ -1604,5 +1627,87 @@ export const establishmentService = {
       social_networks?: string[];
       [key: string]: any;
     };
+  },
+
+  // DISPONIBILIDAD DE HORARIOS
+  
+  // GET /api/v1/restaurants/{restaurant_id}/availability/slots
+  getRestaurantAvailability: async (
+    restaurantId: number,
+    date?: string
+  ): Promise<AvailabilityResponse> => {
+    const url = new URL(buildApiUrl(`/restaurants/${restaurantId}/availability/slots`));
+    if (date) {
+      url.searchParams.append('date', date);
+    }
+
+    const res = await safeFetch(url.toString(), {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      const errorMsg = await extractErrorMessageFromResponse(res, 'Error al obtener disponibilidad del restaurante');
+      throw new Error(errorMsg);
+    }
+
+    const data = await res.json();
+    return data as AvailabilityResponse;
+  },
+
+  // GET /api/v1/tours/{tour_id}/availability/slots
+  getTourAvailability: async (
+    tourId: number,
+    date?: string
+  ): Promise<AvailabilityResponse> => {
+    const url = new URL(buildApiUrl(`/tours/${tourId}/availability/slots`));
+    if (date) {
+      url.searchParams.append('date', date);
+    }
+
+    const res = await safeFetch(url.toString(), {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      const errorMsg = await extractErrorMessageFromResponse(res, 'Error al obtener disponibilidad del tour');
+      throw new Error(errorMsg);
+    }
+
+    const data = await res.json();
+    return data as AvailabilityResponse;
+  },
+
+  // GET /api/v1/tours/{tour_id} - Obtener información de un tour  
+  getTourById: async (tourId: number): Promise<TourOut> => {
+    const res = await safeFetch(buildApiUrl(`/tours/${tourId}`), {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      const errorMsg = await extractErrorMessageFromResponse(res, 'Error al obtener información del tour');
+      throw new Error(errorMsg);
+    }
+
+    const data = await res.json();
+    return data as TourOut;
+  },
+
+  // GET /api/v1/restaurants/{restaurant_id}/images/{image_id}/file
+  getRestaurantImageFileUrl: (restaurantId: number, imageId: number): string => {
+    return buildApiUrl(`/restaurants/${restaurantId}/images/${imageId}/file`);
+  },
+
+  // GET /api/v1/tours/{tour_id}/images/{image_id}/file  
+  getTourImageFileUrl: (tourId: number, imageId: number): string => {
+    return buildApiUrl(`/tours/${tourId}/images/${imageId}/file`);
   },
 };
