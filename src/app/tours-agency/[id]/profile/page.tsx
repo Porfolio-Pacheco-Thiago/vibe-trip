@@ -42,7 +42,7 @@ import {
 import {
   establishmentService,
   type ToursAgencyOut,
-  type OpeningHoursOut,
+  type EstablishmentAvailabilityOut,
 } from '@/services/establishmentService';
 import { establishmentMediaService } from '@/services/establishmentMediaService';
 import { useAuth } from '@/contexts/auth-context';
@@ -53,17 +53,23 @@ import { getEstablishmentRoute } from '@/lib/establishment-routes';
 const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
 
 // Helper para formatear horarios
-const formatSchedule = (openingHours: OpeningHoursOut | null) => {
+const formatSchedule = (openingHours: EstablishmentAvailabilityOut | null) => {
   if (!openingHours) return null;
   
+  // Helper to convert hour number (0-23) to "HH:mm" string
+  const hourToTimeString = (hour: number | undefined): string | undefined => {
+    if (typeof hour !== 'number') return undefined;
+    return hour.toString().padStart(2, '0') + ':00';
+  };
+  
   const days = [
-    { name: 'Lunes', open: openingHours.monday_open_hour, close: openingHours.monday_close_hour },
-    { name: 'Martes', open: openingHours.tuesday_open_hour, close: openingHours.tuesday_close_hour },
-    { name: 'Miércoles', open: openingHours.wednesday_open_hour, close: openingHours.wednesday_close_hour },
-    { name: 'Jueves', open: openingHours.thursday_open_hour, close: openingHours.thursday_close_hour },
-    { name: 'Viernes', open: openingHours.friday_open_hour, close: openingHours.friday_close_hour },
-    { name: 'Sábado', open: openingHours.saturday_open_hour, close: openingHours.saturday_close_hour },
-    { name: 'Domingo', open: openingHours.sunday_open_hour, close: openingHours.sunday_close_hour },
+    { name: 'Lunes', open: hourToTimeString(openingHours.monday?.opening_hour), close: hourToTimeString(openingHours.monday?.closing_hour) },
+    { name: 'Martes', open: hourToTimeString(openingHours.tuesday?.opening_hour), close: hourToTimeString(openingHours.tuesday?.closing_hour) },
+    { name: 'Miércoles', open: hourToTimeString(openingHours.wednesday?.opening_hour), close: hourToTimeString(openingHours.wednesday?.closing_hour) },
+    { name: 'Jueves', open: hourToTimeString(openingHours.thursday?.opening_hour), close: hourToTimeString(openingHours.thursday?.closing_hour) },
+    { name: 'Viernes', open: hourToTimeString(openingHours.friday?.opening_hour), close: hourToTimeString(openingHours.friday?.closing_hour) },
+    { name: 'Sábado', open: hourToTimeString(openingHours.saturday?.opening_hour), close: hourToTimeString(openingHours.saturday?.closing_hour) },
+    { name: 'Domingo', open: hourToTimeString(openingHours.sunday?.opening_hour), close: hourToTimeString(openingHours.sunday?.closing_hour) },
   ];
   
   return days;
@@ -197,7 +203,7 @@ const DataField = ({
 interface EstablishmentProfile extends ToursAgencyOut {
   photos: string[];
   videos: string[];
-  openingHours?: OpeningHoursOut | null;
+  openingHours?: EstablishmentAvailabilityOut | null;
 }
 
 export default function EstablishmentProfilePage() {
@@ -232,9 +238,9 @@ export default function EstablishmentProfilePage() {
       setEstablishmentType('tours_agency');
 
       // Cargar horarios
-      let openingHours: OpeningHoursOut | null = null;
+      let openingHours: EstablishmentAvailabilityOut | null = null;
       try {
-        openingHours = await establishmentService.getOpeningHours(establishmentIdFromUrl);
+        openingHours = await establishmentService.getOpeningHours(establishmentIdFromUrl, 'tours_agency');
       } catch (e) {
         console.error('Error al cargar horarios:', e);
       }
@@ -569,144 +575,9 @@ export default function EstablishmentProfilePage() {
                   </CardContent>
                 </Card>
 
-                {/* Grid de 2 columnas para Fotos y Videos */}
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  {/* Fotos */}
-                  <Card className="border-2 hover:shadow-lg transition-shadow">
-                    <CardHeader className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/20 dark:to-orange-950/20 border-b py-5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-md flex-shrink-0">
-                          <ImageIcon className="h-5 w-5 text-white" />
-                        </div>
-                        <div>
-                          <CardTitle className="mb-0.5">Fotos ({profile.photos.length})</CardTitle>
-                          <CardDescription className="text-xs">Galería de imágenes</CardDescription>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="pt-6">
-                      {profile.photos && profile.photos.length > 0 ? (
-                        <div className="grid grid-cols-2 gap-3">
-                          {profile.photos.map((photo) => (
-                            <div 
-                              key={photo}
-                              className="relative aspect-video rounded-lg overflow-hidden border border-border/50 bg-muted group cursor-pointer hover:shadow-md transition-all"
-                            >
-                              <Image 
-                                src={photo} 
-                                alt={`Foto del establecimiento`}
-                                fill
-                                className="object-cover group-hover:scale-105 transition-transform duration-300"
-                              />
-                              <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center justify-center py-8 px-4 rounded-lg border border-dashed border-border/50 bg-muted/30">
-                          <ImageIcon className="h-12 w-12 text-muted-foreground/30 mb-3" />
-                          <p className="text-muted-foreground italic text-sm text-center">No hay fotos cargadas</p>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
+                {/* Fotos, Videos removed for tours-agency view */}
 
-                  {/* Videos */}
-                  <Card className="border-2 hover:shadow-lg transition-shadow">
-                    <CardHeader className="bg-gradient-to-r from-rose-50 to-red-50 dark:from-rose-950/20 dark:to-red-950/20 border-b py-5">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-rose-500 to-red-500 flex items-center justify-center shadow-md flex-shrink-0">
-                          <Video className="h-5 w-5 text-white" />
-                        </div>
-                        <div>
-                          <CardTitle className="mb-0.5">Videos ({profile.videos.length})</CardTitle>
-                          <CardDescription className="text-xs">Contenido multimedia</CardDescription>
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="pt-6">
-                      {profile.videos && profile.videos.length > 0 ? (
-                        <div className="space-y-3">
-                          {profile.videos.map((video) => (
-                            <div 
-                              key={video}
-                              className="relative aspect-video rounded-lg overflow-hidden border border-border/50 bg-black group"
-                            >
-                              <video 
-                                src={video}
-                                controls
-                                className="w-full h-full object-cover"
-                              >
-                                Tu navegador no soporta el elemento de video.
-                              </video>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center justify-center py-8 px-4 rounded-lg border border-dashed border-border/50 bg-muted/30">
-                          <Video className="h-12 w-12 text-muted-foreground/30 mb-3" />
-                          <p className="text-muted-foreground italic text-sm text-center">No hay videos cargados</p>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                </div>
-
-                {/* Horarios de Atención - Card destacado al final */}
-                <Card className="border-2 border-green-200/50 dark:border-green-900/30 shadow-lg">
-                  <CardHeader className="bg-gradient-to-r from-green-50 via-emerald-50 to-teal-50 dark:from-green-950/20 dark:via-emerald-950/20 dark:to-teal-950/20 border-b py-6">
-                    <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500 via-emerald-500 to-teal-500 flex items-center justify-center shadow-lg flex-shrink-0">
-                        <Clock className="h-6 w-6 text-white" />
-                      </div>
-                      <div className="flex-1">
-                        <CardTitle className="text-xl mb-1">Horarios de Atención</CardTitle>
-                        <CardDescription>Horarios de apertura y cierre por día</CardDescription>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="pt-6">
-                    {profile.openingHours ? (
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        {formatSchedule(profile.openingHours)?.map((day) => (
-                          <div
-                            key={day.name}
-                            className="flex items-center justify-between p-4 rounded-lg border border-border/50 bg-gradient-to-r from-card to-card/50 hover:from-green-50/50 hover:to-emerald-50/50 dark:hover:from-green-950/10 dark:hover:to-emerald-950/10 transition-all"
-                          >
-                            <div className="flex items-center gap-3">
-                              <Calendar className="h-5 w-5 text-primary" />
-                              <span className="font-semibold text-foreground min-w-[100px]">
-                                {day.name}
-                              </span>
-                            </div>
-                            <div className="text-right">
-                              {day.open && day.close ? (
-                                <div className="flex items-center gap-2">
-                                  <Badge variant="outline" className="bg-green-100 dark:bg-green-950/30 border-green-300 dark:border-green-800 font-mono text-green-700 dark:text-green-300">
-                                    {day.open.substring(0, 5)} - {day.close.substring(0, 5)}
-                                  </Badge>
-                                  <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
-                                </div>
-                              ) : (
-                                <div className="flex items-center gap-2">
-                                  <Badge variant="secondary" className="bg-gray-100 dark:bg-gray-800">
-                                    Cerrado
-                                  </Badge>
-                                  <X className="h-4 w-4 text-muted-foreground/40 flex-shrink-0" />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-3 p-4 rounded-lg border border-dashed border-border/50 bg-muted/30">
-                        <X className="h-4 w-4 text-muted-foreground/40 flex-shrink-0" />
-                        <p className="text-muted-foreground italic">No hay horarios configurados</p>
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+                {/* Horarios de Atención removed for tours-agency view */}
               </div>
             </>
           ) : null}

@@ -200,61 +200,40 @@ export interface EstablishmentOut {
   [key: string]: any; // Para campos adicionales del backend
 }
 
-// Tipos para Opening Hours - Actualizados según documentación backend
-// El backend espera campos planos (monday_open_hour, monday_close_hour), NO objetos anidados
-export interface OpeningHoursCreate {
-  establishment_id: number;
-  monday_open_hour?: string;    // Formato: "HH:MM" (ej: "09:00")
-  monday_close_hour?: string;   // Formato: "HH:MM" (ej: "18:00")
-  tuesday_open_hour?: string;
-  tuesday_close_hour?: string;
-  wednesday_open_hour?: string;
-  wednesday_close_hour?: string;
-  thursday_open_hour?: string;
-  thursday_close_hour?: string;
-  friday_open_hour?: string;
-  friday_close_hour?: string;
-  saturday_open_hour?: string;
-  saturday_close_hour?: string;
-  sunday_open_hour?: string;    // null o ausente = cerrado ese día
-  sunday_close_hour?: string;
+export interface DaySchedule {
+  opening_hour: number, // Hour as integer 0-23
+  closing_hour: number, // Hour as integer 0-23
 }
 
-export interface OpeningHoursUpdate {
-  monday_open_hour?: string;
-  monday_close_hour?: string;
-  tuesday_open_hour?: string;
-  tuesday_close_hour?: string;
-  wednesday_open_hour?: string;
-  wednesday_close_hour?: string;
-  thursday_open_hour?: string;
-  thursday_close_hour?: string;
-  friday_open_hour?: string;
-  friday_close_hour?: string;
-  saturday_open_hour?: string;
-  saturday_close_hour?: string;
-  sunday_open_hour?: string;
-  sunday_close_hour?: string;
+export interface EstablishmentAvailabilityBase {
+  establishment_id: number,
+  capacity: number, // Number of people per slot
+  duration: number, // Duration of each slot in hours (integer)
+  monday?: DaySchedule,
+  tuesday?: DaySchedule,
+  wednesday?: DaySchedule,
+  thursday?: DaySchedule,
+  friday?: DaySchedule,
+  saturday?: DaySchedule,
+  sunday?: DaySchedule
 }
 
-export interface OpeningHoursOut {
-  id: number;
-  establishment_id: number;
-  monday_open_hour?: string;
-  monday_close_hour?: string;
-  tuesday_open_hour?: string;
-  tuesday_close_hour?: string;
-  wednesday_open_hour?: string;
-  wednesday_close_hour?: string;
-  thursday_open_hour?: string;
-  thursday_close_hour?: string;
-  friday_open_hour?: string;
-  friday_close_hour?: string;
-  saturday_open_hour?: string;
-  saturday_close_hour?: string;
-  sunday_open_hour?: string;
-  sunday_close_hour?: string;
-}
+export type EstablishmentAvailabilityCreate = EstablishmentAvailabilityBase;
+export type EstablishmentAvailabilityUpdate = EstablishmentAvailabilityBase;
+export type EstablishmentAvailabilityOut = EstablishmentAvailabilityBase;
+
+// export interface EstablishmentAvailabilityOut {
+//   establishment_id: number,
+//   capacity: string,
+//   duration: string,
+//   monday?: DaySchedule,
+//   tuesday?: DaySchedule,
+//   wednesday?: DaySchedule,
+//   thursday?: DaySchedule,
+//   friday?: DaySchedule,
+//   saturday?: DaySchedule,
+//   sunday?: DaySchedule,
+// }
 
 // Tipos para Imágenes
 export interface EstablishmentImageOut {
@@ -1172,18 +1151,18 @@ export const establishmentService = {
   },
 
   // POST /api/v1/restaurants/{restaurant_id}/availability - Crear horarios de apertura (for restaurants)
-  // POST /api/v1/establishment-opening-hours - Crear horarios de apertura (for tours agencies - deprecated)
+  // POST /api/v1/tours-agencies/{tours_agency_id}/availability - Crear horarios de apertura (for tours agencies)
   createOpeningHours: async (
-    data: OpeningHoursCreate,
-    establishmentType: 'restaurant' | 'tours_agency' = 'restaurant',
+    establishmentId: number,
+    data: EstablishmentAvailabilityCreate,
+    establishmentType: 'restaurant' | 'tours_agency',
     token?: string
-  ): Promise<OpeningHoursOut> => {
-    // For restaurants, we need restaurant_id in the path, so we extract it from data
+  ): Promise<EstablishmentAvailabilityOut> => {
     let endpoint: string;
     if (establishmentType === 'restaurant' && 'restaurant_id' in data) {
-      endpoint = `/restaurants/${(data as any).restaurant_id}/availability`;
+      endpoint = `/restaurants/${establishmentId}/availability`;
     } else {
-      endpoint = '/establishment-opening-hours';
+      endpoint = `/tours-agencies/${establishmentId}/availability`;
     }
     
     const headers: Record<string, string> = {
@@ -1228,20 +1207,22 @@ export const establishmentService = {
       throw new Error(msg);
     }
 
-    return responseData as OpeningHoursOut;
+    let estAvailabilityOut = responseData as EstablishmentAvailabilityOut;
+    estAvailabilityOut.establishment_id = establishmentId;
+    return estAvailabilityOut;
   },
 
   // PUT /api/v1/restaurants/{restaurant_id}/availability - Actualizar horarios (for restaurants)
-  // PUT /api/v1/establishment-opening-hours/{establishment_id} - Actualizar horarios (for tours agencies - deprecated)
+  // PUT /api/v1/tours-agencies/{tours-agencies_id}/availability - Actualizar horarios (for tours agencies)
   updateOpeningHours: async (
     establishmentId: number,
-    data: OpeningHoursUpdate,
-    establishmentType: 'restaurant' | 'tours_agency' = 'restaurant',
+    data: EstablishmentAvailabilityUpdate,
+    establishmentType: 'restaurant' | 'tours_agency',
     token?: string
-  ): Promise<OpeningHoursOut> => {
+  ): Promise<EstablishmentAvailabilityOut> => {
     const endpoint = establishmentType === 'restaurant' 
       ? `/restaurants/${establishmentId}/availability`
-      : `/establishment-opening-hours/${establishmentId}`;
+      : `/tours-agencies/${establishmentId}/availability`;
     
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -1280,18 +1261,20 @@ export const establishmentService = {
       throw new Error(msg);
     }
 
-    return responseData as OpeningHoursOut;
+    let estAvailabilityOut = responseData as EstablishmentAvailabilityOut;
+    estAvailabilityOut.establishment_id = establishmentId;
+    return estAvailabilityOut;
   },
 
   // GET /api/v1/restaurants/{restaurant_id}/availability - Obtener horarios (for restaurants)
-  // GET /api/v1/establishment-opening-hours/{establishment_id} - Obtener horarios (for tours agencies - deprecated)
+  // GET /api/v1/tours-agencies/{tours_agency_id}/availability - Obtener horarios (for tours agencies)
   getOpeningHours: async (
     establishmentId: number,
-    establishmentType: 'restaurant' | 'tours_agency' = 'restaurant'
-  ): Promise<OpeningHoursOut> => {
+    establishmentType: 'restaurant' | 'tours_agency'
+  ): Promise<EstablishmentAvailabilityOut> => {
     const endpoint = establishmentType === 'restaurant' 
       ? `/restaurants/${establishmentId}/availability`
-      : `/establishment-opening-hours/${establishmentId}`;
+      : `/tours-agencies/${establishmentId}/availability`;
     
     const res = await safeFetch(
       buildApiUrl(endpoint),
@@ -1321,7 +1304,9 @@ export const establishmentService = {
       throw new Error(msg);
     }
 
-    return responseData as OpeningHoursOut;
+    let estAvailabilityOut = responseData as EstablishmentAvailabilityOut;
+    estAvailabilityOut.establishment_id = establishmentId;
+    return estAvailabilityOut;
   },
 
   // ===================== IMÁGENES =====================
