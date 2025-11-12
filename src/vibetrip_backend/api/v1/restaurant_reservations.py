@@ -16,7 +16,7 @@ router = APIRouter()
 
 @router.get("/reservations/{restaurant_id}", response_model= List[RestaurantReservationOut],status_code=status.HTTP_200_OK)
 async def get_restaurant_reservations(
-    restaurant_id = int,
+    restaurant_id:int,
     owner: Owner = Depends(get_current_owner),
     db: AsyncSession = Depends(get_session)
 ):
@@ -44,7 +44,6 @@ async def get_restaurant_reservations(
         
         )
         list_reservations = reservations.scalars().all()
-        
         if not list_reservations:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
