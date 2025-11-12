@@ -6,15 +6,15 @@ import { Button } from "@/components/ui/button";
 import { Upload, ImageIcon, Video, AlertCircle, Loader2, CheckCircle2, Trash2, GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  activityMediaService,
-  type ActivityImageOut,
-  type ActivityVideoOut,
-} from "@/services/activityMediaService";
+  tourMediaService,
+  type TourImageOut,
+  type TourVideoOut,
+} from "@/services/tourMediaService";
 import { Alert, AlertIcon, AlertTitle, AlertDescription } from "@/components/ui/alert-1";
 import Image from "next/image";
 
-interface ActivityMediaManagerProps {
-  activityId: number;
+interface TourMediaManagerProps {
+  tourId: number;
   token: string;
   disabled?: boolean;
 }
@@ -34,15 +34,15 @@ const MAX_VIDEOS = 10;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/mpeg', 'video/quicktime', 'video/x-msvideo', 'video/webm'];
 
-export default function ActivityMediaManager({
-  activityId,
+export default function TourMediaManager({
+  tourId,
   token,
   disabled = false,
-}: ActivityMediaManagerProps) {
+}: TourMediaManagerProps) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
-  const [existingImages, setExistingImages] = useState<ActivityImageOut[]>([]);
-  const [existingVideos, setExistingVideos] = useState<ActivityVideoOut[]>([]);
+  const [existingImages, setExistingImages] = useState<TourImageOut[]>([]);
+  const [existingVideos, setExistingVideos] = useState<TourVideoOut[]>([]);
   const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,18 +55,18 @@ export default function ActivityMediaManager({
     const loadExistingMedia = async () => {
       try {
         setLoadingExisting(true);
-        console.log('📦 ActivityMediaManager: Loading media for activity:', activityId);
+        console.log('📦 TourMediaManager: Loading media for tour:', tourId);
         const [images, videos] = await Promise.all([
-          activityMediaService.getImages(activityId),
-          activityMediaService.getVideos(activityId),
+          tourMediaService.getImages(tourId),
+          tourMediaService.getVideos(tourId),
         ]);
-        console.log('✅ ActivityMediaManager: Loaded', images.length, 'images and', videos.length, 'videos');
+        console.log('✅ TourMediaManager: Loaded', images.length, 'images and', videos.length, 'videos');
         console.log('🖼️ Images:', images);
         console.log('🎥 Videos:', videos);
         setExistingImages(images);
         setExistingVideos(videos);
       } catch (err) {
-        console.error('❌ ActivityMediaManager: Error loading existing media:', err);
+        console.error('❌ TourMediaManager: Error loading existing media:', err);
         // Don't show error for empty results
         if (err instanceof Error && !err.message.includes('404')) {
           setError('Error al cargar medios existentes');
@@ -77,7 +77,7 @@ export default function ActivityMediaManager({
     };
 
     loadExistingMedia();
-  }, [activityId]);
+  }, [tourId]);
 
   const validateFile = (file: File): { valid: boolean; error?: string; type?: 'image' | 'video' } => {
     const isImage = ALLOWED_IMAGE_TYPES.includes(file.type);
@@ -135,10 +135,10 @@ export default function ActivityMediaManager({
       const totalVideos = existingVideos.length + uploadingFiles.filter(f => f.type === 'video').length + validFilesData.filter(f => f.type === 'video').length;
 
       if (totalImages > MAX_IMAGES) {
-        errors.push(`No puedes subir más de ${MAX_IMAGES} imágenes por actividad.`);
+        errors.push(`No puedes subir más de ${MAX_IMAGES} imágenes por tour.`);
       }
       if (totalVideos > MAX_VIDEOS) {
-        errors.push(`No puedes subir más de ${MAX_VIDEOS} videos por actividad.`);
+        errors.push(`No puedes subir más de ${MAX_VIDEOS} videos por tour.`);
       }
 
       if (errors.length > 0) {
@@ -176,8 +176,8 @@ export default function ActivityMediaManager({
 
         // Upload based on type
         const response = uploadingFile.type === 'image'
-          ? await activityMediaService.uploadImage(activityId, uploadingFile.file, token)
-          : await activityMediaService.uploadVideo(activityId, uploadingFile.file, token);
+          ? await tourMediaService.uploadImage(tourId, uploadingFile.file, token)
+          : await tourMediaService.uploadVideo(tourId, uploadingFile.file, token);
 
         // Mark as completed
         setUploadingFiles((prev) =>
@@ -190,10 +190,10 @@ export default function ActivityMediaManager({
 
         // Refresh existing media list
         if (uploadingFile.type === 'image') {
-          const images = await activityMediaService.getImages(activityId);
+          const images = await tourMediaService.getImages(tourId);
           setExistingImages(images);
         } else {
-          const videos = await activityMediaService.getVideos(activityId);
+          const videos = await tourMediaService.getVideos(tourId);
           setExistingVideos(videos);
         }
 
@@ -229,7 +229,7 @@ export default function ActivityMediaManager({
     setDeletingIds(prev => new Set(prev).add(imageId));
     
     try {
-      await activityMediaService.deleteImage(activityId, imageId, token);
+      await tourMediaService.deleteImage(tourId, imageId, token);
       setExistingImages(prev => prev.filter(img => img.id !== imageId));
       setSuccessMessage('Imagen eliminada exitosamente');
       setTimeout(() => setSuccessMessage(null), 2000);
@@ -253,7 +253,7 @@ export default function ActivityMediaManager({
     setDeletingIds(prev => new Set(prev).add(videoId));
     
     try {
-      await activityMediaService.deleteVideo(activityId, videoId, token);
+      await tourMediaService.deleteVideo(tourId, videoId, token);
       setExistingVideos(prev => prev.filter(vid => vid.id !== videoId));
       setSuccessMessage('Video eliminado exitosamente');
       setTimeout(() => setSuccessMessage(null), 2000);
@@ -432,8 +432,8 @@ export default function ActivityMediaManager({
                   className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted"
                 >
                   <Image
-                    src={activityMediaService.getImageFileUrl(activityId, image.id)}
-                    alt={image.filename || `Imagen de actividad ${image.id}`}
+                    src={tourMediaService.getImageFileUrl(tourId, image.id)}
+                    alt={image.filename || `Imagen de tour ${image.id}`}
                     fill
                     className="object-cover"
                     sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
@@ -595,11 +595,11 @@ export default function ActivityMediaManager({
                   className="group relative aspect-video overflow-hidden rounded-lg border border-border bg-muted"
                 >
                   <video
-                    src={activityMediaService.getVideoFileUrl(activityId, video.id)}
+                    src={tourMediaService.getVideoFileUrl(tourId, video.id)}
                     className="h-full w-full object-cover"
                     controls
-                    title={video.filename || `Video de actividad ${video.id}`}
-                    aria-label={video.filename || `Video de actividad ${video.id}`}
+                    title={video.filename || `Video de tour ${video.id}`}
+                    aria-label={video.filename || `Video de tour ${video.id}`}
                   />
                   
                   {deletingIds.has(video.id) && (

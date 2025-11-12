@@ -4,10 +4,8 @@ import type { Activity } from '@/lib/activities-data';
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
 import { Edit2 } from 'lucide-react';
 import ActivityCardGrid from './shared/activity-card-grid';
-import { activityService } from '@/services/activityService';
 
 interface ActivityListProps {
   activities: Activity[];
@@ -25,45 +23,84 @@ export default function ActivityList({
   linkBasePath = '/activity',
 }: ActivityListProps) {
   const [activitiesWithImages, setActivitiesWithImages] = useState<Activity[]>(activities);
-  const [loadingImages, setLoadingImages] = useState(false);
+  const [isLoadingImages, setIsLoadingImages] = useState(false);
 
   // Cargar imágenes para las actividades visibles
   useEffect(() => {
     const loadImages = async () => {
-      if (loadingImages) return;
+      // Evitar cargas múltiples
+      if (isLoadingImages) return;
       
-      setLoadingImages(true);
+      // Detectar si es un tour basado en linkBasePath
+      const isTour = linkBasePath === '/tour';
       
-      const updatedActivities = await Promise.all(
-        activities.map(async (activity) => {
-          // Si ya tiene imágenes cargadas (no placeholder), no volver a cargar
-          if (activity.media?.photos && activity.media.photos.length > 0 && !activity.media.photos[0].includes('placeholder')) {
-            return activity;
-          }
-
-          try {
-            const images = await activityService.loadActivityImages(activity.id);
-            if (images.length > 0) {
+      // Filtrar solo las actividades que necesitan imágenes
+      const needsImages = activities.filter(
+        activity => !activity.media?.photos || 
+                   activity.media.photos.length === 0 || 
+                   activity.media.photos[0].includes('placeholder')
+      );
+      
+      // Si no hay actividades que necesiten imágenes, usar las actividades tal cual
+      if (needsImages.length === 0) {
+        setActivitiesWithImages(activities);
+        return;
+      }
+      
+      setIsLoadingImages(true);
+      
+      try {
+        if (isTour) {
+          // Cargar imágenes de tours en batch
+          const { tourMediaService } = await import('@/services/tourMediaService');
+          
+          // Crear un mapa de ID -> URLs de imágenes
+          const imageMap = new Map<number, string[]>();
+          
+          // Cargar todas las imágenes en paralelo
+          await Promise.all(
+            needsImages.map(async (activity) => {
+              try {
+                const images = await tourMediaService.getImages(activity.id);
+                if (images.length > 0) {
+                  const imageUrls = images.map(img => 
+                    tourMediaService.getImageFileUrl(activity.id, img.id)
+                  );
+                  imageMap.set(activity.id, imageUrls);
+                }
+              } catch (error) {
+                console.error(`Error loading images for tour ${activity.id}:`, error);
+              }
+            })
+          );
+          
+          // Actualizar todas las actividades con las imágenes cargadas
+          const updatedActivities = activities.map(activity => {
+            const images = imageMap.get(activity.id);
+            if (images && images.length > 0) {
               return {
                 ...activity,
                 media: { photos: images },
                 image: images[0],
               };
             }
-          } catch (error) {
-            console.error(`Error loading images for activity ${activity.id}:`, error);
-          }
+            return activity;
+          });
           
-          return activity;
-        })
-      );
-
-      setActivitiesWithImages(updatedActivities);
-      setLoadingImages(false);
+          setActivitiesWithImages(updatedActivities);
+        } else {
+          // It is a restaurant
+        }
+      } catch (error) {
+        console.error('Error in image loading process:', error);
+        setActivitiesWithImages(activities);
+      } finally {
+        setIsLoadingImages(false);
+      }
     };
 
     loadImages();
-  }, [activities, loadingImages]);
+  }, [activities, linkBasePath]);
 
   if (activities.length === 0) {
     return (
@@ -107,7 +144,7 @@ export default function ActivityList({
                       {activity.name}
                     </h3>
                     <p className="text-sm text-muted-foreground mb-2">
-                      {activity.type} • {activity.location.city}
+                      {activity.location.city}
                     </p>
                     <p className="text-sm text-muted-foreground line-clamp-2">
                       {activity.description || 'Sin descripción disponible'}

@@ -180,10 +180,10 @@ export default function ToursAgencyDashboard() {
                     <CardDescription>Tours de la agencia</CardDescription>
                   </div>
                   {isCompanyUser && (
-                    <Link href={`/tours-agency/${establishmentId}/activities`}>
+                    <Link href={`/tour/create`}>
                       <Button className="gap-2 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600">
                         <Plus className="w-4 h-4" />
-                        Crear Nuevo Tour
+                        Crear Tour
                       </Button>
                     </Link>
                   )}
@@ -220,14 +220,6 @@ export default function ToursAgencyDashboard() {
                           : 'Esta agencia aún no tiene tours publicados'}
                       </p>
                     </div>
-                    {isCompanyUser && (
-                      <Link href={`/tours-agency/${establishmentId}/activities`}>
-                        <Button className="gap-2">
-                          <Plus className="w-4 h-4" />
-                          Crear mi primer tour
-                        </Button>
-                      </Link>
-                    )}
                   </div>
                 ) : (
                   <div className="space-y-4">
@@ -256,7 +248,7 @@ export default function ToursAgencyDashboard() {
                     ))}
                   </div>
                 )}
-                <Link href={`/tours-agency/${establishmentId}/activities`} className="block mt-4">
+                <Link href={`/tours-agency/${establishmentId}/tours`} className="block mt-4">
                   <Button variant="outline" className="w-full">
                     Ver todos los tours
                   </Button>

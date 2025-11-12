@@ -8,28 +8,28 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
-import { activityService, type AppActivity } from '@/services/activityService';
-import { activityMediaService } from '@/services/activityMediaService';
+import { tourService, type AppTour } from '@/services/tourService';
+import { tourMediaService } from '@/services/tourMediaService';
 import { getErrorMessage } from '@/lib/error-handler';
-import ActivityCardList from '@/components/activities/activity-card-list';
+import TourCardList from '@/components/tour/tour-card-list';
 import { ActivityListLoading, EmptyState } from '@/components/activities/shared/activity-loading-states';
 
 // Extended type to include image URLs
-interface ActivityWithImages extends AppActivity {
+interface TourWithImages extends AppTour {
   imageUrls: string[];
 }
 
-export default function ToursAgencyActivitiesPage() {
+export default function ToursAgencyToursPage() {
   const params = useParams();
   const establishmentId = Number(params.id);
   const { user, isLoggedIn, token } = useAuth();
-  const [activities, setActivities] = useState<ActivityWithImages[]>([]);
+  const [tours, setTours] = useState<TourWithImages[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Fetch activities when component mounts
+  // Fetch tours when component mounts
   useEffect(() => {
-    const fetchActivities = async () => {
+    const fetchTours = async () => {
       if (!isLoggedIn || user?.role !== 'company' || !token || !establishmentId) {
         return;
       }
@@ -38,40 +38,40 @@ export default function ToursAgencyActivitiesPage() {
         setLoading(true);
         setError(null);
         
-        const activitiesData = await activityService.fetchEstablishmentAppActivities(establishmentId, token);
+        const toursData = await tourService.fetchAgencyAppTours(establishmentId);
         
-        // Fetch images for each activity
-        const activitiesWithImages = await Promise.all(
-          activitiesData.map(async (activity) => {
+        // Fetch images for each tour
+        const toursWithImages = await Promise.all(
+          toursData.map(async (tour) => {
             try {
-              const images = await activityMediaService.getImages(activity.id);
+              const images = await tourMediaService.getImages(tour.id);
               const imageUrls = images.map((img) =>
-                activityMediaService.getImageFileUrl(activity.id, img.id)
+                tourMediaService.getImageFileUrl(tour.id, img.id)
               );
               return {
-                ...activity,
+                ...tour,
                 imageUrls: imageUrls.length > 0 ? imageUrls : [],
-              } as ActivityWithImages;
+              } as TourWithImages;
             } catch (imageError) {
-              console.warn(`Could not fetch images for activity ${activity.id}:`, imageError);
+              console.warn(`Could not fetch images for tour ${tour.id}:`, imageError);
               return {
-                ...activity,
+                ...tour,
                 imageUrls: [],
-              } as ActivityWithImages;
+              } as TourWithImages;
             }
           })
         );
         
-        setActivities(activitiesWithImages);
+        setTours(toursWithImages);
       } catch (error) {
-        console.error('Error fetching activities:', error);
+        console.error('Error fetching tours:', error);
         setError(getErrorMessage(error));
       } finally {
         setLoading(false);
       }
     };
 
-    fetchActivities();
+    fetchTours();
   }, [isLoggedIn, user?.role, token, establishmentId]);
 
   return (
@@ -85,7 +85,7 @@ export default function ToursAgencyActivitiesPage() {
                 <CircleAlert />
               </AlertIcon>
               <AlertContent>
-                <AlertTitle>Error al cargar actividades</AlertTitle>
+                <AlertTitle>Error al cargar tours</AlertTitle>
                 <p className="text-sm mt-1">{error}</p>
               </AlertContent>
             </Alert>
@@ -95,37 +95,35 @@ export default function ToursAgencyActivitiesPage() {
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold tracking-tight mb-2">
-              Mis Tours
+              Gestionar Tours
             </h1>
             <p className="text-muted-foreground">
               Gestiona todos los tours de tu agencia.
             </p>
           </div>
-          <Link href="/activity/create">
-            <Button className="gap-2">
+          <Link href="/tour/create">
+            <Button className="gap-2 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600">
               <Plus className="h-4 w-4" />
-              Crear tour
+              Crear Tour
             </Button>
           </Link>
         </div>
 
         {loading ? (
           <ActivityListLoading viewMode="list" count={3} />
-        ) : activities.length === 0 ? (
+        ) : tours.length === 0 ? (
           <EmptyState
-            title="Aún no tienes tours"
+            title="Aún no hay tours"
             description="Crea tu primer tour para comenzar a recibir reservas"
-            actionLabel="Crear mi primer tour"
-            actionHref="/activity/create"
             icon={<Plus className="w-6 h-6 text-gray-400" />}
           />
         ) : (
           <div className="space-y-4">
-            {activities.map((activity) => (
-              <ActivityCardList
-                key={activity.id}
-                activity={activity}
-                images={activity.imageUrls}
+            {tours.map((tour) => (
+              <TourCardList
+                key={tour.id}
+                tour={tour}
+                images={tour.imageUrls}
                 showEditButton={true}
                 showDeleteButton={true}
               />

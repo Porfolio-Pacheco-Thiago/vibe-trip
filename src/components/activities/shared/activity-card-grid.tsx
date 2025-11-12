@@ -1,15 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { Edit2, Eye, Trash2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import ActivityImageCarousel from './activity-image-carousel';
+import Image from 'next/image';
+import { Edit2 } from 'lucide-react';
 
 interface ActivityCardGridProps {
   activity: {
     id: number;
     name: string;
-    type: string;
     rating: number;
     price: number;
     location: {
@@ -35,23 +33,24 @@ export default function ActivityCardGrid({
 }: ActivityCardGridProps) {
   return (
     <div className="group flex flex-col rounded-xl border border-border bg-card p-5 shadow-md transition-shadow hover:shadow-lg min-h-[340px]">
-      <ActivityImageCarousel
-        images={images}
-        activityName={activity.name}
-        activityId={activity.id}
-        size="medium"
-        showViewMore={true}
-        showNavigation={true}
-        className="mb-4"
-      />
       
+      <div className="relative w-full h-56 mb-4 overflow-hidden rounded-xl">
+        <Image
+          src={images[0] || '/placeholder.svg'}
+          alt={activity.name}
+          fill
+          className="object-cover"
+          sizes="(max-width: 768px) 100vw, 384px"
+        />
+      </div>
+
       <div className="flex flex-1 flex-col justify-between">
         <div>
           <h3 className="mb-2 font-semibold text-lg text-foreground line-clamp-1">
             {activity.name}
           </h3>
           <p className="text-base text-muted-foreground">
-            {activity.type} • {activity.location.city}
+            {activity.location.city}
           </p>
         </div>
         

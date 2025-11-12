@@ -156,9 +156,9 @@ export default function ToursAgencyDashboardLayout({
                   Estadísticas
                 </Button>
               </Link>
-              <Link href={`/tours-agency/${establishmentId}/activities`}>
+              <Link href={`/tours-agency/${establishmentId}/tours`}>
                 <Button 
-                  variant={pathname?.includes('/activities') ? 'default' : 'outline'} 
+                  variant={pathname?.endsWith('/tours') ? 'default' : 'outline'} 
                   className="gap-2"
                 >
                   <Plus className="w-4 h-4" />

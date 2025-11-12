@@ -5,19 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Upload, ImageIcon, Video, AlertCircle, Loader2, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  activityMediaService,
-  type ActivityImageOut,
-  type ActivityImageUploadResponse,
-  type ActivityVideoOut,
-  type ActivityVideoUploadResponse,
-} from "@/services/activityMediaService";
+  tourMediaService,
+  type TourImageOut,
+  type TourImageUploadResponse,
+  type TourVideoOut,
+  type TourVideoUploadResponse,
+} from "@/services/tourMediaService";
 import { Alert, AlertIcon, AlertTitle, AlertDescription } from "@/components/ui/alert-1";
 
-interface ActivityMediaUploadProps {
-  activityId?: number;
+interface TourMediaUploadProps {
+  tourId?: number;
   token: string;
-  onImagesChange?: (images: ActivityImageOut[]) => void;
-  onVideosChange?: (videos: ActivityVideoOut[]) => void;
+  onImagesChange?: (images: TourImageOut[]) => void;
+  onVideosChange?: (videos: TourVideoOut[]) => void;
   disabled?: boolean;
 }
 
@@ -26,7 +26,7 @@ interface UploadingFile {
   preview: string;
   progress: number;
   error?: string;
-  uploaded?: ActivityImageUploadResponse | ActivityVideoUploadResponse;
+  uploaded?: TourImageUploadResponse | TourVideoUploadResponse;
   type: 'image' | 'video';
 }
 
@@ -37,13 +37,13 @@ const MAX_VIDEOS = 10;
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/mpeg', 'video/quicktime', 'video/x-msvideo', 'video/webm'];
 
-export default function ActivityMediaUpload({
-  activityId,
+export default function TourMediaUpload({
+  tourId,
   token,
   onImagesChange,
   onVideosChange,
   disabled = false,
-}: ActivityMediaUploadProps) {
+}: TourMediaUploadProps) {
   const photoInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const [uploadingFiles, setUploadingFiles] = useState<UploadingFile[]>([]);
@@ -51,16 +51,16 @@ export default function ActivityMediaUpload({
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Auto-upload queued files when activityId becomes available
+  // Auto-upload queued files when tourId becomes available
   useEffect(() => {
-    if (activityId && uploadingFiles.length > 0) {
+    if (tourId && uploadingFiles.length > 0) {
       // Upload any files that are queued (progress === 0 and no error)
       const queuedFiles = uploadingFiles.filter(uf => uf.progress === 0 && !uf.error);
       if (queuedFiles.length > 0) {
         uploadFiles(queuedFiles);
       }
     }
-  }, [activityId]);
+  }, [tourId]);
 
   const validateFile = (file: File): { valid: boolean; error?: string; type?: 'image' | 'video' } => {
     const isImage = ALLOWED_IMAGE_TYPES.includes(file.type);
@@ -118,10 +118,10 @@ export default function ActivityMediaUpload({
       const videoCount = uploadingFiles.filter(f => f.type === 'video').length + validFilesData.filter(f => f.type === 'video').length;
 
       if (imageCount > MAX_IMAGES) {
-        errors.push(`No podés subir más de ${MAX_IMAGES} imágenes por actividad.`);
+        errors.push(`No podés subir más de ${MAX_IMAGES} imágenes por tour.`);
       }
       if (videoCount > MAX_VIDEOS) {
-        errors.push(`No podés subir más de ${MAX_VIDEOS} videos por actividad.`);
+        errors.push(`No podés subir más de ${MAX_VIDEOS} videos por tour.`);
       }
 
       if (errors.length > 0) {
@@ -135,23 +135,23 @@ export default function ActivityMediaUpload({
       const newUploadingFiles: UploadingFile[] = validFilesData.map(({ file, type }) => ({
         file,
         preview: URL.createObjectURL(file),
-        progress: 0, // 0 = queued, will upload when activity is created
+        progress: 0, // 0 = queued, will upload when tour is created
         type,
       }));
 
       setUploadingFiles((prev) => [...prev, ...newUploadingFiles]);
 
-      // Si hay activityId, subir inmediatamente; si no, quedan en espera
-      if (activityId) {
+      // Si hay tourId, subir inmediatamente; si no, quedan en espera
+      if (tourId) {
         uploadFiles(newUploadingFiles);
       }
     },
-    [uploadingFiles, activityId]
+    [uploadingFiles, tourId]
   );
 
   const uploadFiles = async (filesToUpload: UploadingFile[]) => {
-    if (!activityId) {
-      setError('No se puede subir archivos sin un ID de actividad válido.');
+    if (!tourId) {
+      setError('No se puede subir archivos sin un ID de tour válido.');
       return;
     }
 
@@ -166,8 +166,8 @@ export default function ActivityMediaUpload({
 
         // Upload según el tipo
         const response = uploadingFile.type === 'image'
-          ? await activityMediaService.uploadImage(activityId, uploadingFile.file, token)
-          : await activityMediaService.uploadVideo(activityId, uploadingFile.file, token);
+          ? await tourMediaService.uploadImage(tourId, uploadingFile.file, token)
+          : await tourMediaService.uploadVideo(tourId, uploadingFile.file, token);
 
         // Actualizar progreso a "completado"
         setUploadingFiles((prev) =>
@@ -365,9 +365,9 @@ export default function ActivityMediaUpload({
             <p className="text-xs text-muted-foreground text-center">
               {isDragging 
                 ? "Suelta para agregar" 
-                : activityId 
-                  ? "Subí imágenes para mostrar tu actividad" 
-                  : "Subí imágenes para tu actividad"}
+                : tourId 
+                  ? "Subí imágenes para mostrar tu tour" 
+                  : "Subí imágenes para tu tour"}
             </p>
           </div>
         )}
@@ -477,7 +477,7 @@ export default function ActivityMediaUpload({
         {/* Info Text for Photos */}
         <p className="text-xs text-muted-foreground">
           Formatos soportados: JPG, PNG, WebP, GIF • Máx {(MAX_IMAGE_SIZE / (1024 * 1024)).toFixed(0)}MB por archivo • Máx {MAX_IMAGES} imágenes
-          {!activityId && " • Las imágenes se subirán al crear la actividad"}
+          {!tourId && " • Las imágenes se subirán al crear la tour"}
         </p>
       </div>
 
@@ -540,9 +540,9 @@ export default function ActivityMediaUpload({
             <p className="text-xs text-muted-foreground text-center">
               {isDragging 
                 ? "Suelta para agregar" 
-                : activityId 
-                  ? "Agregá videos para mostrar mejor tu actividad" 
-                  : "Agregá videos para tu actividad"}
+                : tourId 
+                  ? "Agregá videos para mostrar mejor tu tour" 
+                  : "Agregá videos para tu tour"}
             </p>
           </div>
         )}
@@ -652,7 +652,7 @@ export default function ActivityMediaUpload({
         {/* Info Text for Videos */}
         <p className="text-xs text-muted-foreground">
           Formatos soportados: MP4, MPEG, MOV, AVI, WebM • Máx {(MAX_VIDEO_SIZE / (1024 * 1024)).toFixed(0)}MB por archivo • Máx {MAX_VIDEOS} videos
-          {!activityId && " • Los videos se subirán al crear la actividad"}
+          {!tourId && " • Los videos se subirán al crear la tour"}
         </p>
       </div>
     </div>
