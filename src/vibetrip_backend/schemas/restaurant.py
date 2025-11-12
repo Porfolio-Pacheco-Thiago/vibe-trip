@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 class RestaurantCreate(BaseModel):
     description: str
     title: str
-    capacity: int
+    capacity: Optional[int] = None
     contact_email: str
 
     country: str
@@ -105,7 +105,7 @@ class RestaurantOut(BaseModel):
     owner_id: int
     description: str
     title: str
-    capacity: int
+    capacity: Optional[int] = None
 
     country: str
     locality: str

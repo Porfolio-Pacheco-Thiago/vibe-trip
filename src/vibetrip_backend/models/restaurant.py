@@ -20,7 +20,7 @@ class Restaurant(Base):
     owner_id: Mapped[int] = mapped_column(ForeignKey("owners.id"), index=True)
     description: Mapped[str] = mapped_column(Text)
     title: Mapped[str] = mapped_column(String(150))
-    capacity: Mapped[int] = mapped_column(Integer)
+    capacity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     contact_email: Mapped[str] = mapped_column(String(255))
 
     country: Mapped[str] = mapped_column(String(100))
