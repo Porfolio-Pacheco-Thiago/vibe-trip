@@ -43,12 +43,13 @@ async def get_restaurant_reservations(
             )
         
         )
-        if not reservations:
+        list_reservations = reservations.scalars().all()
+        
+        if not list_reservations:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="No hay reservas para este restaurante",
             )
-        list_reservations = reservations.scalars().all()
         
         return list_reservations
     except HTTPException:
