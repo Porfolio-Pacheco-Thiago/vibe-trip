@@ -61,9 +61,11 @@ export default function ActivityCardGrid({
             </span>
             <span className="text-secondary">★</span>
           </div>
-          <div className="font-bold text-primary text-lg">
-            ${activity.price.toLocaleString()} USD
-          </div>
+          {activity.price > 0 && (
+            <div className="font-bold text-primary text-lg">
+              ${activity.price.toLocaleString()} USD
+            </div>
+          )}
         </div>
         
         <div className="mt-4 flex flex-col gap-2">

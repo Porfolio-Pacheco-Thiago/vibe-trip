@@ -158,9 +158,11 @@ export default function ActivityList({
                         </span>
                         <span className="text-secondary">★</span>
                       </div>
-                      <div className="font-bold text-primary">
-                        ${activity.price.toLocaleString()}
-                      </div>
+                      {activity.price > 0 && (
+                        <div className="font-bold text-primary">
+                          ${activity.price.toLocaleString()}
+                        </div>
+                      )}
                     </div>
                     <div className="flex gap-2">
                       {showEditButton && (
