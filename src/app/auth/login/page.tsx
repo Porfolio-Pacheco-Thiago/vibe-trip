@@ -82,57 +82,50 @@ export default function LoginPage() {
       if (res && typeof res === 'object' && 'access_token' in res) {
         const accessToken = res.access_token;
 
-        console.log('🔑 Login successful, token received');
-
         // Obtener datos del usuario y su role desde /api/v1/auth/me
-        let userRole: 'tourist' | 'establishment' = 'tourist';
+        let userRole: 'tourist' | 'company' = 'tourist';
         let userEmail = formData.email;
         let userName = '';
+        let userPhone = '';
+        let userFirstName = '';
+        let userLastName = '';
 
         try {
-          console.log('👤 Fetching user data from /api/v1/auth/me...');
           const profile = await authService.getCurrentProfile(accessToken);
 
           if (profile && typeof profile === 'object') {
             const profileData = profile as Record<string, unknown>;
+            // Map API role "owner" to frontend role "company"
+            const apiRole = profileData.role as string;
             userRole =
-              (profileData.role as string) === 'establishment'
-                ? 'establishment'
+              apiRole === 'owner'
+                ? 'company'
                 : 'tourist';
             userEmail = (profileData.email as string) || userEmail;
             userName = (profileData.name as string) || '';
-
-            console.log('✅ User data from /api/v1/auth/me:', {
-              role: userRole,
-              email: userEmail,
-              name: userName,
-            });
+            userPhone = (profileData.phone as string) || '';
+            userFirstName = (profileData.first_name as string) || '';
+            userLastName = (profileData.last_name as string) || '';
           }
         } catch (err) {
-          console.error('❌ Error fetching user profile:', err);
-          console.log('⚠️ Fallback: Using detectUserType');
           // Si falla, intentar detectar el role con el método
           userRole = await authService.detectUserType(accessToken);
-          console.log('⚠️ Role detected:', userRole);
         }
 
         const userPayload = {
           email: userEmail,
           name: userName,
           role: userRole,
+          phone: userPhone,
+          first_name: userFirstName,
+          last_name: userLastName,
         };
 
-        console.log('💾 Saving to auth context:', userPayload);
         login(userPayload, accessToken, rememberMe);
 
-        console.log(
-          '🚀 Redirecting to:',
-          userRole === 'establishment' ? '/establishment' : '/'
-        );
-
         // Redirigir según el rol del usuario
-        if (userRole === 'establishment') {
-          router.push('/establishment');
+        if (userRole === 'company') {
+          router.push('/company');
         } else {
           router.push('/');
         }

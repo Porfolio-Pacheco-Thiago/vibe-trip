@@ -14,7 +14,7 @@ function VerifyEmailContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [email, setEmail] = useState<string | null>(null);
-  const [userType, setUserType] = useState<'tourist' | 'establishment'>('tourist');
+  const [userType, setUserType] = useState<'tourist' | 'company'>('tourist');
 
   useEffect(() => {
     // Get email from URL params
@@ -28,7 +28,7 @@ function VerifyEmailContent() {
     }
 
     setEmail(emailParam);
-    if (typeParam === 'establishment' || typeParam === 'tourist') {
+    if (typeParam === 'company' || typeParam === 'tourist') {
       setUserType(typeParam);
     }
   }, [searchParams, router]);
@@ -44,12 +44,10 @@ function VerifyEmailContent() {
 
   const handleVerificationSuccess = () => {
     // Custom success handler if needed
-    console.log('✅ Email verified successfully');
   };
 
   const handleResendSuccess = () => {
     // Custom resend success handler if needed
-    console.log('📧 Verification code resent');
   };
 
   return (

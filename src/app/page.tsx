@@ -1,57 +1,118 @@
 'use client';
 import Link from 'next/link';
 import Image from 'next/image';
-import TrendingCarousel from '@/components/activities/trending-carousel';
 import { CenteredLoading } from '@/components/shared/loading-wrappers';
-import { activityService, type AppActivity } from '@/services/activityService';
+import { establishmentService, type RestaurantOut, type ToursAgencyOut, type EstablishmentImageOut } from '@/services/establishmentService';
+import { tourService, type TourOut } from '@/services/tourService';
+import { tourMediaService } from '@/services/tourMediaService';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
+import { Utensils, Plane, MapPin, Star, TrendingUp, Search, ChevronRight, Award, Clock, Users } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+
+interface RestaurantWithImages extends RestaurantOut {
+  imageUrl?: string;
+}
+
+interface TourWithImages extends TourOut {
+  imageUrl?: string;
+}
 
 export default function HomePage() {
   const { isLoggedIn, user, loading } = useAuth();
   const router = useRouter();
-  const [activities, setActivities] = useState<AppActivity[]>([]);
+  const [restaurants, setRestaurants] = useState<RestaurantWithImages[]>([]);
+  const [tours, setTours] = useState<TourWithImages[]>([]);
+  const [loadingData, setLoadingData] = useState(true);
 
   // Redirigir establecimientos al dashboard
   useEffect(() => {
     // Solo verificar después de que termine de cargar
     if (!loading) {
-      if (isLoggedIn && user?.role === 'establishment') {
-        router.push('/establishment');
+      if (isLoggedIn && user?.role === 'company') {
+        router.push('/company');
       }
     }
   }, [loading, isLoggedIn, user?.role, router]);
 
-  // Cargar actividades desde la API
+  // Cargar restaurantes y tours desde la API
   useEffect(() => {
-    // No cargar si es establecimiento o aún está cargando
-    if (loading || (isLoggedIn && user?.role === 'establishment')) {
-      console.log('⏭️ Skipping activities load - loading:', loading, 'isEstablishment:', isLoggedIn && user?.role === 'establishment');
+    // No cargar si es company o aún está cargando
+    if (loading || (isLoggedIn && user?.role === 'company')) {
+      console.log('⏭️ Skipping data load - loading:', loading, 'isCompany:', isLoggedIn && user?.role === 'company');
       return;
     }
 
-    console.log('📍 Fetching activities from home page with pagination...');
-    // Para la home, solo cargamos las primeras 18 actividades (6 filas x 3 columnas, bonito visualmente)
-    activityService
-      .fetchAppActivities({ skip: 0, limit: 18 })
-      .then((data) => {
-        console.log('✅ Activities loaded:', data.length, 'activities');
-        console.log('📊 Sample activity:', data[0]);
-        const withTrending = data.map((act, idx) => ({
-          ...act,
-          trending: idx < 3,
-          rating: Math.round((3 + Math.random() * 2) * 10) / 10,
-          reviews: Math.floor(50 + Math.random() * 450),
-        }));
-        console.log('✅ After mapping, trending count:', withTrending.filter(a => a.trending).length);
-        setActivities(withTrending);
-      })
-      .catch((err) => {
-        console.error('❌ Error cargando actividades:', err);
-        // No mostrar actividades si la API falla
-        setActivities([]);
-      });
+    const fetchData = async () => {
+      setLoadingData(true);
+      console.log('📍 Fetching restaurants and tours from home page...');
+      
+      try {
+        // Necesitamos el token para listar restaurantes
+        const dummyToken = ''; // Token vacío, el listado público no requiere auth
+        
+        // Cargar restaurantes con imágenes
+        const restaurantsData = await establishmentService.listRestaurants(dummyToken);
+        console.log('✅ Restaurants loaded:', restaurantsData.length);
+        
+        // Cargar imágenes para cada restaurante
+        const restaurantsWithImages = await Promise.all(
+          restaurantsData.slice(0, 6).map(async (restaurant) => {
+            try {
+              const images = await establishmentService.getRestaurantImages(restaurant.id);
+              console.log(`📸 Restaurant ${restaurant.id} images:`, images.length);
+              return {
+                ...restaurant,
+                imageUrl: images.length > 0 
+                  ? establishmentService.getRestaurantImageUrl(restaurant.id, images[0].id)
+                  : undefined
+              };
+            } catch (err) {
+              console.error(`❌ Error loading images for restaurant ${restaurant.id}:`, err);
+              return restaurant;
+            }
+          })
+        );
+        
+        setRestaurants(restaurantsWithImages);
+        
+        // Cargar tours con imágenes
+        const toursData = await tourService.getTours({ limit: 6 });
+        console.log('✅ Tours loaded:', toursData.length);
+        
+        // Cargar imágenes para cada tour
+        const toursWithImages = await Promise.all(
+          toursData.map(async (tour) => {
+            try {
+              const images = await tourMediaService.getImages(tour.id);
+              console.log(`📸 Tour ${tour.id} images:`, images.length);
+              return {
+                ...tour,
+                imageUrl: images.length > 0 
+                  ? tourMediaService.getImageFileUrl(tour.id, images[0].id)
+                  : undefined
+              };
+            } catch (err) {
+              console.error(`❌ Error loading images for tour ${tour.id}:`, err);
+              return tour;
+            }
+          })
+        );
+        
+        setTours(toursWithImages);
+        
+      } catch (err) {
+        console.error('❌ Error cargando datos:', err);
+        setRestaurants([]);
+        setTours([]);
+      } finally {
+        setLoadingData(false);
+      }
+    };
+
+    fetchData();
   }, [loading, isLoggedIn, user?.role]);
 
   return (
@@ -137,18 +198,20 @@ export default function HomePage() {
 
       {/* HERO SECTION - Super Moderno */}
       <section className="relative w-full h-screen flex items-center justify-center overflow-hidden bg-white">
-        {/* Background con gradiente animado */}
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-50 to-cyan-50" />
+        {/* Background con gradiente animado (se oscurece en modo oscuro) */}
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-neutral-900/60 dark:to-neutral-900/60" />
 
-        {/* Imagen de fondo con overlay */}
+        {/* Imagen de fondo con overlay (más oscura en dark mode) */}
         <div className="absolute inset-0">
           <Image
             src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2000&q=80"
             alt="Hero Background"
             fill
-            className="object-cover opacity-20"
+            className="object-cover opacity-20 dark:opacity-45"
             priority
           />
+          {/* Overlay oscuro para modo oscuro y sutil en modo claro */}
+          <div className="absolute inset-0 bg-black/10 dark:bg-black/60 pointer-events-none" />
         </div>
 
         {/* Efectos decorativos flotantes */}
@@ -171,29 +234,32 @@ export default function HomePage() {
             <h1 className="text-5xl md:text-7xl lg:text-8xl font-extrabold text-gray-900 leading-tight animate-fadeInUp delay-100">
               Descubrí tu próxima
               <br />
-              <span style={{ color: '#30CFCF' }}>aventura</span>
+              <span style={{ color: '#30CFCF' }}>aventura gastronómica</span>
             </h1>
 
             {/* Subtítulo */}
             <p className="text-xl md:text-2xl text-gray-700 max-w-3xl mx-auto leading-relaxed animate-fadeInUp delay-200">
-              Explorá, reservá y viví experiencias únicas en los mejores
-              destinos.
+              Explorá los mejores restaurantes y tours de tu ciudad.
               <br className="hidden md:block" />
-              Tu próxima historia comienza aquí.
+              Reservá experiencias únicas. Tu próxima aventura comienza aquí.
             </p>
 
             {/* CTAs */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fadeInUp delay-300">
               <Link
-                href="/activity"
-                className="group relative px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full shadow-2xl hover:shadow-cyan-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2"
-                style={{ borderColor: '#30CFCF' }}
+                href="/restaurant"
+                className="group relative px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full shadow-2xl hover:shadow-orange-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2 border-orange-500"
               >
-                <span className="relative z-10">Explorar actividades</span>
-                <div
-                  className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                  style={{ backgroundColor: '#30CFCF' }}
-                />
+                <Utensils className="inline-block w-5 h-5 mr-2 -mt-1" />
+                <span className="relative z-10">Explorar Restaurantes</span>
+              </Link>
+
+              <Link
+                href="/tour"
+                className="group relative px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full shadow-2xl hover:shadow-green-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2 border-green-500"
+              >
+                <Plane className="inline-block w-5 h-5 mr-2 -mt-1" />
+                <span className="relative z-10">Descubrir Tours</span>
               </Link>
 
               {!isLoggedIn && (
@@ -208,36 +274,31 @@ export default function HomePage() {
 
             {/* Buscador moderno */}
             <div className="max-w-3xl mx-auto animate-fadeInUp delay-400">
-              <form action="/activity" method="get" className="relative">
-                <div className="flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-2xl px-6 py-4 shadow-2xl hover:bg-white/30 transition-all duration-300 border border-white/30">
-                  <svg
-                    className="w-6 h-6 text-gray-600"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <circle cx="11" cy="11" r="8" strokeWidth="2" />
-                    <path
-                      strokeLinecap="round"
-                      strokeWidth="2"
-                      d="m21 21-4.35-4.35"
-                    />
-                  </svg>
-                  <input
-                    type="text"
-                    name="q"
-                    placeholder="¿Qué querés descubrir hoy? Tours, museos, gastronomía..."
-                    className="flex-1 bg-transparent outline-none text-gray-900 placeholder:text-gray-600 text-lg"
-                  />
-                  <button
-                    type="submit"
-                    className="px-6 py-2 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105"
-                    style={{ backgroundColor: '#30CFCF' }}
-                  >
-                    Buscar
-                  </button>
-                </div>
-              </form>
+              <div className="flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-2xl px-6 py-4 shadow-2xl hover:bg-white/30 transition-all duration-300 border border-white/30">
+                <Search className="w-6 h-6 text-gray-600" />
+                <input
+                  type="text"
+                  placeholder="Buscar restaurantes, tours, destinos..."
+                  className="flex-1 bg-transparent outline-none text-gray-900 placeholder:text-gray-600 text-lg"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const query = e.currentTarget.value;
+                      if (query) router.push(`/restaurant?q=${encodeURIComponent(query)}`);
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="px-6 py-2 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105"
+                  style={{ backgroundColor: '#30CFCF' }}
+                  onClick={(e) => {
+                    const input = e.currentTarget.previousElementSibling as HTMLInputElement;
+                    if (input?.value) router.push(`/restaurant?q=${encodeURIComponent(input.value)}`);
+                  }}
+                >
+                  Buscar
+                </button>
+              </div>
             </div>
 
             {/* Scroll indicator */}
@@ -368,7 +429,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* CATEGORÍAS - Mejorado */}
+      {/* CATEGORÍAS - Restaurantes y Tours */}
       <section className="py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
@@ -383,55 +444,48 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
             {[
               {
-                name: 'Tours & Excursiones',
-                icon: '🗺️',
-                href: '/activity?type=Tour',
-                gradient: 'from-blue-500 to-cyan-500',
-                count: '200+',
-              },
-              {
-                name: 'Gastronomía',
-                icon: '🍽️',
-                href: '/activity?type=Restaurante',
-                gradient: 'from-orange-500 to-red-500',
-                count: '150+',
-              },
-              {
-                name: 'Arte & Cultura',
-                icon: '🎨',
-                href: '/activity?type=Museo',
-                gradient: 'from-purple-500 to-pink-500',
-                count: '80+',
-              },
-              {
-                name: 'Alojamiento',
-                icon: '🏨',
-                href: '/activity?type=Hotel',
-                gradient: 'from-green-500 to-emerald-500',
-                count: '120+',
-              },
+                  name: 'Restaurantes',
+                  icon: <Utensils className="w-16 h-16" />,
+                  href: '/restaurant',
+                  gradient: 'from-orange-500 to-red-500',
+                  // Fixed display per request
+                  count: `6+`,
+                  description: 'Descubrí los mejores sabores de tu ciudad',
+                },
+                {
+                  name: 'Tours & Excursiones',
+                  icon: <Plane className="w-16 h-16" />,
+                  href: '/tour',
+                  gradient: 'from-green-500 to-emerald-500',
+                  // Fixed display per request
+                  count: `5+`,
+                  description: 'Explorá destinos y experiencias únicas',
+                },
             ].map((category, idx) => (
               <Link
                 key={category.name}
                 href={category.href}
-                className="group relative bg-white dark:bg-gray-800 rounded-3xl p-8 shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 overflow-hidden animate-scaleIn"
+                className="group relative bg-white dark:bg-gray-800 rounded-3xl p-10 shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 overflow-hidden animate-scaleIn"
                 style={{ animationDelay: `${idx * 0.1}s` }}
               >
                 <div
                   className={`absolute inset-0 bg-gradient-to-br ${category.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300`}
                 />
                 <div className="relative z-10">
-                  <div className="text-6xl mb-4 transform group-hover:scale-110 transition-transform duration-300">
+                  <div className="text-gray-700 dark:text-gray-300 mb-6 transform group-hover:scale-110 group-hover:text-white transition-all duration-300">
                     {category.icon}
                   </div>
-                  <h3 className="text-xl font-bold mb-2 text-gray-900 dark:text-white group-hover:text-white transition-colors">
+                  <h3 className="text-3xl font-bold mb-3 text-gray-900 dark:text-white group-hover:text-white transition-colors">
                     {category.name}
                   </h3>
-                  <p className="text-sm text-gray-600 dark:text-gray-400 group-hover:text-white/90 transition-colors">
-                    {category.count} opciones
+                  <p className="text-lg text-gray-600 dark:text-gray-400 group-hover:text-white/90 transition-colors mb-4">
+                    {category.description}
+                  </p>
+                  <p className="text-sm font-semibold text-gray-500 dark:text-gray-400 group-hover:text-white/80 transition-colors">
+                    {category.count} opciones disponibles
                   </p>
                 </div>
               </Link>
@@ -440,134 +494,242 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* DESTINOS POPULARES - Mejorado */}
-      <section className="py-20 bg-gradient-to-b from-blue-50/50 to-transparent dark:from-gray-900/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h2
-              className="text-4xl md:text-5xl font-extrabold mb-4"
-              style={{ color: '#30CFCF' }}
-            >
-              Destinos que te esperan
-            </h2>
-            <p className="text-xl text-gray-600 dark:text-gray-400">
-              Explorá los lugares más increíbles de Argentina
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {[
-              {
-                name: 'Buenos Aires',
-                image:
-                  'https://images.unsplash.com/photo-1589909202802-8f4aadce1849?auto=format&fit=crop&w=800&q=80',
-                activities: '300+',
-                description: 'La capital que nunca duerme',
-              },
-              {
-                name: 'Bariloche',
-                image:
-                  'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=800&q=80',
-                activities: '150+',
-                description: 'Naturaleza y aventura',
-              },
-              {
-                name: 'Mendoza',
-                image:
-                  'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=800&q=80',
-                activities: '120+',
-                description: 'Vinos y montañas',
-              },
-              {
-                name: 'Salta',
-                image:
-                  'https://images.unsplash.com/photo-1464207687429-7505649dae38?auto=format&fit=crop&w=800&q=80',
-                activities: '100+',
-                description: 'Historia y tradición',
-              },
-            ].map((destination, idx) => (
-              <div
-                key={destination.name}
-                className="group relative rounded-3xl overflow-hidden shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 animate-fadeInUp"
-                style={{ animationDelay: `${idx * 0.1}s` }}
-              >
-                <div className="relative h-80 overflow-hidden">
-                  <Image
-                    src={destination.image}
-                    alt={destination.name}
-                    fill
-                    className="object-cover group-hover:scale-110 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
-                </div>
-                <div className="absolute bottom-0 left-0 right-0 p-6 text-white">
-                  <div className="mb-2">
-                    <span className="inline-block px-3 py-1 bg-white/20 backdrop-blur-sm rounded-full text-sm font-medium">
-                      {destination.activities} actividades
-                    </span>
-                  </div>
-                  <h3 className="text-3xl font-bold mb-2">
-                    {destination.name}
-                  </h3>
-                  <p className="text-white/90">{destination.description}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ACTIVIDADES MÁS POPULARES */}
+      {/* RESTAURANTES Y TOURS DESTACADOS */}
       <section className="py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
-            <h2
-              className="text-4xl md:text-5xl font-extrabold mb-4"
-              style={{ color: '#30CFCF' }}
-            >
-              Lo más popular ahora
-            </h2>
+            <div className="flex items-center justify-center gap-2 mb-4">
+              <TrendingUp className="w-8 h-8" style={{ color: '#30CFCF' }} />
+              <h2
+                className="text-4xl md:text-5xl font-extrabold"
+                style={{ color: '#30CFCF' }}
+              >
+                Lo más popular ahora
+              </h2>
+            </div>
             <p className="text-xl text-gray-600 dark:text-gray-400">
-              Las experiencias favoritas de nuestros viajeros
+              Las experiencias favoritas de nuestros usuarios
             </p>
           </div>
 
-          {loading ? (
+          {loadingData ? (
             <CenteredLoading size="lg" showText={false} />
-          ) : activities.length > 0 ? (
-            <TrendingCarousel
-              activities={activities.filter((a) => a.trending).slice(0, 3)}
-            />
           ) : (
-            <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
-              <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
-                <svg
-                  className="w-12 h-12 text-white"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth="2"
-                    d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </svg>
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 text-center">
-                Servidor temporalmente no disponible
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
-                Nuestro equipo está trabajando para solucionar el problema.
-                Volvé en unos minutos para descubrir nuestras experiencias.
-              </p>
-              <button
-                onClick={() => window.location.reload()}
-                className="px-8 py-4 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600"
-              >
-                Reintentar
-              </button>
+            <div className="space-y-16">
+              {/* Restaurantes Destacados */}
+              {restaurants.length > 0 && (
+                <div>
+                  <div className="flex items-center gap-3 mb-8">
+                    <Utensils className="w-8 h-8 text-orange-500" />
+                    <h3 className="text-3xl font-bold text-gray-900 dark:text-white">
+                      Restaurantes Destacados
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {restaurants.slice(0, 3).map((restaurant) => (
+                      <Link
+                        key={restaurant.id}
+                        href={`/restaurant/${restaurant.id}`}
+                        className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-500 hover:-translate-y-3 overflow-hidden border border-gray-100 dark:border-gray-700"
+                      >
+                        {/* Image Container with Overlay */}
+                        <div className="aspect-[4/3] relative overflow-hidden bg-gradient-to-br from-orange-100 to-red-100 dark:from-orange-900/20 dark:to-red-900/20">
+                          {restaurant.imageUrl ? (
+                            <>
+                              <Image
+                                src={restaurant.imageUrl}
+                                alt={restaurant.title}
+                                fill
+                                className="object-cover group-hover:scale-110 transition-transform duration-700"
+                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                              />
+                              {/* Gradient Overlay */}
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-300" />
+                            </>
+                          ) : (
+                            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-orange-500/10 to-red-500/10">
+                              <Utensils className="w-24 h-24 text-orange-300 dark:text-orange-700" />
+                            </div>
+                          )}
+                          
+                          {/* Floating Badge */}
+                          {restaurant.review_score && (
+                            <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm rounded-full px-3 py-1.5 shadow-lg flex items-center gap-1.5">
+                              <Star className="w-4 h-4 fill-yellow-500 text-yellow-500" />
+                              <span className="font-bold text-sm text-gray-900 dark:text-white">
+                                {restaurant.review_score.toFixed(1)}
+                              </span>
+                            </div>
+                          )}
+                          
+                          {/* Category Badge */}
+                          <div className="absolute top-4 left-4">
+                            <Badge className="bg-orange-500 hover:bg-orange-600 text-white border-0 shadow-lg">
+                              <Utensils className="w-3 h-3 mr-1" />
+                              Restaurante
+                            </Badge>
+                          </div>
+                        </div>
+
+                        {/* Content */}
+                        <div className="p-6">
+                          <h4 className="text-2xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-orange-500 transition-colors line-clamp-1">
+                            {restaurant.title}
+                          </h4>
+                          <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2 leading-relaxed">
+                            {restaurant.description || 'Descubre una experiencia gastronómica única con los mejores sabores de la región.'}
+                          </p>
+                          
+                          {/* Info Row */}
+                          <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-700">
+                            <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                              <MapPin className="w-4 h-4 text-orange-500" />
+                              <span className="font-medium">{restaurant.locality || 'Buenos Aires'}</span>
+                            </div>
+                            {restaurant.capacity && (
+                              <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+                                <Users className="w-4 h-4" />
+                                <span>{restaurant.capacity} pax</span>
+                              </div>
+                            )}
+                          </div>
+                          
+                          {/* CTA */}
+                          <div className="mt-4 flex items-center text-orange-500 font-semibold text-sm group-hover:gap-2 transition-all">
+                            Ver detalles
+                            <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="text-center mt-8">
+                    <Link href="/restaurant">
+                      <Button 
+                        size="lg" 
+                        className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold px-8"
+                      >
+                        Ver todos los restaurantes
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {/* Tours Destacados */}
+              {tours.length > 0 && (
+                <div>
+                  <div className="flex items-center gap-3 mb-8">
+                    <Plane className="w-8 h-8 text-green-500" />
+                    <h3 className="text-3xl font-bold text-gray-900 dark:text-white">
+                      Tours & Excursiones
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    {tours.slice(0, 3).map((tour) => (
+                      <Link
+                        key={tour.id}
+                        href={`/tour/${tour.id}`}
+                        className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-500 hover:-translate-y-3 overflow-hidden border border-gray-100 dark:border-gray-700"
+                      >
+                        {/* Image Container with Overlay */}
+                        <div className="aspect-[4/3] relative overflow-hidden bg-gradient-to-br from-green-100 to-emerald-100 dark:from-green-900/20 dark:to-emerald-900/20">
+                          {tour.imageUrl ? (
+                            <>
+                              <Image
+                                src={tour.imageUrl}
+                                alt={tour.title}
+                                fill
+                                className="object-cover group-hover:scale-110 transition-transform duration-700"
+                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                              />
+                              {/* Gradient Overlay */}
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-300" />
+                            </>
+                          ) : (
+                            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-green-500/10 to-emerald-500/10">
+                              <Plane className="w-24 h-24 text-green-300 dark:text-green-700" />
+                            </div>
+                          )}
+                          
+                          {/* Price Badge */}
+                          {tour.price && (
+                            <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg">
+                              <span className="font-bold text-lg text-green-600 dark:text-green-400">
+                                ${tour.price}
+                              </span>
+                            </div>
+                          )}
+                          
+                          {/* Category Badge */}
+                          <div className="absolute top-4 left-4">
+                            <Badge className="bg-green-500 hover:bg-green-600 text-white border-0 shadow-lg">
+                              <Plane className="w-3 h-3 mr-1" />
+                              Tour
+                            </Badge>
+                          </div>
+                        </div>
+
+                        {/* Content */}
+                        <div className="p-6">
+                          <h4 className="text-2xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-green-500 transition-colors line-clamp-1">
+                            {tour.title}
+                          </h4>
+                          <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2 leading-relaxed">
+                            {tour.description || 'Vive una aventura inolvidable explorando los destinos más fascinantes.'}
+                          </p>
+                          
+                          {/* Info Row */}
+                          <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-700">
+                            <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+                              <MapPin className="w-4 h-4 text-green-500" />
+                              <span className="font-medium">{tour.locality || tour.country || 'Argentina'}</span>
+                            </div>
+                            {tour.duration && (
+                              <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+                                <Clock className="w-4 h-4" />
+                                <span>{tour.duration}h</span>
+                              </div>
+                            )}
+                          </div>
+                          
+                          {/* CTA */}
+                          <div className="mt-4 flex items-center text-green-500 font-semibold text-sm group-hover:gap-2 transition-all">
+                            Ver detalles
+                            <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                  <div className="text-center mt-12">
+                    <Link href="/tour">
+                      <Button 
+                        size="lg" 
+                        className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white font-bold px-10 py-6 text-lg rounded-full shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105"
+                      >
+                        Ver todos los tours
+                        <ChevronRight className="w-5 h-5 ml-2" />
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {/* Empty State */}
+              {restaurants.length === 0 && tours.length === 0 && (
+                <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
+                  <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
+                    <Search className="w-12 h-12 text-white" />
+                  </div>
+                  <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
+                    No hay contenido disponible
+                  </h3>
+                  <p className="text-gray-600 dark:text-gray-400 mb-8 text-center max-w-md">
+                    Estamos trabajando para traerte las mejores experiencias. Vuelve pronto para descubrir restaurantes y tours increíbles.
+                  </p>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -654,47 +816,6 @@ export default function HomePage() {
                 </p>
               </div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* NEWSLETTER - Sección nueva */}
-      <section className="py-20">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="relative rounded-3xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-cyan-500 to-blue-500" />
-            <div className="relative z-10 p-12 md:p-16 text-center text-white">
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/20 backdrop-blur-sm text-sm font-medium mb-6">
-                <span className="inline-block w-2 h-2 bg-green-400 rounded-full animate-pulse" />
-                Ofertas exclusivas
-              </div>
-
-              <h2 className="text-4xl md:text-5xl font-extrabold mb-4">
-                No te pierdas ninguna aventura
-              </h2>
-              <p className="text-xl text-white/90 mb-8 max-w-2xl mx-auto">
-                Suscribite a nuestro newsletter y recibí las mejores ofertas,
-                tips de viaje y experiencias únicas directo en tu email.
-              </p>
-
-              <form className="flex flex-col sm:flex-row gap-4 max-w-xl mx-auto">
-                <input
-                  type="email"
-                  placeholder="tu@email.com"
-                  className="flex-1 px-6 py-4 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 text-white placeholder:text-white/60 outline-none focus:ring-2 focus:ring-white/50 transition-all"
-                />
-                <button
-                  type="submit"
-                  className="px-8 py-4 bg-white text-blue-600 font-bold rounded-full hover:bg-yellow-400 hover:text-white transition-all duration-300 hover:scale-105 shadow-xl"
-                >
-                  Suscribirme
-                </button>
-              </form>
-
-              <p className="text-sm text-white/70 mt-4">
-                🔒 Tu información está segura. No spam, lo prometemos.
-              </p>
-            </div>
           </div>
         </div>
       </section>

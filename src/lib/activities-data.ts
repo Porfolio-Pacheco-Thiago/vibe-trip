@@ -1,7 +1,6 @@
 export interface Activity {
   id: number;
   name: string;
-  type: string;
   rating: number;
   reviews: number;
   price: number;
@@ -19,6 +18,7 @@ export interface Activity {
   trending?: boolean;
   description?: string;
   schedule?: string;
+  duration?: number;
   availableDates?: string[];
   capacity?: number;
   establishmentId?: number; // ID del establecimiento que ofrece la actividad
@@ -54,7 +54,6 @@ export const activities: Activity[] = []; // 🏷️ MAQUETADO
 const baseActivities: Omit<Activity, 'id'>[] = [ // 🏷️ MAQUETADO
   {
     name: 'Tour Gastronómico Puerto Madero',
-    type: 'Tour',
     rating: 4.8,
     reviews: 312,
     price: 4800,
@@ -100,7 +99,6 @@ const baseActivities: Omit<Activity, 'id'>[] = [ // 🏷️ MAQUETADO
   },
   {
     name: 'Museo de Arte Moderno',
-    type: 'Museo',
     rating: 4.7,
     reviews: 289,
     price: 2500,
@@ -147,7 +145,6 @@ const baseActivities: Omit<Activity, 'id'>[] = [ // 🏷️ MAQUETADO
   },
   {
     name: 'Clases de Tango San Telmo',
-    type: 'Clase',
     rating: 4.9,
     reviews: 256,
     price: 3200,
@@ -194,7 +191,6 @@ const baseActivities: Omit<Activity, 'id'>[] = [ // 🏷️ MAQUETADO
   },
   {
     name: 'Paseo en Bicicleta Costanera',
-    type: 'Paseo',
     rating: 4.3,
     reviews: 45,
     price: 1800,
@@ -235,7 +231,6 @@ const baseActivities: Omit<Activity, 'id'>[] = [ // 🏷️ MAQUETADO
   },
   {
     name: 'Jardín Botánico',
-    type: 'Visita',
     rating: 4.2,
     reviews: 38,
     price: 800,
@@ -280,7 +275,6 @@ const baseActivities: Omit<Activity, 'id'>[] = [ // 🏷️ MAQUETADO
   },
   {
     name: 'Restaurante La Parrilla',
-    type: 'Restaurante',
     rating: 4.6,
     reviews: 178,
     price: 5500,
@@ -324,7 +318,6 @@ const baseActivities: Omit<Activity, 'id'>[] = [ // 🏷️ MAQUETADO
   },
   {
     name: 'Hotel Boutique Palermo',
-    type: 'Hotel',
     rating: 4.5,
     reviews: 92,
     price: 12000,

@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { 
   MapPin, Phone, Mail, Globe, Star, Calendar, 
   Facebook, Instagram, Twitter, ArrowLeft, ExternalLink,
-  Building2, Clock
+  Building2, Clock, ArrowRight
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -26,6 +26,9 @@ export function EstablishmentPublicProfile({ establishment }: EstablishmentPubli
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [loadingMedia, setLoadingMedia] = useState(true);
   const [loadingActivities, setLoadingActivities] = useState(true);
+
+  // Get owner_id from establishment (available in restaurant/tour agency data)
+  const ownerId = (establishment as any).owner_id;
 
   // Cargar imágenes
   useEffect(() => {
@@ -234,6 +237,27 @@ export function EstablishmentPublicProfile({ establishment }: EstablishmentPubli
 
           {/* Sidebar */}
           <div className="space-y-6">
+            {/* Company Profile Card */}
+            {ownerId && (
+              <Card className="p-6 bg-gradient-to-br from-primary/5 to-primary/10 border-primary/20 hover:shadow-lg transition-all">
+                <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-primary" />
+                  Empresa
+                </h3>
+                <p className="text-sm text-muted-foreground mb-4">
+                  Este establecimiento forma parte de una cadena. Explora todos nuestros locales.
+                </p>
+                <Button
+                  onClick={() => router.push(`/company/${ownerId}`)}
+                  className="w-full group"
+                  variant="default"
+                >
+                  Ver perfil de la empresa
+                  <ArrowRight className="h-4 w-4 ml-2 transition-transform group-hover:translate-x-1" />
+                </Button>
+              </Card>
+            )}
+
             {/* Información de contacto */}
             <Card className="p-6 sticky top-4">
               <h3 className="text-xl font-bold mb-4">Información de contacto</h3>
@@ -304,9 +328,9 @@ export function EstablishmentPublicProfile({ establishment }: EstablishmentPubli
                 <div className="mt-6 pt-6 border-t border-border">
                   <h4 className="text-sm font-semibold mb-3">Redes sociales</h4>
                   <div className="space-y-2">
-                    {establishment.social_networks.map((url, index) => (
+                    {establishment.social_networks.map((url) => (
                       <a
-                        key={index}
+                        key={url}
                         href={url}
                         target="_blank"
                         rel="noopener noreferrer"

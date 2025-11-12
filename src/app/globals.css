@@ -40,7 +40,7 @@
   --success-muted: #d1fae5; /* light green background */
 
   --destructive: #dc2626; /* red */
-  --destructive-foreground: oklch(0.577 0.245 27.325);
+  --destructive-foreground: oklch(1 0 0); /* white text on red background */
   --destructive-muted: #fee2e2; /* light red background */
 
   --border: oklch(0.922 0 0); /* light gray border */
@@ -98,7 +98,7 @@
   --success-muted: oklch(0.2 0.05 160); /* dark green background */
 
   --destructive: #ef4444; /* lighter red for dark mode */
-  --destructive-foreground: oklch(0.637 0.237 25.331);
+  --destructive-foreground: oklch(1 0 0); /* white text on red background */
   --destructive-muted: oklch(0.2 0.05 25); /* dark red background */
 
   --border: oklch(0.269 0 0); /* medium gray border */

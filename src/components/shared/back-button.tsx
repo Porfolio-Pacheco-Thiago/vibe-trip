@@ -65,7 +65,7 @@ interface BackButtonProps {
  * 
  * @example
  * // Navigate to specific route
- * <BackButton to="/establishment/activities" label="Volver a Mis Actividades" />
+ * <BackButton to="/restaurant/activities" label="Volver a Mis Actividades" />
  * 
  * @example
  * // Custom onClick handler

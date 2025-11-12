@@ -5,7 +5,6 @@ import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 export interface ActivityIn {
   titulo: string;
   descripcion: string;
-  tipo: 'alojamiento' | 'experiencia' | 'culinario';
   ubicacion?: string;
   precio?: number;
 }
@@ -14,20 +13,14 @@ export interface ActivityOut {
   id: number;
   titulo: string;
   descripcion: string;
-  tipo: 'alojamiento' | 'experiencia' | 'culinario';
   ubicacion?: string;
   precio?: number | string; // El backend puede devolver string
-  establishment_id?: number; // ID del establecimiento que creó la actividad
-  establecimiento_id?: number; // Variante alternativa del campo
-  owner_id?: number; // Otra posible variante
-  business_id?: number; // Otra posible variante
 }
 
 // Mapper: ActivityOut -> app's Activity shape
 export type AppActivity = {
   id: number;
   name: string;
-  type: string;
   rating: number;
   reviews: number;
   price: number;
@@ -43,28 +36,21 @@ export type AppActivity = {
   description?: string;
   availableDates?: string[];
   media?: { photos: string[] };
-  establishmentId?: number; // ID del establecimiento
 };
 
-// Interfaz para filtros de actividades con soporte completo de la API
+// Interfaz para filtros de actividades con soporte de bounding box geográfico
 export interface ActivityFilters {
   skip?: number;
   limit?: number;
   search?: string;
-  tipo?: string;
   min_precio?: number;
   max_precio?: number;
   min_calificacion?: number;
   max_calificacion?: number;
-  // Filtros geográficos - Bounding box
   min_lat?: number;  // Latitud mínima del bounding box (-90 a 90)
   max_lat?: number;  // Latitud máxima del bounding box (-90 a 90)
   min_lng?: number;  // Longitud mínima del bounding box (-180 a 180)
   max_lng?: number;  // Longitud máxima del bounding box (-180 a 180)
-  // Filtros geográficos - Radio
-  lat?: number;      // Latitud del centro para filtro de radio (-90 a 90)
-  lng?: number;      // Longitud del centro para filtro de radio (-180 a 180)
-  radius?: number;   // Radio en kilómetros (por defecto 5)
 }
 
 const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
@@ -77,20 +63,9 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
   const rating = 3 + ((seed * 7) % 20) / 10; // Rating entre 3.0 y 5.0
   const reviews = 50 + ((seed * 13) % 450); // Reviews entre 50 y 500
 
-  // Intentar obtener el establishment_id de cualquier variante posible
-  const establishmentId = a.establishment_id ?? a.establecimiento_id ?? a.owner_id ?? a.business_id;
-  
-  // Debug: ver qué está llegando del backend
-  if (a.id) {
-    console.log('🔍 Activity ID:', a.id);
-    console.log('📦 Raw activity from backend:', JSON.stringify(a, null, 2));
-    console.log('🏪 Establishment ID found:', establishmentId);
-  }
-
   return {
     id: a.id,
     name: a.titulo,
-    type: a.tipo,
     rating: Math.round(rating * 10) / 10, // Redondear a 1 decimal
     reviews: reviews,
     price: precio,
@@ -106,7 +81,6 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
     description: a.descripcion,
     availableDates: [],
     media: { photos: ['/placeholder.svg'] },
-    establishmentId: establishmentId, // Usar la variante que exista
   };
 };
 
@@ -123,7 +97,6 @@ export const activityService = {
       
       // Filtros generales
       if (filters.search) url.searchParams.append('search', filters.search);
-      if (filters.tipo) url.searchParams.append('tipo', filters.tipo);
       if (filters.min_precio !== undefined) url.searchParams.append('min_precio', filters.min_precio.toString());
       if (filters.max_precio !== undefined) url.searchParams.append('max_precio', filters.max_precio.toString());
       if (filters.min_calificacion !== undefined) url.searchParams.append('min_calificacion', filters.min_calificacion.toString());
@@ -134,11 +107,6 @@ export const activityService = {
       if (filters.max_lat !== undefined) url.searchParams.append('max_lat', filters.max_lat.toString());
       if (filters.min_lng !== undefined) url.searchParams.append('min_lng', filters.min_lng.toString());
       if (filters.max_lng !== undefined) url.searchParams.append('max_lng', filters.max_lng.toString());
-      
-      // Filtros geográficos (radio)
-      if (filters.lat !== undefined) url.searchParams.append('lat', filters.lat.toString());
-      if (filters.lng !== undefined) url.searchParams.append('lng', filters.lng.toString());
-      if (filters.radius !== undefined) url.searchParams.append('radius', filters.radius.toString());
       
       console.log('🔍 Fetching activities from:', url.toString());
       

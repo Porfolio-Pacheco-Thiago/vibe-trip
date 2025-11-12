@@ -103,7 +103,7 @@ export default function PublicEstablishmentView({
         }
 
         // Mapear social_networks array a objeto { facebook, instagram, twitter }
-        let socialMedia: SocialMedia = { facebook: '', instagram: '', twitter: '' };
+        const socialMedia: SocialMedia = { facebook: '', instagram: '', twitter: '' };
         if (Array.isArray(establishmentData.social_networks)) {
           establishmentData.social_networks.forEach((url: string) => {
             if (typeof url === 'string') {
@@ -379,8 +379,8 @@ export default function PublicEstablishmentView({
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-3">
-                    {profile.horarios.map((horario, idx) => (
-                      <div key={idx} className="flex justify-between items-start py-2 border-b last:border-0">
+                    {profile.horarios.map((horario) => (
+                      <div key={`${horario.dias.join('-')}-${horario.inicio}-${horario.fin}`} className="flex justify-between items-start py-2 border-b last:border-0">
                         <div className="flex-1">
                           <p className="font-medium text-sm">
                             {horario.dias.join(', ')}
@@ -426,6 +426,23 @@ export default function PublicEstablishmentView({
                       />
                     </div>
                   )}
+                  
+                  {/* Botón Ver en Google Maps - Siempre visible si hay dirección */}
+                  {profile.address && (
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(profile.address || `${profile.coordinates?.lat},${profile.coordinates?.lng}`)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-4 flex items-center justify-center gap-2 w-full py-3 px-4 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white text-base font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 active:scale-95"
+                      style={{
+                        background: 'linear-gradient(to right, #06b6d4, #14b8a6)',
+                        color: 'white'
+                      }}
+                    >
+                      <MapPin className="h-5 w-5" />
+                      Ver en Google Maps
+                    </a>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -443,11 +460,11 @@ export default function PublicEstablishmentView({
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {profile.photos.map((photo, idx) => (
-                  <div key={idx} className="relative aspect-square rounded-lg overflow-hidden bg-muted group">
+                {profile.photos.map((photo) => (
+                  <div key={photo} className="relative aspect-square rounded-lg overflow-hidden bg-muted group">
                     <Image
                       src={photo}
-                      alt={`Foto ${idx + 1}`}
+                      alt="Foto del establecimiento"
                       fill
                       className="object-cover group-hover:scale-110 transition-transform duration-300"
                     />
@@ -469,8 +486,8 @@ export default function PublicEstablishmentView({
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {profile.videos.map((video, idx) => (
-                  <div key={idx} className="relative aspect-video rounded-lg overflow-hidden bg-muted">
+                {profile.videos.map((video) => (
+                  <div key={video} className="relative aspect-video rounded-lg overflow-hidden bg-muted">
                     <video
                       src={video}
                       controls

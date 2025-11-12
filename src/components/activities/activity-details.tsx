@@ -10,9 +10,12 @@ import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { activityMediaService, type ActivityImageOut, type ActivityVideoOut } from '@/services/activityMediaService';
-import { establishmentService, type EstablishmentOut } from '@/services/establishmentService';
+import { establishmentService, type EstablishmentOut, type RestaurantOut, type ToursAgencyOut } from '@/services/establishmentService';
 import { BackButton } from '@/components/shared';
+import dynamic from 'next/dynamic';
+import { getEstablishmentRoute, getEstablishmentPublicRoute } from '@/lib/establishment-routes';
+
+const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
 
 interface ActivityDetailsProps {
   activity: Activity;
@@ -29,63 +32,95 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
   const { isLoggedIn } = useAuth();
   const { setSelectedActivity } = useBooking();
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
-  const [activityImages, setActivityImages] = useState<ActivityImageOut[]>([]);
-  const [activityVideos, setActivityVideos] = useState<ActivityVideoOut[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(true);
   const [isReserving, setIsReserving] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
-  const [establishment, setEstablishment] = useState<EstablishmentOut | null>(null);
+  const [establishment, setEstablishment] = useState<RestaurantOut | ToursAgencyOut | null>(null);
+  const [establishmentType, setEstablishmentType] = useState<'restaurant' | 'tours_agency' | null>(null);
   const [loadingEstablishment, setLoadingEstablishment] = useState(false);
   const carouselRefMobile = useRef<HTMLDivElement>(null);
   const carouselRefDesktop = useRef<HTMLDivElement>(null);
 
-  // Fetch activity images and videos
-  useEffect(() => {
-    const fetchMedia = async () => {
-      try {
-        const [images, videos] = await Promise.all([
-          activityMediaService.getImages(activity.id),
-          activityMediaService.getVideos(activity.id),
-        ]);
-        setActivityImages(images);
-        setActivityVideos(videos);
-      } catch (error) {
-        console.error('Error fetching activity media:', error);
-        // Continue with default image if there's an error
-      } finally {
-        setLoadingMedia(false);
-      }
-    };
+  // Helper function to navigate to establishment
+  const navigateToEstablishment = (subpath: string = '') => {
+    if (!activity.establishmentId || !establishmentType) return;
+    
+    // For public-facing links (no subpath or '/public'), use type-specific public route
+    if (!subpath || subpath === '/public') {
+      const route = getEstablishmentPublicRoute(activity.establishmentId, establishmentType);
+      router.push(route);
+    } else {
+      // For admin paths, use the shared establishment route
+      const route = getEstablishmentRoute(activity.establishmentId, establishmentType, subpath);
+      router.push(route);
+    }
+  };
 
-    fetchMedia();
+  // Computed location from establishment or fallback to activity location
+  const locationData = establishment ? {
+    country: establishment.country || activity.location.country,
+    city: establishment.locality || activity.location.city,
+    neighborhood: establishment.additional_info || activity.location.neighborhood,
+    address: establishment.formatted_address || activity.location.address,
+    coordinates: {
+      lat: establishment.latitude || activity.location.coordinates.lat,
+      lng: establishment.longitude || activity.location.coordinates.lng,
+    },
+    phone: establishment.contact_phone || activity.location.phone,
+    email: establishment.contact_email || activity.location.email,
+  } : activity.location;
+
+  // Las imágenes ya vienen cargadas en activity.image y activity.media.photos
+  // gracias a fetchAppActivityById que las precarga
+  useEffect(() => {
+    console.log('📸 Activity media loaded from API:');
+    console.log('  - Main image:', activity.image);
+    console.log('  - Photos:', activity.media?.photos?.length || 0);
+    console.log('  - All photos:', activity.media?.photos);
+    setLoadingMedia(false);
   }, [activity.id]);
 
-  // Fetch establishment info
+  // Fetch establishment info and determine type
   useEffect(() => {
-    console.log('🎯 Activity object in component:', activity);
-    console.log('🏪 establishmentId:', activity.establishmentId);
-    
     const fetchEstablishment = async () => {
       if (!activity.establishmentId) {
-        console.warn('⚠️ No establishment ID found - card will not be shown');
         return;
       }
       
-      console.log('✅ Fetching establishment with ID:', activity.establishmentId);
       setLoadingEstablishment(true);
       try {
-        const data = await establishmentService.getPublicEstablishment(activity.establishmentId);
-        console.log('✅ Establishment data loaded:', data);
-        setEstablishment(data);
+        // Try restaurant first
+        try {
+          const restaurant = await establishmentService.getRestaurant(activity.establishmentId, '');
+          setEstablishment(restaurant);
+          setEstablishmentType('restaurant');
+          return;
+        } catch {
+          // If not a restaurant, try tours agency
+          const toursAgency = await establishmentService.getToursAgency(activity.establishmentId, '');
+          setEstablishment(toursAgency);
+          setEstablishmentType('tours_agency');
+        }
       } catch (error) {
-        console.error('❌ Error fetching establishment:', error);
+        console.error('Error fetching establishment:', error);
       } finally {
         setLoadingEstablishment(false);
       }
     };
 
     fetchEstablishment();
-  }, [activity.establishmentId, activity]);
+  }, [activity.establishmentId]);
+
+  // Debug log for locationData
+  useEffect(() => {
+    console.log('🗺️ LocationData computed:', {
+      coordinates: locationData.coordinates,
+      address: locationData.address,
+      city: locationData.city,
+      hasEstablishment: !!establishment
+    });
+    console.log('🔍 Map will show?', locationData.coordinates.lat !== 0 && locationData.coordinates.lng !== 0);
+  }, [locationData, establishment]);
 
   const handleReserve = () => {
     setIsReserving(true);
@@ -101,29 +136,19 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
     }, 300);
   };
 
-  // Prepare media array with both images and videos
-  const mediaItems: MediaItem[] = [
-    // Add API images
-    ...activityImages.map((img) => ({
-      type: 'image' as const,
-      url: activityMediaService.getImageFileUrl(activity.id, img.id),
-      id: img.id,
+  // Use images that come already loaded from activity object (from fetchAppActivityById)
+  const allMedia: MediaItem[] = [
+    // Use photos from activity.media.photos (already loaded by fetchAppActivityById)
+    ...(activity.media?.photos || []).map(url => ({ 
+      type: 'image' as const, 
+      url 
     })),
-    // Add API videos
-    ...activityVideos.map((vid) => ({
-      type: 'video' as const,
-      url: activityMediaService.getVideoFileUrl(activity.id, vid.id),
-      id: vid.id,
-    })),
+    // Fallback to activity.image if no media.photos
+    ...((!activity.media?.photos || activity.media.photos.length === 0) && activity.image 
+      ? [{ type: 'image' as const, url: activity.image }]
+      : []
+    ),
   ];
-  
-  // If no API media, use fallback from activity object
-  const allMedia = mediaItems.length > 0 
-    ? mediaItems
-    : [
-        ...(activity.media?.photos || [activity.image]).map(url => ({ type: 'image' as const, url })),
-        ...(activity.media?.videos || []).map(url => ({ type: 'video' as const, url })),
-      ];
 
   // Determine if the activity actually has meaningful media to show.
   // Treat single placeholder images as no-media so the media box hides.
@@ -324,10 +349,6 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   ({activity.reviews} reseñas)
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-gray-900 dark:text-white shadow-sm">
-                <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500"></span>
-                {activity.type}
-              </span>
             </div>
           </div>
 
@@ -341,85 +362,50 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
             </p>
           </div>
 
-          {/* DEBUG: Mostrar info de establishment */}
-          <div className="bg-yellow-100 dark:bg-yellow-900/20 border-2 border-yellow-500 rounded-xl p-4">
-            <h3 className="font-bold text-yellow-900 dark:text-yellow-200 mb-2">
-              🔧 DEBUG - Información del Establecimiento
-            </h3>
-            <div className="text-xs space-y-1 text-yellow-900 dark:text-yellow-200">
-              <p><strong>Activity ID:</strong> {activity.id}</p>
-              <p><strong>Establishment ID:</strong> {activity.establishmentId ? activity.establishmentId : '❌ NO EXISTE'}</p>
-              <p><strong>Estado:</strong> {loadingEstablishment ? '⏳ Cargando...' : establishment ? '✅ Cargado' : '❌ No cargado'}</p>
-              {establishment && <p><strong>Nombre:</strong> {establishment.name}</p>}
-            </div>
-          </div>
-
           {/* Establishment Info Card */}
-          {activity.establishmentId && (
-            <div className="animate-fadeIn delay-150">
-              {loadingEstablishment ? (
-                <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm">
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-16 rounded-lg bg-gray-200 dark:bg-gray-700 animate-pulse"></div>
-                    <div className="flex-1 space-y-2">
-                      <div className="h-4 w-32 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
-                      <div className="h-3 w-48 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
+          {activity.establishmentId && establishment && (
+            <div className="bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm hover:shadow-xl transition-all duration-300 hover:border-cyan-300 dark:hover:border-cyan-700 animate-fadeIn">
+              <button
+                onClick={() => navigateToEstablishment('/public')}
+                className="w-full p-5 text-left hover:bg-gray-50 dark:hover:bg-gray-750 rounded-xl transition-all duration-300 group cursor-pointer"
+              >
+                <div className="flex items-center gap-4">
+                  {/* Icon or Image placeholder */}
+                  <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900 dark:to-teal-900 flex items-center justify-center flex-shrink-0">
+                    <Store className="h-8 w-8 text-cyan-600 dark:text-cyan-400" />
+                  </div>
+                  
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-base font-bold text-gray-900 dark:text-white truncate mb-2">
+                      {establishment.title}
+                    </h3>
+                    
+                    <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 mb-2">
+                      <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
+                        {establishmentType === 'restaurant' ? 'Restaurant' : 'Tours Agency'}
+                      </span>
+                    </div>
+
+                    {establishment.description && (
+                      <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                        {establishment.description}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex-shrink-0 ml-2">
+                    <div className="p-2 rounded-lg bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 group-hover:from-cyan-100 group-hover:to-teal-100 dark:group-hover:from-cyan-900/30 dark:group-hover:to-teal-900/30 transition-all duration-300">
+                      <ArrowRight className="h-5 w-5 text-cyan-600 dark:text-cyan-400 group-hover:translate-x-1 transition-transform duration-300" />
                     </div>
                   </div>
                 </div>
-              ) : establishment ? (
-                <button
-                  onClick={() => router.push(`/establishment/${activity.establishmentId}`)}
-                  className="w-full bg-gradient-to-br from-white to-gray-50 dark:from-gray-800 dark:to-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-xl transition-all duration-300 hover:border-cyan-300 dark:hover:border-cyan-700 group cursor-pointer"
-                >
-                  <div className="flex items-center gap-4">
-                    {/* Icon or Image placeholder */}
-                    <div className="relative w-16 h-16 rounded-lg overflow-hidden bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900 dark:to-teal-900 flex items-center justify-center flex-shrink-0">
-                      <Store className="h-8 w-8 text-cyan-600 dark:text-cyan-400" />
-                    </div>
-                    
-                    <div className="flex-1 text-left min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h3 className="text-sm font-bold text-gray-900 dark:text-white truncate">
-                          {establishment.name}
-                        </h3>
-                        {establishment.rating && (
-                          <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-2 py-0.5 rounded-lg flex-shrink-0">
-                            <Star className="h-3 w-3 text-yellow-600 dark:text-yellow-400 fill-current" />
-                            <span className="text-xs font-semibold text-gray-900 dark:text-white">
-                              {establishment.rating}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-400 mb-2">
-                        <span className="px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
-                          {establishment.type}
-                        </span>
-                      </div>
-
-                      {establishment.description && (
-                        <p className="text-xs text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
-                          {establishment.description}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex-shrink-0 ml-2">
-                      <div className="p-2 rounded-lg bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 group-hover:from-cyan-100 group-hover:to-teal-100 dark:group-hover:from-cyan-900/30 dark:group-hover:to-teal-900/30 transition-all duration-300">
-                        <ArrowRight className="h-5 w-5 text-cyan-600 dark:text-cyan-400 group-hover:translate-x-1 transition-transform duration-300" />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
-                    <p className="text-xs text-center text-gray-500 dark:text-gray-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
-                      Ver perfil del establecimiento
-                    </p>
-                  </div>
-                </button>
-              ) : null}
+                
+                <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                  <p className="text-xs text-center text-gray-500 dark:text-gray-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
+                    Ver perfil del establecimiento
+                  </p>
+                </div>
+              </button>
             </div>
           )}
 
@@ -463,7 +449,17 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
           <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-lg transition-all duration-300">
             <h2 className="mb-4 text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
               <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
-              Ubicación del Establecimiento
+              Ubicación del{' '}
+              {activity.establishmentId ? (
+                <button
+                  onClick={() => navigateToEstablishment('/public')}
+                  className="text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 hover:underline transition-colors duration-200"
+                >
+                  Establecimiento
+                </button>
+              ) : (
+                <span>Establecimiento</span>
+              )}
             </h2>
             <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
               Esta actividad se realiza en la ubicación del establecimiento
@@ -472,10 +468,10 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               <div className="flex items-start gap-2.5 p-3 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800">
                 <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0 text-cyan-600 dark:text-cyan-400 transition-transform duration-300 hover:scale-110" />
                 <div>
-                  <p className="text-sm font-semibold text-gray-900 dark:text-white">{activity.location.address}</p>
-                  {(activity.location.neighborhood || activity.location.city) && (
+                  <p className="text-sm font-semibold text-gray-900 dark:text-white">{locationData.address}</p>
+                  {(locationData.neighborhood || locationData.city) && (
                     <p className="text-xs text-gray-600 dark:text-gray-400">
-                      {[activity.location.neighborhood, activity.location.city].filter(Boolean).join(', ')}
+                      {[locationData.neighborhood, locationData.city].filter(Boolean).join(', ')}
                     </p>
                   )}
                   {activity.location.reference && (
@@ -486,30 +482,71 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                 </div>
               </div>
 
-              {activity.location.phone && (
+              {locationData.phone && (
                 <a
-                  href={`tel:${activity.location.phone}`}
+                  href={`tel:${locationData.phone}`}
                   className="flex items-center gap-2.5 p-3 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800 group active:scale-98"
                 >
                   <Phone className="h-4 w-4 text-cyan-600 dark:text-cyan-400 group-hover:scale-110 group-hover:rotate-12 transition-transform duration-300" />
                   <span className="text-sm text-gray-700 dark:text-gray-300 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
-                    {activity.location.phone}
+                    {locationData.phone}
                   </span>
                 </a>
               )}
 
-              {activity.location.email && (
+              {locationData.email && (
                 <a
-                  href={`mailto:${activity.location.email}`}
+                  href={`mailto:${locationData.email}`}
                   className="flex items-center gap-2.5 p-3 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800 group active:scale-98"
                 >
                   <Mail className="h-4 w-4 text-cyan-600 dark:text-cyan-400 group-hover:scale-110 transition-transform duration-300" />
                   <span className="text-sm text-gray-700 dark:text-gray-300 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
-                    {activity.location.email}
+                    {locationData.email}
                   </span>
                 </a>
               )}
             </div>
+
+            {/* Mapa de ubicación */}
+            {(locationData.coordinates.lat !== 0 || locationData.coordinates.lng !== 0) && locationData.address && (
+              <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                <div className="mb-3">
+                  <h3 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                    <MapPin className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
+                    Ubicación en el Mapa
+                  </h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    Vista del mapa con la ubicación exacta del establecimiento
+                  </p>
+                </div>
+                <div className="rounded-lg overflow-hidden border-2 border-gray-200 dark:border-gray-700 shadow-md">
+                  <ReadOnlyMap 
+                    coordinates={locationData.coordinates}
+                    address={locationData.address}
+                    neighbourhood={locationData.city || locationData.neighborhood}
+                    country={locationData.country}
+                    establishmentType={establishmentType === 'restaurant' ? 'restaurant' : establishmentType === 'tours_agency' ? 'tours-agency' : null}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Botón Ver en Google Maps - Siempre visible */}
+            {locationData.address && (
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationData.address || `${locationData.coordinates.lat},${locationData.coordinates.lng}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 flex items-center justify-center gap-2 w-full py-2.5 px-4 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white text-sm font-semibold rounded-lg shadow-md hover:shadow-lg transition-all duration-200 active:scale-95"
+                style={{
+                  background: 'linear-gradient(to right, #06b6d4, #14b8a6)',
+                  color: 'white'
+                }}
+              >
+                <MapPin className="h-4 w-4" />
+                Ver en Google Maps
+              </a>
+            )}
           </div>
 
           {activity.reviewsList && activity.reviewsList.length > 0 && (
@@ -722,6 +759,63 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                 </p>
               </div>
 
+              {/* Establishment Info Card - DESKTOP */}
+              {activity.establishmentId && establishment && (
+                <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-md hover:shadow-xl transition-all duration-300 animate-fadeIn delay-150">
+                  <button
+                    onClick={() => navigateToEstablishment()}
+                    className="w-full p-6 text-left hover:bg-gray-50 dark:hover:bg-gray-750 rounded-2xl transition-all duration-300 group"
+                  >
+                    <div className="flex items-center gap-5">
+                      {/* Icon or Image placeholder */}
+                      <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900 dark:to-teal-900 flex items-center justify-center flex-shrink-0">
+                        <Store className="h-10 w-10 text-cyan-600 dark:text-cyan-400" />
+                      </div>
+                      
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-2">
+                          <h3 className="text-base font-bold text-gray-900 dark:text-white truncate">
+                            {establishment.title}
+                          </h3>
+                          {establishment.review_score && (
+                            <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-2 py-1 rounded-lg flex-shrink-0">
+                              <Star className="h-4 w-4 text-yellow-600 dark:text-yellow-400 fill-current" />
+                              <span className="text-sm font-semibold text-gray-900 dark:text-white">
+                                {establishment.review_score}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        
+                        <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 mb-2">
+                          <span className="px-2 py-1 rounded-md bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 font-medium">
+                            {establishmentType === 'restaurant' ? 'Restaurant' : 'Tours Agency'}
+                          </span>
+                        </div>
+
+                        {establishment.description && (
+                          <p className="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                            {establishment.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex-shrink-0 ml-2">
+                        <div className="p-3 rounded-xl bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 group-hover:from-cyan-100 group-hover:to-teal-100 dark:group-hover:from-cyan-900/30 dark:group-hover:to-teal-900/30 transition-all duration-300">
+                          <ArrowRight className="h-6 w-6 text-cyan-600 dark:text-cyan-400 group-hover:translate-x-1 transition-transform duration-300" />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700">
+                      <p className="text-sm text-center text-gray-500 dark:text-gray-400 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
+                        Ver perfil del establecimiento
+                      </p>
+                    </div>
+                  </button>
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-5 animate-fadeIn delay-200">
                 <div className="relative overflow-hidden bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-2xl border border-cyan-200 dark:border-cyan-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
                   <div className="flex items-center justify-between mb-3">
@@ -762,7 +856,17 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
               <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-md hover:shadow-xl transition-all duration-300">
                 <h2 className="mb-5 text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
                   <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
-                  Ubicación del Establecimiento
+                  Ubicación del{' '}
+                  {activity.establishmentId ? (
+                    <button
+                      onClick={() => navigateToEstablishment('/public')}
+                      className="text-cyan-600 dark:text-cyan-400 hover:text-cyan-700 dark:hover:text-cyan-300 hover:underline transition-colors duration-200"
+                    >
+                      Establecimiento
+                    </button>
+                  ) : (
+                    <span>Establecimiento</span>
+                  )}
                 </h2>
                 <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
                   Esta actividad se realiza en la ubicación del establecimiento
@@ -772,11 +876,11 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                     <MapPin className="mt-0.5 h-5 w-5 flex-shrink-0 text-cyan-600 dark:text-cyan-400 hover:scale-110 transition-transform duration-300" />
                     <div>
                       <p className="text-base font-semibold text-gray-900 dark:text-white">
-                        {activity.location.address}
+                        {locationData.address}
                       </p>
-                      {(activity.location.neighborhood || activity.location.city) && (
+                      {(locationData.neighborhood || locationData.city) && (
                         <p className="text-sm text-gray-600 dark:text-gray-400">
-                          {[activity.location.neighborhood, activity.location.city].filter(Boolean).join(', ')}
+                          {[locationData.neighborhood, locationData.city].filter(Boolean).join(', ')}
                         </p>
                       )}
                       {activity.location.reference && (
@@ -787,30 +891,71 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                     </div>
                   </div>
 
-                  {activity.location.phone && (
+                  {locationData.phone && (
                     <a
-                      href={`tel:${activity.location.phone}`}
+                      href={`tel:${locationData.phone}`}
                       className="flex items-center gap-3 p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800 group active:scale-98"
                     >
                       <Phone className="h-5 w-5 text-cyan-600 dark:text-cyan-400 group-hover:scale-110 group-hover:rotate-12 transition-transform duration-300" />
                       <span className="text-base text-gray-700 dark:text-gray-300 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
-                        {activity.location.phone}
+                        {locationData.phone}
                       </span>
                     </a>
                   )}
 
-                  {activity.location.email && (
+                  {locationData.email && (
                     <a
-                      href={`mailto:${activity.location.email}`}
+                      href={`mailto:${locationData.email}`}
                       className="flex items-center gap-3 p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 dark:from-gray-900/50 dark:to-gray-800/50 hover:from-cyan-50 hover:to-teal-50 dark:hover:from-cyan-950/20 dark:hover:to-teal-950/20 transition-all duration-200 border border-transparent hover:border-cyan-200 dark:hover:border-cyan-800 group active:scale-98"
                     >
                       <Mail className="h-5 w-5 text-cyan-600 dark:text-cyan-400 group-hover:scale-110 transition-transform duration-300" />
                       <span className="text-base text-gray-700 dark:text-gray-300 group-hover:text-cyan-600 dark:group-hover:text-cyan-400 font-medium transition-colors duration-200">
-                        {activity.location.email}
+                        {locationData.email}
                       </span>
                     </a>
                   )}
                 </div>
+
+                {/* Mapa de ubicación */}
+                {(locationData.coordinates.lat !== 0 || locationData.coordinates.lng !== 0) && locationData.address && (
+                  <div className="mt-5 pt-5 border-t border-gray-200 dark:border-gray-700">
+                    <div className="mb-4">
+                      <h3 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                        <MapPin className="h-5 w-5 text-cyan-600 dark:text-cyan-400" />
+                        Ubicación en el Mapa
+                      </h3>
+                      <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                        Vista del mapa con la ubicación exacta del establecimiento
+                      </p>
+                    </div>
+                    <div className="rounded-xl overflow-hidden border-2 border-gray-200 dark:border-gray-700 shadow-lg">
+                      <ReadOnlyMap 
+                        coordinates={locationData.coordinates}
+                        address={locationData.address}
+                        neighbourhood={locationData.city || locationData.neighborhood}
+                        country={locationData.country}
+                        establishmentType={establishmentType === 'restaurant' ? 'restaurant' : establishmentType === 'tours_agency' ? 'tours-agency' : null}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Botón Ver en Google Maps - Siempre visible */}
+                {locationData.address && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationData.address || `${locationData.coordinates.lat},${locationData.coordinates.lng}`)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-4 flex items-center justify-center gap-2 w-full py-3 px-4 bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-white text-base font-semibold rounded-xl shadow-lg hover:shadow-xl transition-all duration-200 active:scale-95"
+                    style={{
+                      background: 'linear-gradient(to right, #06b6d4, #14b8a6)',
+                      color: 'white'
+                    }}
+                  >
+                    <MapPin className="h-5 w-5" />
+                    Ver en Google Maps
+                  </a>
+                )}
               </div>
 
               {activity.reviewsList && activity.reviewsList.length > 0 && (
@@ -907,11 +1052,6 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                     </span>
                   </div>
                 </div>
-
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 border border-purple-200 dark:border-purple-800 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm">
-                  <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500"></span>
-                  {activity.type}
-                </span>
               </div>
 
               <Button
