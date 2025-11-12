@@ -18,6 +18,7 @@ export interface Activity {
   trending?: boolean;
   description?: string;
   schedule?: string;
+  duration?: number;
   availableDates?: string[];
   capacity?: number;
   establishmentId?: number; // ID del establecimiento que ofrece la actividad

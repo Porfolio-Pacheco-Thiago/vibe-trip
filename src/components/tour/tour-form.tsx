@@ -8,19 +8,27 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
 import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { CircleAlert, CircleCheck, X, Plus, XCircle } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { getErrorMessage } from '@/lib/error-handler';
 import { tourService, type TourIn, type AppTour } from '@/services/tourService';
 import TourMediaUpload from '@/components/tour/tour-media-upload';
 import TourMediaManager from '@/components/tour/tour-media-manager';
 import type { TourImageOut } from '@/services/tourMediaService';
 import { establishmentService } from '@/services/establishmentService';
+import { Checkbox } from '@/components/ui/checkbox';
 
 interface TourFormProps {
   token: string;
   initialData?: AppTour;
   tourId?: number;
   onSuccess?: (tour: AppTour) => void;
+}
+
+interface HorarioBloque {
+  dias: string[];
+  inicio: string;
+  fin: string;
 }
 
 export default function TourForm({ token, initialData, tourId, onSuccess }: TourFormProps) {
@@ -33,6 +41,7 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
     description: '',
     price: undefined,
     capacity: undefined,
+    duration: undefined,
   });
   const [createdTourId, setCreatedTourId] = useState<number | undefined>(tourId);
   const [tourImages, setTourImages] = useState<TourImageOut[]>([]);
@@ -48,6 +57,43 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
     longitude: number;
   } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [horarios, setHorarios] = useState<HorarioBloque[]>([]);
+
+  // Días de la semana para horarios
+  const diasSemana = [
+    "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
+  ];
+
+  // Funciones para gestionar horarios
+  const addHorario = () => {
+    setHorarios(prev => [
+      ...prev,
+      { dias: [], inicio: "09:00", fin: "18:00" }
+    ]);
+  };
+
+  const removeHorario = (index: number) => {
+    setHorarios(prev => prev.filter((_, idx) => idx !== index));
+  };
+
+  const handleDiasChange = (horarioIdx: number, dia: string) => {
+    setHorarios(prev => prev.map((h, idx) => {
+      if (idx !== horarioIdx) return h;
+      const diasActuales = Array.isArray(h.dias) ? h.dias : [];
+      const nuevaLista = diasActuales.includes(dia)
+        ? diasActuales.filter(d => d !== dia)
+        : [...diasActuales, dia];
+      return { ...h, dias: nuevaLista };
+    }));
+  };
+
+  const handleHorarioChange = (horarioIdx: number, field: "inicio" | "fin", value: string) => {
+    setHorarios(prev => {
+      const newHorarios = [...prev];
+      newHorarios[horarioIdx][field] = value;
+      return newHorarios;
+    });
+  };
 
   useEffect(() => {
     const fetchAgencyData = async () => {
@@ -92,15 +138,66 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
   }, [token, initialData]);
 
   useEffect(() => {
-    if (initialData) {
-      setFormData({
-        title: initialData.name,
-        description: initialData.description || '',
-        price: initialData.price,
-        capacity: initialData.capacity,
-      });
-    }
-  }, [initialData]);
+    const loadAvailability = async () => {
+      if (initialData && tourId && token) {
+        setFormData({
+          title: initialData.name,
+          description: initialData.description || '',
+          price: initialData.price,
+          capacity: initialData.capacity,
+          duration: initialData.duration,
+        });
+        
+        // Load availability from backend
+        try {
+          const availability = await tourService.getAvailability(tourId, token);
+          if (availability) {
+            // Convert backend format to horarios format
+            const diasMap: Record<string, string> = {
+              "monday": "Lunes",
+              "tuesday": "Martes",
+              "wednesday": "Miércoles",
+              "thursday": "Jueves",
+              "friday": "Viernes",
+              "saturday": "Sábado",
+              "sunday": "Domingo"
+            };
+
+            // Set capacity and duration from availability
+            setFormData(prev => ({
+              ...prev,
+              capacity: availability.capacity,
+              duration: availability.duration * 60, // Convert hours to minutes
+            }));
+
+            // Group days by same hours
+            const bloques: Record<string, { dias: string[], inicio: string, fin: string }> = {};
+            
+            Object.keys(diasMap).forEach(dayKey => {
+              if (availability[dayKey]) {
+                const opening = availability[dayKey].opening_hour;
+                const closing = availability[dayKey].closing_hour;
+                const inicio = `${opening.toString().padStart(2, '0')}:00`;
+                const fin = `${closing.toString().padStart(2, '0')}:00`;
+                const key = `${inicio}-${fin}`;
+                
+                if (!bloques[key]) {
+                  bloques[key] = { dias: [], inicio, fin };
+                }
+                bloques[key].dias.push(diasMap[dayKey]);
+              }
+            });
+
+            setHorarios(Object.values(bloques));
+          }
+        } catch (error) {
+          console.warn('No availability data found for tour:', error);
+        }
+      }
+    };
+    
+    loadAvailability();
+  }, [initialData, tourId, token]);
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
@@ -117,6 +214,16 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
     }
     if (formData.capacity !== undefined && formData.capacity < 1) {
       newErrors.capacity = 'La capacidad debe ser al menos 1';
+    }
+    if (formData.duration !== undefined && formData.duration < 1) {
+      newErrors.duration = 'La duración debe ser al menos 1 minuto';
+    }
+    // Validate horarios if they exist
+    if (horarios && horarios.length > 0) {
+      const hasDaysSelected = horarios.some(h => h.dias && h.dias.length > 0);
+      if (!hasDaysSelected) {
+        newErrors.horarios = 'Si configuras horarios, debes seleccionar al menos un día';
+      }
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -143,32 +250,76 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
 
     try {
       let result: AppTour;
+      let finalTourId: number;
       
-      // Create tour data with agency location
+      // Create tour data with agency location (without opening_hours and duration)
       const tourData: TourIn = {
-        ...formData,
+        title: formData.title,
+        description: formData.description,
+        price: formData.price,
+        capacity: formData.capacity,
         ...agencyLocation,
       };
       
       if (tourId) {
         const updatedTour = await tourService.updateTour(tourId, tourData, token);
-        result = await tourService.fetchAppTourById(updatedTour.id);
-        setSuccessMessage("El tour se ha actualizado exitosamente.");
-        setTimeout(() => {
-          if (onSuccess) onSuccess(result);
-          else router.push(`/tour/${result.id}`);
-        }, 1500);
+        finalTourId = updatedTour.id;
       } else {
         if (!agencyId) throw new Error('No se pudo identificar la agencia');
         const newTour = await tourService.createTour(tourData, agencyId, token);
-        result = await tourService.fetchAppTourById(newTour.id);
-        setCreatedTourId(result.id);
-        setSuccessMessage("El tour se ha creado exitosamente.");
-        setTimeout(() => {
-          if (onSuccess) onSuccess(result);
-          else router.push(`/tours-agency/${agencyId}/tours`);
-        }, 1500);
+        finalTourId = newTour.id;
+        setCreatedTourId(finalTourId);
       }
+
+      // Save availability separately if duration and horarios are provided
+      if (formData.duration && horarios.length > 0) {
+        const hasValidHorarios = horarios.some(h => h.dias && h.dias.length > 0);
+        
+        if (hasValidHorarios) {
+          // Convert horarios to the backend format
+          const diasMap: Record<string, string> = {
+            "Lunes": "monday",
+            "Martes": "tuesday",
+            "Miércoles": "wednesday",
+            "Jueves": "thursday",
+            "Viernes": "friday",
+            "Sábado": "saturday",
+            "Domingo": "sunday"
+          };
+
+          const availabilityPayload: Record<string, any> = {
+            capacity: formData.capacity || 1,
+            duration: Math.floor(formData.duration / 60) || 1, // Convert minutes to hours
+          };
+
+          horarios.forEach((bloque) => {
+            const inicioHour = parseInt(bloque.inicio.split(':')[0]) || 9;
+            const finHour = parseInt(bloque.fin.split(':')[0]) || 18;
+            
+            bloque.dias.forEach((diaNombre) => {
+              const diaKey = diasMap[diaNombre];
+              if (diaKey) {
+                availabilityPayload[diaKey] = {
+                  opening_hour: inicioHour,
+                  closing_hour: finHour
+                };
+              }
+            });
+          });
+
+          // Save availability using the backend API
+          await tourService.saveAvailability(finalTourId, availabilityPayload, token);
+        }
+      }
+
+      // Fetch the complete tour data
+      result = await tourService.fetchAppTourById(finalTourId);
+      
+      setSuccessMessage(tourId ? "El tour se ha actualizado exitosamente." : "El tour se ha creado exitosamente.");
+      setTimeout(() => {
+        if (onSuccess) onSuccess(result);
+        else router.push(tourId ? `/tour/${result.id}` : `/tours-agency/${agencyId}/tours`);
+      }, 1500);
     } catch (err) {
       console.error('Error al procesar tour:', err);
       setErrorMessage(getErrorMessage(err));
@@ -252,6 +403,123 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
             className={errors.capacity ? 'border-destructive' : ''}
           />
           {errors.capacity && <p className="text-sm text-destructive">{errors.capacity}</p>}
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="duration">Duración (minutos)</Label>
+          <Input
+            id="duration"
+            type="number"
+            min="1"
+            step="1"
+            value={formData.duration ?? ''}
+            onChange={(e) => setFormData({ ...formData, duration: e.target.value ? parseInt(e.target.value) : undefined })}
+            placeholder="Ej: 120"
+            className={errors.duration ? 'border-destructive' : ''}
+          />
+          {errors.duration && <p className="text-sm text-destructive">{errors.duration}</p>}
+        </div>
+      </div>
+
+      <div className="border-t border-border pt-4 mt-6">
+        <div className="flex items-center justify-between mb-3">
+          <Label className="flex items-center gap-2">
+            <span className="text-lg">🕒</span>
+            Horarios (opcional)
+          </Label>
+          {horarios && horarios.length > 0 && (
+            <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
+              ✓ {horarios.length} horario{horarios.length !== 1 ? 's' : ''}
+            </Badge>
+          )}
+        </div>
+        
+        {(!horarios || horarios.length === 0) && (
+          <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+            <p className="text-sm text-blue-800">
+              💡 Agregá los horarios para que tus clientes sepan cuándo pueden reservar.
+            </p>
+          </div>
+        )}
+        
+        <div className="flex flex-col gap-4">
+          {horarios?.map((horario: { dias: string[], inicio: string, fin: string }, idx: number) => (
+            <div key={idx} className="flex flex-col gap-3 border rounded-lg p-4 bg-gradient-to-br from-muted/30 to-muted/10 shadow-sm">
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-medium">Horario {idx + 1}</Label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => removeHorario(idx)}
+                  className="h-7 px-2 text-destructive hover:text-destructive hover:bg-red-50"
+                >
+                  <XCircle className="h-4 w-4 mr-1" />
+                  Eliminar
+                </Button>
+              </div>
+              
+              <div>
+                <Label className="text-xs text-muted-foreground mb-2 block">Días de la semana:</Label>
+                <div className="flex flex-wrap gap-2">
+                  {diasSemana.map((dia) => {
+                    const seleccionado = horario.dias.includes(dia);
+                    return (
+                      <button
+                        type="button"
+                        key={dia}
+                        className={[
+                          "px-3 py-1.5 rounded-md text-xs font-medium border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1",
+                          seleccionado
+                            ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                            : "bg-background border-border text-muted-foreground hover:bg-primary/10 hover:border-primary/50"
+                        ].join(" ")}
+                        onClick={function(e) {
+                          e.preventDefault();
+                          handleDiasChange(idx, dia);
+                        }}
+                        aria-pressed={seleccionado}
+                      >
+                        {dia.slice(0, 3)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              
+              <div className="flex gap-3 items-center pt-2">
+                <div className="flex-1">
+                  <Label htmlFor={`inicio-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Desde:</Label>
+                  <Input
+                    id={`inicio-${idx}`}
+                    type="time"
+                    value={horario.inicio}
+                    onChange={(e) => handleHorarioChange(idx, "inicio", e.target.value)}
+                    className="w-full"
+                  />
+                </div>
+                <div className="flex-1">
+                  <Label htmlFor={`fin-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Hasta:</Label>
+                  <Input
+                    id={`fin-${idx}`}
+                    type="time"
+                    value={horario.fin}
+                    onChange={(e) => handleHorarioChange(idx, "fin", e.target.value)}
+                    className="w-full"
+                  />
+                </div>
+              </div>
+            </div>
+          ))}
+          
+          <Button
+            type="button"
+            variant="outline"
+            onClick={addHorario}
+            className="w-full gap-2 border-dashed hover:border-primary hover:bg-primary/5"
+          >
+            <span className="text-lg">+</span>
+            Agregar nuevo horario
+          </Button>
         </div>
       </div>
 

@@ -5,8 +5,9 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { useBooking } from '@/contexts/booking-context';
-import { MapPin, Phone, Mail, Star, Clock, DollarSign, Calendar, Play, ChevronLeft, ChevronRight, Store, ArrowRight } from 'lucide-react';
+import { MapPin, Phone, Mail, Star, Clock, DollarSign, Calendar, Play, ChevronLeft, ChevronRight, Store, ArrowRight, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { useState, useEffect, useRef } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -27,7 +28,25 @@ type MediaItem = {
   id?: number;
 };
 
-export default function TourDetails({ tour }: TourDetailsProps) {
+// Helper to format schedule string into array of day schedules
+// Input: "Lunes, Miércoles: 09:00 - 18:00 | Sábado, Domingo: 10:00 - 14:00"
+// Output: [{ days: "Lunes, Miércoles", hours: "09:00 - 18:00" }, ...]
+const formatSchedule = (scheduleString?: string) => {
+  if (!scheduleString) return null;
+  
+  return scheduleString.split('|').map(block => {
+    const trimmed = block.trim();
+    if (!trimmed) return null;
+    // Split only on the FIRST colon to separate days from hours
+    const colonIndex = trimmed.indexOf(':');
+    if (colonIndex === -1) return null;
+    const days = trimmed.substring(0, colonIndex).trim();
+    const hours = trimmed.substring(colonIndex + 1).trim();
+    return { days, hours };
+  }).filter(Boolean);
+};
+
+export default function HorariosTourDetails({ tour }: TourDetailsProps) {
   const router = useRouter();
   const { isLoggedIn } = useAuth();
   const { setSelectedActivity } = useBooking();
@@ -430,28 +449,58 @@ export default function TourDetails({ tour }: TourDetailsProps) {
               <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">por persona</p>
             </div>
 
-            {tour.schedule ? (
-              <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-xl border border-orange-200 dark:border-orange-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
+            {tour.duration && (
+              <div className="relative overflow-hidden bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20 rounded-xl border border-purple-200 dark:border-purple-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.02]">
                 <div className="flex items-center justify-between mb-2">
-                  <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
-                  <div className="p-1.5 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                  <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Duración</h2>
+                  <div className="p-1.5 bg-gradient-to-br from-purple-400 to-pink-500 rounded-lg">
                     <Clock className="h-4 w-4 text-white" />
                   </div>
                 </div>
-                <p className="text-xs text-gray-900 dark:text-white font-semibold">{tour.schedule}</p>
-              </div>
-            ) : (
-              <div className="relative overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/20 dark:to-gray-900/20 rounded-xl border border-gray-300 dark:border-gray-700 p-4 shadow-sm">
-                <div className="flex items-center justify-between mb-2">
-                  <h2 className="text-sm font-medium text-gray-400 dark:text-gray-500">Horarios</h2>
-                  <div className="p-1.5 bg-gray-300 dark:bg-gray-700 rounded-lg">
-                    <Clock className="h-4 w-4 text-gray-500 dark:text-gray-400" />
-                  </div>
-                </div>
-                <p className="text-xs text-gray-400 dark:text-gray-500 font-medium">🏷️ No especificado</p>
+                <p className="text-xl font-bold text-gray-900 dark:text-white">
+                  {tour.duration >= 60 
+                    ? `${Math.floor(tour.duration / 60)}h ${tour.duration % 60 > 0 ? `${tour.duration % 60}min` : ''}`.trim()
+                    : `${tour.duration} min`
+                  }
+                </p>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">duración estimada</p>
               </div>
             )}
           </div>
+
+          {tour.schedule && (
+            <div className="animate-fadeIn delay-200">
+              <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-xl border border-orange-200 dark:border-orange-800 p-4 shadow-sm hover:shadow-lg transition-all duration-300">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="p-1.5 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                    <Clock className="h-4 w-4 text-white" />
+                  </div>
+                  <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
+                </div>
+                <div className="grid grid-cols-1 gap-2 w-full">
+                  {formatSchedule(tour.schedule)?.map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between p-3 rounded-lg border border-border/50 bg-gradient-to-r from-card to-card/50 hover:from-green-50/50 hover:to-emerald-50/50 dark:hover:from-green-950/10 dark:hover:to-emerald-950/10 transition-all w-full"
+                    >
+                      <div className="flex items-center gap-2 flex-1">
+                        <Calendar className="h-4 w-4 text-primary flex-shrink-0" />
+                        <span className="font-semibold text-foreground text-sm">
+                          {item?.days}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 flex-shrink-0">
+                        <Badge variant="outline" className="bg-green-100 dark:bg-green-950/30 border-green-300 dark:border-green-800 font-mono text-green-700 dark:text-green-300 text-xs">
+                          {item?.hours}
+                        </Badge>
+                        <Check className="h-3 w-3 text-green-500 flex-shrink-0" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-lg transition-all duration-300">
             <h2 className="mb-4 text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -837,28 +886,58 @@ export default function TourDetails({ tour }: TourDetailsProps) {
                   <p className="text-xs text-gray-500 dark:text-gray-400">por persona</p>
                 </div>
 
-                {tour.schedule ? (
-                  <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-2xl border border-orange-200 dark:border-orange-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
+                {tour.duration && (
+                  <div className="relative overflow-hidden bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20 rounded-2xl border border-purple-200 dark:border-purple-800 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.02]">
                     <div className="flex items-center justify-between mb-3">
-                      <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Horarios</h2>
-                      <div className="p-2 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                      <h2 className="text-sm font-medium text-gray-600 dark:text-gray-400">Duración</h2>
+                      <div className="p-2 bg-gradient-to-br from-purple-400 to-pink-500 rounded-lg">
                         <Clock className="h-5 w-5 text-white" />
                       </div>
                     </div>
-                    <p className="text-base text-gray-900 dark:text-white font-semibold">{tour.schedule}</p>
-                  </div>
-                ) : (
-                  <div className="relative overflow-hidden bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800/20 dark:to-gray-900/20 rounded-2xl border border-gray-300 dark:border-gray-700 p-6 shadow-md">
-                    <div className="flex items-center justify-between mb-3">
-                      <h2 className="text-sm font-medium text-gray-400 dark:text-gray-500">Horarios</h2>
-                      <div className="p-2 bg-gray-300 dark:bg-gray-700 rounded-lg">
-                        <Clock className="h-5 w-5 text-gray-500 dark:text-gray-400" />
-                      </div>
-                    </div>
-                    <p className="text-base text-gray-400 dark:text-gray-500 font-medium">🏷️ No especificado</p>
+                    <p className="text-3xl font-bold text-gray-900 dark:text-white mb-1">
+                      {tour.duration >= 60 
+                        ? `${Math.floor(tour.duration / 60)}h ${tour.duration % 60 > 0 ? `${tour.duration % 60}min` : ''}`.trim()
+                        : `${tour.duration} min`
+                      }
+                    </p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">duración estimada</p>
                   </div>
                 )}
               </div>
+
+              {tour.schedule && (
+                <div className="animate-fadeIn delay-200">
+                  <div className="relative overflow-hidden bg-gradient-to-br from-orange-50 to-yellow-50 dark:from-orange-950/20 dark:to-yellow-950/20 rounded-2xl border border-orange-200 dark:border-orange-800 p-6 shadow-md hover:shadow-xl transition-all duration-300">
+                    <div className="flex items-center gap-2 mb-4">
+                      <div className="p-2 bg-gradient-to-br from-orange-400 to-yellow-500 rounded-lg">
+                        <Clock className="h-5 w-5 text-white" />
+                      </div>
+                      <h2 className="text-base font-semibold text-gray-900 dark:text-white">Horarios</h2>
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 w-full">
+                      {formatSchedule(tour.schedule)?.map((item, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between p-4 rounded-lg border border-border/50 bg-gradient-to-r from-card to-card/50 hover:from-green-50/50 hover:to-emerald-50/50 dark:hover:from-green-950/10 dark:hover:to-emerald-950/10 transition-all w-full"
+                        >
+                          <div className="flex items-center gap-3 flex-1 min-w-0">
+                            <Calendar className="h-5 w-5 text-primary flex-shrink-0" />
+                            <span className="font-semibold text-foreground truncate">
+                              {item?.days}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 flex-shrink-0">
+                            <Badge variant="outline" className="bg-green-100 dark:bg-green-950/30 border-green-300 dark:border-green-800 font-mono text-green-700 dark:text-green-300">
+                              {item?.hours}
+                            </Badge>
+                            <Check className="h-4 w-4 text-green-500 flex-shrink-0" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="animate-fadeIn delay-300 bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6 shadow-md hover:shadow-xl transition-all duration-300">
                 <h2 className="mb-5 text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">

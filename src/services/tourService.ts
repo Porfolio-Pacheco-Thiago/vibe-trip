@@ -7,6 +7,8 @@ export interface TourIn {
   description?: string;
   price?: number;
   capacity?: number;
+  opening_hours?: string;
+  duration?: number;
   country?: string;
   locality?: string;
   place_id?: string;
@@ -24,6 +26,8 @@ export interface TourOut {
   description?: string;
   price?: number;
   capacity?: number;
+  opening_hours?: string;
+  duration?: number;
   country?: string;
   locality?: string;
   place_id?: string;
@@ -54,6 +58,8 @@ export type AppTour = {
   image: string;
   trending?: boolean;
   description?: string;
+  schedule?: string;
+  duration?: number;
   availableDates?: string[];
   media?: { photos: string[]; videos?: string[] };
   capacity?: number;
@@ -104,6 +110,8 @@ const mapTourOutToApp = (t: TourOut): AppTour => {
     image: '/placeholder.svg',
     trending: seed % 3 === 0, // Aproximadamente 1/3 son trending
     description: t.description,
+    schedule: t.opening_hours,
+    duration: t.duration,
     availableDates: [],
     media: { photos: ['/placeholder.svg'] },
     capacity: t.capacity,
@@ -420,6 +428,53 @@ export const tourService = {
       // Continuar con la imagen placeholder si hay error
     }
     
+    // Try to load availability data (without token, public endpoint)
+    try {
+      const availability = await tourService.getAvailability(id, '');
+      if (availability) {
+        // Convert hours to minutes for duration
+        appTour.duration = availability.duration * 60;
+        
+        // Convert availability days to schedule string
+        const diasMap: Record<string, string> = {
+          "monday": "Lunes",
+          "tuesday": "Martes",
+          "wednesday": "Miércoles",
+          "thursday": "Jueves",
+          "friday": "Viernes",
+          "saturday": "Sábado",
+          "sunday": "Domingo"
+        };
+
+        const bloques: Record<string, string[]> = {};
+        
+        Object.keys(diasMap).forEach(dayKey => {
+          if (availability[dayKey]) {
+            const opening = availability[dayKey].opening_hour;
+            const closing = availability[dayKey].closing_hour;
+            const timeRange = `${opening.toString().padStart(2, '0')}:00 - ${closing.toString().padStart(2, '0')}:00`;
+            
+            if (!bloques[timeRange]) {
+              bloques[timeRange] = [];
+            }
+            bloques[timeRange].push(diasMap[dayKey]);
+          }
+        });
+
+        // Create schedule string
+        const scheduleArr = Object.entries(bloques).map(([timeRange, dias]) => {
+          return `${dias.join(', ')}: ${timeRange}`;
+        });
+        
+        if (scheduleArr.length > 0) {
+          appTour.schedule = scheduleArr.join(' | ');
+        }
+      }
+    } catch (error) {
+      console.warn('No availability data found for tour:', error);
+      // Continue without availability data
+    }
+    
     return appTour;
   },
 
@@ -435,6 +490,99 @@ export const tourService = {
     } catch (error) {
       console.error('❌ fetchAgencyAppTours failed:', error);
       throw error;
+    }
+  },
+
+  // POST/PUT /api/v1/tours/{tour_id}/availability - Save tour availability
+  saveAvailability: async (
+    tourId: number,
+    availability: Record<string, any>,
+    token: string
+  ): Promise<void> => {
+    try {
+      // First try to get existing availability to determine if we should POST or PUT
+      let method = 'POST';
+      try {
+        const getRes = await fetch(buildApiUrl(`/tours/${tourId}/availability`), {
+          method: 'GET',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+        });
+        
+        if (getRes.ok) {
+          // Availability exists, use PUT
+          method = 'PUT';
+        }
+      } catch (e) {
+        // Availability doesn't exist, use POST
+        method = 'POST';
+      }
+
+      const res = await fetch(buildApiUrl(`/tours/${tourId}/availability`), {
+        method: method,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(availability),
+      });
+
+      if (!res.ok) {
+        let responseData: unknown = null;
+        try {
+          responseData = await res.json();
+        } catch {}
+        
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al guardar disponibilidad del tour'
+        );
+        throw new Error(msg);
+      }
+    } catch (error) {
+      console.error('Error saving tour availability:', error);
+      throw error;
+    }
+  },
+
+  // GET /api/v1/tours/{tour_id}/availability - Get tour availability
+  getAvailability: async (tourId: number, token: string): Promise<any> => {
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      
+      const res = await fetch(buildApiUrl(`/tours/${tourId}/availability`), {
+        method: 'GET',
+        headers,
+      });
+
+      if (!res.ok) {
+        if (res.status === 404) {
+          return null; // No availability set yet
+        }
+        let responseData: unknown = null;
+        try {
+          responseData = await res.json();
+        } catch {}
+        
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener disponibilidad del tour'
+        );
+        throw new Error(msg);
+      }
+
+      return await res.json();
+    } catch (error) {
+      console.error('Error getting tour availability:', error);
+      return null; // Return null instead of throwing for public access
     }
   },
 };
