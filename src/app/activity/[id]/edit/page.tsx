@@ -7,7 +7,7 @@ import { TriangleAlert, ArrowLeft } from 'lucide-react';
 import { RouteGuard } from '@/components/auth/route-guard';
 import { useAuth } from '@/contexts/auth-context';
 import { useActivityOwnership } from '@/hooks/use-activity-ownership';
-import ActivityForm from '@/components/activities/activity-form';
+// import ActivityForm from '@/components/activities/activity-form'; // TODO: Create this component
 import { PageLoading, BackButton } from '@/components/shared';
 import { Alert, AlertIcon, AlertTitle, AlertDescription } from '@/components/ui/alert-1';
 import { Button } from '@/components/ui/button';
@@ -148,19 +148,42 @@ export default function EditActivityPage({ params }: EditActivityPageProps) {
 
           {/* Form Container */}
           <div className="bg-card border border-border rounded-xl p-6 shadow-lg">
-            <ActivityForm 
+            {/* TODO: Implement ActivityForm component */}
+            <Alert variant="warning">
+              <AlertIcon>
+                <TriangleAlert className="h-4 w-4" />
+              </AlertIcon>
+              <AlertTitle>Componente en desarrollo</AlertTitle>
+              <AlertDescription>
+                El formulario de edición de actividades está en desarrollo.
+                Por favor, usa la página de edición del establecimiento.
+              </AlertDescription>
+            </Alert>
+            <div className="mt-4 flex gap-2">
+              <Button onClick={() => router.back()}>
+                Volver
+              </Button>
+              {establishmentId && establishmentType && (
+                <Button 
+                  variant="outline"
+                  onClick={() => router.push(getEstablishmentRoute(establishmentId, establishmentType, '/activities'))}
+                >
+                  Ir a Actividades
+                </Button>
+              )}
+            </div>
+            {/* <ActivityForm 
               token={token} 
               initialData={activity}
               activityId={activityId}
               onSuccess={() => {
-                // Use the establishmentId and type from state
                 if (establishmentId && establishmentType) {
                   router.push(getEstablishmentRoute(establishmentId, establishmentType, '/activities'));
                 } else {
                   router.push('/company');
                 }
               }}
-            />
+            /> */}
           </div>
         </div>
       </main>

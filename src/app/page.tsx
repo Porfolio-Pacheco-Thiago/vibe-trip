@@ -17,24 +17,24 @@ export default function HomePage() {
   useEffect(() => {
     // Solo verificar después de que termine de cargar
     if (!loading) {
-      if (isLoggedIn && user?.role === 'establishment') {
-        router.push('/establishment');
+      if (isLoggedIn && user?.role === 'company') {
+        router.push('/company');
       }
     }
   }, [loading, isLoggedIn, user?.role, router]);
 
   // Cargar actividades desde la API
   useEffect(() => {
-    // No cargar si es establecimiento o aún está cargando
-    if (loading || (isLoggedIn && user?.role === 'establishment')) {
-      console.log('⏭️ Skipping activities load - loading:', loading, 'isEstablishment:', isLoggedIn && user?.role === 'establishment');
+    // No cargar si es company o aún está cargando
+    if (loading || (isLoggedIn && user?.role === 'company')) {
+      console.log('⏭️ Skipping activities load - loading:', loading, 'isCompany:', isLoggedIn && user?.role === 'company');
       return;
     }
 
     console.log('📍 Fetching activities from home page with pagination...');
     // Para la home, solo cargamos las primeras 18 actividades (6 filas x 3 columnas, bonito visualmente)
     activityService
-      .fetchAppActivities(0, 18)
+      .fetchAppActivities({ skip: 0, limit: 18 })
       .then((data) => {
         console.log('✅ Activities loaded:', data.length, 'activities');
         console.log('📊 Sample activity:', data[0]);

@@ -86,6 +86,9 @@ export default function LoginPage() {
         let userRole: 'tourist' | 'company' = 'tourist';
         let userEmail = formData.email;
         let userName = '';
+        let userPhone = '';
+        let userFirstName = '';
+        let userLastName = '';
 
         try {
           const profile = await authService.getCurrentProfile(accessToken);
@@ -100,6 +103,9 @@ export default function LoginPage() {
                 : 'tourist';
             userEmail = (profileData.email as string) || userEmail;
             userName = (profileData.name as string) || '';
+            userPhone = (profileData.phone as string) || '';
+            userFirstName = (profileData.first_name as string) || '';
+            userLastName = (profileData.last_name as string) || '';
           }
         } catch (err) {
           // Si falla, intentar detectar el role con el método
@@ -110,6 +116,9 @@ export default function LoginPage() {
           email: userEmail,
           name: userName,
           role: userRole,
+          phone: userPhone,
+          first_name: userFirstName,
+          last_name: userLastName,
         };
 
         login(userPayload, accessToken, rememberMe);

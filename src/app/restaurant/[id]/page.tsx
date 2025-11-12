@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { establishmentService, type RestaurantOut, type EstablishmentImageOut, type EstablishmentVideoOut } from '@/services/establishmentService';
+import { establishmentService, type RestaurantOut, type EstablishmentImageOut, type EstablishmentVideoOut, type EstablishmentAvailabilityOut } from '@/services/establishmentService';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { MapPin, Phone, Mail, Globe, Star, Users, Calendar, Clock, Building2, Facebook, Instagram, Twitter, Video, AlertCircle } from 'lucide-react';
@@ -28,7 +28,7 @@ export default function RestaurantDetailPage() {
   const [restaurant, setRestaurant] = useState<RestaurantOut | null>(null);
   const [images, setImages] = useState<EstablishmentImageOut[]>([]);
   const [videos, setVideos] = useState<EstablishmentVideoOut[]>([]);
-  const [openingHours, setOpeningHours] = useState<OpeningHoursOut | null>(null);
+  const [openingHours, setOpeningHours] = useState<EstablishmentAvailabilityOut | null>(null);
   const [socialNetworks, setSocialNetworks] = useState<SocialNetworks>({});
   const [ownerName, setOwnerName] = useState<string>('');
   const [loading, setLoading] = useState(true);

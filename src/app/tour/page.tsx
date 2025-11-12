@@ -167,8 +167,8 @@ export default function ToursPage() {
 
     // Rating filter
     result = result.filter((tour) => {
-      if (!tour.review_score) return true;
-      const rating = tour.review_score || 0;
+      if (!tour.score) return true;
+      const rating = tour.score || 0;
       return rating >= filters.rating.min && rating <= filters.rating.max;
     });
 
@@ -341,8 +341,8 @@ export default function ToursPage() {
   // Top 10 más populares
   const topPopular = useMemo(() => {
     return [...tours]
-      .filter((a) => a.review_score)
-      .sort((a, b) => (b.review_score || 0) - (a.review_score || 0))
+      .filter((a) => a.score)
+      .sort((a, b) => (b.score || 0) - (a.score || 0))
       .slice(0, 10);
   }, [tours]);
 
@@ -390,8 +390,8 @@ export default function ToursPage() {
         name: tour.title,
         type: 'Tour',
         description: tour.description || 'Agencia de tours y excursiones',
-        price: tour.price || 0,
-        rating: tour.review_score || 0,
+        price: Number(tour.price) || 0,
+        rating: tour.score || 0,
         reviews: 0,
         location: {
           city: agency?.locality || '',
