@@ -13,6 +13,7 @@ from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
+from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tour_slot import TourSlot
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.tours_agency import ToursAgency
@@ -118,8 +119,8 @@ async def test_create_tour_reservation_success(
 
     reservation_data = {
         "tour_id": tour.id,
-        "date": "2025-12-15",
-        "time": "10:00:00",
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
         "attendees": 3,
     }
 
@@ -146,8 +147,8 @@ async def test_create_tour_reservation_without_token(
 
     reservation_data = {
         "tour_id": tour.id,
-        "date": "2025-12-15",
-        "time": "10:00:00",
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
         "attendees": 3,
     }
 
@@ -169,8 +170,8 @@ async def test_create_tour_reservation_as_owner_fails(
 
     reservation_data = {
         "tour_id": tour.id,
-        "date": "2025-12-15",
-        "time": "10:00:00",
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
         "attendees": 3,
     }
 
@@ -194,8 +195,8 @@ async def test_create_tour_reservation_slot_not_found(
 
     reservation_data = {
         "tour_id": tour.id,
-        "date": "2025-12-20",  # Different date, slot doesn't exist
-        "time": "10:00:00",
+        "reservation_date": "2025-12-20",  # Different date, slot doesn't exist
+        "reservation_time": "10:00:00",
         "attendees": 3,
     }
 
@@ -219,8 +220,8 @@ async def test_create_tour_reservation_insufficient_capacity(
 
     reservation_data = {
         "tour_id": tour.id,
-        "date": "2025-12-15",
-        "time": "10:00:00",
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
         "attendees": 15,  # More than available capacity (10)
     }
 
@@ -246,8 +247,8 @@ async def test_multiple_tour_reservations_update_capacity(
     # First reservation
     reservation_data_1 = {
         "tour_id": tour.id,
-        "date": "2025-12-15",
-        "time": "10:00:00",
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
         "attendees": 3,
     }
 
@@ -264,8 +265,8 @@ async def test_multiple_tour_reservations_update_capacity(
     # Second reservation
     reservation_data_2 = {
         "tour_id": tour.id,
-        "date": "2025-12-15",
-        "time": "10:00:00",
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
         "attendees": 4,
     }
 
@@ -278,3 +279,125 @@ async def test_multiple_tour_reservations_update_capacity(
     assert response2.status_code == 201
     await db_session.refresh(slot)
     assert slot.current_capacity == 3  # 7 - 4
+
+
+@pytest.mark.asyncio
+async def test_get_tour_reservations_success(
+    client: AsyncClient, owner_user, tourist_user, tour_with_slot, db_session: AsyncSession
+):
+    """Test that an owner can successfully get reservations for their tour."""
+    tour = tour_with_slot["tour"]
+    tourist = tourist_user["tourist"]
+    owner_token = owner_user["token"]
+
+    # Create a reservation first
+    reservation = TourReservation(
+        tourist_id=tourist.id,
+        tour_id=tour.id,
+        reservation_date=date(2025, 12, 15),
+        reservation_time=time(10, 0),
+        attendees=3,
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    await db_session.refresh(reservation)
+
+    # Now get the reservations as the owner
+    response = await client.get(
+        f"/api/v1/tours/reservations/{tour.id}",
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+
+    assert response.status_code == 200
+    reservations = response.json()
+    assert len(reservations) == 1
+    assert reservations[0]["tourist_id"] == tourist.id
+    assert reservations[0]["tour_id"] == tour.id
+    assert reservations[0]["attendees"] == 3
+
+
+@pytest.mark.asyncio
+async def test_get_tour_reservations_without_token(
+    client: AsyncClient, tour_with_slot
+):
+    """Test that getting tour reservations without authentication fails."""
+    tour = tour_with_slot["tour"]
+
+    response = await client.get(f"/api/v1/tours/reservations/{tour.id}")
+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_get_tour_reservations_as_tourist_fails(
+    client: AsyncClient, tourist_user, tour_with_slot
+):
+    """Test that a tourist cannot get tour reservations."""
+    tour = tour_with_slot["tour"]
+    token = tourist_user["token"]
+
+    response = await client.get(
+        f"/api/v1/tours/reservations/{tour.id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_get_tour_reservations_wrong_owner(
+    client: AsyncClient, db_session: AsyncSession, tour_with_slot
+):
+    """Test that an owner cannot get reservations for someone else's tour."""
+    tour = tour_with_slot["tour"]
+
+    # Create a different owner
+    other_owner = Owner(
+        email="other@example.com",
+        hashed_password=hash_password("password123!"),
+        name="Other Owner",
+        is_verified=True,
+    )
+    db_session.add(other_owner)
+    await db_session.commit()
+    await db_session.refresh(other_owner)
+
+    other_token = create_access_token(sub=str(other_owner.id), role=ROLES.OWNER)
+
+    response = await client.get(
+        f"/api/v1/tours/reservations/{tour.id}",
+        headers={"Authorization": f"Bearer {other_token}"},
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_get_tour_reservations_not_found(
+    client: AsyncClient, owner_user
+):
+    """Test getting reservations for a non-existent tour."""
+    token = owner_user["token"]
+
+    response = await client.get(
+        "/api/v1/tours/reservations/99999",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_get_tour_reservations_no_reservations(
+    client: AsyncClient, owner_user, tour_with_slot
+):
+    """Test getting reservations when there are none."""
+    tour = tour_with_slot["tour"]
+    token = owner_user["token"]
+
+    response = await client.get(
+        f"/api/v1/tours/reservations/{tour.id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 404
