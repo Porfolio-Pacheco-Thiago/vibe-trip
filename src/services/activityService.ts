@@ -5,7 +5,6 @@ import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 export interface ActivityIn {
   titulo: string;
   descripcion: string;
-  tipo: 'alojamiento' | 'experiencia' | 'culinario';
   ubicacion?: string;
   precio?: number;
 }
@@ -14,7 +13,6 @@ export interface ActivityOut {
   id: number;
   titulo: string;
   descripcion: string;
-  tipo: 'alojamiento' | 'experiencia' | 'culinario';
   ubicacion?: string;
   precio?: number | string; // El backend puede devolver string
 }
@@ -23,7 +21,6 @@ export interface ActivityOut {
 export type AppActivity = {
   id: number;
   name: string;
-  type: string;
   rating: number;
   reviews: number;
   price: number;
@@ -46,7 +43,6 @@ export interface ActivityFilters {
   skip?: number;
   limit?: number;
   search?: string;
-  tipo?: string;
   min_precio?: number;
   max_precio?: number;
   min_calificacion?: number;
@@ -70,7 +66,6 @@ const mapActivityOutToApp = (a: ActivityOut): AppActivity => {
   return {
     id: a.id,
     name: a.titulo,
-    type: a.tipo,
     rating: Math.round(rating * 10) / 10, // Redondear a 1 decimal
     reviews: reviews,
     price: precio,
@@ -102,7 +97,6 @@ export const activityService = {
       
       // Filtros generales
       if (filters.search) url.searchParams.append('search', filters.search);
-      if (filters.tipo) url.searchParams.append('tipo', filters.tipo);
       if (filters.min_precio !== undefined) url.searchParams.append('min_precio', filters.min_precio.toString());
       if (filters.max_precio !== undefined) url.searchParams.append('max_precio', filters.max_precio.toString());
       if (filters.min_calificacion !== undefined) url.searchParams.append('min_calificacion', filters.min_calificacion.toString());

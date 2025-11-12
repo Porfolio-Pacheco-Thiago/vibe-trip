@@ -349,10 +349,6 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                   ({activity.reviews} reseñas)
                 </span>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 border border-purple-200 dark:border-purple-800 px-3 py-2 text-xs font-semibold text-gray-900 dark:text-white shadow-sm">
-                <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500"></span>
-                {activity.type}
-              </span>
             </div>
           </div>
 
@@ -1056,11 +1052,6 @@ export default function ActivityDetails({ activity }: ActivityDetailsProps) {
                     </span>
                   </div>
                 </div>
-
-                <span className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-50 to-indigo-50 dark:from-purple-900/20 dark:to-indigo-900/20 border border-purple-200 dark:border-purple-800 px-4 py-2 text-sm font-semibold text-gray-900 dark:text-white shadow-sm">
-                  <span className="h-1.5 w-1.5 rounded-full bg-gradient-to-r from-purple-500 to-indigo-500"></span>
-                  {activity.type}
-                </span>
               </div>
 
               <Button

@@ -122,9 +122,6 @@ export default function DateSelection({ activity }: DateSelectionProps) {
                 <h2 className="mb-2 font-bold text-foreground lg:text-lg">
                   {activity.name}
                 </h2>
-                <span className="mb-2 inline-block rounded-full bg-tertiary px-3 py-1 text-xs font-medium text-tertiary-foreground">
-                  {activity.type}
-                </span>
                 <p className="text-lg font-bold text-primary">
                   ${activity.price.toLocaleString()} USD
                 </p>

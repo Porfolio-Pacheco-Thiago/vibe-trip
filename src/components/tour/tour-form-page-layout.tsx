@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { BackButton } from '@/components/shared';
 
-interface ActivityFormPageLayoutProps {
+interface TourFormPageLayoutProps {
   title: string;
   subtitle: string;
   children: ReactNode;
@@ -13,17 +13,17 @@ interface ActivityFormPageLayoutProps {
 }
 
 /**
- * Shared layout component for Activity Create/Edit pages
+ * Shared layout component for Tour Create/Edit pages
  * Provides consistent styling, header, and navigation structure
  */
-export default function ActivityFormPageLayout({
+export default function TourFormPageLayout({
   title,
   subtitle,
   children,
   showBackButton = false,
   backButtonHref = '/company',
   backButtonLabel = 'Volver',
-}: ActivityFormPageLayoutProps) {
+}: TourFormPageLayoutProps) {
   return (
     <main className="min-h-screen bg-background">
       <div className="container mx-auto px-4 py-8 max-w-3xl">

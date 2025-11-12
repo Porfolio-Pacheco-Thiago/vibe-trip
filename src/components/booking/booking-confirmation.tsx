@@ -92,9 +92,6 @@ export default function BookingConfirmation({
                 <h2 className="mb-2 font-bold text-foreground">
                   {activity.name}
                 </h2>
-                <span className="inline-block rounded-full bg-tertiary px-3 py-1 text-xs font-medium text-tertiary-foreground">
-                  {activity.type}
-                </span>
               </div>
             </div>
 
@@ -164,9 +161,6 @@ export default function BookingConfirmation({
                   <h2 className="mb-2 text-xl font-bold text-foreground">
                     {activity.name}
                   </h2>
-                  <span className="inline-block rounded-full bg-tertiary px-4 py-1 text-sm font-medium text-tertiary-foreground">
-                    {activity.type}
-                  </span>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

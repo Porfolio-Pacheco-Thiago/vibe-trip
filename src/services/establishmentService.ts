@@ -854,37 +854,6 @@ export const establishmentService = {
     return responseData as EstablishmentOut[];
   },
 
-  // GET /api/v1/establishments/{establishment_id} - Obtener establecimiento
-  getEstablishment: async (
-    establishmentId: number,
-    token: string
-  ): Promise<EstablishmentOut> => {
-    const res = await safeFetch(
-      buildApiUrl(`/establishments/${establishmentId}`),
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
-
-    let responseData: unknown = null;
-    try {
-      responseData = await res.json();
-    } catch {}
-
-    if (!res.ok) {
-      const msg = extractErrorMessageFromResponse(
-        responseData,
-        res.statusText || 'Error al obtener establecimiento'
-      );
-      throw new Error(msg);
-    }
-
-    return responseData as EstablishmentOut;
-  },
-
   // PUT /api/v1/restaurants/{restaurant_id} - Actualizar restaurante
   updateRestaurant: async (
     restaurantId: number,
