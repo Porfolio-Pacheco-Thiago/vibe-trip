@@ -1,14 +1,73 @@
+from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, asc
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tour_slot import TourSlot
-from vibetrip_backend.schemas.tour_reservations import TourReservationBase
-from vibetrip_backend.core.security import get_current_tourist
+from vibetrip_backend.schemas.tour_reservations import TourReservationBase, TourReservationBaseOut
+from vibetrip_backend.core.security import get_current_tourist, get_current_owner
 from vibetrip_backend.models.tourist import Tourist
+from vibetrip_backend.models.owner import Owner
+from vibetrip_backend.models.tour import Tour
+from vibetrip_backend.models.tours_agency import ToursAgency
 router = APIRouter()
 
+@router.get(
+    "/reservations/{tour_id}",
+    response_model=List[TourReservationBaseOut],
+    status_code=status.HTTP_200_OK
+)
+async def get_tour_reservations(
+    tour_id: int,
+    owner: Owner = Depends(get_current_owner),
+    db: AsyncSession = Depends(get_session)
+):
+    try:
+        # Verificar que el tour exista
+        result = await db.execute(select(Tour).where(Tour.id == tour_id))
+        tour = result.scalar_one_or_none()
+
+        if not tour:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Tour no encontrado"
+            )
+
+        # Validar que el dueño sea el correcto
+        result = await db.execute(select(ToursAgency).where(ToursAgency.id == tour.agency_id))
+        tour_agency = result.scalar_one_or_none()
+        if tour_agency.owner_id != owner.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para ver las reservas de este tour"
+            )
+
+        # Obtener reservas del tour ordenadas por fecha y hora
+        result = await db.execute(
+            select(TourReservation)
+            .where(TourReservation.tour_id == tour_id)
+            .order_by(
+                asc(TourReservation.reservation_date),
+                asc(TourReservation.reservation_time)
+            )
+        )
+
+        reservations = result.scalars().all()
+
+        if not reservations:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No hay reservas para este tour"
+            )
+
+        return reservations
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al obtener reservas: {str(e)}")
 
 @router.post("/reservations", status_code=status.HTTP_201_CREATED)
 async def create_tour_reservation(
@@ -20,17 +79,16 @@ async def create_tour_reservation(
         print(
     "📅 Debug filters:",
     reservation_in.tour_id,
-    reservation_in.date,
-    reservation_in.time
+    reservation_in.reservation_date,
 )
         result = await db.execute(
             select(TourSlot)
             .where(
                 (TourSlot.tour_id == reservation_in.tour_id) 
                 &
-                (TourSlot.slot_date == reservation_in.date) 
+                (TourSlot.slot_date == reservation_in.reservation_date) 
                 &
-                (TourSlot.start_time == reservation_in.time)
+                (TourSlot.start_time == reservation_in.reservation_time)
             )
         )
         
@@ -47,8 +105,8 @@ async def create_tour_reservation(
         new_reservation = TourReservation(
             tour_id=reservation_in.tour_id,
             tourist_id=current_tourist.id,
-            reservation_date=reservation_in.date,
-            reservation_time=reservation_in.time,
+            reservation_date=reservation_in.reservation_date,
+            reservation_time=reservation_in.reservation_time,
             attendees=reservation_in.attendees
         )
 
