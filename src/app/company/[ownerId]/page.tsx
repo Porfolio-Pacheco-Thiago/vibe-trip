@@ -6,6 +6,8 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { establishmentService, type RestaurantOut, type ToursAgencyOut } from '@/services/establishmentService';
 import { ownerService } from '@/services/ownerService';
+import { tourService, type TourOut } from '@/services/tourService';
+import { tourMediaService } from '@/services/tourMediaService';
 import { BackButton } from '@/components/shared';
 import { MapPin, Phone, Mail, Globe, Star, UtensilsCrossed, Plane, Building2, Award, TrendingUp, Users, ExternalLink, CheckCircle2, Clock, Calendar } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -13,12 +15,17 @@ import { Badge } from '@/components/ui/badge';
 import CompanyMapView from '@/components/company/company-map-view';
 import type { CompanyEstablishment } from '@/types/company';
 
+interface TourWithImages extends TourOut {
+  imageUrl?: string;
+}
+
 export default function CompanyPublicProfilePage() {
   const params = useParams();
   const ownerId = Number(params.ownerId);
   
   const [restaurants, setRestaurants] = useState<RestaurantOut[]>([]);
   const [toursAgencies, setToursAgencies] = useState<ToursAgencyOut[]>([]);
+  const [tours, setTours] = useState<TourWithImages[]>([]);
   const [ownerInfo, setOwnerInfo] = useState<any>(null);
   const [ownerLocation, setOwnerLocation] = useState<{ latitude: number; longitude: number; name: string } | null>(null);
   const [mapEstablishments, setMapEstablishments] = useState<CompanyEstablishment[]>([]);
@@ -78,7 +85,39 @@ export default function CompanyPublicProfilePage() {
         setRestaurants(restaurantsWithImages as any);
         setToursAgencies(agenciesWithImages as any);
         
-        // Convertir establecimientos al formato del mapa
+        // Cargar tours de todas las agencias
+        const allTours: TourWithImages[] = [];
+        for (const agency of agenciesWithImages) {
+          try {
+            const agencyTours = await tourService.getAgencyTours(agency.id);
+            
+            // Cargar imágenes para cada tour
+            const toursWithImages = await Promise.all(
+              agencyTours.map(async (tour: TourOut) => {
+                try {
+                  const images = await tourMediaService.getImages(tour.id);
+                  return {
+                    ...tour,
+                    imageUrl: images.length > 0 
+                      ? tourMediaService.getImageFileUrl(tour.id, images[0].id)
+                      : undefined
+                  };
+                } catch (error) {
+                  console.error(`Error loading images for tour ${tour.id}:`, error);
+                  return tour;
+                }
+              })
+            );
+            
+            allTours.push(...toursWithImages);
+          } catch (error) {
+            console.error(`Error loading tours for agency ${agency.id}:`, error);
+          }
+        }
+        
+        setTours(allTours);
+        
+        // Convertir establecimientos y tours al formato del mapa
         const establishments: CompanyEstablishment[] = [
           ...restaurantsWithImages.map((r: any) => ({
             id: r.id,
@@ -113,6 +152,24 @@ export default function CompanyPublicProfilePage() {
             coordinates: {
               lat: a.latitude || 0,
               lng: a.longitude || 0
+            },
+            companyId: ownerId,
+          })),
+          ...allTours.map((tour) => ({
+            id: tour.id,
+            uniqueKey: `tour-${tour.id}`,
+            name: tour.title,
+            type: 'tour' as const,
+            image: tour.imageUrl || '/placeholder.svg',
+            description: tour.description || 'Sin descripción',
+            address: tour.formatted_address || 'Dirección no especificada',
+            city: tour.locality || 'Ciudad no especificada',
+            country: tour.country || 'País no especificado',
+            rating: tour.score || 0,
+            reviews: 0,
+            coordinates: {
+              lat: tour.latitude || 0,
+              lng: tour.longitude || 0
             },
             companyId: ownerId,
           }))
@@ -174,7 +231,7 @@ export default function CompanyPublicProfilePage() {
     );
   }
 
-  const totalEstablishments = restaurants.length + toursAgencies.length;
+  const totalEstablishments = restaurants.length + toursAgencies.length + tours.length;
   
   // Obtener el nombre de la compañía del owner
   const companyName = ownerInfo?.name || ownerInfo?.email?.split('@')[0] || 'Compañía';
@@ -448,6 +505,12 @@ export default function CompanyPublicProfilePage() {
                     <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Agencias</span>
                   </div>
                 )}
+                {tours.length > 0 && (
+                  <div className="inline-flex items-center gap-2 px-4 py-2 bg-green-400/10 border border-green-400/30 rounded-full">
+                    <Plane className="w-4 h-4 text-green-500 dark:text-green-400" />
+                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Tours</span>
+                  </div>
+                )}
               </div>
             </div>
             
@@ -652,6 +715,107 @@ export default function CompanyPublicProfilePage() {
                             Ver tours disponibles
                           </span>
                           <ExternalLink className="w-4 h-4 text-green-600 dark:text-green-500 group-hover:translate-x-1 transition-transform" />
+                        </div>
+                      </div>
+                    </div>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Tours */}
+        {tours.length > 0 && (
+          <section className="mb-16">
+            <div className="flex items-center gap-4 mb-8">
+              <div className="w-14 h-14 bg-gradient-to-br from-green-400 to-emerald-400 rounded-2xl flex items-center justify-center shadow-lg">
+                <Plane className="w-7 h-7 text-white" />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-3xl lg:text-4xl font-black bg-gradient-to-r from-green-400 via-emerald-400 to-green-500 bg-clip-text text-transparent">
+                  Nuestros Tours
+                </h2>
+                <p className="text-gray-600 dark:text-gray-400 text-lg mt-1">
+                  Descubre {tours.length} {tours.length === 1 ? 'experiencia única' : 'experiencias únicas'}
+                </p>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+              {tours.map((tour) => (
+                <Link
+                  key={tour.id}
+                  href={`/tour/${tour.id}`}
+                  className="group"
+                >
+                  <Card className="overflow-hidden border-2 border-transparent hover:border-green-400/50 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2">
+                    <div className="relative h-64 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 overflow-hidden">
+                      {tour.imageUrl ? (
+                        <Image
+                          src={tour.imageUrl}
+                          alt={tour.title}
+                          fill
+                          className="object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                      ) : (
+                        <div className="absolute inset-0 flex items-center justify-center">
+                          <Plane className="w-20 h-20 text-green-300 dark:text-green-700" />
+                        </div>
+                      )}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent group-hover:from-black/80 transition-all duration-300" />
+                      
+                      {tour.score && (
+                        <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm px-3.5 py-2 rounded-xl shadow-lg flex items-center gap-2 group-hover:scale-110 transition-transform">
+                          <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+                          <span className="font-black text-gray-900 dark:text-white text-lg">{tour.score.toFixed(1)}</span>
+                        </div>
+                      )}
+                      
+                      <Badge className="absolute top-4 left-4 bg-gradient-to-r from-green-400 to-emerald-400 text-white border-0 shadow-lg px-3 py-1.5 text-xs font-bold hover:scale-105 transition-transform">
+                        <Plane className="w-3.5 h-3.5 mr-1.5" />
+                        Tour
+                      </Badge>
+                      
+                      <div className="absolute bottom-0 left-0 right-0 p-5 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
+                        <h3 className="text-2xl font-black text-white mb-2 drop-shadow-lg line-clamp-1">
+                          {tour.title}
+                        </h3>
+                        {tour.description && (
+                          <p className="text-white/90 text-sm line-clamp-2 leading-relaxed opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                            {tour.description}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    
+                    <div className="p-5 bg-white dark:bg-gray-800">
+                      <div className="space-y-3 text-sm">
+                        {tour.locality && (
+                          <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
+                            <div className="w-9 h-9 bg-green-50 dark:bg-green-950/30 rounded-xl flex items-center justify-center flex-shrink-0">
+                              <MapPin className="w-4.5 h-4.5 text-green-500 dark:text-green-400" />
+                            </div>
+                            <span className="truncate font-semibold">{tour.locality}, {tour.country}</span>
+                          </div>
+                        )}
+                        {tour.price && (
+                          <div className="flex items-center gap-3 text-gray-600 dark:text-gray-400">
+                            <div className="w-9 h-9 bg-green-50 dark:bg-green-950/30 rounded-xl flex items-center justify-center flex-shrink-0">
+                              <span className="text-lg font-bold text-green-500 dark:text-green-400">$</span>
+                            </div>
+                            <span className="font-semibold">${tour.price.toLocaleString()}</span>
+                          </div>
+                        )}
+                      </div>
+                      
+                      <div className="mt-4 pt-4 border-t-2 border-green-100 dark:border-green-950/30">
+                        <div className="flex items-center justify-between text-xs text-gray-500 dark:text-gray-400">
+                          <span className="flex items-center gap-1.5 font-medium">
+                            <Calendar className="w-3.5 h-3.5" />
+                            Ver detalles
+                          </span>
+                          <ExternalLink className="w-4 h-4 text-green-500 dark:text-green-400 group-hover:translate-x-1 transition-transform" />
                         </div>
                       </div>
                     </div>
