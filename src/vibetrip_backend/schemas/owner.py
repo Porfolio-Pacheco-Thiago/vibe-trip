@@ -34,6 +34,10 @@ class OwnerAttributes(BaseModel):
         if v is None:
             return v
 
+        # Handle empty string as None
+        if isinstance(v, str) and v.strip() == "":
+            return None
+
         url_pattern = r"^https?://.+\..+"
 
         if isinstance(v, list):
@@ -62,6 +66,10 @@ class OwnerAttributes(BaseModel):
         """
         if v is None:
             return v
+
+        # Handle empty string as None
+        if v.strip() == "":
+            return None
 
         digits_only = re.sub(r"\D", "", v)
 
