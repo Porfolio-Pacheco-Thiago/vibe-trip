@@ -19,7 +19,7 @@ class Tour(Base):
     title: Mapped[str] = mapped_column(String(500))
     price: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     description: Mapped[str] = mapped_column(String(2000))
-    capacity: Mapped[int] = mapped_column(Integer)
+    capacity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     score: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
 
     country: Mapped[str] = mapped_column(String(100))

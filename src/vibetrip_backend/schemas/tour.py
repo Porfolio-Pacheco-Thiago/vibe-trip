@@ -9,7 +9,7 @@ class TourOut(BaseModel):
     agency_id: int
     description: str
     title: str
-    capacity: int
+    capacity: Optional[int] = None
     price: Decimal
     score: Optional[float] = None
 
@@ -29,7 +29,7 @@ class TourIn(BaseModel):
     title: str
     description: str
     price: Decimal
-    capacity: int
+    capacity: Optional[int] = None
 
     country: str
     locality: str
@@ -49,8 +49,8 @@ class TourIn(BaseModel):
 
     @field_validator("capacity")
     @classmethod
-    def validate_capacity(cls, v: int) -> Decimal:
-        if v < 0:
+    def validate_capacity(cls, v: Optional[int]) -> Optional[int]:
+        if v is not None and v < 0:
             raise ValueError("La capacidad no puede ser negativa")
         return v
 
@@ -81,7 +81,7 @@ class TourAttributes(BaseModel):
 
     @field_validator("capacity")
     @classmethod
-    def validate_capacity(cls, v: Optional[Decimal]) -> Optional[Decimal]:
-        if v < 0:
+    def validate_capacity(cls, v: Optional[int]) -> Optional[int]:
+        if v is not None and v < 0:
             raise ValueError("La capacidad no puede ser negativa")
         return v
