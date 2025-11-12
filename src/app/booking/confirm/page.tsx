@@ -15,6 +15,9 @@ export default function RestaurantBookingConfirmPage() {
   const date = searchParams.get('date');
   const time = searchParams.get('time');
   
+  console.log('🔍 [Confirm Page] URL params:', { restaurantId, date, time });
+  console.log('🔍 [Confirm Page] Context data:', { selectedRestaurant, selectedDate, selectedTime });
+  
   const [restaurant, setRestaurant] = useState<RestaurantOut | null>(selectedRestaurant);
   const [bookingDate, setBookingDate] = useState<Date | null>(
     selectedDate || (date ? new Date(date) : null)
@@ -22,29 +25,48 @@ export default function RestaurantBookingConfirmPage() {
   const [bookingTime, setBookingTime] = useState<string | null>(
     selectedTime || time
   );
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(!selectedRestaurant && !!restaurantId);
   const [error, setError] = useState<string | null>(null);
+  
+  console.log('🔍 [Confirm Page] State:', { restaurant: !!restaurant, bookingDate, bookingTime, loading, error });
 
   useEffect(() => {
     const loadRestaurant = async () => {
+      // Solo cargar si no tenemos restaurante pero sí tenemos el ID
       if (!restaurant && restaurantId) {
+        console.log('📥 [Confirm Page] Loading restaurant with ID:', restaurantId);
         try {
           setLoading(true);
+          setError(null);
           const restaurantData = await establishmentService.getRestaurant(Number(restaurantId), '');
+          console.log('✅ [Confirm Page] Restaurant loaded:', restaurantData);
           setRestaurant(restaurantData);
         } catch (err) {
-          console.error('Error cargando restaurante:', err);
+          console.error('❌ [Confirm Page] Error loading restaurant:', err);
           setError('Error al cargar la información del restaurante');
         } finally {
           setLoading(false);
         }
+      } else if (restaurant) {
+        // Si ya tenemos el restaurante, asegurarnos que loading es false
+        console.log('✅ [Confirm Page] Restaurant already loaded');
+        setLoading(false);
       }
     };
 
     loadRestaurant();
-  }, [restaurant, restaurantId]);
+  }, [restaurantId, restaurant]); // Incluir restaurant para detectar cuando se carga
+
+  console.log('🎨 [Confirm Page] About to render:', { 
+    loading, 
+    hasError: !!error, 
+    hasRestaurant: !!restaurant, 
+    hasDate: !!bookingDate, 
+    hasTime: !!bookingTime 
+  });
 
   if (loading) {
+    console.log('⏳ [Confirm Page] Rendering loading state');
     return (
       <main className="min-h-screen bg-background">
         <div className="mx-auto max-w-4xl px-4 py-6 lg:py-8">
@@ -61,17 +83,32 @@ export default function RestaurantBookingConfirmPage() {
   }
 
   if (error || !restaurant || !bookingDate || !bookingTime) {
+    console.log('❌ [Confirm Page] Showing error state:', { 
+      error, 
+      hasRestaurant: !!restaurant, 
+      hasBookingDate: !!bookingDate, 
+      hasBookingTime: !!bookingTime,
+      restaurantId,
+      date,
+      time
+    });
+    
     return (
       <main className="min-h-screen bg-background">
         <div className="mx-auto max-w-4xl px-4 py-6 lg:py-8">
           <BackButton variant="minimal" className="mb-6" />
           <div className="flex items-center justify-center py-12">
-            <div className="text-center">
-              <p className="text-destructive mb-4">
+            <div className="text-center max-w-md">
+              <p className="text-destructive mb-4 text-lg font-semibold">
                 ⚠️ {error || 'Información de reserva incompleta'}
               </p>
+              <div className="text-sm text-muted-foreground space-y-2 mb-6">
+                {!restaurant && <p>• Falta información del restaurante</p>}
+                {!bookingDate && <p>• Falta la fecha de reserva</p>}
+                {!bookingTime && <p>• Falta la hora de reserva</p>}
+              </div>
               <p className="text-muted-foreground">
-                Por favor, selecciona una fecha y hora antes de continuar
+                Por favor, vuelve a la página anterior y selecciona una fecha y hora
               </p>
             </div>
           </div>

@@ -1,5 +1,6 @@
 // Servicio para gestión de reservas (booking) en VibeTripFront
 import { establishmentService, type RestaurantOut, type TourOut, type AvailabilityResponse, type TimeSlot } from './establishmentService';
+import { buildApiUrl } from '@/lib/api-config';
 
 export type BookingType = 'restaurant' | 'tour';
 
@@ -22,6 +23,24 @@ export interface ProcessedTimeSlot {
   availableSpots: number;
   maxCapacity: number;
   isAvailable: boolean;
+}
+
+export interface RestaurantReservationRequest {
+  restaurant_id: number;
+  reservation_date: string; // formato: "YYYY-MM-DD"
+  reservation_time: string; // formato: "HH:mm:ss"
+  attendees: number;
+}
+
+export interface RestaurantReservationResponse {
+  id: number;
+  user_id: number;
+  restaurant_id: number;
+  reservation_date: string;
+  reservation_time: string;
+  attendees: number;
+  created_at?: string;
+  status?: string;
 }
 
 export const bookingService = {
@@ -96,48 +115,120 @@ export const bookingService = {
   processTimeSlots: (availabilityResponse: AvailabilityResponse): ProcessedTimeSlot[] => {
     const slots: ProcessedTimeSlot[] = [];
     
-    if (Array.isArray(availabilityResponse.slots)) {
-      // Si es un array de TimeSlot (cuando se proporciona fecha específica)
-      availabilityResponse.slots.forEach((slot: TimeSlot) => {
+    console.log('[processTimeSlots] 📊 Procesando respuesta:', availabilityResponse);
+    
+    // Verificar si la respuesta es directamente un array de TimeSlot
+    if (Array.isArray(availabilityResponse)) {
+      // Respuesta directa del endpoint /availability/slots con fecha
+      availabilityResponse.forEach((slot: TimeSlot) => {
         slots.push({
-          time: slot.time,
-          availableSpots: slot.available_capacity,
-          maxCapacity: slot.total_capacity,
-          isAvailable: slot.available_capacity > 0,
+          time: slot.start_time,
+          availableSpots: slot.capacity,
+          maxCapacity: slot.capacity,
+          isAvailable: slot.capacity > 0,
         });
       });
-    } else {
-      // Si es un objeto con días de la semana
-      // Para el caso actual, asumiremos que necesitamos procesar el día actual
-      const today = new Date().toLocaleDateString('en-CA', { 
-        weekday: 'long' 
-      }).toLowerCase();
-      
-      const todaySlots = availabilityResponse.slots[today];
-      if (Array.isArray(todaySlots)) {
-        todaySlots.forEach((slot: string | TimeSlot) => {
-          if (typeof slot === 'string') {
-            // Slot simple (solo tiempo)
-            slots.push({
-              time: slot,
-              availableSpots: 8, // Capacidad por defecto
-              maxCapacity: 8,
-              isAvailable: true,
-            });
-          } else {
-            // Slot con información de capacidad
-            slots.push({
-              time: slot.time,
-              availableSpots: slot.available_capacity,
-              maxCapacity: slot.total_capacity,
-              isAvailable: slot.available_capacity > 0,
-            });
-          }
+    } else if ('slots' in availabilityResponse) {
+      // Es un objeto con la propiedad 'slots'
+      if (Array.isArray(availabilityResponse.slots)) {
+        // Si slots es un array de TimeSlot
+        availabilityResponse.slots.forEach((slot: TimeSlot) => {
+          slots.push({
+            time: slot.start_time,
+            availableSpots: slot.capacity,
+            maxCapacity: slot.capacity,
+            isAvailable: slot.capacity > 0,
+          });
         });
+      } else {
+        // Si slots es un objeto con días de la semana (DaySlots)
+        const today = new Date().toLocaleDateString('en-CA', { 
+          weekday: 'long' 
+        }).toLowerCase();
+        
+        const todaySlots = availabilityResponse.slots[today];
+        if (Array.isArray(todaySlots)) {
+          todaySlots.forEach((slot: string | TimeSlot) => {
+            if (typeof slot === 'string') {
+              // Slot simple (solo tiempo)
+              slots.push({
+                time: slot,
+                availableSpots: 8, // Capacidad por defecto
+                maxCapacity: 8,
+                isAvailable: true,
+              });
+            } else {
+              // Slot con información de capacidad
+              slots.push({
+                time: slot.start_time,
+                availableSpots: slot.capacity,
+                maxCapacity: slot.capacity,
+                isAvailable: slot.capacity > 0,
+              });
+            }
+          });
+        }
       }
     }
     
+    console.log('[processTimeSlots] ✅ Slots procesados:', slots);
     return slots.sort((a, b) => a.time.localeCompare(b.time));
+  },
+
+  // Crear una reserva de restaurante
+  createRestaurantReservation: async (
+    reservationData: RestaurantReservationRequest
+  ): Promise<RestaurantReservationResponse> => {
+    try {
+      console.log('[createRestaurantReservation] 📤 Enviando reserva:', reservationData);
+      
+      // Obtener token del localStorage
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      
+      if (!token) {
+        throw new Error('No se encontró token de autenticación. Por favor, inicia sesión.');
+      }
+      
+      const response = await fetch(
+        buildApiUrl('/restaurants/reservations'),
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify(reservationData),
+        }
+      );
+
+      console.log('[createRestaurantReservation] 📡 Response status:', response.status);
+
+      if (!response.ok) {
+        let errorData = null;
+        try {
+          errorData = await response.json();
+          console.error('[createRestaurantReservation] ❌ Error response:', errorData);
+        } catch (parseError) {
+          const textError = await response.text();
+          console.error('[createRestaurantReservation] ❌ Error text:', textError);
+        }
+        
+        throw new Error(
+          errorData?.detail || errorData?.message || `Error al crear reserva: ${response.status} ${response.statusText}`
+        );
+      }
+
+      const reservation = await response.json();
+      console.log('[createRestaurantReservation] ✅ Reserva creada:', reservation);
+      
+      return reservation;
+    } catch (error) {
+      console.error('[createRestaurantReservation] ❌ Error completo:', error);
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error('Error desconocido al crear la reserva');
+    }
   },
 
   // Obtener URL de imagen principal

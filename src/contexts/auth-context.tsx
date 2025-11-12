@@ -11,6 +11,9 @@ import {
 export type UserRole = 'tourist' | 'company';
 
 interface User {
+  phone: string;
+  last_name: string;
+  first_name: string;
   email: string;
   name?: string;
   surname?: string;
@@ -153,7 +156,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { success: false, error: 'El correo ya existe' };
     }
 
-    const newUser: User = { email, name, surname, role: 'tourist' }; // Por defecto, registrar como turista
+    const newUser: User = {
+      email, name, surname, role: 'tourist',
+      phone: '',
+      last_name: '',
+      first_name: ''
+    }; // Por defecto, registrar como turista
     setUser(newUser);
     return { success: true };
   };

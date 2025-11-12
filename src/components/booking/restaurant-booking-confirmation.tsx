@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Calendar, Clock, Users, User, Mail, Phone, CreditCard, Check } from 'lucide-react';
@@ -12,6 +12,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { BackButton } from '@/components/shared';
 import { type RestaurantOut } from '@/services/establishmentService';
+import { establishmentMediaService, type EstablishmentImage } from '@/services/establishmentMediaService';
+import { useAuth } from '@/contexts/auth-context';
+import { buildImageUrl } from '@/lib/api-config';
 
 interface RestaurantBookingConfirmationProps {
   restaurant: RestaurantOut;
@@ -34,6 +37,7 @@ export default function RestaurantBookingConfirmation({
   time
 }: RestaurantBookingConfirmationProps) {
   const router = useRouter();
+  const { user } = useAuth();
   
   const [form, setForm] = useState<BookingForm>({
     firstName: '',
@@ -45,7 +49,46 @@ export default function RestaurantBookingConfirmation({
   });
   
   const [loading, setLoading] = useState(false);
-  const [showSuccess, setShowSuccess] = useState(false);
+  const [restaurantImage, setRestaurantImage] = useState<string>('/placeholder.svg');
+
+  // Cargar imagen del restaurante
+  useEffect(() => {
+    const loadRestaurantImage = async () => {
+      try {
+        console.log('🖼️ [Confirmation] Loading image for restaurant:', restaurant.id);
+        const images = await establishmentMediaService.getImages(restaurant.id, 'restaurant');
+        console.log('🖼️ [Confirmation] Images received:', images);
+        if (images && images.length > 0) {
+          // Construir URL completa de la imagen
+          const fullImageUrl = buildImageUrl(images[0].image_url);
+          console.log('🖼️ [Confirmation] Setting full image URL:', fullImageUrl);
+          setRestaurantImage(fullImageUrl);
+        } else {
+          console.log('🖼️ [Confirmation] No images found, using placeholder');
+        }
+      } catch (error) {
+        console.error('❌ [Confirmation] Error loading restaurant image:', error);
+        // Mantener el placeholder en caso de error
+      }
+    };
+
+    if (restaurant?.id) {
+      loadRestaurantImage();
+    }
+  }, [restaurant?.id]);
+
+  // Autocompletar datos del usuario autenticado
+  useEffect(() => {
+    if (user) {
+      setForm(prev => ({
+        ...prev,
+        firstName: user.first_name || '',
+        lastName: user.last_name || '',
+        email: user.email || '',
+        phone: user.phone || ''
+      }));
+    }
+  }, [user]);
 
   const handleInputChange = (field: keyof BookingForm, value: string | number) => {
     setForm(prev => ({
@@ -59,19 +102,21 @@ export default function RestaurantBookingConfirmation({
     setLoading(true);
 
     try {
-      // Simular llamada a API
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      // Redirigir a la página de pago con los datos de la reserva
+      const bookingData = encodeURIComponent(JSON.stringify({
+        restaurant: {
+          ...restaurant,
+          imageUrl: restaurantImage // Incluir la imagen
+        },
+        date: date.toISOString(),
+        time,
+        ...form
+      }));
       
-      // Mostrar éxito
-      setShowSuccess(true);
-      
-      // Redirigir después de un momento
-      setTimeout(() => {
-        router.push('/tourist/bookings'); // O la página que corresponda
-      }, 3000);
+      router.push(`/booking/payment?data=${bookingData}`);
       
     } catch (error) {
-      console.error('Error al crear reserva:', error);
+      console.error('Error al procesar reserva:', error);
     } finally {
       setLoading(false);
     }
@@ -85,25 +130,6 @@ export default function RestaurantBookingConfirmation({
       day: 'numeric'
     });
   };
-
-  if (showSuccess) {
-    return (
-      <main className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center p-8">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Check className="w-8 h-8 text-green-600" />
-          </div>
-          <h1 className="text-2xl font-bold text-foreground mb-2">¡Reserva Confirmada!</h1>
-          <p className="text-muted-foreground mb-4">
-            Tu reserva en {restaurant.title} ha sido confirmada exitosamente.
-          </p>
-          <p className="text-sm text-muted-foreground">
-            Recibirás un email de confirmación en breve.
-          </p>
-        </div>
-      </main>
-    );
-  }
 
   return (
     <main className="min-h-screen bg-background">
@@ -206,10 +232,13 @@ export default function RestaurantBookingConfirmation({
                     {loading ? (
                       <>
                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
-                        Confirmando...
+                        Procesando...
                       </>
                     ) : (
-                      'Confirmar Reserva'
+                      <>
+                        <CreditCard className="mr-2 h-5 w-5" />
+                        Pagar
+                      </>
                     )}
                   </Button>
                 </form>
@@ -228,10 +257,14 @@ export default function RestaurantBookingConfirmation({
                 <div className="flex gap-3">
                   <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md">
                     <Image
-                      src="/placeholder.svg"
-                      alt={restaurant.title}
+                      src={restaurantImage}
+                      alt={restaurant.title || 'Restaurante'}
                       fill
                       className="object-cover"
+                      onError={() => {
+                        console.log('❌ [Confirmation] Image failed to load, using placeholder');
+                        setRestaurantImage('/placeholder.svg');
+                      }}
                     />
                   </div>
                   <div className="flex-1">

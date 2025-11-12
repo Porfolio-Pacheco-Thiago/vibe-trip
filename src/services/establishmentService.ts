@@ -17,6 +17,7 @@ export interface RestaurantCreate {
   owner_id: number;
   title: string;
   description: string; // Required by API
+  capacity: number; // Required by API - Capacidad del restaurante (número de personas)
   contact_email: string; // Required by API
   // Ubicación - Required by API
   country: string;
@@ -60,19 +61,21 @@ export interface RestaurantOut {
 
 // Tipos para disponibilidad de horarios
 export interface TimeSlot {
-  time: string;
-  available_capacity: number;
-  total_capacity: number;
+  start_time: string;
+  capacity: number;
 }
 
 export interface DaySlots {
   [dayOfWeek: string]: string[] | TimeSlot[];
 }
 
-export interface AvailabilityResponse {
-  date?: string;
-  slots: DaySlots | TimeSlot[];
-}
+// Respuesta de disponibilidad - puede ser un objeto con slots o un array directo
+export type AvailabilityResponse = 
+  | {
+      date?: string;
+      slots: DaySlots | TimeSlot[];
+    }
+  | TimeSlot[]; // Respuesta directa del endpoint /availability/slots con fecha
 
 // Tipos para Tours Agency - Según documentación backend
 export interface ToursAgencyCreate {
@@ -1159,11 +1162,16 @@ export const establishmentService = {
     token?: string
   ): Promise<EstablishmentAvailabilityOut> => {
     let endpoint: string;
-    if (establishmentType === 'restaurant' && 'restaurant_id' in data) {
+    if (establishmentType === 'restaurant') {
       endpoint = `/restaurants/${establishmentId}/availability`;
     } else {
       endpoint = `/tours-agencies/${establishmentId}/availability`;
     }
+    
+    console.log('[createOpeningHours] 🔗 Construyendo endpoint:');
+    console.log('[createOpeningHours] 🔗   - establishmentType:', establishmentType);
+    console.log('[createOpeningHours] 🔗   - establishmentId:', establishmentId);
+    console.log('[createOpeningHours] 🔗   - endpoint final:', endpoint);
     
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',

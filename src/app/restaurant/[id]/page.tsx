@@ -5,10 +5,11 @@ import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { establishmentService, type RestaurantOut, type EstablishmentImageOut, type EstablishmentVideoOut, type OpeningHoursOut } from '@/services/establishmentService';
+import { establishmentService, type RestaurantOut, type EstablishmentImageOut, type EstablishmentVideoOut } from '@/services/establishmentService';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { MapPin, Phone, Mail, Globe, Star, Users, Calendar, Clock, Building2, Facebook, Instagram, Twitter, Video, AlertCircle } from 'lucide-react';
+import { buildImageUrl } from '@/lib/api-config';
 
 // Cargar mapa dinámicamente (solo en cliente)
 const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
@@ -66,7 +67,7 @@ export default function RestaurantDetailPage() {
         
         // 4. Obtener horarios de apertura
         try {
-          const hoursData = await establishmentService.getOpeningHours(restaurantId);
+          const hoursData = await establishmentService.getOpeningHours(restaurantId, 'restaurant');
           console.log('🕒 [RestaurantDetail] Horarios cargados:', hoursData);
           setOpeningHours(hoursData);
         } catch (err) {
@@ -230,17 +231,24 @@ export default function RestaurantDetailPage() {
               </h2>
               {videos.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {videos.map((video) => (
-                    <div key={video.id} className="relative rounded-lg overflow-hidden bg-black">
-                      <video
-                        controls
-                        className="w-full h-auto"
-                        src={establishmentService.getRestaurantVideoUrl(restaurantId, video.id)}
-                      >
-                        Tu navegador no soporta videos
-                      </video>
-                    </div>
-                  ))}
+                  {videos.map((video) => {
+                    const videoUrl = buildImageUrl(video.video_url);
+                    console.log('🎥 [RestaurantDetail] Video:', { id: video.id, url: videoUrl });
+                    return (
+                      <div key={video.id} className="relative rounded-lg overflow-hidden bg-black">
+                        <video
+                          controls
+                          className="w-full h-auto"
+                          src={videoUrl}
+                          onError={(e) => {
+                            console.error('❌ [RestaurantDetail] Video failed to load:', videoUrl);
+                          }}
+                        >
+                          Tu navegador no soporta videos
+                        </video>
+                      </div>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="flex items-center gap-3 p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg border border-gray-200 dark:border-gray-600">

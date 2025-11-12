@@ -110,7 +110,13 @@ export default function CreateEstablishmentPage() {
   const [isManualEditing, setIsManualEditing] = useState(false);
 
   const handleChange = (field: keyof FormData, value: string) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    // Manejar campos numéricos especialmente
+    if (field === 'capacity') {
+      const numValue = parseInt(value, 10);
+      setFormData(prev => ({ ...prev, [field]: isNaN(numValue) ? 0 : numValue }));
+    } else {
+      setFormData(prev => ({ ...prev, [field]: value }));
+    }
     // Si el usuario está editando campos de ubicación manualmente, marcarlo
     if (['formatted_address', 'locality', 'postal_code', 'country', 'additional_info'].includes(field)) {
       setIsManualEditing(true);
@@ -360,6 +366,7 @@ export default function CreateEstablishmentPage() {
           owner_id: ownerId,
           title: formData.title,
           description: formData.description.trim(), // Required - validated in validateBasicInfo
+          capacity: formData.capacity, // Required - validated in validateBasicInfo
           contact_email: formData.contact_email.trim(), // Required - validated in validateContactInfo
           // Ubicación - Required by API
           formatted_address: formData.formatted_address.trim(),
@@ -602,6 +609,31 @@ export default function CreateEstablishmentPage() {
                       Esta descripción aparecerá en el perfil público de tu establecimiento
                     </p>
                   </div>
+
+                  {/* Capacidad - Solo para Restaurantes */}
+                  {formData.type === 'restaurant' && (
+                    <div className="space-y-2 mb-6">
+                      <Label htmlFor="capacity" className="flex items-center gap-2">
+                        <Users className="w-4 h-4" />
+                        Capacidad
+                        <span className="text-red-500">*</span>
+                      </Label>
+                      <Input
+                        id="capacity"
+                        type="number"
+                        min="1"
+                        max="1000"
+                        value={formData.capacity}
+                        onChange={(e) => handleChange('capacity', e.target.value)}
+                        placeholder="Ej: 50"
+                        required
+                        className="text-base"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Obligatorio • Número de personas que puede atender el restaurante simultáneamente
+                      </p>
+                    </div>
+                  )}
 
                 </div>
 

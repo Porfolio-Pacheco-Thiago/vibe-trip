@@ -194,7 +194,7 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
                 <h2 className="text-xl font-bold text-foreground lg:text-2xl">
                   {entity.title}
                 </h2>
-                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
+                <span className="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
                   {entity.type === 'restaurant' ? 'Restaurante' : 'Tour'}
                 </span>
               </div>
@@ -353,12 +353,12 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
               {entity.type === 'restaurant' ? (
                 <>
                   {/* Horarios de Almuerzo */}
-                  {timeSlots.filter(slot => parseInt(slot.time.split(':')[0]) < 16).length > 0 && (
+                  {timeSlots.filter(slot => parseInt(slot.time.split(':')[0]) < 18).length > 0 && (
                     <div>
                       <h3 className="mb-3 text-base font-semibold text-foreground">Almuerzo</h3>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
                         {timeSlots
-                          .filter(slot => parseInt(slot.time.split(':')[0]) < 16)
+                          .filter(slot => parseInt(slot.time.split(':')[0]) < 18)
                           .map((slot) => (
                             <TimeSlotButton
                               key={slot.time}
@@ -372,12 +372,12 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
                   )}
 
                   {/* Horarios de Cena */}
-                  {timeSlots.filter(slot => parseInt(slot.time.split(':')[0]) >= 16).length > 0 && (
+                  {timeSlots.filter(slot => parseInt(slot.time.split(':')[0]) >= 18).length > 0 && (
                     <div>
                       <h3 className="mb-3 text-base font-semibold text-foreground">Cena</h3>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
                         {timeSlots
-                          .filter(slot => parseInt(slot.time.split(':')[0]) >= 16)
+                          .filter(slot => parseInt(slot.time.split(':')[0]) >= 18)
                           .map((slot) => (
                             <TimeSlotButton
                               key={slot.time}

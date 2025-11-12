@@ -1741,6 +1741,103 @@
         }
       }
     },
+    "/api/v1/restaurants/reservations/{restaurant_id}": {
+      "get": {
+        "tags": [
+          "restaurant-reservations"
+        ],
+        "summary": "Get Restaurant Reservations",
+        "operationId": "get_restaurant_reservations_api_v1_restaurants_reservations__restaurant_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "restaurant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Restaurant Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RestaurantReservationOut"
+                  },
+                  "title": "Response Get Restaurant Reservations Api V1 Restaurants Reservations  Restaurant Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/restaurants/reservations": {
+      "post": {
+        "tags": [
+          "restaurant-reservations"
+        ],
+        "summary": "Create Restaurant Reservation",
+        "operationId": "create_restaurant_reservation_api_v1_restaurants_reservations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestaurantReservationBase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/tours-agencies/": {
       "post": {
         "tags": [
@@ -3102,6 +3199,103 @@
           }
         }
       }
+    },
+    "/api/v1/tours/reservations/{tour_id}": {
+      "get": {
+        "tags": [
+          "tour-reservations"
+        ],
+        "summary": "Get Tour Reservations",
+        "operationId": "get_tour_reservations_api_v1_tours_reservations__tour_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "tour_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Tour Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TourReservationBaseOut"
+                  },
+                  "title": "Response Get Tour Reservations Api V1 Tours Reservations  Tour Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tours/reservations": {
+      "post": {
+        "tags": [
+          "tour-reservations"
+        ],
+        "summary": "Create Tour Reservation",
+        "operationId": "create_tour_reservation_api_v1_tours_reservations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TourReservationBase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -4354,7 +4548,14 @@
             "title": "Title"
           },
           "capacity": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Capacity"
           },
           "contact_email": {
@@ -4434,7 +4635,6 @@
         "required": [
           "description",
           "title",
-          "capacity",
           "contact_email",
           "country",
           "locality",
@@ -4555,7 +4755,14 @@
             "title": "Title"
           },
           "capacity": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Capacity"
           },
           "country": {
@@ -4700,7 +4907,6 @@
           "owner_id",
           "description",
           "title",
-          "capacity",
           "country",
           "locality",
           "place_id",
@@ -4711,6 +4917,71 @@
           "longitude"
         ],
         "title": "RestaurantOut"
+      },
+      "RestaurantReservationBase": {
+        "properties": {
+          "restaurant_id": {
+            "type": "integer",
+            "title": "Restaurant Id"
+          },
+          "reservation_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Reservation Date"
+          },
+          "reservation_time": {
+            "type": "string",
+            "format": "time",
+            "title": "Reservation Time"
+          },
+          "attendees": {
+            "type": "integer",
+            "title": "Attendees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "restaurant_id",
+          "reservation_date",
+          "reservation_time",
+          "attendees"
+        ],
+        "title": "RestaurantReservationBase"
+      },
+      "RestaurantReservationOut": {
+        "properties": {
+          "user_id": {
+            "type": "integer",
+            "title": "User Id"
+          },
+          "restaurant_id": {
+            "type": "integer",
+            "title": "Restaurant Id"
+          },
+          "reservation_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Reservation Date"
+          },
+          "reservation_time": {
+            "type": "string",
+            "format": "time",
+            "title": "Reservation Time"
+          },
+          "attendees": {
+            "type": "integer",
+            "title": "Attendees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "restaurant_id",
+          "reservation_date",
+          "reservation_time",
+          "attendees"
+        ],
+        "title": "RestaurantReservationOut"
       },
       "RestaurantVideoOut": {
         "properties": {
@@ -5374,7 +5645,14 @@
             "title": "Price"
           },
           "capacity": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Capacity"
           },
           "country": {
@@ -5415,7 +5693,6 @@
           "title",
           "description",
           "price",
-          "capacity",
           "country",
           "locality",
           "place_id",
@@ -5446,7 +5723,14 @@
             "title": "Title"
           },
           "capacity": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Capacity"
           },
           "price": {
@@ -5504,7 +5788,6 @@
           "agency_id",
           "description",
           "title",
-          "capacity",
           "price",
           "country",
           "locality",
@@ -5516,6 +5799,71 @@
           "longitude"
         ],
         "title": "TourOut"
+      },
+      "TourReservationBase": {
+        "properties": {
+          "tour_id": {
+            "type": "integer",
+            "title": "Tour Id"
+          },
+          "reservation_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Reservation Date"
+          },
+          "reservation_time": {
+            "type": "string",
+            "format": "time",
+            "title": "Reservation Time"
+          },
+          "attendees": {
+            "type": "integer",
+            "title": "Attendees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tour_id",
+          "reservation_date",
+          "reservation_time",
+          "attendees"
+        ],
+        "title": "TourReservationBase"
+      },
+      "TourReservationBaseOut": {
+        "properties": {
+          "tourist_id": {
+            "type": "integer",
+            "title": "Tourist Id"
+          },
+          "tour_id": {
+            "type": "integer",
+            "title": "Tour Id"
+          },
+          "reservation_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Reservation Date"
+          },
+          "reservation_time": {
+            "type": "string",
+            "format": "time",
+            "title": "Reservation Time"
+          },
+          "attendees": {
+            "type": "integer",
+            "title": "Attendees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tourist_id",
+          "tour_id",
+          "reservation_date",
+          "reservation_time",
+          "attendees"
+        ],
+        "title": "TourReservationBaseOut"
       },
       "TourVideoOut": {
         "properties": {
