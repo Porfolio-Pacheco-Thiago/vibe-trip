@@ -230,16 +230,78 @@ export default function CreateEstablishmentPage() {
 
     // Teléfono es opcional - no validar si está vacío
     // Website es opcional - validar formato solo si se ingresó
-    if (formData.website.trim() && !formData.website.startsWith('http')) {
+    if (formData.website.trim()) {
+      try {
+        const url = new URL(formData.website);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+          toast({
+            title: 'URL inválida',
+            description: 'El sitio web debe comenzar con http:// o https://. Ejemplo: https://www.tuestablecimiento.com',
+            variant: 'destructive',
+          });
+          return false;
+        }
+        if (!url.hostname.includes('.')) {
+          toast({
+            title: 'URL incompleta',
+            description: 'La URL debe ser completa. Ejemplo: https://www.tuestablecimiento.com',
+            variant: 'destructive',
+          });
+          return false;
+        }
+      } catch {
+        toast({
+          title: 'URL inválida',
+          description: 'El sitio web debe ser una URL válida que comience con http:// o https://. Ejemplo: https://www.tuestablecimiento.com',
+          variant: 'destructive',
+        });
+        return false;
+      }
+    }
+
+    // Validar redes sociales si se ingresaron
+    const validateSocialUrl = (url: string, platform: string) => {
+      if (!url.trim()) return true; // Vacío es válido
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          return false;
+        }
+        if (!parsed.hostname.includes('.')) {
+          return false;
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    if (formData.facebook && !validateSocialUrl(formData.facebook, 'Facebook')) {
       toast({
-        title: 'URL inválida',
-        description: 'El sitio web debe comenzar con http:// o https://',
+        title: 'URL de Facebook inválida',
+        description: 'Debe ser una URL completa. Ejemplo: https://www.facebook.com/tunegocio',
         variant: 'destructive',
       });
       return false;
     }
 
-    // Redes sociales son opcionales - no validar
+    if (formData.instagram && !validateSocialUrl(formData.instagram, 'Instagram')) {
+      toast({
+        title: 'URL de Instagram inválida',
+        description: 'Debe ser una URL completa. Ejemplo: https://www.instagram.com/tunegocio',
+        variant: 'destructive',
+      });
+      return false;
+    }
+
+    if (formData.twitter && !validateSocialUrl(formData.twitter, 'Twitter')) {
+      toast({
+        title: 'URL de Twitter inválida',
+        description: 'Debe ser una URL completa. Ejemplo: https://twitter.com/tunegocio',
+        variant: 'destructive',
+      });
+      return false;
+    }
 
     return true;
   };
@@ -711,7 +773,7 @@ export default function CreateEstablishmentPage() {
                         placeholder="https://www.miestablecimiento.com"
                         className="text-base"
                       />
-                      <p className="text-xs text-muted-foreground">Opcional • Debe comenzar con http:// o https://</p>
+                      <p className="text-xs text-muted-foreground">Debe comenzar con https:// o http://</p>
                     </div>
 
                     {/* Instagram */}
@@ -727,10 +789,10 @@ export default function CreateEstablishmentPage() {
                         id="instagram"
                         value={formData.instagram}
                         onChange={(e) => handleChange('instagram', e.target.value)}
-                        placeholder="instagram.com/tu_negocio"
+                        placeholder="https://www.instagram.com/tu_negocio"
                         className="text-base"
                       />
-                      <p className="text-xs text-muted-foreground">Opcional</p>
+                      <p className="text-xs text-muted-foreground">URL completa con https://</p>
                     </div>
 
                     {/* Facebook */}
@@ -746,10 +808,10 @@ export default function CreateEstablishmentPage() {
                         id="facebook"
                         value={formData.facebook}
                         onChange={(e) => handleChange('facebook', e.target.value)}
-                        placeholder="facebook.com/tu_negocio"
+                        placeholder="https://www.facebook.com/tu_negocio"
                         className="text-base"
                       />
-                      <p className="text-xs text-muted-foreground">Opcional</p>
+                      <p className="text-xs text-muted-foreground">URL completa con https://</p>
                     </div>
 
                     {/* Twitter */}
@@ -765,11 +827,20 @@ export default function CreateEstablishmentPage() {
                         id="twitter"
                         value={formData.twitter}
                         onChange={(e) => handleChange('twitter', e.target.value)}
-                        placeholder="twitter.com/tu_negocio"
+                        placeholder="https://twitter.com/tu_negocio"
                         className="text-base"
                       />
-                      <p className="text-xs text-muted-foreground">Opcional</p>
+                      <p className="text-xs text-muted-foreground">URL completa con https://</p>
                     </div>
+                  </div>
+                  
+                  <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                    <p className="text-sm text-blue-800 dark:text-blue-300">
+                      💡 <strong>Importante:</strong> Las URLs deben incluir el protocolo completo (https:// o http://)
+                    </p>
+                    <p className="text-xs text-blue-700 dark:text-blue-400 mt-1">
+                      Ejemplo correcto: https://www.facebook.com/tunegocio
+                    </p>
                   </div>
                 </div>
 

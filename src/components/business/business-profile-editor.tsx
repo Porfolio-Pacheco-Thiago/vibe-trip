@@ -29,6 +29,8 @@ import {
   Star,
   Users,
   FileText,
+  Plane,
+  UtensilsCrossed,
 } from "lucide-react"
 import MediaGallery from "./media-gallery"
 import LocationMap from "./location-map"
@@ -166,9 +168,18 @@ export default function BusinessProfileEditor() {
   // Validación de URL: debe empezar con http:// o https:// y ser válida
   function isValidUrl(url: string) {
     if (!url) return true; // Campo vacío es válido (no obligatorio)
+    
+    // Verificar que comience con http:// o https:// (con las dos barras)
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      return false;
+    }
+    
     try {
       const parsed = new URL(url);
-      return parsed.protocol === "http:" || parsed.protocol === "https:";
+      // Verificar que tenga protocolo correcto Y un hostname válido
+      const hasValidProtocol = parsed.protocol === "http:" || parsed.protocol === "https:";
+      const hasValidHostname = parsed.hostname && parsed.hostname.length > 0 && parsed.hostname.includes('.');
+      return hasValidProtocol && hasValidHostname;
     } catch {
       return false;
     }
@@ -226,11 +237,25 @@ export default function BusinessProfileEditor() {
 
   // Validar links cada vez que cambian
   useEffect(() => {
+    const getUrlError = (url: string, platform?: string) => {
+      if (!url) return "";
+      if (!isValidUrl(url)) {
+        if (!url.startsWith('http://') && !url.startsWith('https://')) {
+          return "❌ Debe comenzar con http:// o https://";
+        }
+        if (platform) {
+          return `❌ URL inválida. Ejemplo: https://${platform}.com/tunegocio`;
+        }
+        return "❌ URL inválida. Debe ser una dirección web completa";
+      }
+      return "";
+    };
+
     setLinkErrors({
-      website: profile.website && !isValidUrl(profile.website) ? "Debe ser un link válido que comience con http:// o https://" : "",
-      facebook: profile.socialMedia.facebook && !isValidUrl(profile.socialMedia.facebook) ? "Debe ser un link válido que comience con http:// o https://" : "",
-      instagram: profile.socialMedia.instagram && !isValidUrl(profile.socialMedia.instagram) ? "Debe ser un link válido que comience con http:// o https://" : "",
-      twitter: profile.socialMedia.twitter && !isValidUrl(profile.socialMedia.twitter) ? "Debe ser un link válido que comience con http:// o https://" : "",
+      website: getUrlError(profile.website),
+      facebook: getUrlError(profile.socialMedia.facebook, 'facebook'),
+      instagram: getUrlError(profile.socialMedia.instagram, 'instagram'),
+      twitter: getUrlError(profile.socialMedia.twitter, 'twitter'),
     });
   }, [profile.website, profile.socialMedia.facebook, profile.socialMedia.instagram, profile.socialMedia.twitter]);
 
@@ -340,6 +365,9 @@ export default function BusinessProfileEditor() {
         
         // Mapear social_networks array a objeto { facebook, instagram, twitter }
         const socialMedia = { facebook: "", instagram: "", twitter: "" };
+        console.log('🔍 [DEBUG-LOAD] Raw data.social_networks:', data.social_networks);
+        console.log('🔍 [DEBUG-LOAD] Raw data.website:', data.website);
+        
         if (Array.isArray(data.social_networks)) {
           data.social_networks.forEach((url: string) => {
             if (typeof url === "string") {
@@ -349,6 +377,8 @@ export default function BusinessProfileEditor() {
             }
           });
         }
+        
+        console.log('🔍 [DEBUG-LOAD] Mapped socialMedia:', socialMedia);
         
         const newProfile: BusinessProfile = {
           id: data.id,
@@ -739,6 +769,47 @@ export default function BusinessProfileEditor() {
       });
       return;
     }
+
+    // Validar URLs antes de guardar
+    if (profile.website && !isValidUrl(profile.website)) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'URL de sitio web inválida',
+        description: 'El sitio web debe ser una URL completa que comience con http:// o https://. Ejemplo: https://www.tuestablecimiento.com',
+      });
+      return;
+    }
+
+    if (profile.socialMedia.facebook && !isValidUrl(profile.socialMedia.facebook)) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'URL de Facebook inválida',
+        description: 'La URL de Facebook debe ser completa. Ejemplo: https://www.facebook.com/tunegocio',
+      });
+      return;
+    }
+
+    if (profile.socialMedia.instagram && !isValidUrl(profile.socialMedia.instagram)) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'URL de Instagram inválida',
+        description: 'La URL de Instagram debe ser completa. Ejemplo: https://www.instagram.com/tunegocio',
+      });
+      return;
+    }
+
+    if (profile.socialMedia.twitter && !isValidUrl(profile.socialMedia.twitter)) {
+      showAlert({
+        variant: 'destructive',
+        appearance: 'light',
+        title: 'URL de Twitter inválida',
+        description: 'La URL de Twitter debe ser completa. Ejemplo: https://twitter.com/tunegocio',
+      });
+      return;
+    }
     
     // NO resetear hasChanges aquí, solo al final si todo sale bien
     setSuccessMessage(null);
@@ -781,6 +852,12 @@ export default function BusinessProfileEditor() {
     }
     if (social_networks.length > 0) payload.social_networks = social_networks;
     
+    console.log('🔍 [DEBUG-SAVE] profile.socialMedia:', profile.socialMedia);
+    console.log('🔍 [DEBUG-SAVE] profile.website:', profile.website);
+    console.log('🔍 [DEBUG-SAVE] social_networks array:', social_networks);
+    console.log('🔍 [DEBUG-SAVE] payload.social_networks:', payload.social_networks);
+    console.log('🔍 [DEBUG-SAVE] payload.website:', payload.website);
+    
     // Campos específicos de restaurante
     if (profile.establishmentType === 'restaurant') {
       // Menu PDF se sube por separado
@@ -816,10 +893,30 @@ export default function BusinessProfileEditor() {
 
           if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.detail || `Error HTTP ${response.status}: ${response.statusText}`);
+            let errorMsg = `Error HTTP ${response.status}: ${response.statusText}`;
+            
+            // Manejar detail como objeto o string
+            if (errorData.detail) {
+              if (typeof errorData.detail === 'string') {
+                errorMsg = errorData.detail;
+              } else if (Array.isArray(errorData.detail)) {
+                // Errores de validación (422)
+                errorMsg = errorData.detail.map((err: any) => {
+                  const loc = Array.isArray(err.loc) ? err.loc.join('.') : 'campo';
+                  return `${loc}: ${err.msg}`;
+                }).join('; ');
+              } else if (typeof errorData.detail === 'object') {
+                errorMsg = JSON.stringify(errorData.detail);
+              }
+            }
+            
+            throw new Error(errorMsg);
           }
 
           result = await response.json();
+          console.log('✅ [DEBUG-SAVE] Respuesta del backend para restaurant:', result);
+          console.log('✅ [DEBUG-SAVE] social_networks en respuesta:', result.social_networks);
+          console.log('✅ [DEBUG-SAVE] website en respuesta:', result.website);
         } else if (profile.establishmentType === 'tours_agency') {
           const endpoint = `${baseUrl}/api/v1/tours-agencies/${profile.id}`;
 
@@ -834,10 +931,30 @@ export default function BusinessProfileEditor() {
 
           if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.detail || `Error HTTP ${response.status}: ${response.statusText}`);
+            let errorMsg = `Error HTTP ${response.status}: ${response.statusText}`;
+            
+            // Manejar detail como objeto o string
+            if (errorData.detail) {
+              if (typeof errorData.detail === 'string') {
+                errorMsg = errorData.detail;
+              } else if (Array.isArray(errorData.detail)) {
+                // Errores de validación (422)
+                errorMsg = errorData.detail.map((err: any) => {
+                  const loc = Array.isArray(err.loc) ? err.loc.join('.') : 'campo';
+                  return `${loc}: ${err.msg}`;
+                }).join('; ');
+              } else if (typeof errorData.detail === 'object') {
+                errorMsg = JSON.stringify(errorData.detail);
+              }
+            }
+            
+            throw new Error(errorMsg);
           }
 
           result = await response.json();
+          console.log('✅ [DEBUG-SAVE] Respuesta del backend para tours_agency:', result);
+          console.log('✅ [DEBUG-SAVE] social_networks en respuesta:', result.social_networks);
+          console.log('✅ [DEBUG-SAVE] website en respuesta:', result.website);
         } else {
           throw new Error(`Tipo de establecimiento desconocido: ${profile.establishmentType}`);
         }
@@ -1285,16 +1402,66 @@ export default function BusinessProfileEditor() {
       )}
 
       {/* Header */}
-      <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground lg:text-4xl">Editar perfil del establecimiento</h1>
-          <p className="mt-2 text-muted-foreground">Gestioná tu perfil público y actualizá la información de tu establecimiento</p>
+      <div className="mb-8">
+        {/* Tipo de establecimiento - Badge prominente */}
+        <div className="mb-4">
+          <Badge 
+            className={`text-base font-bold px-4 py-2 ${
+              profile.establishmentType === 'tours_agency'
+                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 border-2 border-green-300 dark:border-green-700'
+                : 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border-2 border-orange-300 dark:border-orange-700'
+            }`}
+          >
+            {profile.establishmentType === 'tours_agency' ? (
+              <>
+                <Plane className="w-5 h-5 mr-2" />
+                Agencia de Tours
+              </>
+            ) : (
+              <>
+                <UtensilsCrossed className="w-5 h-5 mr-2" />
+                Restaurante
+              </>
+            )}
+          </Badge>
         </div>
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={() => setShowPreview(!showPreview)} className="gap-2">
-            <Eye className="h-4 w-4 text-foreground" />
-            {showPreview ? "Ocultar vista previa" : "Mostrar vista previa"}
-          </Button>
+
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div className="flex-1">
+            {/* Título con nombre del establecimiento */}
+            <div className="flex items-center gap-3 mb-2">
+              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                profile.establishmentType === 'tours_agency'
+                  ? 'bg-gradient-to-br from-green-500 to-emerald-500'
+                  : 'bg-gradient-to-br from-orange-500 to-red-500'
+              }`}>
+                {profile.establishmentType === 'tours_agency' ? (
+                  <Plane className="w-6 h-6 text-white" />
+                ) : (
+                  <UtensilsCrossed className="w-6 h-6 text-white" />
+                )}
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-foreground lg:text-4xl">
+                  {profile.name || 'Editar perfil'}
+                </h1>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {profile.establishmentType === 'tours_agency' 
+                    ? 'Configuración de tu agencia de tours' 
+                    : 'Configuración de tu restaurante'}
+                </p>
+              </div>
+            </div>
+            <p className="mt-2 text-muted-foreground">
+              Gestioná tu perfil público y actualizá la información de tu establecimiento
+            </p>
+          </div>
+          <div className="flex gap-3">
+            <Button variant="outline" onClick={() => setShowPreview(!showPreview)} className="gap-2">
+              <Eye className="h-4 w-4 text-foreground" />
+              {showPreview ? "Ocultar vista previa" : "Mostrar vista previa"}
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -1356,14 +1523,30 @@ export default function BusinessProfileEditor() {
         {/* Main Content */}
         <div className="space-y-8 lg:col-span-2">
           {/* Basic Information */}
-          <Card className="border-border bg-card p-6">
+          <Card className={`border-2 bg-card p-6 ${
+            profile.establishmentType === 'tours_agency'
+              ? 'border-green-200 dark:border-green-800'
+              : 'border-orange-200 dark:border-orange-800'
+          }`}>
             <div className="mb-6 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-100 dark:bg-cyan-900 border border-border shadow">
-                <Building2 className="h-5 w-5 text-primary" />
+              <div className={`flex h-10 w-10 items-center justify-center rounded-lg border border-border shadow ${
+                profile.establishmentType === 'tours_agency'
+                  ? 'bg-green-100 dark:bg-green-900'
+                  : 'bg-orange-100 dark:bg-orange-900'
+              }`}>
+                {profile.establishmentType === 'tours_agency' ? (
+                  <Plane className="h-5 w-5 text-green-700 dark:text-green-300" />
+                ) : (
+                  <UtensilsCrossed className="h-5 w-5 text-orange-700 dark:text-orange-300" />
+                )}
               </div>
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Información básica</h2>
-                <p className="text-sm text-muted-foreground">Actualizá los datos de tu establecimiento</p>
+                <p className="text-sm text-muted-foreground">
+                  {profile.establishmentType === 'tours_agency' 
+                    ? 'Datos principales de tu agencia' 
+                    : 'Datos principales de tu restaurante'}
+                </p>
               </div>
             </div>
 
@@ -1607,10 +1790,22 @@ export default function BusinessProfileEditor() {
           </Card>
 
           {/* Contact Details */}
-          <Card className="border-border bg-card p-6">
+          <Card className={`border-2 bg-card p-6 ${
+            profile.establishmentType === 'tours_agency'
+              ? 'border-green-200 dark:border-green-800'
+              : 'border-orange-200 dark:border-orange-800'
+          }`}>
             <div className="mb-6 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-100 dark:bg-amber-900 border border-border shadow">
-                <Phone className="h-5 w-5 text-yellow-700 dark:text-yellow-300" />
+              <div className={`flex h-10 w-10 items-center justify-center rounded-lg border border-border shadow ${
+                profile.establishmentType === 'tours_agency'
+                  ? 'bg-green-100 dark:bg-green-900'
+                  : 'bg-orange-100 dark:bg-orange-900'
+              }`}>
+                <Phone className={`h-5 w-5 ${
+                  profile.establishmentType === 'tours_agency'
+                    ? 'text-green-700 dark:text-green-300'
+                    : 'text-orange-700 dark:text-orange-300'
+                }`} />
               </div>
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Datos de contacto</h2>
@@ -1687,7 +1882,9 @@ export default function BusinessProfileEditor() {
                   placeholder="https://www.tuestablecimiento.com"
                   className={`mt-1.5 ${linkErrors.website ? 'border-red-400' : ''}`}
                 />
-                <p className="mt-1 text-xs text-muted-foreground">Debe comenzar con http:// o https://</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Ejemplo: https://www.tuestablecimiento.com (debe incluir http:// o https://)
+                </p>
                 {linkErrors.website && (
                   <p className="text-xs text-red-600 mt-1">{linkErrors.website}</p>
                 )}
@@ -1815,7 +2012,7 @@ export default function BusinessProfileEditor() {
                         <Input
                           value={profile.socialMedia.facebook}
                           onChange={(e) => handleSocialMediaChange("facebook", e.target.value)}
-                          placeholder="https://facebook.com/tunegocio"
+                          placeholder="https://www.facebook.com/tunegocio"
                           className={linkErrors.facebook ? 'border-red-400' : ''}
                         />
                       </div>
@@ -1832,7 +2029,7 @@ export default function BusinessProfileEditor() {
                         <Input
                           value={profile.socialMedia.instagram}
                           onChange={(e) => handleSocialMediaChange("instagram", e.target.value)}
-                          placeholder="https://instagram.com/tunegocio"
+                          placeholder="https://www.instagram.com/tunegocio"
                           className={linkErrors.instagram ? 'border-red-400' : ''}
                         />
                       </div>
@@ -1860,17 +2057,29 @@ export default function BusinessProfileEditor() {
                   </div>
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
-                  💡 Agregá tus redes sociales para que los clientes puedan seguirte
+                  💡 Recordá incluir la URL completa con https:// al inicio
                 </p>
               </div>
             </div>
           </Card>
 
           {/* Location */}
-          <Card className="border-border bg-card p-6">
+          <Card className={`border-2 bg-card p-6 ${
+            profile.establishmentType === 'tours_agency'
+              ? 'border-green-200 dark:border-green-800'
+              : 'border-orange-200 dark:border-orange-800'
+          }`}>
             <div className="mb-6 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-lime-100 dark:bg-lime-900 border border-border shadow">
-                <MapPin className="h-5 w-5 text-secondary" />
+              <div className={`flex h-10 w-10 items-center justify-center rounded-lg border border-border shadow ${
+                profile.establishmentType === 'tours_agency'
+                  ? 'bg-green-100 dark:bg-green-900'
+                  : 'bg-orange-100 dark:bg-orange-900'
+              }`}>
+                <MapPin className={`h-5 w-5 ${
+                  profile.establishmentType === 'tours_agency'
+                    ? 'text-green-700 dark:text-green-300'
+                    : 'text-orange-700 dark:text-orange-300'
+                }`} />
               </div>
               <div>
                 <h2 className="text-xl font-semibold text-foreground">Ubicación *</h2>
@@ -1967,15 +2176,15 @@ export default function BusinessProfileEditor() {
 
           {/* Media Gallery */}
           {profile.establishmentType === 'restaurant' && (
-            <Card className="border-border bg-card p-6">
+            <Card className="border-2 border-orange-200 dark:border-orange-800 bg-card p-6">
               <div className="mb-6 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-fuchsia-100 dark:bg-fuchsia-900 border border-border shadow">
-                    <Upload className="h-5 w-5 text-primary" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-100 dark:bg-orange-900 border border-border shadow">
+                    <Upload className="h-5 w-5 text-orange-700 dark:text-orange-300" />
                   </div>
                   <div>
                     <h2 className="text-xl font-semibold text-foreground">Fotos y videos *</h2>
-                    <p className="text-sm text-muted-foreground">Subí al menos una imagen o video de tu establecimiento</p>
+                    <p className="text-sm text-muted-foreground">Subí al menos una imagen o video de tu restaurante</p>
                   </div>
                 </div>
                 {validationChecks.media && (
@@ -2013,6 +2222,54 @@ export default function BusinessProfileEditor() {
                   <li>Mostrá diferentes ángulos de tu establecimiento</li>
                   <li>Incluí fotos del interior, exterior y detalles únicos</li>
                   <li>Las primeras 3 fotos son las más importantes (se muestran primero)</li>
+                </ul>
+              </div>
+            </Card>
+          )}
+
+          {/* Media Gallery for Tours Agency - MAQUETADO */}
+          {profile.establishmentType === 'tours_agency' && (
+            <Card className="border-2 border-green-200 dark:border-green-800 bg-card p-6 relative">
+              {/* MAQUETADO Badge */}
+              <Badge className="absolute top-4 right-4 border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                Maquetado
+              </Badge>
+              
+              <div className="mb-6 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100 dark:bg-green-900 border border-border shadow">
+                    <Upload className="h-5 w-5 text-green-700 dark:text-green-300" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-semibold text-foreground">Fotos y videos (próximamente)</h2>
+                    <p className="text-sm text-muted-foreground">Pronto podrás subir imágenes de tu agencia</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-8 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 border-2 border-dashed border-green-300 dark:border-green-700 rounded-lg">
+                <div className="flex flex-col items-center justify-center text-center gap-4">
+                  <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
+                    <Upload className="h-8 w-8 text-green-600 dark:text-green-400" />
+                  </div>
+                  <div>
+                    <p className="text-lg font-semibold text-foreground mb-2">
+                      Funcionalidad en desarrollo
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Estamos trabajando para que puedas agregar fotos y videos de tu agencia de tours.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg opacity-50">
+                <p className="text-sm text-blue-800 font-medium mb-2">💡 Preparate para cuando esté disponible:</p>
+                <ul className="text-xs text-blue-700 space-y-1 ml-4 list-disc">
+                  <li>Tené fotos de alta calidad de tus tours y destinos</li>
+                  <li>Prepará imágenes que muestren experiencias y actividades</li>
+                  <li>Considerá videos cortos que muestren la aventura</li>
+                  <li>Pensá en fotos de grupos disfrutando de los tours</li>
                 </ul>
               </div>
             </Card>

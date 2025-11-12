@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { MapPin, Star, MessageCircle, Building2, UtensilsCrossed, ArrowRight } from 'lucide-react';
+import { MapPin, Star, MessageCircle, Building2, UtensilsCrossed, ArrowRight, Plane, Users } from 'lucide-react';
 import { getEstablishmentRoute } from '@/lib/establishment-routes';
 
 interface CompanyEstablishmentsListProps {
@@ -17,13 +17,29 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
   const router = useRouter();
 
   const getTypeLabel = (type: string) => {
-    return type === 'tours_agency' ? 'Agencia de tours' : 'Establecimiento gastronómico';
+    return type === 'tours_agency' ? 'Agencia de Tours' : 'Restaurante';
   };
 
   const getTypeIcon = (type: string) => {
     return type === 'tours_agency' 
-      ? <Building2 className="w-3 h-3" /> 
+      ? <Plane className="w-3 h-3" /> 
       : <UtensilsCrossed className="w-3 h-3" />;
+  };
+  
+  const getTypeColors = (type: string) => {
+    return type === 'tours_agency' 
+      ? {
+          badge: 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800',
+          border: 'border-green-200 dark:border-green-800',
+          hover: 'group-hover:border-green-300 dark:group-hover:border-green-700',
+          gradient: 'from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20'
+        }
+      : {
+          badge: 'bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800',
+          border: 'border-orange-200 dark:border-orange-800',
+          hover: 'group-hover:border-orange-300 dark:group-hover:border-orange-700',
+          gradient: 'from-orange-50 to-red-50 dark:from-orange-950/20 dark:to-red-950/20'
+        };
   };
 
   const handleNavigate = (establishment: CompanyEstablishment) => {
@@ -53,10 +69,12 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 lg:gap-6">
-      {establishments.map((establishment, index) => (
+      {establishments.map((establishment, index) => {
+        const colors = getTypeColors(establishment.type);
+        return (
         <Card 
           key={establishment.uniqueKey || `${establishment.type}-${establishment.id}`}
-          className="group overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 cursor-pointer animate-fadeIn"
+          className={`group overflow-hidden hover:shadow-lg transition-all duration-300 hover:-translate-y-1 cursor-pointer animate-fadeIn border-2 ${colors.border} ${colors.hover}`}
           style={{ animationDelay: `${index * 100}ms` }}
           onClick={() => handleNavigate(establishment)}
         >
@@ -75,16 +93,20 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
                 }}
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-muted to-muted/50">
-                <Building2 className="w-16 h-16 text-muted-foreground/50" />
+              <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br ${colors.gradient}`}>
+                {establishment.type === 'tours_agency' ? (
+                  <Plane className="w-16 h-16 text-green-400 dark:text-green-600" />
+                ) : (
+                  <UtensilsCrossed className="w-16 h-16 text-orange-400 dark:text-orange-600" />
+                )}
               </div>
             )}
             
-            {/* Type Badge */}
+            {/* Type Badge - Más prominente */}
             <Badge 
-              className="absolute top-3 left-3 bg-background/90 backdrop-blur-sm text-foreground border-border/50"
+              className={`absolute top-3 left-3 ${colors.badge} backdrop-blur-sm font-semibold text-xs px-3 py-1.5 shadow-lg`}
             >
-              <span className="mr-1">{getTypeIcon(establishment.type)}</span>
+              <span className="mr-1.5">{getTypeIcon(establishment.type)}</span>
               {getTypeLabel(establishment.type)}
             </Badge>
           </div>
@@ -133,7 +155,8 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
             </Button>
           </div>
         </Card>
-      ))}
+        );
+      })}
     </div>
   );
 }

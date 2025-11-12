@@ -108,9 +108,17 @@ export default function ToursAgencyDashboardLayout({
                   </Button>
                 </Link>
                 <Link href={`/tours-agency/${establishmentId}/profile`}>
-                  <Button variant="outline" className="gap-2">
+                  <Button 
+                    variant="outline" 
+                    className="gap-2 group relative"
+                    title="Ver y editar nombre, descripción, contacto, ubicación y fotos"
+                  >
                     <UserCircle className="w-4 h-4" />
-                    Ver Perfil Privado
+                    Datos del Establecimiento
+                    {/* Tooltip on hover */}
+                    <span className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 px-3 py-2 bg-gray-900 dark:bg-gray-800 text-white text-xs rounded-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all whitespace-nowrap pointer-events-none shadow-lg">
+                      Editá nombre, descripción, contacto, ubicación y fotos
+                    </span>
                   </Button>
                 </Link>
               </div>
