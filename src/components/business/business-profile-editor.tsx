@@ -116,6 +116,7 @@ export default function BusinessProfileEditor() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isNewEstablishment, setIsNewEstablishment] = useState(false);
+  const [hasExistingSchedule, setHasExistingSchedule] = useState(false); // Para rastrear si ya hay horarios
   const [profile, setProfile] = useState<BusinessProfile>({
     id: 0,
     name: "",
@@ -381,6 +382,10 @@ export default function BusinessProfileEditor() {
         // --- Precargar horarios ---
         try {
           const horariosData: Record<string, any> = await establishmentService.getOpeningHours(establishmentId, establishmentType);
+          
+          // Si llegamos aquí, significa que ya existen horarios
+          setHasExistingSchedule(true);
+          
           const diasSemana = [
             "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
           ];
@@ -420,6 +425,8 @@ export default function BusinessProfileEditor() {
           }));
         } catch (e) {
           console.warn("[fetchProfile] No hay horarios configurados o error al cargarlos:", e);
+          // No existen horarios previos
+          setHasExistingSchedule(false);
         }
         
         // --- Precargar imágenes ---
@@ -610,6 +617,41 @@ export default function BusinessProfileEditor() {
 
 
   const handleSave = async () => {
+    // --- Limpiar archivos inválidos antes de guardar ---
+    console.log('[handleSave] 🧹 Limpiando archivos inválidos...');
+    
+    // Limpiar menuPdf si no es un File válido
+    if (profile.menuPdf && !(profile.menuPdf instanceof File)) {
+      console.warn('[handleSave] ⚠️ Limpiando menuPdf inválido:', profile.menuPdf);
+      setProfile(prev => ({ ...prev, menuPdf: null }));
+      // Esperar a que el estado se actualice
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    
+    // Limpiar fotos inválidas
+    if (profile.media.photos.length > 0) {
+      const validPhotos = profile.media.photos.filter(photo => photo instanceof File);
+      if (validPhotos.length !== profile.media.photos.length) {
+        console.warn('[handleSave] ⚠️ Limpiando', profile.media.photos.length - validPhotos.length, 'fotos inválidas');
+        setProfile(prev => ({ ...prev, media: { ...prev.media, photos: validPhotos } }));
+        // Esperar a que el estado se actualice
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }
+    
+    // Limpiar videos inválidos
+    if (profile.media.videos.length > 0) {
+      const validVideos = profile.media.videos.filter(video => video instanceof File);
+      if (validVideos.length !== profile.media.videos.length) {
+        console.warn('[handleSave] ⚠️ Limpiando', profile.media.videos.length - validVideos.length, 'videos inválidos');
+        setProfile(prev => ({ ...prev, media: { ...prev.media, videos: validVideos } }));
+        // Esperar a que el estado se actualice
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }
+    
+    console.log('[handleSave] ✅ Limpieza completada');
+    
     // --- Validar URLs antes de guardar ---
     if (urlErrors.website || urlErrors.facebook || urlErrors.instagram || urlErrors.twitter) {
       showAlert({
@@ -992,33 +1034,74 @@ export default function BusinessProfileEditor() {
     
     // Guardar menú PDF (solo para restaurantes)
     if (profile.establishmentType === 'restaurant' && profile.menuPdf) {
-      try {
-        const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
-        const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
-        
-        const formData = new FormData();
-        formData.append('file', profile.menuPdf);
-        
-        const response = await fetch(
-          `${baseUrl}/api/v1/restaurants/${profile.id}/menu`,
-          {
-            method: 'PUT',
-            headers: {
-              'Authorization': `Bearer ${token}`,
-            },
-            body: formData,
+      // Validar que menuPdf sea realmente un archivo File
+      if (!(profile.menuPdf instanceof File)) {
+        console.warn('[handleSave] ⚠️ menuPdf no es un archivo File válido, valor actual:', profile.menuPdf);
+        console.warn('[handleSave] ⚠️ Tipo de menuPdf:', typeof profile.menuPdf);
+        console.warn('[handleSave] ⚠️ Omitiendo subida del PDF');
+        // Limpiar el valor inválido del estado
+        setProfile(prev => ({ ...prev, menuPdf: null }));
+      } else {
+        try {
+          console.log('[handleSave] 📄 Subiendo menú PDF para restaurante ID:', profile.id);
+          console.log('[handleSave] 📄 Archivo a subir:', profile.menuPdf.name, 'Tamaño:', profile.menuPdf.size, 'bytes');
+          
+          const apiBase = process.env.NEXT_PUBLIC_API_URL || 'https://rpletec.fun';
+          const baseUrl = apiBase.replace(/\/api\/v1\/?$/, '');
+          
+          const formData = new FormData();
+          // El servidor espera 'menu_pdf' no 'file'
+          formData.append('menu_pdf', profile.menuPdf);
+          
+          console.log('[handleSave] 📤 FormData preparado, enviando a:', `${baseUrl}/api/v1/restaurants/${profile.id}/menu`);
+          
+          const response = await fetch(
+            `${baseUrl}/api/v1/restaurants/${profile.id}/menu`,
+            {
+              method: 'PUT',
+              headers: {
+                'Authorization': `Bearer ${token}`,
+              },
+              body: formData,
+            }
+          );
+          
+          if (!response.ok) {
+            let errorDetail = 'Error al subir el menú PDF';
+            try {
+              const errorData = await response.json();
+              console.error('[handleSave] ❌ Error del servidor:', errorData);
+              // Mejorar el parseo del error
+              if (typeof errorData === 'object') {
+                errorDetail = JSON.stringify(errorData, null, 2);
+              } else {
+                errorDetail = String(errorData);
+              }
+            } catch (parseErr) {
+              console.error('[handleSave] ❌ No se pudo parsear la respuesta de error');
+              errorDetail = `Error ${response.status}: ${response.statusText}`;
+            }
+            throw new Error(errorDetail);
           }
-        );
-        
-        if (!response.ok) {
-          const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData.detail || 'Error al subir el menú PDF');
+          
+          console.log('[handleSave] ✅ Menú PDF subido exitosamente');
+        } catch (e: any) {
+          let errorMsg = "Error desconocido al subir el menú PDF";
+          
+          if (e?.message) {
+            errorMsg = e.message;
+          } else if (typeof e === 'string') {
+            errorMsg = e;
+          } else if (typeof e === 'object') {
+            errorMsg = JSON.stringify(e, null, 2);
+          }
+          
+          console.error("[handleSave] ❌ Error al actualizar menú PDF:", errorMsg);
+          console.error("[handleSave] ❌ Detalles completos del error:", e);
+          setErrorMessage("Error al guardar el menú PDF: " + errorMsg);
+          setIsSaving(false);
+          return;
         }
-      } catch (e: any) {
-        console.error("[handleSave] Error al actualizar menú PDF:", e.message);
-        setErrorMessage("Error al guardar el menú PDF: " + (e?.message || "Error desconocido"));
-        setIsSaving(false);
-        return;
       }
     }
     
@@ -1071,32 +1154,71 @@ export default function BusinessProfileEditor() {
           });
         });
 
-        // Prefer using the service helpers so endpoint logic stays centralized
-        try {
-          await establishmentService.updateOpeningHours(establishmentId, availabilityPayload as any, (profile.establishmentType as 'restaurant' | 'tours_agency'), token);
-        } catch (updateErr: any) {
-          // If update failed because resource not found, try create
-          const msg = String(updateErr?.message || updateErr || '');
-          if (/not found|no se encontraron horarios|404/i.test(msg)) {
-            try {
-              const createPayload: Record<string, any> = { ...availabilityPayload };
-              createPayload.establishment_id = profile.id;
-              createPayload.capacity = capacityNum;
-              createPayload.duration = durationNum;
+        console.log('[handleSave] 📅 Payload de horarios a enviar:', JSON.stringify(availabilityPayload, null, 2));
+        console.log('[handleSave] 📅 Estado hasExistingSchedule:', hasExistingSchedule);
+        console.log('[handleSave] 📅 Establishment ID:', establishmentId);
+        console.log('[handleSave] 📅 Establishment Type from profile:', profile.establishmentType);
+        console.log('[handleSave] 📅 Profile Type:', profile.type);
+        
+        // Determinar el tipo correcto basado en el tipo de perfil
+        const establishmentTypeForApi: 'restaurant' | 'tours_agency' = 
+          profile.type === 'Restaurante' ? 'restaurant' : 'tours_agency';
+        
+        console.log('[handleSave] 📅 Tipo a usar en API:', establishmentTypeForApi);
 
-              await establishmentService.createOpeningHours(establishmentId, createPayload as any, (profile.establishmentType as 'restaurant' | 'tours_agency'), token);
-            } catch (createErr: any) {
-              // Ignore creation errors (horarios are optional)
-              console.warn('[handleSave] No se pudieron crear los horarios (opcional):', createErr?.message || createErr);
-            }
-          } else {
-            // Other errors are non-blocking but report
-            console.warn('[handleSave] No se pudieron actualizar los horarios (opcional):', updateErr?.message || updateErr);
+        // Decidir si usar POST o PUT basado en si ya existen horarios
+        if (hasExistingSchedule) {
+          // Ya existen horarios - usar PUT para actualizar
+          console.log('[handleSave] 🔄 Actualizando horarios existentes con PUT');
+          try {
+            await establishmentService.updateOpeningHours(
+              establishmentId, 
+              availabilityPayload as any, 
+              establishmentTypeForApi, 
+              token
+            );
+            console.log('[handleSave] ✅ Horarios actualizados exitosamente');
+          } catch (updateErr: any) {
+            const errMsg = updateErr?.message || JSON.stringify(updateErr) || String(updateErr);
+            console.error('[handleSave] ❌ Error al actualizar horarios:', errMsg);
+            console.error('[handleSave] ❌ Detalles completos:', updateErr);
+            // No bloquear el guardado por errores en horarios
+            console.warn('[handleSave] ⚠️ Continuando a pesar del error en horarios (opcional)');
+          }
+        } else {
+          // No existen horarios - usar POST para crear
+          console.log('[handleSave] ➕ Creando horarios nuevos con POST');
+          try {
+            const createPayload: Record<string, any> = { ...availabilityPayload };
+            // NO incluir establishment_id en el payload, ya está en la URL
+            // createPayload.establishment_id = profile.id;
+
+            console.log('[handleSave] 📤 Payload CREATE de horarios:', JSON.stringify(createPayload, null, 2));
+            console.log('[handleSave] 📤 Parámetros de createOpeningHours:');
+            console.log('[handleSave] 📤   - establishmentId:', establishmentId);
+            console.log('[handleSave] 📤   - establishmentTypeForApi:', establishmentTypeForApi);
+            console.log('[handleSave] 📤   - token presente:', !!token);
+
+            await establishmentService.createOpeningHours(
+              establishmentId, 
+              createPayload as any, 
+              establishmentTypeForApi, 
+              token
+            );
+            console.log('[handleSave] ✅ Horarios creados exitosamente');
+            // Actualizar el estado para futuras ediciones
+            setHasExistingSchedule(true);
+          } catch (createErr: any) {
+            const errMsg = createErr?.message || JSON.stringify(createErr) || String(createErr);
+            console.error('[handleSave] ❌ Error al crear horarios:', errMsg);
+            console.error('[handleSave] ❌ Detalles completos:', createErr);
+            // No bloquear el guardado por errores en horarios
+            console.warn('[handleSave] ⚠️ Continuando a pesar del error en horarios (opcional)');
           }
         }
       } catch (err: any) {
         // Horarios son opcionales - solo advertir, no bloquear
-        console.warn('[handleSave] No se pudieron guardar los horarios (opcional):', err?.message || err);
+        console.warn('[handleSave] Error general al guardar horarios (opcional):', err?.message || err);
       }
     }
     
@@ -1375,7 +1497,7 @@ export default function BusinessProfileEditor() {
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <Label htmlFor="menuPdf">Menú (PDF - opcional)</Label>
-                      {(profile.menuPdfUrl || profile.menuPdf) && (
+                      {(profile.menuPdfUrl || (profile.menuPdf instanceof File)) && (
                         <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
                           ✓ Menú cargado
                         </Badge>
@@ -1414,7 +1536,7 @@ export default function BusinessProfileEditor() {
                           <div className="text-center">
                             <Upload className="mx-auto h-6 w-6 text-muted-foreground mb-1" />
                             <p className="text-sm text-foreground font-medium">
-                              {profile.menuPdf ? '✓ ' + profile.menuPdf.name : 'Subir nuevo menú'}
+                              {(profile.menuPdf instanceof File) ? '✓ ' + profile.menuPdf.name : 'Subir nuevo menú'}
                             </p>
                             <p className="text-xs text-muted-foreground mt-0.5">
                               PDF • Máx 10MB
@@ -1429,18 +1551,29 @@ export default function BusinessProfileEditor() {
                         className="hidden"
                         onChange={(e) => {
                           const file = e.target.files?.[0];
+                          console.log('[menuPdf] 📎 Archivo seleccionado:', file);
                           if (file) {
-                            // Validar tamaño (10MB)
-                            if (file.size > 10 * 1024 * 1024) {
-                              setErrorMessage('El archivo es muy grande. Máximo 10MB.');
+                            // Validar que sea un archivo PDF
+                            if (!file.type || file.type !== 'application/pdf') {
+                              console.error('[menuPdf] ❌ Archivo no es PDF:', file.type);
+                              setErrorMessage('Por favor selecciona un archivo PDF válido.');
+                              e.target.value = ''; // Reset input
                               return;
                             }
+                            // Validar tamaño (10MB)
+                            if (file.size > 10 * 1024 * 1024) {
+                              console.error('[menuPdf] ❌ Archivo muy grande:', file.size);
+                              setErrorMessage('El archivo es muy grande. Máximo 10MB.');
+                              e.target.value = ''; // Reset input
+                              return;
+                            }
+                            console.log('[menuPdf] ✅ Archivo válido, guardando:', file.name, file.size, 'bytes');
                             handleInputChange("menuPdf", file);
                             setHasChanges(true);
                           }
                         }}
                       />
-                      {profile.menuPdf && (
+                      {profile.menuPdf && profile.menuPdf instanceof File && (
                         <div className="mt-2 flex items-center justify-between rounded-lg border border-border p-3 bg-muted/50">
                           <div className="flex items-center gap-2">
                             <FileText className="h-4 w-4 text-primary" />
@@ -1451,8 +1584,12 @@ export default function BusinessProfileEditor() {
                             variant="ghost"
                             size="sm"
                             onClick={() => {
+                              console.log('[menuPdf] 🗑️ Eliminando archivo PDF seleccionado');
                               handleInputChange("menuPdf", null);
                               setHasChanges(true);
+                              // Reset file input
+                              const input = document.getElementById('menuPdf') as HTMLInputElement;
+                              if (input) input.value = '';
                             }}
                           >
                             <XCircle className="h-4 w-4" />

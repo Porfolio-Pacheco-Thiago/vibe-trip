@@ -27,3 +27,28 @@ export function buildApiUrl(endpoint: string): string {
   const normalizedEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   return `${baseUrl}${normalizedEndpoint}`;
 }
+
+/**
+ * Construye una URL completa para una imagen del backend
+ * @param imageUrl - URL relativa o completa de la imagen
+ * @returns URL completa
+ * @example
+ * buildImageUrl('uploads/establishments/image.jpg') // https://rpletec.fun/uploads/establishments/image.jpg
+ * buildImageUrl('https://example.com/image.jpg') // https://example.com/image.jpg
+ */
+export function buildImageUrl(imageUrl: string): string {
+  // Si ya es una URL completa, devolverla tal cual
+  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+    return imageUrl;
+  }
+  
+  // Si es una ruta relativa, construir URL completa usando la base sin /api/v1
+  const apiBase = getApiBaseUrl();
+  // Remover /api/v1 del final para obtener solo el dominio
+  const domainBase = apiBase.replace(/\/api\/v1$/, '');
+  
+  // Asegurar que la imagen tenga / al inicio
+  const normalizedPath = imageUrl.startsWith('/') ? imageUrl : `/${imageUrl}`;
+  
+  return `${domainBase}${normalizedPath}`;
+}
