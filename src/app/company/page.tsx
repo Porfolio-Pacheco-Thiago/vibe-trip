@@ -114,8 +114,15 @@ export default function CompanyProfilePage() {
           establishmentService.getOwnerToursAgencies(owner.id).catch(() => [])
         ]);
 
-        // Cargar imágenes para restaurantes y agencias en paralelo
-        const [restaurantsWithImages, agenciesWithImages] = await Promise.all([
+        // Cargar tours de cada agencia
+        const toursPromises = ownerToursAgencies.map(agency => 
+          establishmentService.getAgencyTours(agency.id).catch(() => [])
+        );
+        const toursArrays = await Promise.all(toursPromises);
+        const allTours = toursArrays.flat();
+
+        // Cargar imágenes para restaurantes, agencias y tours en paralelo
+        const [restaurantsWithImages, agenciesWithImages, toursWithImages] = await Promise.all([
           Promise.all(
             ownerRestaurants.map(async (r) => {
               try {
@@ -143,6 +150,21 @@ export default function CompanyProfilePage() {
                 };
               } catch (error) {
                 return { ...t, imageUrl: undefined };
+              }
+            })
+          ),
+          Promise.all(
+            allTours.map(async (tour) => {
+              try {
+                const images = await establishmentService.getTourImages(tour.id);
+                return {
+                  ...tour,
+                  imageUrl: images.length > 0 
+                    ? establishmentService.getTourImageUrl(tour.id, images[0].id)
+                    : undefined
+                };
+              } catch (error) {
+                return { ...tour, imageUrl: undefined };
               }
             })
           )
@@ -185,6 +207,24 @@ export default function CompanyProfilePage() {
               lng: t.longitude || 0
             },
             companyId: owner.id,
+          })),
+          ...toursWithImages.map((tour: any) => ({
+            id: tour.id,
+            uniqueKey: `tour-${tour.id}`,
+            name: tour.title,
+            type: 'tour' as EstablishmentType,
+            image: tour.imageUrl || '/placeholder.svg',
+            description: tour.description || 'Sin descripción',
+            address: tour.formatted_address || 'Ubicación no especificada',
+            city: tour.locality || 'Ciudad no especificada',
+            country: tour.country || 'País no especificado',
+            rating: tour.score || 0,
+            reviews: 0,
+            coordinates: {
+              lat: tour.latitude || 0,
+              lng: tour.longitude || 0
+            },
+            companyId: owner.id,
           }))
         ];
 
@@ -201,7 +241,16 @@ export default function CompanyProfilePage() {
   }, [authLoading, isLoggedIn, token, user?.role]);
 
   // Filter establishments by type with memoization
+  // Los tours NO se muestran en la lista de establecimientos, solo en el mapa
   const filteredEstablishments = useMemo(() => {
+    const establishmentsWithoutTours = establishments.filter(est => est.type !== 'tour');
+    return selectedType === 'all' 
+      ? establishmentsWithoutTours 
+      : establishmentsWithoutTours.filter(est => est.type === selectedType);
+  }, [selectedType, establishments]);
+
+  // Establishments for the map (includes tours)
+  const mapEstablishments = useMemo(() => {
     return selectedType === 'all' 
       ? establishments 
       : establishments.filter(est => est.type === selectedType);
@@ -345,7 +394,7 @@ export default function CompanyProfilePage() {
               <Building2 className="w-5 h-5" />
               {ownerLocation ? 'Ubicaciones' : 'Ubicación de establecimientos'}
             </h2>
-            <CompanyMapView establishments={filteredEstablishments} ownerLocation={ownerLocation} />
+            <CompanyMapView establishments={mapEstablishments} ownerLocation={ownerLocation} />
           </div>
 
           {/* Establishments List */}
@@ -375,7 +424,7 @@ export default function CompanyProfilePage() {
               <Building2 className="w-6 h-6" />
               {ownerLocation ? 'Ubicaciones' : 'Ubicación de establecimientos'}
             </h2>
-            <CompanyMapView establishments={filteredEstablishments} ownerLocation={ownerLocation} />
+            <CompanyMapView establishments={mapEstablishments} ownerLocation={ownerLocation} />
           </div>
 
           {/* Establishments List */}

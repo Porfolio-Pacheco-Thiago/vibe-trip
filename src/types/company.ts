@@ -1,8 +1,8 @@
 // Types for Company Profile Feature
 
 // Tipo de establecimiento normalizado en el frontend
-// IMPORTANT: Solo usar 'restaurant' o 'tours_agency' en todo el código
-export type EstablishmentType = 'tours_agency' | 'restaurant';
+// IMPORTANT: Solo usar 'restaurant', 'tours_agency' o 'tour' en todo el código
+export type EstablishmentType = 'tours_agency' | 'restaurant' | 'tour';
 
 export interface CompanyContact {
   email: string;

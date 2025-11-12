@@ -2,7 +2,7 @@
 
 import type { EstablishmentType } from '@/types/company';
 import { Button } from '@/components/ui/button';
-import { Building2, UtensilsCrossed } from 'lucide-react';
+import { Building2, UtensilsCrossed, MapPin } from 'lucide-react';
 
 interface EstablishmentTypeFilterProps {
   selectedType: EstablishmentType | 'all';
@@ -28,6 +28,11 @@ export default function EstablishmentTypeFilter({
       value: 'restaurant', 
       label: 'Establecimiento gastronómico', 
       icon: <UtensilsCrossed className="w-4 h-4" /> 
+    },
+    { 
+      value: 'tour', 
+      label: 'Tours', 
+      icon: <MapPin className="w-4 h-4" /> 
     },
   ];
 

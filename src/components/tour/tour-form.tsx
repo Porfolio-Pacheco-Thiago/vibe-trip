@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Spinner } from '@/components/ui/spinner';
 import { Alert, AlertIcon, AlertTitle } from '@/components/ui/alert-1';
-import { CircleAlert, CircleCheck, X, Plus, XCircle } from 'lucide-react';
+import { CircleAlert, CircleCheck, X, Plus, XCircle, MapPin } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { getErrorMessage } from '@/lib/error-handler';
 import { tourService, type TourIn, type AppTour } from '@/services/tourService';
@@ -17,6 +17,7 @@ import TourMediaManager from '@/components/tour/tour-media-manager';
 import type { TourImageOut } from '@/services/tourMediaService';
 import { establishmentService } from '@/services/establishmentService';
 import { Checkbox } from '@/components/ui/checkbox';
+import LocationMap from '@/components/business/location-map';
 
 interface TourFormProps {
   token: string;
@@ -42,10 +43,20 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
     price: undefined,
     capacity: undefined,
     duration: undefined,
+    // Location fields
+    country: 'Argentina',
+    locality: '',
+    place_id: '',
+    postal_code: '',
+    additional_info: '',
+    formatted_address: '',
+    latitude: 0,
+    longitude: 0,
   });
   const [createdTourId, setCreatedTourId] = useState<number | undefined>(tourId);
   const [tourImages, setTourImages] = useState<TourImageOut[]>([]);
   const [agencyId, setAgencyId] = useState<number | null>(null);
+  const [addressInputActive, setAddressInputActive] = useState(false);
   const [agencyLocation, setAgencyLocation] = useState<{
     country: string;
     locality: string;
@@ -99,26 +110,42 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
     const fetchAgencyData = async () => {
       if (token && !initialData) {
         try {
-          const profile = await establishmentService.getCurrentUser(token);
-          setAgencyId(profile?.id || null);
+          // Get current user (owner)
+          const currentUser = await establishmentService.getCurrentUser(token);
+          console.log('👤 Current user:', currentUser);
           
-          // Fetch agency location data
-          if (profile?.id) {
-            const agency = await establishmentService.getToursAgency(profile.id, token);
-            setAgencyLocation({
-              country: agency.country || 'Argentina',
-              locality: agency.locality || '',
-              place_id: agency.place_id || '',
-              postal_code: agency.postal_code || '',
-              additional_info: agency.additional_info || '',
-              formatted_address: agency.formatted_address || '',
-              latitude: agency.latitude || 0,
-              longitude: agency.longitude || 0,
-            });
+          if (!currentUser?.id) {
+            setErrorMessage('No se pudo identificar el usuario.');
+            return;
           }
+          
+          // Get tours agencies owned by this user
+          const agencies = await establishmentService.getOwnerToursAgencies(currentUser.id);
+          console.log('🏢 Tours agencies:', agencies);
+          
+          if (agencies.length === 0) {
+            setErrorMessage('No tienes ninguna agencia de tours registrada. Primero debes crear una agencia.');
+            return;
+          }
+          
+          // Use the first agency (or you could let the user select if multiple)
+          const agency = agencies[0];
+          setAgencyId(agency.id);
+          
+          // Store agency location as fallback if needed
+          setAgencyLocation({
+            country: agency.country || 'Argentina',
+            locality: agency.locality || '',
+            place_id: agency.place_id || '',
+            postal_code: agency.postal_code || '',
+            additional_info: agency.additional_info || '',
+            formatted_address: agency.formatted_address || '',
+            latitude: agency.latitude || 0,
+            longitude: agency.longitude || 0,
+          });
         } catch (error) {
-          console.error('Error fetching agency data:', error);
-          setErrorMessage('No se pudo obtener la información de la agencia.');
+          console.error('❌ Error fetching agency data:', error);
+          setErrorMessage('No se pudo obtener la información de la agencia. Verifica que tienes una agencia de tours creada.');
         }
       } else if (initialData) {
         setAgencyId(initialData.agency_id);
@@ -146,6 +173,15 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
           price: initialData.price,
           capacity: initialData.capacity,
           duration: initialData.duration,
+          // Load location from tour
+          country: initialData.location.country,
+          locality: initialData.location.city,
+          place_id: '',
+          postal_code: '',
+          additional_info: initialData.location.neighborhood,
+          formatted_address: initialData.location.address,
+          latitude: initialData.location.coordinates.lat,
+          longitude: initialData.location.coordinates.lng,
         });
         
         // Load availability from backend
@@ -218,6 +254,13 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
     if (formData.duration !== undefined && formData.duration < 1) {
       newErrors.duration = 'La duración debe ser al menos 1 minuto';
     }
+    // Validate location
+    if (!formData.formatted_address || !formData.formatted_address.trim()) {
+      newErrors.location = 'La dirección es obligatoria';
+    }
+    if (!formData.latitude || !formData.longitude || (formData.latitude === 0 && formData.longitude === 0)) {
+      newErrors.coordinates = 'Debes marcar la ubicación en el mapa';
+    }
     // Validate horarios if they exist
     if (horarios && horarios.length > 0) {
       const hasDaysSelected = horarios.some(h => h.dias && h.dias.length > 0);
@@ -241,24 +284,26 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
       return;
     }
 
-    if (!agencyLocation) {
-      setErrorMessage('No se pudo obtener la ubicación de la agencia.');
-      return;
-    }
-
     setLoading(true);
 
     try {
       let result: AppTour;
       let finalTourId: number;
       
-      // Create tour data with agency location (without opening_hours and duration)
+      // Create tour data with its own location
       const tourData: TourIn = {
         title: formData.title,
         description: formData.description,
         price: formData.price,
         capacity: formData.capacity,
-        ...agencyLocation,
+        country: formData.country,
+        locality: formData.locality,
+        place_id: formData.place_id,
+        postal_code: formData.postal_code,
+        additional_info: formData.additional_info,
+        formatted_address: formData.formatted_address,
+        latitude: formData.latitude,
+        longitude: formData.longitude,
       };
       
       if (tourId) {
@@ -523,19 +568,84 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
         </div>
       </div>
 
-      <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/20 p-4">
-        <div className="flex gap-3">
-          <div className="flex-shrink-0">
-            <svg className="h-5 w-5 text-blue-600 dark:text-blue-400" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
-            </svg>
+      {/* Location Section */}
+      <div className="space-y-4">
+        <div className="flex items-center gap-2 mb-4">
+          <MapPin className="h-5 w-5 text-primary" />
+          <h3 className="text-lg font-semibold">Ubicación del Tour <span className="text-destructive">*</span></h3>
+        </div>
+        
+        <div className="space-y-2">
+          <Label htmlFor="address">Dirección o punto de encuentro <span className="text-destructive">*</span></Label>
+          <Input
+            id="address"
+            value={formData.formatted_address || ''}
+            onChange={(e) => {
+              setFormData({ ...formData, formatted_address: e.target.value });
+              setAddressInputActive(true);
+            }}
+            onFocus={() => setAddressInputActive(true)}
+            onBlur={() => setTimeout(() => setAddressInputActive(false), 300)}
+            placeholder="Ej: Av. Corrientes 1234, Buenos Aires"
+            className={errors.location ? 'border-destructive' : ''}
+          />
+          {errors.location && (
+            <p className="text-sm text-destructive">{errors.location}</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Ingresá la dirección donde inicia el tour o el punto de encuentro
+          </p>
+        </div>
+
+        <div className="space-y-2">
+          <Label>Marca la ubicación en el mapa <span className="text-destructive">*</span></Label>
+          <div className="overflow-hidden rounded-lg border border-border">
+            <LocationMap
+              coordinates={{
+                lat: formData.latitude || 0,
+                lng: formData.longitude || 0,
+              }}
+              onCoordinatesChange={(coords) => {
+                setFormData({
+                  ...formData,
+                  latitude: coords.lat,
+                  longitude: coords.lng,
+                });
+              }}
+              onAddressChange={(address) => {
+                if (!addressInputActive) {
+                  setFormData({ ...formData, formatted_address: address });
+                }
+              }}
+              onLocationDataChange={(locationData) => {
+                setFormData({
+                  ...formData,
+                  place_id: locationData.place_id,
+                  formatted_address: locationData.formatted_address,
+                  country: locationData.country,
+                  locality: locationData.locality,
+                  postal_code: locationData.postal_code,
+                  additional_info: locationData.additional_info,
+                  latitude: locationData.latitude,
+                  longitude: locationData.longitude,
+                });
+              }}
+              addressInput={formData.formatted_address || ''}
+              addressInputActive={addressInputActive}
+              onAddressInputActiveChange={setAddressInputActive}
+            />
           </div>
-          <div>
-            <h3 className="text-sm font-medium text-blue-900 dark:text-blue-100">Ubicación automática</h3>
-            <p className="mt-1 text-sm text-blue-700 dark:text-blue-300">
-              La ubicación de este tour se toma automáticamente de la dirección registrada en tu agencia.
+          {errors.coordinates && (
+            <p className="text-sm text-destructive">{errors.coordinates}</p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            📍 Hacé click en el mapa para marcar la ubicación exacta donde inicia el tour
+          </p>
+          {formData.latitude && formData.longitude && formData.latitude !== 0 && formData.longitude !== 0 && (
+            <p className="text-xs text-green-600 font-medium">
+              ✓ Coordenadas: {formData.latitude.toFixed(6)}, {formData.longitude.toFixed(6)}
             </p>
-          </div>
+          )}
         </div>
       </div>
 

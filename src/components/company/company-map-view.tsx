@@ -74,10 +74,12 @@ export default function CompanyMapView({ establishments, ownerLocation }: Compan
   }, [establishments]);
 
   const getTypeLabel = (type: string) => {
+    if (type === 'tour') return 'Tour';
     return type === 'tours_agency' ? 'Agencia de tours' : 'Establecimiento gastronómico';
   };
 
   const getTypeIcon = (type: string) => {
+    if (type === 'tour') return <Building2 className="w-3 h-3" />;
     return type === 'tours_agency' 
       ? <Building2 className="w-3 h-3" /> 
       : <UtensilsCrossed className="w-3 h-3" />;
@@ -142,12 +144,19 @@ export default function CompanyMapView({ establishments, ownerLocation }: Compan
           {/* Establishment Markers */}
           {establishments.map((establishment) => {
             // Determinar color según tipo
-            const markerColor = establishment.type === 'restaurant' 
-              ? '#f97316' // orange-500
-              : '#10b981'; // green-500
-            const badgeBg = establishment.type === 'restaurant'
-              ? 'bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 text-white'
-              : 'bg-gradient-to-r from-green-500 to-emerald-500 text-white';
+            let markerColor;
+            let badgeBg;
+            
+            if (establishment.type === 'restaurant') {
+              markerColor = '#f97316'; // orange-500
+              badgeBg = 'bg-gradient-to-r from-orange-500 via-red-500 to-pink-500 text-white';
+            } else if (establishment.type === 'tour') {
+              markerColor = '#4ade80'; // green-400 (lighter green for tours)
+              badgeBg = 'bg-gradient-to-r from-green-400 to-emerald-400 text-white';
+            } else {
+              markerColor = '#10b981'; // green-500 (darker green for tour agencies)
+              badgeBg = 'bg-gradient-to-r from-green-500 to-emerald-500 text-white';
+            }
             
             return (
               <Marker
