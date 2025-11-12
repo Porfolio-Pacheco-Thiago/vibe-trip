@@ -393,8 +393,11 @@ async def update_owner(
         owner.name = name
 
     if contact_phone is not None:
-        _validate_contact_phone(contact_phone)
-        owner.contact_phone = contact_phone
+        if contact_phone.strip():
+            _validate_contact_phone(contact_phone)
+            owner.contact_phone = contact_phone
+        else:
+            owner.contact_phone = None
 
     if contact_email is not None:
         owner.contact_email = contact_email
@@ -403,12 +406,18 @@ async def update_owner(
         owner.description = description
 
     if website is not None:
-        _validate_website(website)
-        owner.website = website
+        if website.strip():
+            _validate_website(website)
+            owner.website = website
+        else:
+            owner.website = None
 
     if social_networks is not None:
-        networks = _validate_and_parse_social_networks(social_networks)
-        owner.social_networks = networks
+        if social_networks.strip():
+            networks = _validate_and_parse_social_networks(social_networks)
+            owner.social_networks = networks
+        else:
+            owner.social_networks = None
 
     if profile_picture is not None:
         await _update_profile_picture(owner, profile_picture, owner_id)
