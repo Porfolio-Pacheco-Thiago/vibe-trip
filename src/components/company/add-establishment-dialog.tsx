@@ -90,8 +90,9 @@ export default function AddEstablishmentDialog({
   const establishmentTypeLabels: Record<EstablishmentType, string> = {
     tours_agency: 'Agencia de Turismo',
     restaurant: 'Restaurante',
-  };
-
+    tour: 'Tour', 
+  };  
+  
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
