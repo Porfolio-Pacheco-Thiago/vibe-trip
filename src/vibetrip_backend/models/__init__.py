@@ -11,5 +11,7 @@ from .tour_slot import TourSlot
 from .tour_video import TourVideo
 from .tourist import Tourist
 from .tours_agency import ToursAgency
+from .tours_agency_image import ToursAgencyImage
+from .tours_agency_video import ToursAgencyVideo
 from .tour_reservation import TourReservation
 from .restaurant_reservation import RestaurantReservation

@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sess
 from vibetrip_backend.main import app
 from vibetrip_backend.db.base import Base
 from vibetrip_backend.db.session import get_session
+import vibetrip_backend.models  # Import all models to register them with SQLAlchemy
 
 
 # Use an in-memory SQLite database for tests
