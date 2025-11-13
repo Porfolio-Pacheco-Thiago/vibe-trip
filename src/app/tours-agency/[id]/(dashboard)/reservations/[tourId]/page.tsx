@@ -11,13 +11,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { BackButton } from '@/components/shared';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import {
   Calendar,
   Clock,
   Users,
-  ArrowLeft,
   AlertCircle,
 } from 'lucide-react';
 import { reservationService, TourReservationOut } from '@/services/reservationService';
@@ -167,14 +166,7 @@ export default function TourReservationsDetailPage() {
     <RouteGuard requiredRole="company">
       <div className="container mx-auto py-8 px-4">
         <div className="mb-8">
-          <Button
-            variant="ghost"
-            onClick={() => router.push(`/tours-agency/${agencyId}/reservations`)}
-            className="mb-4"
-          >
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Volver a tours
-          </Button>
+          <BackButton className="mb-8" />
           <h1 className="text-3xl font-bold tracking-tight mb-2">
             Reservas: {tourTitle}
           </h1>
