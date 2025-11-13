@@ -2,18 +2,20 @@
 
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Edit2, Eye, Trash2 } from 'lucide-react';
+import { Calendar, Edit2, Eye, Trash2 } from 'lucide-react';
 import TourImageCarousel from './shared/tour-image-carousel';
 
 interface TourCardListProps {
   tour: {
     id: number;
+    agency_id: number;
     name: string;
     description?: string;
   };
   images: string[];
   showEditButton?: boolean;
   showDeleteButton?: boolean;
+  showSeeReservationsButton?: boolean;
 }
 
 /**
@@ -25,6 +27,7 @@ export default function TourCardList({
   images,
   showEditButton = false,
   showDeleteButton = false,
+  showSeeReservationsButton = false,
 }: TourCardListProps) {
   return (
     <div className="group flex gap-4 rounded-xl border border-border bg-card p-5 shadow-md transition-shadow hover:shadow-lg">
@@ -77,6 +80,14 @@ export default function TourCardList({
               <Trash2 className="h-4 w-4" />
               Desactivar
             </Button>
+          )}
+          {showSeeReservationsButton && (
+            <Link href={`/tours-agency/${tour.agency_id}/reservations/${tour.id}`}>
+              <Button size="sm" variant="outline" className="gap-2">
+                <Calendar className="h-4 w-4" />
+                Ver Reservas
+              </Button>
+            </Link>
           )}
         </div>
       </div>
