@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { MapPin, Phone, Mail, Globe, Star, Users, Calendar, Clock, Building2, Facebook, Instagram, Twitter, Video, AlertCircle } from 'lucide-react';
 import { buildImageUrl } from '@/lib/api-config';
+import ReviewList from '@/components/reviews/review-list';
+import { getMockRestaurantReviews } from '@/data/mock-reviews';
 
 // Cargar mapa dinámicamente (solo en cliente)
 const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
@@ -270,6 +272,16 @@ export default function RestaurantDetailPage() {
                 </Button>
               </section>
             )}
+
+            {/* Reviews Section */}
+            <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
+              <ReviewList
+                entityId={restaurantId}
+                isTour={false}
+                initialData={getMockRestaurantReviews(restaurantId)}
+                showDeleteButton={false}
+              />
+            </section>
 
             {/* Link a perfil de compañía */}
             <section className="relative overflow-hidden bg-gradient-to-br from-[#30cfcf]/10 via-[#bfa2ff]/10 to-[#ffd166]/10 dark:from-[#30cfcf]/5 dark:via-[#bfa2ff]/5 dark:to-[#ffd166]/5 rounded-2xl p-8 shadow-xl border-2 border-[#30cfcf]/20 group hover:shadow-2xl hover:border-[#30cfcf]/40 transition-all duration-300">

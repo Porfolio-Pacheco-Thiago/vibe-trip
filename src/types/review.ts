@@ -1,0 +1,75 @@
+// Review types for VibeTrip
+// These types define the structure of review data from the API
+
+/**
+ * Review like - represents a user's like on a review
+ */
+export interface ReviewLike {
+  id: number;
+  user_id: number;
+  review_id: number;
+  created_at: string;
+}
+
+/**
+ * Review - represents a single review for a restaurant or tour
+ */
+export interface Review {
+  id: number;
+  restaurant_id?: number; // For restaurant reviews
+  tour_id?: number; // For tour reviews
+  user_id: number;
+  user_name?: string; // User's display name
+  user_email?: string; // User's email (optional, for display)
+  rating: number; // 1-5 stars
+  title: string; // Max 200 characters
+  description: string; // Review text content
+  created_at: string; // ISO date string
+  updated_at?: string; // ISO date string
+  likes_count: number; // Total number of likes
+  user_liked: boolean; // Whether the current user has liked this review
+  like_id?: number; // ID of the current user's like (if exists)
+}
+
+/**
+ * Review summary - aggregated statistics for reviews
+ */
+export interface ReviewSummary {
+  total_reviews: number;
+  average_rating: number; // 0-5
+  rating_distribution: {
+    [key: number]: number; // e.g., { 5: 10, 4: 5, 3: 2, 2: 1, 1: 0 }
+  };
+}
+
+/**
+ * Review list response from API
+ */
+export interface ReviewListResponse {
+  reviews: Review[];
+  summary: ReviewSummary;
+  total: number;
+  page?: number;
+  page_size?: number;
+}
+
+/**
+ * Review create request (for future use)
+ */
+export interface ReviewCreate {
+  restaurant_id?: number;
+  tour_id?: number;
+  rating: number;
+  title: string;
+  description: string;
+}
+
+/**
+ * Review filter options
+ */
+export interface ReviewFilterOptions {
+  min_rating?: number; // Filter by minimum rating (1-5)
+  max_rating?: number; // Filter by maximum rating (1-5)
+  sort_by?: 'newest' | 'oldest' | 'highest_rating' | 'lowest_rating' | 'most_liked';
+}
+
