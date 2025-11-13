@@ -1,0 +1,209 @@
+/**
+ * Hook for fetching and managing reservations
+ * Supports both restaurant and tour agency reservations
+ */
+
+'use client';
+
+import { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '@/contexts/auth-context';
+import { 
+  reservationService, 
+  RestaurantReservationOut, 
+  TourReservationOut,
+  TourBasic } from '@/services/reservationService';
+import { tourService } from '@/services/tourService';
+import { tourMediaService } from '@/services/tourMediaService';
+
+
+interface UseRestaurantReservationsResult {
+  reservations: RestaurantReservationOut[];
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+}
+
+interface UseTourReservationsResult {
+  tours: TourBasic[];
+  selectedTour: TourBasic | null;
+  reservations: TourReservationOut[];
+  loading: boolean;
+  error: string | null;
+  selectTour: (tour: TourBasic | null) => void;
+  refresh: () => Promise<void>;
+}
+
+/**
+ * Hook for fetching restaurant reservations
+ */
+export function useRestaurantReservations(
+  restaurantId: number
+): UseRestaurantReservationsResult {
+  const { token } = useAuth();
+  const [reservations, setReservations] = useState<RestaurantReservationOut[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchReservations = useCallback(async () => {
+    if (!token) {
+      setError('No authentication token available');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await reservationService.getRestaurantReservations(
+        restaurantId,
+        token
+      );
+
+      // Filter only active/future reservations
+      const now = new Date();
+      const activeReservations = response.filter((res) => {
+        const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+        return resDate >= now;
+      });
+
+      setReservations(activeReservations);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Error al cargar las reservas'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [restaurantId, token]);
+
+  useEffect(() => {
+    fetchReservations();
+  }, [fetchReservations]);
+
+  return {
+    reservations,
+    loading,
+    error,
+    refresh: fetchReservations,
+  };
+}
+
+/**
+ * Hook for fetching tour agency tours and their reservations
+ */
+export function useTourReservations(
+  agencyId: number
+): UseTourReservationsResult {
+  const { token } = useAuth();
+  const [tours, setTours] = useState<TourBasic[]>([]);
+  const [selectedTour, setSelectedTour] = useState<TourBasic | null>(null);
+  const [reservations, setReservations] = useState<TourReservationOut[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Fetch tours list
+  const fetchTours = useCallback(async () => {
+    if (!token) {
+      setError('No authentication token available');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      const tours = await tourService.getAgencyTours(agencyId);
+
+      // Map TourOut to TourBasic, resolving image URLs
+      const tourBasics: TourBasic[] = await Promise.all(
+        tours.map(async (tour) => {
+          const imagesMeta = await tourMediaService.getImages(tour.id);
+          const images = imagesMeta.map((img) =>
+            tourMediaService.getImageFileUrl(tour.id, img.id)
+          );
+          return {
+            id: tour.id,
+            agency_id: tour.agency_id,
+            title: tour.title,
+            description: tour.description,
+            price: tour.price,
+            duration: tour.duration ? `${tour.duration} min` : undefined,
+            images,
+          } as TourBasic;
+        })
+      );
+
+      setTours(tourBasics);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Error al cargar los tours'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [agencyId, token]);
+
+  // Fetch reservations for selected tour
+  const fetchTourReservations = useCallback(async () => {
+    if (!token || !selectedTour) {
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await reservationService.getTourReservations(
+        selectedTour.id,
+        token
+      );
+
+      // Filter only active/future reservations
+      const now = new Date();
+      const activeReservations = response.filter((res) => {
+        const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+        return resDate >= now;
+      });
+
+      setReservations(activeReservations);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Error al cargar las reservas'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedTour, token]);
+
+  useEffect(() => {
+    fetchTours();
+  }, [fetchTours]);
+
+  useEffect(() => {
+    if (selectedTour) {
+      fetchTourReservations();
+    } else {
+      setReservations([]);
+    }
+  }, [selectedTour, fetchTourReservations]);
+
+  const selectTour = useCallback((tour: TourBasic | null) => {
+    setSelectedTour(tour);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    await fetchTours();
+    if (selectedTour) {
+      await fetchTourReservations();
+    }
+  }, [fetchTours, fetchTourReservations, selectedTour]);
+
+  return {
+    tours,
+    selectedTour,
+    reservations,
+    loading,
+    error,
+    selectTour,
+    refresh,
+  };
+}
