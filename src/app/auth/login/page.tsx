@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   EyeIcon,
   EyeOffIcon,
@@ -30,6 +30,7 @@ interface LoginErrors extends Partial<FormData> {
 
 export default function LoginPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { login } = useAuth();
   const [formData, setFormData] = useState<FormData>({
     email: '',
@@ -123,11 +124,19 @@ export default function LoginPage() {
 
         login(userPayload, accessToken, rememberMe);
 
-        // Redirigir según el rol del usuario
-        if (userRole === 'company') {
-          router.push('/company');
+        // Check if there's a redirect parameter (next or redirect)
+        const redirectPath = searchParams.get('next') || searchParams.get('redirect');
+        
+        if (redirectPath) {
+          // Redirect to the original page
+          router.push(decodeURIComponent(redirectPath));
         } else {
-          router.push('/');
+          // Redirigir según el rol del usuario (default behavior)
+          if (userRole === 'company') {
+            router.push('/company');
+          } else {
+            router.push('/');
+          }
         }
       }
     } catch (err) {

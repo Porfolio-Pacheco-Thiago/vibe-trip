@@ -15,6 +15,8 @@ import { establishmentService, type EstablishmentOut, type RestaurantOut, type T
 import { BackButton } from '@/components/shared';
 import dynamic from 'next/dynamic';
 import { getEstablishmentRoute, getEstablishmentPublicRoute } from '@/lib/establishment-routes';
+import ReviewList from '@/components/reviews/review-list';
+import { getMockTourReviews } from '@/data/mock-reviews';
 
 const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
 
@@ -363,19 +365,6 @@ export default function HorariosTourDetails({ tour }: TourDetailsProps) {
               {tour.name}
             </h1>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl px-3 py-2 shadow-sm hover:shadow-md transition-all duration-200">
-                <div className="p-1 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg">
-                  <Star className="h-3.5 w-3.5 text-white fill-white" />
-                </div>
-                <span className="text-sm font-bold text-gray-900 dark:text-white">
-                  {tour.rating}
-                </span>
-                <span className="text-xs text-gray-600 dark:text-gray-400">
-                  ({tour.reviews} reseñas)
-                </span>
-              </div>
-            </div>
           </div>
 
           <div className="animate-fadeIn delay-100 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-5 shadow-sm hover:shadow-lg transition-all duration-300">
@@ -605,78 +594,15 @@ export default function HorariosTourDetails({ tour }: TourDetailsProps) {
             )}
           </div>
 
-          {tour.reviewsList && tour.reviewsList.length > 0 && (
-            <div className="animate-fadeIn delay-300">
-              <h2 className="mb-4 text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
-                Reseñas
-              </h2>
-
-              <div className="mb-4 flex items-center gap-3 p-4 rounded-xl bg-gradient-to-br from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 shadow-sm">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-bold text-gray-900 dark:text-white">
-                    {tour.rating}
-                  </span>
-                  <div className="p-1.5 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg">
-                    <Star className="h-4 w-4 text-white fill-white" />
-                  </div>
-                </div>
-                <div className="text-gray-600 dark:text-gray-400">
-                  <div className="text-sm font-bold text-gray-900 dark:text-white">Excelente</div>
-                  <div className="text-xs">{tour.reviews} reseñas</div>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {tour.reviewsList.slice(0, 3).map((review, index) => (
-                  <div
-                    key={index}
-                    className="rounded-xl border border-gray-200 dark:border-gray-700 p-4 bg-white dark:bg-gray-800 shadow-sm hover:shadow-lg transition-all duration-300 hover:scale-[1.01] animate-fadeIn"
-                    style={{ animationDelay: `${index * 0.1}s` }}
-                  >
-                    <div className="mb-2.5 flex items-center justify-between">
-                      <span className="text-sm font-bold text-gray-900 dark:text-white">
-                        {review.userName}
-                      </span>
-                      <div className="flex items-center gap-1 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-2 py-1 rounded-lg border border-yellow-200 dark:border-yellow-800">
-                        <Star className="h-3 w-3 text-yellow-600 dark:text-yellow-400 fill-yellow-600 dark:fill-yellow-400" />
-                        <span className="text-xs font-bold text-gray-900 dark:text-white">
-                          {review.rating}
-                        </span>
-                      </div>
-                    </div>
-
-                    {review.title && (
-                      <h3 className="mb-2 text-sm font-semibold text-gray-900 dark:text-white">
-                        {review.title}
-                      </h3>
-                    )}
-
-                    <p className="mb-2.5 text-xs leading-relaxed text-gray-600 dark:text-gray-400">
-                      {review.text}
-                    </p>
-
-                    <p className="text-[10px] text-gray-500 dark:text-gray-500 flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {formatDistanceToNow(new Date(review.date), {
-                        addSuffix: true,
-                        locale: es,
-                      })}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              {tour.reviewsList.length > 3 && (
-                <Button
-                  variant="outline"
-                  className="mt-4 w-full bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 hover:border-cyan-500 dark:hover:border-cyan-500 hover:bg-cyan-50 dark:hover:bg-cyan-950/20 transition-all duration-300 hover:scale-[1.02] active:scale-95 font-semibold text-sm"
-                >
-                  Ver todas las reseñas ({tour.reviewsList.length})
-                </Button>
-              )}
-            </div>
-          )}
+          {/* Reviews Section - Mobile */}
+          <div className="animate-fadeIn delay-300">
+            <ReviewList
+              entityId={tour.id}
+              isTour={true}
+              initialData={getMockTourReviews(tour.id, 15)}
+              showDeleteButton={false}
+            />
+          </div>
 
           <Button
             onClick={handleReserve}
@@ -1044,78 +970,15 @@ export default function HorariosTourDetails({ tour }: TourDetailsProps) {
                 )}
               </div>
 
-              {tour.reviewsList && tour.reviewsList.length > 0 && (
-                <div className="animate-fadeIn delay-300">
-                  <h2 className="mb-5 text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <div className="h-1 w-1 rounded-full bg-gradient-to-r from-cyan-500 to-teal-500"></div>
-                    Reseñas
-                  </h2>
-
-                  <div className="mb-6 flex items-center gap-4 p-6 rounded-2xl bg-gradient-to-br from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 shadow-md">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-4xl font-bold text-gray-900 dark:text-white">
-                        {tour.rating}
-                      </span>
-                      <div className="p-2 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg">
-                        <Star className="h-5 w-5 text-white fill-white" />
-                      </div>
-                    </div>
-                    <div className="text-gray-600 dark:text-gray-400">
-                      <div className="text-base font-bold text-gray-900 dark:text-white">Excelente</div>
-                      <div className="text-xs">{tour.reviews} reseñas</div>
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    {tour.reviewsList.slice(0, 5).map((review, index) => (
-                      <div
-                        key={index}
-                        className="rounded-2xl border border-gray-200 dark:border-gray-700 p-5 bg-white dark:bg-gray-800 shadow-md hover:shadow-xl transition-all duration-300 hover:scale-[1.01] animate-fadeIn"
-                        style={{ animationDelay: `${index * 0.1}s` }}
-                      >
-                        <div className="mb-3 flex items-center justify-between">
-                          <span className="text-base font-bold text-gray-900 dark:text-white">
-                            {review.userName}
-                          </span>
-                          <div className="flex items-center gap-1.5 bg-gradient-to-r from-yellow-100 to-orange-100 dark:from-yellow-900/30 dark:to-orange-900/30 px-3 py-1.5 rounded-lg border border-yellow-200 dark:border-yellow-800">
-                            <Star className="h-4 w-4 text-yellow-600 dark:text-yellow-400 fill-yellow-600 dark:fill-yellow-400" />
-                            <span className="text-sm font-bold text-gray-900 dark:text-white">
-                              {review.rating}
-                            </span>
-                          </div>
-                        </div>
-
-                        {review.title && (
-                          <h3 className="mb-2 text-base font-semibold text-gray-900 dark:text-white">
-                            {review.title}
-                          </h3>
-                        )}
-
-                        <p className="mb-3 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-                          {review.text}
-                        </p>
-
-                        <p className="text-xs text-gray-500 dark:text-gray-500 flex items-center gap-1.5">
-                          <Clock className="h-3.5 w-3.5" />
-                          {formatDistanceToNow(new Date(review.date), {
-                            addSuffix: true,
-                            locale: es,
-                          })}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {tour.reviewsList.length > 5 && (
-                    <Button
-                      variant="outline"
-                      className="mt-6 w-full bg-white dark:bg-gray-800 border-2 border-gray-200 dark:border-gray-700 hover:border-cyan-500 dark:hover:border-cyan-500 hover:bg-cyan-50 dark:hover:bg-cyan-950/20 transition-all duration-300 hover:scale-[1.02] active:scale-95 text-sm font-semibold"
-                    >
-                      Ver todas las reseñas ({tour.reviewsList.length})
-                    </Button>
-                  )}
-                </div>
-              )}
+              {/* Reviews Section */}
+              <div className="animate-fadeIn delay-300">
+                <ReviewList
+                  entityId={tour.id}
+                  isTour={true}
+                  initialData={getMockTourReviews(tour.id)}
+                  showDeleteButton={false}
+                />
+              </div>
             </div>
 
             {/* Right Column - Sticky Sidebar */}
@@ -1125,19 +988,6 @@ export default function HorariosTourDetails({ tour }: TourDetailsProps) {
                   {tour.name}
                 </h1>
 
-                <div className="flex flex-wrap items-center gap-2.5 mb-5">
-                  <div className="flex items-center gap-2 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border border-yellow-200 dark:border-yellow-800 rounded-xl px-3 py-2 shadow-sm">
-                    <div className="p-1 bg-gradient-to-br from-yellow-400 to-orange-500 rounded-lg">
-                      <Star className="h-4 w-4 text-white fill-white" />
-                    </div>
-                    <span className="text-base font-bold text-gray-900 dark:text-white">
-                      {tour.rating}
-                    </span>
-                    <span className="text-xs text-gray-600 dark:text-gray-400">
-                      ({tour.reviews})
-                    </span>
-                  </div>
-                </div>
               </div>
 
               <Button
