@@ -56,7 +56,7 @@ async function safeFetch(input: RequestInfo, init?: RequestInit) {
 
 /**
  * Get reservations for a restaurant
- * GET /restaurants/reservations/{restaurant_id}/
+ * GET /restaurants/reservations/{restaurant_id}
  */
 export async function getRestaurantReservations(
   restaurantId: number,
@@ -64,7 +64,7 @@ export async function getRestaurantReservations(
 ): Promise<RestaurantReservationOut[]> {
   try {
     const res = await safeFetch(
-      buildApiUrl(`/restaurants/reservations/${restaurantId}/`), 
+      buildApiUrl(`/restaurants/reservations/${restaurantId}`), 
       {
       method: 'GET',
       headers: { 
@@ -96,7 +96,7 @@ export async function getRestaurantReservations(
 
 /**
  * Get reservations for a specific tour
- * GET /tours/reservations/{tour_id}/
+ * GET /tours/reservations/{tour_id}
  */
 export async function getTourReservations(
   tourId: number,
@@ -104,7 +104,7 @@ export async function getTourReservations(
 ): Promise<TourReservationOut[]> {
   try {
     const res = await safeFetch(
-      buildApiUrl(`/tours/reservations/${tourId}/`), 
+      buildApiUrl(`/tours/reservations/${tourId}`), 
     {
       method: 'GET',
       headers: { 
