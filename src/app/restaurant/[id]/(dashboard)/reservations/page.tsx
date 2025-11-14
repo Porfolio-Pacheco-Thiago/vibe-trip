@@ -1,133 +1,58 @@
 'use client';
 
+import { useState, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { RouteGuard } from '@/components/auth/route-guard';
 import {
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import {
-  Calendar,
-  Clock,
-  Users,
-  AlertCircle,
-  Trash2,
-} from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import { useRestaurantReservations } from '@/hooks/use-reservations';
-import { RestaurantReservationOut } from '@/services/reservationService';
-import { useState } from 'react';
-import { toast } from '@/hooks/use-toast';
-
-function RestaurantReservationCard({
-  reservation,
-  onCancel,
-}: {
-  reservation: RestaurantReservationOut;
-  onCancel: (reservation: RestaurantReservationOut) => Promise<void>;
-}) {
-  const [isCancelling, setIsCancelling] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const reservationDate = new Date(`${reservation.reservation_date}T${reservation.reservation_time}`);
-  
-  const handleCancelClick = async () => {
-    if (isCancelling) return;
-    
-    if (!showConfirm) {
-      // First click: show warning toast
-      setShowConfirm(true);
-      toast({
-        title: 'Confirmación requerida',
-        description: '¿Estás seguro que deseas cancelar esta reserva? Esta acción no se puede deshacer. Haz clic en "Cancelar reserva" nuevamente para confirmar.',
-        variant: 'destructive',
-      });
-      return;
-    }
-    
-    // Second click: proceed with cancellation
-    setIsCancelling(true);
-    try {
-      await onCancel(reservation);
-    } catch (error) {
-      // Error handling is done in parent component
-      setIsCancelling(false);
-      setShowConfirm(false);
-    }
-  };
-  
-  return (
-    <Card className="hover:shadow-lg transition-shadow">
-      <CardHeader>
-        <div className="flex items-start justify-between gap-2">
-          <div className="space-y-1 flex-1">
-            <CardTitle className="text-lg">
-              Reserva de usuario con id: #{reservation.user_id}
-            </CardTitle>
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Calendar className="h-4 w-4" />
-            <span>
-              {reservationDate.toLocaleDateString('es-ES', {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Clock className="h-4 w-4" />
-            <span>
-              {reservationDate.toLocaleTimeString('es-ES', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Users className="h-4 w-4" />
-            <span>
-              {reservation.attendees}{' '}
-              {reservation.attendees === 1
-                ? 'asistente'
-                : 'asistentes'}
-            </span>
-          </div>
-        </div>
-
-        {/* Cancel Button - styled similar to "Desactivar" */}
-        <div className="pt-2 border-t">
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-full gap-2 text-destructive hover:bg-destructive hover:text-destructive-foreground"
-            onClick={handleCancelClick}
-            disabled={isCancelling}
-          >
-            <Trash2 className="h-4 w-4" />
-            {isCancelling ? 'Cancelando...' : 'Cancelar reserva'}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+import ReservationCard from '@/components/booking/booking-card';
+import BookingFilter, { BookingFilterType } from '@/components/booking/booking-filter';
 
 export default function RestaurantReservationsPage() {
   const params = useParams();
   const restaurantId = Number(params.id);
   const { reservations, loading, error, cancelReservation } = useRestaurantReservations(restaurantId);
+  const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
+
+  // Filter reservations based on selected filter
+  const filteredReservations = useMemo(() => {
+    const now = new Date();
+    
+    return reservations.filter((res) => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      
+      if (selectedFilter === 'active') {
+        return resDate >= now;
+      } else if (selectedFilter === 'past') {
+        return resDate < now;
+      }
+      return true; // 'all'
+    });
+  }, [reservations, selectedFilter]);
+
+  // Calculate counts for each filter
+  const counts = useMemo(() => {
+    const now = new Date();
+    const active = reservations.filter(res => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate >= now;
+    }).length;
+    const past = reservations.filter(res => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate < now;
+    }).length;
+    
+    return {
+      all: reservations.length,
+      active,
+      past,
+    };
+  }, [reservations]);
 
   if (loading) {
     return (
@@ -166,30 +91,44 @@ export default function RestaurantReservationsPage() {
             Reservas del Restaurante
           </h1>
           <p className="text-muted-foreground">
-            {reservations.length}{' '}
-            {reservations.length === 1 ? 'reserva activa' : 'reservas activas'}
+            {filteredReservations.length}{' '}
+            {filteredReservations.length === 1 ? 'reserva' : 'reservas'}
+            {selectedFilter !== 'all' && ` ${selectedFilter === 'active' ? 'activa' : 'pasada'}${filteredReservations.length !== 1 ? 's' : ''}`}
           </p>
         </div>
 
-        {reservations.length === 0 ? (
+        <BookingFilter
+          selectedFilter={selectedFilter}
+          onFilterChange={setSelectedFilter}
+          counts={counts}
+        />
+
+        {filteredReservations.length === 0 ? (
           <Card className="py-12">
             <CardContent className="text-center">
               <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">
-                No hay reservas activas
+                No hay reservas {selectedFilter === 'active' ? 'activas' : selectedFilter === 'past' ? 'pasadas' : ''}
               </h3>
               <p className="text-muted-foreground">
-                Las nuevas reservas aparecerán aquí
+                {selectedFilter === 'active' 
+                  ? 'Las nuevas reservas aparecerán aquí' 
+                  : selectedFilter === 'past'
+                  ? 'No hay reservas pasadas'
+                  : 'No hay reservas'}
               </p>
             </CardContent>
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {reservations.map((reservation, index) => (
-              <RestaurantReservationCard
+            {filteredReservations.map((reservation, index) => (
+              <ReservationCard
                 key={`${reservation.reservation_date}-${reservation.reservation_time}-${index}`}
                 reservation={reservation}
-                onCancel={cancelReservation}
+                onCancel={async (res) => {
+                  // Cast back to RestaurantReservationOut for the cancelReservation function
+                  await cancelReservation(res as any);
+                }}
               />
             ))}
           </div>

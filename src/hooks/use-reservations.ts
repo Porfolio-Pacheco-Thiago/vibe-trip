@@ -11,7 +11,8 @@ import {
   reservationService, 
   RestaurantReservationOut, 
   TourReservationOut,
-  TourBasic } from '@/services/reservationService';
+  TourBasic,
+  TouristReservation } from '@/services/reservationService';
 import { tourService } from '@/services/tourService';
 import { tourMediaService } from '@/services/tourMediaService';
 import { toast } from '@/hooks/use-toast';
@@ -32,6 +33,13 @@ interface UseTourReservationsResult {
   loading: boolean;
   error: string | null;
   selectTour: (tour: TourBasic | null) => void;
+  refresh: () => Promise<void>;
+}
+
+interface UseTouristReservationsResult {
+  reservations: TouristReservation[];
+  loading: boolean;
+  error: string | null;
   refresh: () => Promise<void>;
 }
 
@@ -61,14 +69,8 @@ export function useRestaurantReservations(
         token
       );
 
-      // Filter only active/future reservations
-      const now = new Date();
-      const activeReservations = response.filter((res) => {
-        const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-        return resDate >= now;
-      });
-
-      setReservations(activeReservations);
+      // Return all reservations - let component handle filtering
+      setReservations(response);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Error al cargar las reservas'
@@ -209,14 +211,8 @@ export function useTourReservations(
         token
       );
 
-      // Filter only active/future reservations
-      const now = new Date();
-      const activeReservations = response.filter((res) => {
-        const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-        return resDate >= now;
-      });
-
-      setReservations(activeReservations);
+      // Return all reservations - let component handle filtering
+      setReservations(response);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Error al cargar las reservas'
@@ -257,5 +253,50 @@ export function useTourReservations(
     error,
     selectTour,
     refresh,
+  };
+}
+
+/**
+ * Hook for fetching tourist reservations
+ * Fetches all reservations (both restaurant and tour) for the authenticated tourist
+ */
+export function useTouristReservations(): UseTouristReservationsResult {
+  const { token } = useAuth();
+  const [reservations, setReservations] = useState<TouristReservation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchReservations = useCallback(async () => {
+    if (!token) {
+      setError('No authentication token available');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await reservationService.getTouristReservations(token);
+
+      // Return all reservations - let component handle filtering
+      setReservations(response);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Error al cargar las reservas'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    fetchReservations();
+  }, [fetchReservations]);
+
+  return {
+    reservations,
+    loading,
+    error,
+    refresh: fetchReservations,
   };
 }
