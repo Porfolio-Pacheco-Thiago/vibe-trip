@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/select';
 import { Star, MessageSquare, Filter, X } from 'lucide-react';
 import ReviewCard from './review-card';
+import ReviewInput from './review-input';
 import type { Review, ReviewListResponse, ReviewFilterOptions } from '@/types/review';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
@@ -32,7 +33,7 @@ export default function ReviewList({
   initialData,
   showDeleteButton = false,
 }: ReviewListProps) {
-  const { token, isLoggedIn } = useAuth();
+  const { token, user, isLoggedIn } = useAuth();
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [selectedRating, setSelectedRating] = useState<number | undefined>(undefined);
   const [reviews, setReviews] = useState<Review[]>(initialData?.reviews || []);
@@ -175,6 +176,41 @@ export default function ReviewList({
     }
   };
 
+  const handleReviewSubmit = async (reviewData: {
+    rating: number;
+    title: string;
+    description: string;
+  }) => {
+    if (!isLoggedIn || !token || !user) {
+      toast({
+        title: 'Error',
+        description: 'Debes iniciar sesión para dejar una reseña',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    try {
+      // Call the mock API to create the review
+      const newReview = await reviewService.createReview(
+        entityId,
+        reviewData,
+        isTour,
+        token,
+        // Here we pass user ID to associate the review with the user
+        user.name || user.first_name || 'Usuario' 
+      );
+
+      // Prepend the new review to the list
+      setReviews((prev) => [newReview, ...prev]);
+
+      // Success toast is shown by ReviewInput component
+    } catch (error) {
+      // Error toast is shown by ReviewInput component
+      throw error;
+    }
+  };
+
   const clearFilters = () => {
     setSelectedRating(undefined);
   };
@@ -203,6 +239,16 @@ export default function ReviewList({
 
   return (
     <section className="space-y-6 animate-fadeIn">
+      {/* Review Input Section - Only shows for logged-in tourists */}
+      <ReviewInput 
+        entityId={entityId}
+        isTour={isTour}
+        onReviewSubmit={handleReviewSubmit}
+      />
+      
+      {/* Divider line */}
+      <hr className="border-gray-300 dark:border-gray-600" />
+
       {/* Header with Average Rating */}
       <Card className="bg-gradient-to-br from-primary/5 via-background to-secondary/5 border-primary/20">
         <CardHeader>

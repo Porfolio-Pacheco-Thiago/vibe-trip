@@ -54,7 +54,7 @@ export interface ReviewListResponse {
 }
 
 /**
- * Review create request (for future use)
+ * Review create request
  */
 export interface ReviewCreate {
   restaurant_id?: number;
