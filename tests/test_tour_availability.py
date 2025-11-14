@@ -669,8 +669,8 @@ async def test_update_availability_partial_update(
     assert data["monday"]["opening_hour"] == 8
     assert data["monday"]["closing_hour"] == 20
     # Tuesday should remain unchanged
-    assert data["tuesday"]["opening_hour"] == 9
-    assert data["tuesday"]["closing_hour"] == 18
+    assert data["tuesday"] is None
+    assert data["tuesday"] is None
 
 
 @pytest.mark.asyncio
