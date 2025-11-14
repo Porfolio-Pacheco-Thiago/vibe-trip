@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { RouteGuard } from '@/components/auth/route-guard';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import {
   Card,
@@ -15,6 +15,7 @@ import { reservationService, TourReservationOut } from '@/services/reservationSe
 import { tourService } from '@/services/tourService';
 import { toast } from '@/hooks/use-toast';
 import ReservationCard from '@/components/booking/booking-card';
+import BookingFilter, { BookingFilterType } from '@/components/booking/booking-filter';
 
 export default function TourReservationsDetailPage() {
   const params = useParams();
@@ -26,6 +27,7 @@ export default function TourReservationsDetailPage() {
   const [tourTitle, setTourTitle] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
 
   const fetchData = useCallback(async () => {
     if (!token) {
@@ -45,14 +47,8 @@ export default function TourReservationsDetailPage() {
       // Fetch reservations
       const fetchedReservations = await reservationService.getTourReservations(tourId, token);
       
-      // Filter only active/future reservations
-      const now = new Date();
-      const activeReservations = fetchedReservations.filter((res) => {
-        const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-        return resDate >= now;
-      });
-
-      setReservations(activeReservations);
+      // Return all reservations - let component handle filtering
+      setReservations(fetchedReservations);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Error al cargar las reservas'
@@ -115,6 +111,41 @@ export default function TourReservationsDetailPage() {
     [token]
   );
 
+  // Filter reservations based on selected filter
+  const filteredReservations = useMemo(() => {
+    const now = new Date();
+    
+    return reservations.filter((res) => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      
+      if (selectedFilter === 'active') {
+        return resDate >= now;
+      } else if (selectedFilter === 'past') {
+        return resDate < now;
+      }
+      return true; // 'all'
+    });
+  }, [reservations, selectedFilter]);
+
+  // Calculate counts for each filter
+  const counts = useMemo(() => {
+    const now = new Date();
+    const active = reservations.filter(res => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate >= now;
+    }).length;
+    const past = reservations.filter(res => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate < now;
+    }).length;
+    
+    return {
+      all: reservations.length,
+      active,
+      past,
+    };
+  }, [reservations]);
+
   if (loading) {
     return (
       <RouteGuard requiredRole="company">
@@ -153,26 +184,37 @@ export default function TourReservationsDetailPage() {
             Reservas: {tourTitle}
           </h1>
           <p className="text-muted-foreground">
-            {reservations.length}{' '}
-            {reservations.length === 1 ? 'reserva activa' : 'reservas activas'}
+            {filteredReservations.length}{' '}
+            {filteredReservations.length === 1 ? 'reserva' : 'reservas'}
+            {selectedFilter !== 'all' && ` ${selectedFilter === 'active' ? 'activa' : 'pasada'}${filteredReservations.length !== 1 ? 's' : ''}`}
           </p>
         </div>
 
-        {reservations.length === 0 ? (
+        <BookingFilter
+          selectedFilter={selectedFilter}
+          onFilterChange={setSelectedFilter}
+          counts={counts}
+        />
+
+        {filteredReservations.length === 0 ? (
           <Card className="py-12">
             <CardContent className="text-center">
               <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">
-                No hay reservas activas
+                No hay reservas {selectedFilter === 'active' ? 'activas' : selectedFilter === 'past' ? 'pasadas' : ''}
               </h3>
               <p className="text-muted-foreground">
-                Las nuevas reservas para este tour aparecerán aquí
+                {selectedFilter === 'active' 
+                  ? 'Las nuevas reservas para este tour aparecerán aquí' 
+                  : selectedFilter === 'past'
+                  ? 'No hay reservas pasadas para este tour'
+                  : 'No hay reservas para este tour'}
               </p>
             </CardContent>
           </Card>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {reservations.map((reservation, index) => (
+            {filteredReservations.map((reservation, index) => (
               <ReservationCard
                 key={index}
                 reservation={reservation}

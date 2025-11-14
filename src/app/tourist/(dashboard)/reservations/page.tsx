@@ -1,16 +1,54 @@
 'use client';
 
+import { useState, useMemo } from 'react';
 import { RouteGuard } from '@/components/auth/route-guard';
 import { useAuth } from '@/contexts/auth-context';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { AlertCircle } from 'lucide-react';
 import ReservationCard from '@/components/booking/booking-card';
+import BookingFilter, { BookingFilterType } from '@/components/booking/booking-filter';
 import { useTouristReservations } from '@/hooks/use-reservations';
 
 export default function TouristReservationsPage() {
   const { token } = useAuth();
   const { reservations, loading, error } = useTouristReservations();
+  const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
+
+  // Filter reservations based on selected filter
+  const filteredReservations = useMemo(() => {
+    const now = new Date();
+    
+    return reservations.filter((res) => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      
+      if (selectedFilter === 'active') {
+        return resDate >= now;
+      } else if (selectedFilter === 'past') {
+        return resDate < now;
+      }
+      return true; // 'all'
+    });
+  }, [reservations, selectedFilter]);
+
+  // Calculate counts for each filter
+  const counts = useMemo(() => {
+    const now = new Date();
+    const active = reservations.filter(res => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate >= now;
+    }).length;
+    const past = reservations.filter(res => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate < now;
+    }).length;
+    
+    return {
+      all: reservations.length,
+      active,
+      past,
+    };
+  }, [reservations]);
 
   if (loading) {
     return (
@@ -46,29 +84,40 @@ export default function TouristReservationsPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="mb-6">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            Mis Reservaciones Activas
+            Mis Reservaciones
           </h2>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
-            {reservations.length}{' '}
-            {reservations.length === 1 ? 'reserva activa' : 'reservas activas'}
+            {filteredReservations.length}{' '}
+            {filteredReservations.length === 1 ? 'reserva' : 'reservas'}
+            {selectedFilter !== 'all' && ` ${selectedFilter === 'active' ? 'activa' : 'pasada'}${filteredReservations.length !== 1 ? 's' : ''}`}
           </p>
         </div>
 
-        {reservations.length === 0 ? (
+        <BookingFilter
+          selectedFilter={selectedFilter}
+          onFilterChange={setSelectedFilter}
+          counts={counts}
+        />
+
+        {filteredReservations.length === 0 ? (
           <Card className="py-12">
             <CardContent className="text-center">
               <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">
-                No hay reservas activas
+                No hay reservas {selectedFilter === 'active' ? 'activas' : selectedFilter === 'past' ? 'pasadas' : ''}
               </h3>
               <p className="text-muted-foreground">
-                Las nuevas reservas aparecerán aquí
+                {selectedFilter === 'active' 
+                  ? 'Las nuevas reservas aparecerán aquí' 
+                  : selectedFilter === 'past'
+                  ? 'No tienes reservas pasadas'
+                  : 'No tienes reservas'}
               </p>
             </CardContent>
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {reservations.map((reservation, index) => (
+            {filteredReservations.map((reservation, index) => (
               <ReservationCard
                 key={`${reservation.reservation_date}-${reservation.reservation_time}-${index}`}
                 reservation={reservation}
