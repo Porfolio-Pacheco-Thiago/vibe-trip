@@ -69,14 +69,8 @@ export function useRestaurantReservations(
         token
       );
 
-      // Filter only active/future reservations
-      const now = new Date();
-      const activeReservations = response.filter((res) => {
-        const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-        return resDate >= now;
-      });
-
-      setReservations(activeReservations);
+      // Return all reservations - let component handle filtering
+      setReservations(response);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Error al cargar las reservas'
@@ -217,14 +211,8 @@ export function useTourReservations(
         token
       );
 
-      // Filter only active/future reservations
-      const now = new Date();
-      const activeReservations = response.filter((res) => {
-        const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-        return resDate >= now;
-      });
-
-      setReservations(activeReservations);
+      // Return all reservations - let component handle filtering
+      setReservations(response);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Error al cargar las reservas'
@@ -290,14 +278,8 @@ export function useTouristReservations(): UseTouristReservationsResult {
       setError(null);
       const response = await reservationService.getTouristReservations(token);
 
-      // Filter only active/future reservations
-      const now = new Date();
-      const activeReservations = response.filter((res) => {
-        const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-        return resDate >= now;
-      });
-
-      setReservations(activeReservations);
+      // Return all reservations - let component handle filtering
+      setReservations(response);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Error al cargar las reservas'

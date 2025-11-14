@@ -2,7 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { RouteGuard } from '@/components/auth/route-guard';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import {
   Card,
