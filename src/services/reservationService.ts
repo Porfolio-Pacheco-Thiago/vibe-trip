@@ -134,7 +134,131 @@ export async function getTourReservations(
   }
 }
 
+/**
+ * Cancel a restaurant reservation
+ * DELETE /restaurants/reservations/{restaurant_id}/{reservation_id}
+ * 
+ * MOCKED IMPLEMENTATION - Backend endpoint not yet implemented
+ * This simulates the cancellation and updates UI state locally
+ */
+export async function cancelRestaurantReservation(
+  restaurantId: number,
+  reservationDate: string,
+  reservationTime: string,
+  token: string
+): Promise<void> {
+  // TODO: Uncomment when backend endpoint is ready
+  /*
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/reservations/${restaurantId}`), 
+      {
+        method: 'DELETE',
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          reservation_date: reservationDate,
+          reservation_time: reservationTime,
+        }),
+      }
+    );
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al cancelar la reserva (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+  */
+
+  // MOCKED IMPLEMENTATION
+  // Simulate success - in real implementation, backend would:
+  // 1. Mark reservation as cancelled
+  // 2. Free up the time slot
+  // 3. Return gamification points if applicable
+  console.log(`[MOCKED] Cancelled restaurant reservation: ${restaurantId} on ${reservationDate} at ${reservationTime}`);
+  console.log('[MOCKED] Time slot is now available again');
+  console.log('[MOCKED] Gamification points returned to user (if applicable)');
+  
+  return Promise.resolve();
+}
+
+/**
+ * Cancel a tour reservation
+ * DELETE /tours/reservations/{tour_id}/{reservation_id}
+ * 
+ * MOCKED IMPLEMENTATION - Backend endpoint not yet implemented
+ * This simulates the cancellation and updates UI state locally
+ */
+export async function cancelTourReservation(
+  tourId: number,
+  reservationDate: string,
+  reservationTime: string,
+  token: string
+): Promise<void> {
+  // TODO: Uncomment when backend endpoint is ready
+  /*
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/tours/reservations/${tourId}`), 
+      {
+        method: 'DELETE',
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          reservation_date: reservationDate,
+          reservation_time: reservationTime,
+        }),
+      }
+    );
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al cancelar la reserva del tour (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+  */
+
+  // MOCKED IMPLEMENTATION
+  // Simulate success - in real implementation, backend would:
+  // 1. Mark reservation as cancelled
+  // 2. Free up the time slot
+  // 3. Return gamification points if applicable
+  console.log(`[MOCKED] Cancelled tour reservation: ${tourId} on ${reservationDate} at ${reservationTime}`);
+  console.log('[MOCKED] Time slot is now available again');
+  console.log('[MOCKED] Gamification points returned to user (if applicable)');
+  
+  return Promise.resolve();
+}
+
 export const reservationService = {
   getRestaurantReservations,
   getTourReservations,
+  cancelRestaurantReservation,
+  cancelTourReservation,
 };
