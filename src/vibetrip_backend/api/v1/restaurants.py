@@ -759,20 +759,14 @@ async def update_restaurant_availability(
     availability.duration = payload.duration
     
     # Convert DaySchedule objects to time fields (only update if provided)
-    if payload.monday is not None:
-        availability.monday_open_hour, availability.monday_close_hour = _day_schedule_to_time_fields(payload.monday)
-    if payload.tuesday is not None:
-        availability.tuesday_open_hour, availability.tuesday_close_hour = _day_schedule_to_time_fields(payload.tuesday)
-    if payload.wednesday is not None:
-        availability.wednesday_open_hour, availability.wednesday_close_hour = _day_schedule_to_time_fields(payload.wednesday)
-    if payload.thursday is not None:
-        availability.thursday_open_hour, availability.thursday_close_hour = _day_schedule_to_time_fields(payload.thursday)
-    if payload.friday is not None:
-        availability.friday_open_hour, availability.friday_close_hour = _day_schedule_to_time_fields(payload.friday)
-    if payload.saturday is not None:
-        availability.saturday_open_hour, availability.saturday_close_hour = _day_schedule_to_time_fields(payload.saturday)
-    if payload.sunday is not None:
-        availability.sunday_open_hour, availability.sunday_close_hour = _day_schedule_to_time_fields(payload.sunday)
+
+    availability.monday_open_hour, availability.monday_close_hour = _day_schedule_to_time_fields(payload.monday)
+    availability.tuesday_open_hour, availability.tuesday_close_hour = _day_schedule_to_time_fields(payload.tuesday)
+    availability.wednesday_open_hour, availability.wednesday_close_hour = _day_schedule_to_time_fields(payload.wednesday)
+    availability.thursday_open_hour, availability.thursday_close_hour = _day_schedule_to_time_fields(payload.thursday)
+    availability.friday_open_hour, availability.friday_close_hour = _day_schedule_to_time_fields(payload.friday)        
+    availability.saturday_open_hour, availability.saturday_close_hour = _day_schedule_to_time_fields(payload.saturday)
+    availability.sunday_open_hour, availability.sunday_close_hour = _day_schedule_to_time_fields(payload.sunday)
     
     await db.commit()
     await db.refresh(availability)
