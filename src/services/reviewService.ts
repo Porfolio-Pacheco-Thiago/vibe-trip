@@ -258,6 +258,11 @@ export const reviewService = {
    * @param userEmail - User's email for the review
    * @param userName - User's display name for the review
    * @returns Promise with created review
+   * 
+   * Backend validation rules (will be enforced by the API):
+   * - Title: minimum 5 characters, maximum 200 characters
+   * - Description: minimum 10 words, maximum 500 words
+   * - Rating: must be between 1 and 5
    */
   createReview: async (
     activityId: number,
@@ -298,11 +303,16 @@ export const reviewService = {
     //   throw new Error(errorMessage);
     // }
     // 
+    // // Backend will validate:
+    // // - Title length: min 5 chars, max 200 chars
+    // // - Description word count: min 10 words, max 500 words
+    // // - Rating: between 1 and 5
+    // // If validation fails, backend returns error with specific message
+    // 
     // return res.json();
 
-    // MOCK IMPLEMENTATION - Simulate successful review creation
+    // MOCK IMPLEMENTATION - Returns successful review creation
     // This will be replaced with the actual API call above once backend is ready
-
     const mockReview: Review = {
       id: Math.floor(Math.random() * 1000000), // Generate random ID
       ...(isTour ? { tour_id: activityId } : { restaurant_id: activityId }),

@@ -34,6 +34,7 @@ export default function ReviewInput({
     rating?: string;
     title?: string;
     description?: string;
+    submit?: string;
   }>({});
 
   // Check if user is a tourist
@@ -56,7 +57,7 @@ export default function ReviewInput({
     // Clear previous errors
     setErrors({});
     
-    // Validation
+    // Basic validation (only required fields)
     const newErrors: typeof errors = {};
     
     if (rating === 0) {
@@ -65,8 +66,6 @@ export default function ReviewInput({
 
     if (!title.trim()) {
       newErrors.title = 'Por favor ingresá un título para tu reseña';
-    } else if (title.length > 200) {
-      newErrors.title = 'El título no puede tener más de 200 caracteres';
     }
 
     if (!description.trim()) {
@@ -103,9 +102,14 @@ export default function ReviewInput({
       setDescription('');
       setErrors({});
     } catch (error) {
+      // Handle backend validation errors
+      const errorMessage = error instanceof Error ? error.message : 'No se pudo enviar la reseña';
+      
+      setErrors({ submit: errorMessage });
+      
       toast({
         title: 'Error',
-        description: error instanceof Error ? error.message : 'No se pudo enviar la reseña',
+        description: errorMessage,
         variant: 'destructive',
       });
     } finally {
@@ -168,25 +172,19 @@ export default function ReviewInput({
                 value={title}
                 onChange={(e) => {
                 setTitle(e.target.value);
-                // Clear title error when user types
-                if (errors.title) {
-                    setErrors((prev) => ({ ...prev, title: undefined }));
+                // Clear errors when user types
+                if (errors.title || errors.submit) {
+                    setErrors((prev) => ({ ...prev, title: undefined, submit: undefined }));
                 }
                 }}
-                maxLength={200}
                 disabled={isSubmitting}
                 className="border-gray-300 dark:border-gray-600 focus:border-cyan-500 dark:focus:border-cyan-500 focus:ring-cyan-500"
             />
-            <div className="flex justify-between items-center">
-                {errors.title && (
+            {errors.title && (
                 <p className="text-red-500 dark:text-red-400 text-sm">
-                    {errors.title}
+                {errors.title}
                 </p>
-                )}
-                <span className={`text-xs text-gray-500 dark:text-gray-400 ${errors.title ? '' : 'ml-auto'}`}>
-                {title.length}/200
-                </span>
-            </div>
+            )}
             </div>
 
             {/* Description Textarea */}
@@ -199,30 +197,31 @@ export default function ReviewInput({
                 placeholder="Contanos sobre tu experiencia..."
                 value={description}
                 onChange={(e) => {
-                const words = e.target.value.trim().split(/\s+/).filter(w => w.length > 0);
-                if (words.length <= 500) {
-                    setDescription(e.target.value);
-                    // Clear description error when user types
-                    if (errors.description) {
-                    setErrors((prev) => ({ ...prev, description: undefined }));
-                    }
+                setDescription(e.target.value);
+                // Clear errors when user types
+                if (errors.description || errors.submit) {
+                    setErrors((prev) => ({ ...prev, description: undefined, submit: undefined }));
                 }
                 }}
                 disabled={isSubmitting}
                 rows={5}
                 className="border-gray-300 dark:border-gray-600 focus:border-cyan-500 dark:focus:border-cyan-500 focus:ring-cyan-500 resize-none"
             />
-            <div className="flex justify-between items-center">
-                {errors.description && (
+            {errors.description && (
                 <p className="text-red-500 dark:text-red-400 text-sm">
-                    {errors.description}
+                {errors.description}
                 </p>
-                )}
-                <span className={`text-xs text-gray-500 dark:text-gray-400 ${errors.description ? '' : 'ml-auto'}`}>
-                {description.trim().split(/\s+/).filter(w => w.length > 0).length}/500 palabras
-                </span>
+            )}
             </div>
+
+            {/* Submit Error Message */}
+            {errors.submit && (
+            <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
+                <p className="text-red-600 dark:text-red-400 text-sm">
+                {errors.submit}
+                </p>
             </div>
+            )}
 
             {/* Submit Button */}
             <div className='w-1/2 mx-auto p-4'>
