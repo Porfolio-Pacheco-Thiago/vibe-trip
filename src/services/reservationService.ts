@@ -192,6 +192,17 @@ export async function cancelRestaurantReservation(
       const errorMessage = extractErrorMessageFromResponse(
         errorData,
         `Error al cancelar la reserva (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
   */
 
   // MOCKED IMPLEMENTATION
@@ -316,7 +327,7 @@ export async function getTouristReservations(
 export const reservationService = {
   getRestaurantReservations,
   getTourReservations,
-  getTouristReservations,
   cancelRestaurantReservation,
   cancelTourReservation,
+  getTouristReservations,
 };
