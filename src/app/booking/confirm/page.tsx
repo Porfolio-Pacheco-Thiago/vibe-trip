@@ -2,37 +2,47 @@
 
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { establishmentService, type RestaurantOut } from '@/services/establishmentService';
+import { establishmentService, type RestaurantOut, type TourOut } from '@/services/establishmentService';
 import { useBooking } from '@/contexts/booking-context';
 import RestaurantBookingConfirmation from '@/components/booking/restaurant-booking-confirmation';
+import TourBookingConfirmation from '@/components/booking/tour-booking-confirmation';
 import { BackButton } from '@/components/shared';
 
-export default function RestaurantBookingConfirmPage() {
+export default function BookingConfirmPage() {
   const searchParams = useSearchParams();
   const { selectedRestaurant, selectedDate, selectedTime } = useBooking();
   
   const restaurantId = searchParams.get('restaurantId');
+  const tourId = searchParams.get('tourId');
   const date = searchParams.get('date');
   const time = searchParams.get('time');
   
-  console.log('🔍 [Confirm Page] URL params:', { restaurantId, date, time });
+  console.log('🔍 [Confirm Page] URL params:', { restaurantId, tourId, date, time });
   console.log('🔍 [Confirm Page] Context data:', { selectedRestaurant, selectedDate, selectedTime });
   
   const [restaurant, setRestaurant] = useState<RestaurantOut | null>(selectedRestaurant);
+  const [tour, setTour] = useState<TourOut | null>(null);
   const [bookingDate, setBookingDate] = useState<Date | null>(
     selectedDate || (date ? new Date(date) : null)
   );
   const [bookingTime, setBookingTime] = useState<string | null>(
     selectedTime || time
   );
-  const [loading, setLoading] = useState(!selectedRestaurant && !!restaurantId);
+  const [loading, setLoading] = useState((!selectedRestaurant && !!restaurantId) || !!tourId);
   const [error, setError] = useState<string | null>(null);
   
-  console.log('🔍 [Confirm Page] State:', { restaurant: !!restaurant, bookingDate, bookingTime, loading, error });
+  console.log('🔍 [Confirm Page] State:', { 
+    restaurant: !!restaurant, 
+    tour: !!tour,
+    bookingDate, 
+    bookingTime, 
+    loading, 
+    error 
+  });
 
   useEffect(() => {
-    const loadRestaurant = async () => {
-      // Solo cargar si no tenemos restaurante pero sí tenemos el ID
+    const loadEntity = async () => {
+      // Cargar restaurante si no lo tenemos pero sí tenemos el ID
       if (!restaurant && restaurantId) {
         console.log('📥 [Confirm Page] Loading restaurant with ID:', restaurantId);
         try {
@@ -47,6 +57,22 @@ export default function RestaurantBookingConfirmPage() {
         } finally {
           setLoading(false);
         }
+      } 
+      // Cargar tour si tenemos el ID
+      else if (tourId) {
+        console.log('📥 [Confirm Page] Loading tour with ID:', tourId);
+        try {
+          setLoading(true);
+          setError(null);
+          const tourData = await establishmentService.getTourById(Number(tourId));
+          console.log('✅ [Confirm Page] Tour loaded:', tourData);
+          setTour(tourData);
+        } catch (err) {
+          console.error('❌ [Confirm Page] Error loading tour:', err);
+          setError('Error al cargar la información del tour');
+        } finally {
+          setLoading(false);
+        }
       } else if (restaurant) {
         // Si ya tenemos el restaurante, asegurarnos que loading es false
         console.log('✅ [Confirm Page] Restaurant already loaded');
@@ -54,13 +80,14 @@ export default function RestaurantBookingConfirmPage() {
       }
     };
 
-    loadRestaurant();
-  }, [restaurantId, restaurant]); // Incluir restaurant para detectar cuando se carga
+    loadEntity();
+  }, [restaurantId, tourId, restaurant]); // Incluir restaurant para detectar cuando se carga
 
   console.log('🎨 [Confirm Page] About to render:', { 
     loading, 
     hasError: !!error, 
-    hasRestaurant: !!restaurant, 
+    hasRestaurant: !!restaurant,
+    hasTour: !!tour, 
     hasDate: !!bookingDate, 
     hasTime: !!bookingTime 
   });
@@ -82,13 +109,15 @@ export default function RestaurantBookingConfirmPage() {
     );
   }
 
-  if (error || !restaurant || !bookingDate || !bookingTime) {
+  if (error || (!restaurant && !tour) || !bookingDate || !bookingTime) {
     console.log('❌ [Confirm Page] Showing error state:', { 
       error, 
-      hasRestaurant: !!restaurant, 
+      hasRestaurant: !!restaurant,
+      hasTour: !!tour, 
       hasBookingDate: !!bookingDate, 
       hasBookingTime: !!bookingTime,
       restaurantId,
+      tourId,
       date,
       time
     });
@@ -103,7 +132,7 @@ export default function RestaurantBookingConfirmPage() {
                 ⚠️ {error || 'Información de reserva incompleta'}
               </p>
               <div className="text-sm text-muted-foreground space-y-2 mb-6">
-                {!restaurant && <p>• Falta información del restaurante</p>}
+                {!restaurant && !tour && <p>• Falta información del {restaurantId ? 'restaurante' : 'tour'}</p>}
                 {!bookingDate && <p>• Falta la fecha de reserva</p>}
                 {!bookingTime && <p>• Falta la hora de reserva</p>}
               </div>
@@ -117,9 +146,20 @@ export default function RestaurantBookingConfirmPage() {
     );
   }
 
+  // TODO: Crear componente TourBookingConfirmation similar a RestaurantBookingConfirmation
+  if (tour) {
+    return (
+      <TourBookingConfirmation
+        tour={tour}
+        date={bookingDate}
+        time={bookingTime}
+      />
+    );
+  }
+
   return (
     <RestaurantBookingConfirmation
-      restaurant={restaurant}
+      restaurant={restaurant!}
       date={bookingDate}
       time={bookingTime}
     />

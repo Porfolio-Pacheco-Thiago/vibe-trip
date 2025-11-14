@@ -150,7 +150,7 @@ export default function HorariosTourDetails({ tour }: TourDetailsProps) {
     // Simulate loading state for smooth transition
     setTimeout(() => {
       if (isLoggedIn) {
-        router.push(`/booking/date/${tour.id}`);
+        router.push(`/booking/date?tourId=${tour.id}`);
       } else {
         router.push('/register');
       }
@@ -599,7 +599,7 @@ export default function HorariosTourDetails({ tour }: TourDetailsProps) {
             <ReviewList
               entityId={tour.id}
               isTour={true}
-              initialData={getMockTourReviews(tour.id, 15)}
+              initialData={getMockTourReviews(tour.id)}
               showDeleteButton={false}
             />
           </div>

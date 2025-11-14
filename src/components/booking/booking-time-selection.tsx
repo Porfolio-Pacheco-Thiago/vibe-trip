@@ -23,6 +23,8 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
   const [mainImageUrl, setMainImageUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [openingHours, setOpeningHours] = useState<any>(null);
+  const [loadingHours, setLoadingHours] = useState(true);
 
   // Configurar fecha por defecto (hoy o mañana si ya es muy tarde)
   useEffect(() => {
@@ -41,6 +43,29 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
     }
   }, []);
 
+  // Actualizar fecha seleccionada si no está disponible después de cargar horarios
+  useEffect(() => {
+    if (!loadingHours && openingHours) {
+      // Verificar si la fecha seleccionada está disponible
+      if (!bookingService.isDayOpen(selectedDate, openingHours)) {
+        console.log('⚠️ [Booking] Fecha seleccionada no disponible, buscando próximo día abierto...');
+        // Buscar el próximo día disponible
+        const maxDaysToCheck = 30;
+        let nextDate = new Date(selectedDate);
+        
+        for (let i = 0; i < maxDaysToCheck; i++) {
+          nextDate.setDate(nextDate.getDate() + 1);
+          if (bookingService.isDayOpen(nextDate, openingHours)) {
+            console.log('✅ [Booking] Próximo día disponible encontrado:', nextDate);
+            setSelectedDate(new Date(nextDate));
+            setCurrentMonth(new Date(nextDate));
+            break;
+          }
+        }
+      }
+    }
+  }, [loadingHours, openingHours]);
+
   // Cargar imagen principal
   useEffect(() => {
     const loadMainImage = async () => {
@@ -53,6 +78,24 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
     };
 
     loadMainImage();
+  }, [entity]);
+
+  // Cargar horarios de apertura del establecimiento
+  useEffect(() => {
+    const loadOpeningHours = async () => {
+      try {
+        setLoadingHours(true);
+        const hours = await bookingService.getOpeningHours(entity.type, entity.id);
+        setOpeningHours(hours);
+        console.log('🕐 [Booking] Horarios de apertura cargados:', hours);
+      } catch (error) {
+        console.warn('⚠️ [Booking] No se pudieron cargar horarios de apertura:', error);
+      } finally {
+        setLoadingHours(false);
+      }
+    };
+
+    loadOpeningHours();
   }, [entity]);
 
   // Cargar horarios disponibles cuando cambia la fecha
@@ -143,10 +186,25 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
   };
 
   const handleDateClick = (date: Date) => {
-    if (bookingService.isValidBookingDate(date)) {
+    if (isDateAvailable(date)) {
       setSelectedDate(date);
       setSelectedTimeSlot(null); // Reset selected time when date changes
     }
+  };
+
+  // Función para verificar si una fecha está disponible
+  const isDateAvailable = (date: Date): boolean => {
+    // Debe ser fecha futura
+    if (!bookingService.isValidBookingDate(date)) {
+      return false;
+    }
+    
+    // Debe estar abierto ese día de la semana
+    if (!bookingService.isDayOpen(date, openingHours)) {
+      return false;
+    }
+    
+    return true;
   };
 
   const formatSelectedDate = (date: Date) => {
@@ -289,22 +347,25 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
                 today.setHours(0, 0, 0, 0);
                 const isPast = date < today;
                 const isToday = date.toDateString() === today.toDateString();
+                const isOpen = bookingService.isDayOpen(date, openingHours);
+                const isDisabled = isPast || !isOpen;
 
                 return (
                   <button
                     key={day}
                     onClick={() => handleDateClick(date)}
-                    disabled={isPast}
+                    disabled={isDisabled}
                     className={`
                       aspect-square rounded-lg p-3 text-sm font-medium transition-all hover:scale-105
                       ${selected 
                         ? 'bg-primary text-primary-foreground shadow-lg ring-2 ring-primary/20' 
-                        : !isPast 
+                        : !isDisabled 
                           ? 'bg-card hover:bg-accent text-foreground border border-border hover:border-primary/50' 
                           : 'cursor-not-allowed text-muted-foreground/30 bg-muted/50'
                       }
-                      ${isToday && !selected ? 'ring-2 ring-blue-200 bg-blue-50' : ''}
+                      ${isToday && !selected && !isDisabled ? 'ring-2 ring-blue-200 bg-blue-50' : ''}
                     `}
+                    title={!isOpen && !isPast ? 'Cerrado este día' : isPast ? 'Fecha pasada' : ''}
                   >
                     {day}
                   </button>
@@ -322,6 +383,41 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
               </span>
             </p>
           </div>
+
+          {/* Leyenda del calendario */}
+          {openingHours && (
+            <div className="mt-4 rounded-lg bg-muted/30 border border-border p-4">
+              <h3 className="text-sm font-semibold text-foreground mb-2">Horarios de apertura:</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                {['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].map((day) => {
+                  const daySchedule = openingHours[day];
+                  const dayLabel = {
+                    monday: 'Lun',
+                    tuesday: 'Mar',
+                    wednesday: 'Mié',
+                    thursday: 'Jue',
+                    friday: 'Vie',
+                    saturday: 'Sáb',
+                    sunday: 'Dom'
+                  }[day];
+                  
+                  return (
+                    <div key={day} className="flex items-center gap-1">
+                      <span className={`font-medium ${daySchedule ? 'text-green-600' : 'text-red-600'}`}>
+                        {daySchedule ? '✓' : '✗'}
+                      </span>
+                      <span className="text-muted-foreground">{dayLabel}</span>
+                      {daySchedule && (
+                        <span className="text-xs text-muted-foreground">
+                          ({daySchedule.opening_hour}:00-{daySchedule.closing_hour}:00)
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Time Slots - Full Width */}

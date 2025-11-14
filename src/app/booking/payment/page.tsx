@@ -13,10 +13,17 @@ import { useToast } from '@/hooks/use-toast';
 import { bookingService } from '@/services/bookingService';
 
 interface BookingData {
-  restaurant: {
+  restaurant?: {
     id: number;
     title: string;
     description: string;
+    imageUrl?: string;
+  };
+  tour?: {
+    id: number;
+    title: string;
+    description: string;
+    price: string;
     imageUrl?: string;
   };
   date: string;
@@ -25,8 +32,10 @@ interface BookingData {
   lastName: string;
   email: string;
   phone: string;
-  guests: number;
+  guests?: number; // Para restaurantes
+  participants?: number; // Para tours
   specialRequests: string;
+  isTour?: boolean; // Flag para identificar el tipo
 }
 
 interface PaymentForm {
@@ -194,7 +203,6 @@ function PaymentContent() {
     try {
       console.log('[Payment] 💳 Iniciando proceso de pago...');
       console.log('[Payment] 📋 bookingData completo:', bookingData);
-      console.log('[Payment] 🏪 Restaurant ID:', bookingData.restaurant.id);
       
       // Formatear fecha correctamente a YYYY-MM-DD
       let formattedDate = bookingData.date;
@@ -206,25 +214,55 @@ function PaymentContent() {
         console.log('[Payment] ✂️ Fecha extraída (split T):', formattedDate);
       }
       
-      // Preparar datos de la reserva en el formato del API
-      const reservationRequest = {
-        restaurant_id: bookingData.restaurant.id,
-        reservation_date: formattedDate, // formato "YYYY-MM-DD"
-        reservation_time: bookingData.time, // formato "HH:mm:ss"
-        attendees: bookingData.guests
-      };
-
-      console.log('[Payment] 📤 Request final a enviar:', JSON.stringify(reservationRequest, null, 2));
-      console.log('[Payment] 🔐 Token disponible:', !!localStorage.getItem('access_token'));
-
-      // Llamar al endpoint real para crear la reserva
-      const reservation = await bookingService.createRestaurantReservation(reservationRequest);
-
-      console.log('[Payment] ✅ Reserva creada exitosamente:', reservation);
-      console.log('[Payment] 🆔 Reservation ID:', reservation.id);
-
       // Simular validación de pago (1 segundo)
       await new Promise(resolve => setTimeout(resolve, 1000));
+
+      let reservation = null;
+
+      // Si es un tour, usar el endpoint real
+      if (bookingData.isTour && bookingData.tour) {
+        console.log('[Payment] 🎫 Procesando reserva de TOUR...');
+        console.log('[Payment] 🏛️ Tour ID:', bookingData.tour.id);
+        
+        // Preparar datos de la reserva en el formato del API
+        const reservationRequest = {
+          tour_id: bookingData.tour.id,
+          reservation_date: formattedDate, // formato "YYYY-MM-DD"
+          reservation_time: bookingData.time, // formato "HH:mm:ss"
+          attendees: bookingData.participants || 1
+        };
+
+        console.log('[Payment] 📤 Request final a enviar (tour):', JSON.stringify(reservationRequest, null, 2));
+        console.log('[Payment] 🔐 Token disponible:', !!localStorage.getItem('access_token'));
+
+        // Llamar al endpoint real para crear la reserva de tour
+        reservation = await bookingService.createTourReservation(reservationRequest);
+
+        console.log('[Payment] ✅ Reserva de tour creada exitosamente:', reservation);
+        console.log('[Payment] 🆔 Reservation ID:', reservation.id);
+      } 
+      // Si es un restaurante, usar el endpoint real
+      else if (bookingData.restaurant) {
+        console.log('[Payment] 🍽️ Procesando reserva de RESTAURANTE...');
+        console.log('[Payment] 🏪 Restaurant ID:', bookingData.restaurant.id);
+        
+        // Preparar datos de la reserva en el formato del API
+        const reservationRequest = {
+          restaurant_id: bookingData.restaurant.id,
+          reservation_date: formattedDate, // formato "YYYY-MM-DD"
+          reservation_time: bookingData.time, // formato "HH:mm:ss"
+          attendees: bookingData.guests || 1
+        };
+
+        console.log('[Payment] 📤 Request final a enviar:', JSON.stringify(reservationRequest, null, 2));
+        console.log('[Payment] 🔐 Token disponible:', !!localStorage.getItem('access_token'));
+
+        // Llamar al endpoint real para crear la reserva
+        reservation = await bookingService.createRestaurantReservation(reservationRequest);
+
+        console.log('[Payment] ✅ Reserva de restaurante creada exitosamente:', reservation);
+        console.log('[Payment] 🆔 Reservation ID:', reservation.id);
+      }
 
       toast({
         title: '¡Pago exitoso!',
@@ -234,7 +272,7 @@ function PaymentContent() {
       // Redirigir a página de éxito con el ID real de la reserva
       const successData = encodeURIComponent(JSON.stringify({
         ...bookingData,
-        bookingId: reservation.id, // ID real de la reserva del backend
+        bookingId: reservation?.id, // ID de la reserva (real o simulado)
         reservationData: reservation, // Datos completos de la reserva
         paymentDate: new Date().toISOString(),
         cardLastDigits: form.cardNumber.replace(/\s/g, '').slice(-4)
@@ -426,22 +464,30 @@ function PaymentContent() {
                 <CardTitle>Resumen</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {/* Restaurante */}
+                {/* Restaurante o Tour */}
                 <div className="flex gap-3">
                   <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md">
                     <Image
-                      src={bookingData.restaurant.imageUrl || '/placeholder.svg'}
-                      alt={bookingData.restaurant.title}
+                      src={
+                        bookingData.isTour 
+                          ? (bookingData.tour?.imageUrl || '/placeholder.svg')
+                          : (bookingData.restaurant?.imageUrl || '/placeholder.svg')
+                      }
+                      alt={
+                        bookingData.isTour 
+                          ? (bookingData.tour?.title || 'Tour')
+                          : (bookingData.restaurant?.title || 'Restaurante')
+                      }
                       fill
                       className="object-cover"
                     />
                   </div>
                   <div className="flex-1">
                     <h3 className="font-semibold text-foreground text-sm">
-                      {bookingData.restaurant.title}
+                      {bookingData.isTour ? bookingData.tour?.title : bookingData.restaurant?.title}
                     </h3>
                     <p className="text-xs text-muted-foreground line-clamp-2">
-                      {bookingData.restaurant.description}
+                      {bookingData.isTour ? bookingData.tour?.description : bookingData.restaurant?.description}
                     </p>
                   </div>
                 </div>
@@ -469,11 +515,37 @@ function PaymentContent() {
                   <div className="flex items-start gap-2">
                     <Users className="h-4 w-4 text-muted-foreground mt-0.5" />
                     <div>
-                      <p className="font-medium">Comensales</p>
+                      <p className="font-medium">
+                        {bookingData.isTour ? 'Participantes' : 'Comensales'}
+                      </p>
                       <p className="text-muted-foreground">
-                        {bookingData.guests} {bookingData.guests === 1 ? 'persona' : 'personas'}
+                        {bookingData.isTour ? bookingData.participants : bookingData.guests}{' '}
+                        {(bookingData.isTour ? bookingData.participants : bookingData.guests) === 1 ? 'persona' : 'personas'}
                       </p>
                     </div>
+                  </div>
+                </div>
+
+                <Separator />
+
+                {/* Precio para tours y restaurantes */}
+                <div className="space-y-2 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Precio por persona:</span>
+                    <span className="font-medium">$1.00 USD</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">Cantidad:</span>
+                    <span className="font-medium">
+                      × {bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1)}
+                    </span>
+                  </div>
+                  <Separator />
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold">Total:</span>
+                    <span className="text-lg font-bold text-primary">
+                      ${(bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1)).toFixed(2)} USD
+                    </span>
                   </div>
                 </div>
 
