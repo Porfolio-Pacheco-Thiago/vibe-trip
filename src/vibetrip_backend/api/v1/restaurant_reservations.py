@@ -35,13 +35,16 @@ async def get_restaurant_reservations(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="No tienes permiso para ver las reservas de este restaurante",
             )
+        from sqlalchemy.orm import selectinload
+        
         reservations = await db.execute(
-            select(RestaurantReservation).where(RestaurantReservation.restaurant_id == restaurant_id)
+            select(RestaurantReservation)
+            .options(selectinload(RestaurantReservation.review))
+            .where(RestaurantReservation.restaurant_id == restaurant_id)
             .order_by(
                 asc(RestaurantReservation.reservation_date),
                 asc(RestaurantReservation.reservation_time)
             )
-        
         )
         list_reservations = reservations.scalars().all()
         if not list_reservations:
@@ -50,7 +53,21 @@ async def get_restaurant_reservations(
                 detail="No hay reservas para este restaurante",
             )
         
-        return list_reservations
+        # Add review_id to each reservation
+        result_list = []
+        for reservation in list_reservations:
+            reservation_dict = {
+                "id": reservation.id,
+                "user_id": reservation.user_id,
+                "restaurant_id": reservation.restaurant_id,
+                "reservation_date": reservation.reservation_date,
+                "reservation_time": reservation.reservation_time,
+                "attendees": reservation.attendees,
+                "review_id": reservation.review.id if reservation.review else None,
+            }
+            result_list.append(reservation_dict)
+        
+        return result_list
     except HTTPException:
         raise
     except Exception as e:

@@ -44,8 +44,11 @@ async def get_tour_reservations(
             )
 
         # Obtener reservas del tour ordenadas por fecha y hora
+        from sqlalchemy.orm import selectinload
+        
         result = await db.execute(
             select(TourReservation)
+            .options(selectinload(TourReservation.review))
             .where(TourReservation.tour_id == tour_id)
             .order_by(
                 asc(TourReservation.reservation_date),
@@ -61,7 +64,21 @@ async def get_tour_reservations(
                 detail="No hay reservas para este tour"
             )
 
-        return reservations
+        # Add review_id to each reservation
+        result_list = []
+        for reservation in reservations:
+            reservation_dict = {
+                "id": reservation.id,
+                "tourist_id": reservation.tourist_id,
+                "tour_id": reservation.tour_id,
+                "reservation_date": reservation.reservation_date,
+                "reservation_time": reservation.reservation_time,
+                "attendees": reservation.attendees,
+                "review_id": reservation.review.id if reservation.review else None,
+            }
+            result_list.append(reservation_dict)
+        
+        return result_list
 
     except HTTPException:
         raise

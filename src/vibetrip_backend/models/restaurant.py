@@ -11,6 +11,7 @@ from vibetrip_backend.db.base import Base
 
 if TYPE_CHECKING:
     from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
+    from vibetrip_backend.models.review import Review
 
 
 class Restaurant(Base):
@@ -36,6 +37,8 @@ class Restaurant(Base):
     social_networks: Mapped[Optional[List[str]]] = mapped_column(JSON, nullable=True)
     website: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     review_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    verified_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    total_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
     menu_pdf_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     menu_pdf_filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
@@ -46,5 +49,6 @@ class Restaurant(Base):
 
     # Relationships
     reservations: Mapped[List["RestaurantReservation"]] = relationship("RestaurantReservation", back_populates="restaurant")
+    reviews: Mapped[List["Review"]] = relationship("Review", back_populates="restaurant")
 
     __table_args__ = (Index("idx_restaurants_lat_lng", "latitude", "longitude"),)
