@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import {
@@ -18,16 +19,47 @@ import {
   Clock,
   Users,
   AlertCircle,
+  Trash2,
 } from 'lucide-react';
 import { reservationService, TourReservationOut } from '@/services/reservationService';
 import { tourService } from '@/services/tourService';
+import { toast } from '@/hooks/use-toast';
 
 function TourReservationCard({
   reservation,
+  onCancel,
 }: {
   reservation: TourReservationOut;
+  onCancel: (reservation: TourReservationOut) => Promise<void>;
 }) {
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const reservationDate = new Date(`${reservation.reservation_date}T${reservation.reservation_time}`);
+
+  const handleCancelClick = async () => {
+    if (isCancelling) return;
+    
+    if (!showConfirm) {
+      // First click: show warning toast
+      setShowConfirm(true);
+      toast({
+        title: 'Confirmación requerida',
+        description: '¿Estás seguro que deseas cancelar esta reserva? Esta acción no se puede deshacer. Haz clic en "Cancelar reserva" nuevamente para confirmar.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    // Second click: proceed with cancellation
+    setIsCancelling(true);
+    try {
+      await onCancel(reservation);
+    } catch (error) {
+      // Error handling is done in parent component
+      setIsCancelling(false);
+      setShowConfirm(false);
+    }
+  };
 
   return (
     <Card className="hover:shadow-lg transition-shadow">
@@ -41,37 +73,53 @@ function TourReservationCard({
         </div>
       </CardHeader>
 
-      <CardContent className="space-y-2">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Calendar className="h-4 w-4" />
-          <span>
-            {reservationDate.toLocaleDateString('es-ES', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </span>
+      <CardContent className="space-y-4">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Calendar className="h-4 w-4" />
+            <span>
+              {reservationDate.toLocaleDateString('es-ES', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+              })}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Clock className="h-4 w-4" />
+            <span>
+              {reservationDate.toLocaleTimeString('es-ES', {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Users className="h-4 w-4" />
+            <span>
+              {reservation.attendees}{' '}
+              {reservation.attendees === 1
+                ? 'asistente'
+                : 'asistentes'}
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Clock className="h-4 w-4" />
-          <span>
-            {reservationDate.toLocaleTimeString('es-ES', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Users className="h-4 w-4" />
-          <span>
-            {reservation.attendees}{' '}
-            {reservation.attendees === 1
-              ? 'asistente'
-              : 'asistentes'}
-          </span>
+        {/* Cancel Button - styled similar to "Desactivar" */}
+        <div className="pt-2 border-t">
+          <Button
+            size="sm"
+            variant="outline"
+            className="w-full gap-2 text-destructive hover:bg-destructive hover:text-destructive-foreground"
+            onClick={handleCancelClick}
+            disabled={isCancelling}
+          >
+            <Trash2 className="h-4 w-4" />
+            {isCancelling ? 'Cancelando...' : 'Cancelar reserva'}
+          </Button>
         </div>
       </CardContent>
     </Card>
@@ -128,6 +176,55 @@ export default function TourReservationsDetailPage() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const cancelReservation = useCallback(
+    async (reservation: TourReservationOut) => {
+      if (!token) {
+        toast({
+          title: 'Error',
+          description: 'No hay token de autenticación disponible',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      try {
+        // Call mocked cancellation service
+        await reservationService.cancelTourReservation(
+          reservation.tour_id,
+          reservation.reservation_date,
+          reservation.reservation_time,
+          token
+        );
+
+        // Remove from local state
+        setReservations((prev) =>
+          prev.filter(
+            (r) =>
+              r.reservation_date !== reservation.reservation_date ||
+              r.reservation_time !== reservation.reservation_time
+          )
+        );
+
+        // Show success toast
+        toast({
+          title: 'Reserva cancelada',
+          description:
+            'La reserva ha sido cancelada exitosamente. El horario está disponible nuevamente.',
+          variant: 'default',
+        });
+      } catch (err) {
+        toast({
+          title: 'Error al cancelar',
+          description:
+            err instanceof Error ? err.message : 'No se pudo cancelar la reserva',
+          variant: 'destructive',
+        });
+        throw err; // Re-throw to allow component to handle it
+      }
+    },
+    [token]
+  );
 
   if (loading) {
     return (
@@ -187,7 +284,11 @@ export default function TourReservationsDetailPage() {
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {reservations.map((reservation, index) => (
-              <TourReservationCard key={index} reservation={reservation} />
+              <TourReservationCard
+                key={index}
+                reservation={reservation}
+                onCancel={cancelReservation}
+              />
             ))}
           </div>
         )}
