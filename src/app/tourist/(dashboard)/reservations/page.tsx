@@ -4,7 +4,7 @@ import { RouteGuard } from '@/components/auth/route-guard';
 import { useAuth } from '@/contexts/auth-context';
 import { Card, CardContent } from '@/components/ui/card';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { Calendar, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 import ReservationCard from '@/components/booking/booking-card';
 import { useTouristReservations } from '@/hooks/use-reservations';
 
@@ -55,14 +55,14 @@ export default function TouristReservationsPage() {
         </div>
 
         {reservations.length === 0 ? (
-          <Card>
-            <CardContent className="pt-6 text-center">
-              <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+          <Card className="py-12">
+            <CardContent className="text-center">
+              <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">
-                No tienes reservaciones activas
+                No hay reservas activas
               </h3>
               <p className="text-muted-foreground">
-                No tienes reservaciones activas en este momento
+                Las nuevas reservas aparecerán aquí
               </p>
             </CardContent>
           </Card>

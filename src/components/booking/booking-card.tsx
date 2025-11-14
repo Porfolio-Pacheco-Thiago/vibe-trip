@@ -1,6 +1,7 @@
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import {
   Calendar,
@@ -8,10 +9,12 @@ import {
   Compass,
   Users,
   Utensils,
+  Trash2,
 } from 'lucide-react';
 import { establishmentService } from '@/services/establishmentService';
 import { tourService } from '@/services/tourService';
 import { useState, useEffect } from 'react';
+import { toast } from '@/hooks/use-toast';
 
 export interface Reservation {
   user_id?: number;
@@ -27,17 +30,46 @@ export interface Reservation {
 export default function ReservationCard({
   reservation,
   isTourist = false,
-  token
+  token,
+  onCancel,
 }: {
   reservation: Reservation;
   isTourist?: boolean;
   token?: string;
+  onCancel?: (reservation: Reservation) => Promise<void>;
 }) {
+  const [isCancelling, setIsCancelling] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [title, setTitle] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const reservationDate = new Date(`${reservation.reservation_date}T${reservation.reservation_time}`);
+
+  const handleCancelClick = async () => {
+    if (!onCancel || isCancelling) return;
+    
+    if (!showConfirm) {
+      // First click: show warning toast
+      setShowConfirm(true);
+      toast({
+        title: 'Confirmación requerida',
+        description: '¿Estás seguro que deseas cancelar esta reserva? Esta acción no se puede deshacer. Haz clic en "Cancelar reserva" nuevamente para confirmar.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    // Second click: proceed with cancellation
+    setIsCancelling(true);
+    try {
+      await onCancel(reservation);
+    } catch (error) {
+      // Error handling is done in parent component
+      setIsCancelling(false);
+      setShowConfirm(false);
+    }
+  };
   
   useEffect(() => {
     async function fetchEntityTitle() {
@@ -151,6 +183,22 @@ export default function ReservationCard({
               : 'asistentes'}
           </span>
         </div>
+
+        {/* Cancel Button - only show if onCancel is provided */}
+        {onCancel && (
+          <div className="pt-2 border-t">
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full gap-2 text-destructive hover:bg-destructive hover:text-destructive-foreground"
+              onClick={handleCancelClick}
+              disabled={isCancelling}
+            >
+              <Trash2 className="h-4 w-4" />
+              {isCancelling ? 'Cancelando...' : 'Cancelar reserva'}
+            </Button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
