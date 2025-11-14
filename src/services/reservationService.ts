@@ -45,6 +45,28 @@ export interface TourBasic {
   images: string[];
 }
 
+/**
+ * Tourist reservation - represents a unified view of both restaurant and tour reservations
+ * This interface combines the common fields from both reservation types for the tourist view
+ */
+export interface TouristReservation {
+  // Common fields
+  reservation_date: string;
+  reservation_time: string;
+  attendees: number;
+  
+  // Type discriminator
+  type: 'restaurant' | 'tour';
+  
+  // Restaurant specific fields (populated when type='restaurant')
+  user_id?: number;
+  restaurant_id?: number;
+  
+  // Tour specific fields (populated when type='tour')
+  tourist_id?: number;
+  tour_id?: number;
+}
+
 // Helper para normalizar errores de red
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
   try {
@@ -134,7 +156,54 @@ export async function getTourReservations(
   }
 }
 
+/**
+ * Get all reservations for the authenticated tourist
+ * GET /tourists/reservations
+ * 
+ * This function fetches all active reservations (both restaurant and tour) for the current tourist.
+ * The backend should return a combined list of reservations from both sources.
+ * 
+ * @param token - Authentication token for the current user
+ * @returns Promise<TouristReservation[]> - Array of all tourist reservations
+ * @throws Error if the request fails or the user is not authenticated
+ */
+export async function getTouristReservations(
+  token: string
+): Promise<TouristReservation[]> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/tourists/reservations`), 
+      {
+      method: 'GET',
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        return [];
+      }
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al obtener las reservas del turista (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
 export const reservationService = {
   getRestaurantReservations,
   getTourReservations,
+  getTouristReservations,
 };
