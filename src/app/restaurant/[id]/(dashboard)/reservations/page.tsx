@@ -34,10 +34,6 @@ function RestaurantReservationCard({
             <CardTitle className="text-lg">
               Reserva de usuario con id: #{reservation.user_id}
             </CardTitle>
-            <CardDescription>
-              {reservation.attendees}{' '}
-              {reservation.attendees === 1 ? 'persona' : 'personas'}
-            </CardDescription>
           </div>
         </div>
       </CardHeader>
