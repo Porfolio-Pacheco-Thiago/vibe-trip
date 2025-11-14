@@ -43,6 +43,24 @@ export interface RestaurantReservationResponse {
   status?: string;
 }
 
+export interface TourReservationRequest {
+  tour_id: number;
+  reservation_date: string; // formato: "YYYY-MM-DD"
+  reservation_time: string; // formato: "HH:mm:ss" o "HH:mm:ss.SSSZ"
+  attendees: number;
+}
+
+export interface TourReservationResponse {
+  id: number;
+  user_id: number;
+  tour_id: number;
+  reservation_date: string;
+  reservation_time: string;
+  attendees: number;
+  created_at?: string;
+  status?: string;
+}
+
 export const bookingService = {
   // Determinar el tipo de entidad basado en los parámetros de URL
   getBookingType: (searchParams: URLSearchParams): { type: BookingType; id: number } | null => {
@@ -58,6 +76,22 @@ export const bookingService = {
     }
     
     return null;
+  },
+
+  // Obtener horarios de apertura del establecimiento
+  getOpeningHours: async (type: BookingType, id: number) => {
+    try {
+      if (type === 'restaurant') {
+        return await establishmentService.getOpeningHours(id, 'restaurant');
+      } else {
+        // Para tours, primero necesitamos obtener el tour para saber su agency_id
+        const tour = await establishmentService.getTourById(id);
+        return await establishmentService.getOpeningHours(tour.agency_id, 'tours_agency');
+      }
+    } catch (error) {
+      console.warn(`No se pudieron obtener horarios de apertura para ${type} ${id}:`, error);
+      return null;
+    }
   },
 
   // Obtener información de la entidad (restaurante o tour)
@@ -231,6 +265,62 @@ export const bookingService = {
     }
   },
 
+  // Crear una reserva de tour
+  createTourReservation: async (
+    reservationData: TourReservationRequest
+  ): Promise<TourReservationResponse> => {
+    try {
+      console.log('[createTourReservation] 📤 Enviando reserva de tour:', reservationData);
+      
+      // Obtener token del localStorage
+      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      
+      if (!token) {
+        throw new Error('No se encontró token de autenticación. Por favor, inicia sesión.');
+      }
+      
+      const response = await fetch(
+        buildApiUrl('/tours/reservations'),
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify(reservationData),
+        }
+      );
+
+      console.log('[createTourReservation] 📡 Response status:', response.status);
+
+      if (!response.ok) {
+        let errorData = null;
+        try {
+          errorData = await response.json();
+          console.error('[createTourReservation] ❌ Error response:', errorData);
+        } catch (parseError) {
+          const textError = await response.text();
+          console.error('[createTourReservation] ❌ Error text:', textError);
+        }
+        
+        throw new Error(
+          errorData?.detail || errorData?.message || `Error al crear reserva de tour: ${response.status} ${response.statusText}`
+        );
+      }
+
+      const reservation = await response.json();
+      console.log('[createTourReservation] ✅ Reserva de tour creada:', reservation);
+      
+      return reservation;
+    } catch (error) {
+      console.error('[createTourReservation] ❌ Error completo:', error);
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error('Error desconocido al crear la reserva de tour');
+    }
+  },
+
   // Obtener URL de imagen principal
   getMainImageUrl: async (type: BookingType, id: number): Promise<string | null> => {
     try {
@@ -261,5 +351,23 @@ export const bookingService = {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     return date >= today;
+  },
+
+  // Verificar si un día de la semana está abierto según los horarios
+  isDayOpen: (date: Date, openingHours: any): boolean => {
+    if (!openingHours) {
+      // Si no hay horarios configurados, asumimos que está abierto
+      return true;
+    }
+
+    // Obtener el nombre del día en inglés (lowercase)
+    const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const dayName = dayNames[date.getDay()];
+    
+    // Verificar si existe configuración para ese día
+    const daySchedule = openingHours[dayName];
+    
+    // Si no hay horario definido para ese día, está cerrado
+    return daySchedule !== undefined && daySchedule !== null;
   },
 };
