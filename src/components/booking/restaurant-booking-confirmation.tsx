@@ -302,6 +302,27 @@ export default function RestaurantBookingConfirmation({
 
                 <Separator />
 
+                {/* Precio */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Precio por persona:</span>
+                    <span className="font-medium">$1.00 USD</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Cantidad de personas:</span>
+                    <span className="font-medium">× {form.guests}</span>
+                  </div>
+                  <Separator />
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold">Total:</span>
+                    <span className="text-xl font-bold text-primary">
+                      ${form.guests.toFixed(2)} USD
+                    </span>
+                  </div>
+                </div>
+
+                <Separator />
+
                 {/* Información de Contacto */}
                 <div className="space-y-2">
                   <h4 className="font-medium text-sm">Información del restaurante</h4>
