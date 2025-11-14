@@ -7,6 +7,7 @@ import {
   Card,
   CardContent,
 } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { AlertCircle } from 'lucide-react';
 import { useRestaurantReservations } from '@/hooks/use-reservations';
