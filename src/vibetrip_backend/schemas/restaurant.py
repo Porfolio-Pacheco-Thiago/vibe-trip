@@ -129,6 +129,8 @@ class RestaurantOut(BaseModel):
     social_networks: Optional[List[str]] = None
     website: Optional[str] = None
     review_score: Optional[float] = None
+    verified_score: Optional[float] = None
+    total_score: Optional[float] = None
 
     menu_pdf_url: Optional[str] = None
     menu_pdf_filename: Optional[str] = None
