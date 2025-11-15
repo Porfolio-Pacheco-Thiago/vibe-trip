@@ -1252,10 +1252,11 @@ export const establishmentService = {
 
   // GET /api/v1/restaurants/{restaurant_id}/availability - Obtener horarios (for restaurants)
   // GET /api/v1/tours-agencies/{tours_agency_id}/availability - Obtener horarios (for tours agencies)
+  // Retorna null si no hay horarios definidos (404)
   getOpeningHours: async (
     establishmentId: number,
     establishmentType: 'restaurant' | 'tours_agency'
-  ): Promise<EstablishmentAvailabilityOut> => {
+  ): Promise<EstablishmentAvailabilityOut | null> => {
     const endpoint = establishmentType === 'restaurant' 
       ? `/restaurants/${establishmentId}/availability`
       : `/tours-agencies/${establishmentId}/availability`;
@@ -1277,9 +1278,9 @@ export const establishmentService = {
 
     if (!res.ok) {
       if (res.status === 404) {
-        throw new Error(
-          'No se encontraron horarios para este establecimiento.'
-        );
+        // No hay horarios definidos - esto es válido, no es un error
+        console.info('No hay horarios definidos para este establecimiento (404)');
+        return null;
       }
       const msg = extractErrorMessageFromResponse(
         responseData,
