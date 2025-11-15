@@ -2,7 +2,7 @@
 
 import pytest
 import pytest_asyncio
-from datetime import date, time, datetime, timedelta
+from datetime import date, time, timedelta
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,9 +11,6 @@ from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
-from vibetrip_backend.models.tour import Tour
-from vibetrip_backend.models.tour_reservation import TourReservation
-from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.models.tourist import Tourist
 
 

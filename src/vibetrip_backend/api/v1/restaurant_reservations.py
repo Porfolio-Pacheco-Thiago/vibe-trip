@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, asc
+from sqlalchemy.orm import selectinload
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
@@ -35,8 +36,6 @@ async def get_restaurant_reservations(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="No tienes permiso para ver las reservas de este restaurante",
             )
-        from sqlalchemy.orm import selectinload
-        
         reservations = await db.execute(
             select(RestaurantReservation)
             .options(selectinload(RestaurantReservation.review))
@@ -53,21 +52,8 @@ async def get_restaurant_reservations(
                 detail="No hay reservas para este restaurante",
             )
         
-        # Add review_id to each reservation
-        result_list = []
-        for reservation in list_reservations:
-            reservation_dict = {
-                "id": reservation.id,
-                "user_id": reservation.user_id,
-                "restaurant_id": reservation.restaurant_id,
-                "reservation_date": reservation.reservation_date,
-                "reservation_time": reservation.reservation_time,
-                "attendees": reservation.attendees,
-                "review_id": reservation.review.id if reservation.review else None,
-            }
-            result_list.append(reservation_dict)
-        
-        return result_list
+        # Use Pydantic schema for serialization
+        return [RestaurantReservationOut.from_orm(reservation) for reservation in list_reservations]
     except HTTPException:
         raise
     except Exception as e:
