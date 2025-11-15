@@ -831,6 +831,7 @@ async def test_get_availability_slots_zero_capacity(
         slot_date=date(2025, 11, 11),  # A Tuesday
         start_time=time(19, 0),
         current_capacity=0,  # Fully booked
+        duration=1,
     )
     db_session.add(slot_fully_booked)
     await db_session.commit()
@@ -881,18 +882,21 @@ async def test_get_availability_slots_multiple_reduced_capacities(
         slot_date=date(2025, 11, 12),  # A Wednesday
         start_time=time(12, 0),
         current_capacity=55,  # 5 reserved
+        duration=1,
     )
     slot_14 = RestaurantSlot(
         restaurant_id=restaurant.id,
         slot_date=date(2025, 11, 12),
         start_time=time(14, 0),
         current_capacity=30,  # 30 reserved
+        duration=1,
     )
     slot_16 = RestaurantSlot(
         restaurant_id=restaurant.id,
         slot_date=date(2025, 11, 12),
         start_time=time(16, 0),
         current_capacity=58,  # 2 reserved
+        duration=1,
     )
     # Slot at 18:00 has no entry
     db_session.add(slot_12)
@@ -978,6 +982,7 @@ async def test_get_availability_slots_same_slot_different_dates(
         slot_date=date(2025, 11, 14),  # Friday Nov 14
         start_time=time(19, 0),
         current_capacity=20,  # 80 reserved (popular night)
+        duration=1,
     )
     
     # Create slot entry for second Friday with different capacity
@@ -986,6 +991,7 @@ async def test_get_availability_slots_same_slot_different_dates(
         slot_date=date(2025, 11, 21),  # Friday Nov 21
         start_time=time(19, 0),
         current_capacity=95,  # 5 reserved (quieter night)
+        duration=1,
     )
     
     db_session.add(slot_nov_14)
@@ -1056,6 +1062,7 @@ async def test_get_availability_slots_all_slots_with_entries(
         slot_date=date(2025, 11, 15),
         start_time=time(18, 0),
         current_capacity=10,  # Prime dinner time - very busy
+        duration=1,
     )
     slot_20 = RestaurantSlot(
         restaurant_id=restaurant.id,
@@ -1180,6 +1187,7 @@ async def test_slot_uniqueness_constraint(
         slot_date=date(2025, 11, 10),  # Same date
         start_time=time(19, 0),  # Same time
         current_capacity=40,  # Different capacity doesn't matter
+        duration=1,
     )
     db_session.add(slot2)
     
@@ -1241,12 +1249,14 @@ async def test_slots_across_multiple_restaurants(
         slot_date=date(2025, 11, 10),
         start_time=time(18, 0),
         current_capacity=35,  # Different capacity for restaurant1
+        duration=1,
     )
     slot_restaurant2 = RestaurantSlot(
         restaurant_id=restaurant2.id,
         slot_date=date(2025, 11, 10),
         start_time=time(18, 0),
         current_capacity=25,  # Different capacity for restaurant2
+        duration=1,
     )
     db_session.add(slot_restaurant1)
     db_session.add(slot_restaurant2)
