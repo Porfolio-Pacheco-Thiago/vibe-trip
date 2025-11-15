@@ -2227,49 +2227,49 @@ export default function BusinessProfileEditor() {
             </Card>
           )}
 
-          {/* Media Gallery for Tours Agency - MAQUETADO */}
+          {/* Media Gallery for Tours Agency */}
           {profile.establishmentType === 'tours_agency' && (
-            <Card className="border-2 border-green-200 dark:border-green-800 bg-card p-6 relative">
-              {/* MAQUETADO Badge */}
-              <Badge className="absolute top-4 right-4 border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-                Maquetado
-              </Badge>
-              
+            <Card className="border-2 border-green-200 dark:border-green-800 bg-card p-6">
               <div className="mb-6 flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-100 dark:bg-green-900 border border-border shadow">
                     <Upload className="h-5 w-5 text-green-700 dark:text-green-300" />
                   </div>
                   <div>
-                    <h2 className="text-xl font-semibold text-foreground">Fotos y videos (próximamente)</h2>
-                    <p className="text-sm text-muted-foreground">Pronto podrás subir imágenes de tu agencia</p>
+                    <h2 className="text-xl font-semibold text-foreground">Fotos y videos</h2>
+                    <p className="text-sm text-muted-foreground">Mostrá tu agencia y experiencias</p>
                   </div>
                 </div>
               </div>
 
-              <div className="p-8 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 border-2 border-dashed border-green-300 dark:border-green-700 rounded-lg">
-                <div className="flex flex-col items-center justify-center text-center gap-4">
-                  <div className="w-16 h-16 rounded-full bg-green-100 dark:bg-green-900 flex items-center justify-center">
-                    <Upload className="h-8 w-8 text-green-600 dark:text-green-400" />
-                  </div>
-                  <div>
-                    <p className="text-lg font-semibold text-foreground mb-2">
-                      Funcionalidad en desarrollo
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      Estamos trabajando para que puedas agregar fotos y videos de tu agencia de tours.
-                    </p>
-                  </div>
+              {!validationChecks.media && (
+                <div className="mb-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <p className="text-sm text-amber-800">
+                    ⚠️ Debes subir al menos una foto o video para mostrar tu agencia
+                  </p>
                 </div>
-              </div>
+              )}
+
+              <MediaGallery
+                photos={profile.media.photos}
+                videos={profile.media.videos}
+                onPhotosChange={(photos) => {
+                  setProfile((prev) => ({ ...prev, media: { ...prev.media, photos } }))
+                  setHasChanges(true)
+                }}
+                onVideosChange={(videos) => {
+                  setProfile((prev) => ({ ...prev, media: { ...prev.media, videos } }))
+                  setHasChanges(true)
+                }}
+              />
               
-              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg opacity-50">
-                <p className="text-sm text-blue-800 font-medium mb-2">💡 Preparate para cuando esté disponible:</p>
+              <div className="mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <p className="text-sm text-blue-800 font-medium mb-2">💡 Tips para mejores fotos:</p>
                 <ul className="text-xs text-blue-700 space-y-1 ml-4 list-disc">
-                  <li>Tené fotos de alta calidad de tus tours y destinos</li>
-                  <li>Prepará imágenes que muestren experiencias y actividades</li>
-                  <li>Considerá videos cortos que muestren la aventura</li>
-                  <li>Pensá en fotos de grupos disfrutando de los tours</li>
+                  <li>Usá fotos de alta calidad de tus tours y destinos</li>
+                  <li>Mostrá imágenes que transmitan experiencias y actividades</li>
+                  <li>Incluí videos cortos que muestren la aventura</li>
+                  <li>Las primeras 3 fotos son las más importantes (se muestran primero)</li>
                 </ul>
               </div>
             </Card>
