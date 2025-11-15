@@ -277,6 +277,27 @@ export default function RestaurantDetailPage() {
               </section>
             )}
 
+            {/* Mapa de Ubicación */}
+            {restaurant.latitude && restaurant.longitude && (
+              <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
+                <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white flex items-center gap-2">
+                  📍 Ubicación
+                </h2>
+                <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
+                  Ubicación exacta del restaurante en el mapa
+                </p>
+                <div className="rounded-xl overflow-hidden border-2 border-gray-200 dark:border-gray-700 shadow-md">
+                  <ReadOnlyMap
+                    coordinates={{ lat: restaurant.latitude, lng: restaurant.longitude }}
+                    address={restaurant.formatted_address || ''}
+                    neighbourhood={restaurant.locality || restaurant.additional_info || ''}
+                    country={restaurant.country}
+                    establishmentType="restaurant"
+                  />
+                </div>
+              </section>
+            )}
+
             {/* Reviews Section */}
             <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
               <ReviewList
@@ -381,7 +402,7 @@ export default function RestaurantDetailPage() {
               <div className="relative">
                 <div className="flex items-start gap-4 mb-4">
                   {/* Logo de la empresa o icono por defecto */}
-                  {ownerService.getOwnerProfilePictureUrl(ownerInfo?.profile_picture_url) ? (
+                  {ownerInfo && ownerService.getOwnerProfilePictureUrl(ownerInfo.profile_picture_url) ? (
                     <div className="relative w-12 h-12 rounded-xl overflow-hidden shadow-lg flex-shrink-0 ring-2 ring-[#30cfcf]/30 group-hover:ring-[#30cfcf]/50 transition-all">
                       <Image
                         src={ownerService.getOwnerProfilePictureUrl(ownerInfo.profile_picture_url)!}

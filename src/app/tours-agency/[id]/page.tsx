@@ -4,10 +4,14 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { establishmentService, type ToursAgencyOut, type EstablishmentImageOut } from '@/services/establishmentService';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { MapPin, Phone, Mail, Globe, Star, Building2, Plane } from 'lucide-react';
+
+// Cargar mapa dinámicamente (solo en cliente)
+const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
 
 export default function ToursAgencyDetailPage() {
   const params = useParams();
@@ -155,6 +159,27 @@ export default function ToursAgencyDetailPage() {
                       />
                     </div>
                   ))}
+                </div>
+              </section>
+            )}
+
+            {/* Mapa de Ubicación */}
+            {agency.latitude && agency.longitude && (
+              <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
+                <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white flex items-center gap-2">
+                  📍 Ubicación
+                </h2>
+                <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
+                  Ubicación exacta de la agencia en el mapa
+                </p>
+                <div className="rounded-xl overflow-hidden border-2 border-gray-200 dark:border-gray-700 shadow-md">
+                  <ReadOnlyMap
+                    coordinates={{ lat: agency.latitude, lng: agency.longitude }}
+                    address={agency.formatted_address || ''}
+                    neighbourhood={agency.locality || agency.additional_info || ''}
+                    country={agency.country}
+                    establishmentType="tours-agency"
+                  />
                 </div>
               </section>
             )}
