@@ -7,11 +7,14 @@ from typing import Tuple
 from fastapi import HTTPException, UploadFile
 
 # Configuration for file storage
-UPLOAD_DIR = Path("uploads/establishments")
-ACTIVITY_UPLOAD_DIR = Path("uploads/activities")
+RESTAURANT_UPLOAD_DIR = Path("uploads/restaurants")
+TOUR_AGENCY_UPLOAD_DIR = Path("uploads/tour_agencies")
+TOUR_UPLOAD_DIR = Path("uploads/tours")
+OWNER_UPLOAD_DIR = Path("uploads/owners")
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
-MAX_IMAGES_PER_ESTABLISHMENT = 20
-MAX_IMAGES_PER_ACTIVITY = 20
+MAX_IMAGES_PER_RESTAURANT = 20
+MAX_IMAGES_PER_TOUR_AGENCY = 20
+MAX_IMAGES_PER_TOUR = 20
 ALLOWED_MIME_TYPES = {
     "image/jpeg",
     "image/jpg", 
@@ -22,8 +25,9 @@ ALLOWED_MIME_TYPES = {
 
 # Video configuration
 MAX_VIDEO_FILE_SIZE = 100 * 1024 * 1024  # 100 MB
-MAX_VIDEOS_PER_ESTABLISHMENT = 10
-MAX_VIDEOS_PER_ACTIVITY = 10
+MAX_VIDEOS_PER_RESTAURANT = 10
+MAX_VIDEOS_PER_TOUR_AGENCY = 10
+MAX_VIDEOS_PER_TOUR = 10
 MAX_VIDEO_DURATION = 120  # 120 seconds (2 minutes)
 ALLOWED_VIDEO_MIME_TYPES = {
     "video/mp4",
@@ -38,21 +42,25 @@ MB_TO_BYTES = 1024 * 1024
 ESTIMATED_SECONDS_PER_MB = 10  # Rough estimate for moderate quality video
 
 # PDF configuration
-RESTAURANT_UPLOAD_DIR = Path("uploads/restaurants")
 MAX_PDF_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 ALLOWED_PDF_MIME_TYPES = {
     "application/pdf",
 }
 
 
-def ensure_upload_dir():
-    """Ensure the upload directory exists."""
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+def ensure_restaurant_upload_dir():
+    """Ensure the restaurant upload directory exists."""
+    RESTAURANT_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def ensure_activity_upload_dir():
-    """Ensure the activity upload directory exists."""
-    ACTIVITY_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+def ensure_tour_agency_upload_dir():
+    """Ensure the tour agency upload directory exists."""
+    TOUR_AGENCY_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def ensure_tour_upload_dir():
+    """Ensure the tour upload directory exists."""
+    TOUR_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def validate_image_file(file: UploadFile) -> None:
@@ -83,7 +91,7 @@ async def _save_upload_file_internal(
     
     Args:
         file: The uploaded file to save
-        entity_id: ID of the entity (establishment or activity)
+        entity_id: ID of the entity (restaurant, tour_agency, or tour)
         upload_dir: Directory to save the file in
         
     Returns:
@@ -151,17 +159,17 @@ async def _save_upload_file_internal(
     
     # Return relative path for database storage (production-ready, portable)
     # This ensures paths work across different environments (dev, prod, Docker)
-    relative_path = file_path.as_posix()  # e.g., "uploads/establishments/123_uuid.jpg"
+    relative_path = file_path.as_posix()  # e.g., "uploads/restaurants/123_uuid.jpg"
     return relative_path, file_size
 
 
-async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str, int]:
+async def save_restaurant_image_file(file: UploadFile, restaurant_id: int) -> Tuple[str, int]:
     """
-    Save uploaded file to disk for establishments.
+    Save uploaded image file to disk for restaurants.
     
     Args:
         file: The uploaded file to save
-        establishment_id: ID of the establishment
+        restaurant_id: ID of the restaurant
         
     Returns:
         Tuple of (file_path, file_size)
@@ -169,7 +177,41 @@ async def save_upload_file(file: UploadFile, establishment_id: int) -> Tuple[str
     Raises:
         HTTPException: If file size exceeds limit or save fails
     """
-    return await _save_upload_file_internal(file, establishment_id, UPLOAD_DIR)
+    return await _save_upload_file_internal(file, restaurant_id, RESTAURANT_UPLOAD_DIR)
+
+
+async def save_tour_agency_image_file(file: UploadFile, tour_agency_id: int) -> Tuple[str, int]:
+    """
+    Save uploaded image file to disk for tour agencies.
+    
+    Args:
+        file: The uploaded file to save
+        tour_agency_id: ID of the tour agency
+        
+    Returns:
+        Tuple of (file_path, file_size)
+        
+    Raises:
+        HTTPException: If file size exceeds limit or save fails
+    """
+    return await _save_upload_file_internal(file, tour_agency_id, TOUR_AGENCY_UPLOAD_DIR)
+
+
+async def save_tour_image_file(file: UploadFile, tour_id: int) -> Tuple[str, int]:
+    """
+    Save uploaded image file to disk for tours.
+    
+    Args:
+        file: The uploaded file to save
+        tour_id: ID of the tour
+        
+    Returns:
+        Tuple of (file_path, file_size)
+        
+    Raises:
+        HTTPException: If file size exceeds limit or save fails
+    """
+    return await _save_upload_file_internal(file, tour_id, TOUR_UPLOAD_DIR)
 
 
 def delete_image_file(image_url: str) -> None:
@@ -191,13 +233,16 @@ def delete_image_file(image_url: str) -> None:
         pass
 
 
-async def save_activity_upload_file(file: UploadFile, activity_id: int) -> Tuple[str, int]:
+
+
+
+async def save_owner_upload_file(file: UploadFile, owner_id: int) -> Tuple[str, int]:
     """
-    Save uploaded file to disk for activities.
+    Save uploaded file to disk for owners.
     
     Args:
         file: The uploaded file to save
-        activity_id: ID of the activity
+        owner_id: ID of the owner
         
     Returns:
         Tuple of (file_path, file_size)
@@ -205,26 +250,10 @@ async def save_activity_upload_file(file: UploadFile, activity_id: int) -> Tuple
     Raises:
         HTTPException: If file size exceeds limit or save fails
     """
-    return await _save_upload_file_internal(file, activity_id, ACTIVITY_UPLOAD_DIR)
+    return await _save_upload_file_internal(file, owner_id, OWNER_UPLOAD_DIR)
 
 
-def delete_activity_image_file(image_url: str) -> None:
-    """
-    Delete activity image file from disk.
-    
-    Args:
-        image_url: Relative or absolute path to the image file
-    """
-    try:
-        file_path = Path(image_url)
-        # Handle both relative (new) and absolute (legacy) paths
-        if not file_path.is_absolute():
-            file_path = file_path.resolve()
-        if file_path.exists():
-            file_path.unlink()
-    except Exception:
-        # Silently ignore deletion errors
-        pass
+
 
 
 def resolve_image_path(image_url: str) -> Path:
@@ -241,10 +270,10 @@ def resolve_image_path(image_url: str) -> Path:
         Resolved absolute Path object
         
     Example:
-        >>> resolve_image_path("uploads/activities/123_uuid.jpg")
-        PosixPath('/app/uploads/activities/123_uuid.jpg')
-        >>> resolve_image_path("/app/uploads/activities/123_uuid.jpg")
-        PosixPath('/app/uploads/activities/123_uuid.jpg')
+        >>> resolve_image_path("uploads/tours/123_uuid.jpg")
+        PosixPath('/app/uploads/tours/123_uuid.jpg')
+        >>> resolve_image_path("/app/uploads/tours/123_uuid.jpg")
+        PosixPath('/app/uploads/tours/123_uuid.jpg')
     """
     file_path = Path(image_url)
     if file_path.is_absolute():
@@ -285,7 +314,7 @@ async def _save_video_file_internal(
     
     Args:
         file: The uploaded file to save
-        entity_id: ID of the entity (establishment or activity)
+        entity_id: ID of the entity (restaurant, tour_agency, or tour)
         upload_dir: Directory to save the file in
         
     Returns:
@@ -385,17 +414,17 @@ async def _save_video_file_internal(
     
     # Return relative path for database storage (production-ready, portable)
     # This ensures paths work across different environments (dev, prod, Docker)
-    relative_path = file_path.as_posix()  # e.g., "uploads/establishments/123_video_uuid.mp4"
+    relative_path = file_path.as_posix()  # e.g., "uploads/restaurants/123_video_uuid.mp4"
     return relative_path, file_size, duration
 
 
-async def save_establishment_video_file(file: UploadFile, establishment_id: int) -> Tuple[str, int, int]:
+async def save_restaurant_video_file(file: UploadFile, restaurant_id: int) -> Tuple[str, int, int]:
     """
-    Save uploaded video file to disk for establishments.
+    Save uploaded video file to disk for restaurants.
     
     Args:
         file: The uploaded file to save
-        establishment_id: ID of the establishment
+        restaurant_id: ID of the restaurant
         
     Returns:
         Tuple of (file_path, file_size, duration_in_seconds)
@@ -403,16 +432,16 @@ async def save_establishment_video_file(file: UploadFile, establishment_id: int)
     Raises:
         HTTPException: If file size exceeds limit or save fails
     """
-    return await _save_video_file_internal(file, establishment_id, UPLOAD_DIR)
+    return await _save_video_file_internal(file, restaurant_id, RESTAURANT_UPLOAD_DIR)
 
 
-async def save_activity_video_file(file: UploadFile, activity_id: int) -> Tuple[str, int, int]:
+async def save_tour_agency_video_file(file: UploadFile, tour_agency_id: int) -> Tuple[str, int, int]:
     """
-    Save uploaded video file to disk for activities.
+    Save uploaded video file to disk for tour agencies.
     
     Args:
         file: The uploaded file to save
-        activity_id: ID of the activity
+        tour_agency_id: ID of the tour agency
         
     Returns:
         Tuple of (file_path, file_size, duration_in_seconds)
@@ -420,7 +449,24 @@ async def save_activity_video_file(file: UploadFile, activity_id: int) -> Tuple[
     Raises:
         HTTPException: If file size exceeds limit or save fails
     """
-    return await _save_video_file_internal(file, activity_id, ACTIVITY_UPLOAD_DIR)
+    return await _save_video_file_internal(file, tour_agency_id, TOUR_AGENCY_UPLOAD_DIR)
+
+
+async def save_tour_video_file(file: UploadFile, tour_id: int) -> Tuple[str, int, int]:
+    """
+    Save uploaded video file to disk for tours.
+    
+    Args:
+        file: The uploaded file to save
+        tour_id: ID of the tour
+        
+    Returns:
+        Tuple of (file_path, file_size, duration_in_seconds)
+        
+    Raises:
+        HTTPException: If file size exceeds limit or save fails
+    """
+    return await _save_video_file_internal(file, tour_id, TOUR_UPLOAD_DIR)
 
 
 def delete_video_file(video_url: str) -> None:
@@ -456,10 +502,10 @@ def resolve_video_path(video_url: str) -> Path:
         Resolved absolute Path object
         
     Example:
-        >>> resolve_video_path("uploads/activities/123_video_uuid.mp4")
-        PosixPath('/app/uploads/activities/123_video_uuid.mp4')
-        >>> resolve_video_path("/app/uploads/activities/123_video_uuid.mp4")
-        PosixPath('/app/uploads/activities/123_video_uuid.mp4')
+        >>> resolve_video_path("uploads/tours/123_video_uuid.mp4")
+        PosixPath('/app/uploads/tours/123_video_uuid.mp4')
+        >>> resolve_video_path("/app/uploads/tours/123_video_uuid.mp4")
+        PosixPath('/app/uploads/tours/123_video_uuid.mp4')
     """
     file_path = Path(video_url)
     if file_path.is_absolute():

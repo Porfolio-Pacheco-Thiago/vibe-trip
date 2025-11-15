@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
-from vibetrip_backend.core.storage import MAX_IMAGES_PER_ESTABLISHMENT
+from vibetrip_backend.core.storage import MAX_IMAGES_PER_TOUR_AGENCY
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.models.tours_agency_image import ToursAgencyImage
@@ -275,8 +275,8 @@ async def test_upload_tours_agency_image_limit(
     tours_agency = owner_with_tours_agency["tours_agency"]
     token = owner_with_tours_agency["token"]
     
-    # Upload MAX_IMAGES_PER_ESTABLISHMENT images
-    for i in range(MAX_IMAGES_PER_ESTABLISHMENT):
+    # Upload MAX_IMAGES_PER_TOUR_AGENCY images
+    for i in range(MAX_IMAGES_PER_TOUR_AGENCY):
         filename, file_content = create_test_image(f"test_image_{i}.jpg")
         files = {"file": (filename, file_content, "image/jpeg")}
         response = await client.post(
