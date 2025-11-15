@@ -325,19 +325,20 @@ export default function EditCompanyProfilePage() {
   const logoUrl = logoPreview || currentLogo;
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
-      {/* Header */}
-      <div className="mb-8">
-        <BackButton to="/company/profile" />
-        <div className="flex items-center justify-between mt-6">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">
-              Editar Perfil de Empresa
-            </h1>
-            <p className="text-muted-foreground">
-              Gestiona la información de tu empresa y ubicación
-            </p>
-          </div>
+    <div className="min-h-screen bg-gradient-to-b from-white via-gray-50/50 to-white dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+      <div className="container mx-auto px-4 py-8 max-w-7xl">
+        {/* Header */}
+        <div className="mb-8">
+          <BackButton to="/company/profile" />
+          <div className="flex items-center justify-between mt-6">
+            <div>
+              <h1 className="text-3xl font-bold text-foreground mb-2">
+                Editar Perfil de Empresa
+              </h1>
+              <p className="text-muted-foreground dark:text-gray-300">
+                Gestiona la información de tu empresa y ubicación
+              </p>
+            </div>
           <Button
             onClick={handleViewPublicProfile}
             variant="outline"
@@ -724,6 +725,7 @@ export default function EditCompanyProfilePage() {
           </Card>
         </TabsContent>
       </Tabs>
+      </div>
     </div>
   );
 }

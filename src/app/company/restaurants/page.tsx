@@ -113,7 +113,7 @@ export default function MyRestaurantsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         <BackButton />
         
@@ -123,7 +123,7 @@ export default function MyRestaurantsPage() {
             <h1 className="text-3xl lg:text-4xl font-bold text-foreground mb-2">
               Mis Restaurantes
             </h1>
-            <p className="text-muted-foreground">
+            <p className="text-muted-foreground dark:text-gray-300">
               Administrá y gestioná todos tus restaurantes
             </p>
           </div>

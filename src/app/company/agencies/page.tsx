@@ -102,13 +102,13 @@ export default function MyAgenciesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-b from-green-50/30 via-white to-emerald-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       <div className="container mx-auto px-4 py-8 max-w-7xl">
         <BackButton />
         <div className="mt-6 mb-8 flex items-center justify-between">
           <div>
             <h1 className="text-3xl lg:text-4xl font-bold text-foreground mb-2">Mis Agencias y Tours</h1>
-            <p className="text-muted-foreground">Administrá tus agencias y gestiona sus tours</p>
+            <p className="text-muted-foreground dark:text-gray-300">Administrá tus agencias y gestiona sus tours</p>
           </div>
           <Button onClick={() => router.push('/company/establishments/create')} className="gap-2"><Plus className="w-4 h-4"/> Agregar Agencia</Button>
         </div>

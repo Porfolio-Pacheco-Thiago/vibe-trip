@@ -317,7 +317,7 @@ export default function CompanyProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-b from-white via-gray-50/50 to-white dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       <div className="container mx-auto px-4 py-6 lg:py-8 max-w-7xl">
         {/* Company Header with Logo */}
         <div className="mb-8 flex items-center justify-between">
