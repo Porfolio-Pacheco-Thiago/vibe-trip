@@ -53,31 +53,29 @@ export default function ToursPage() {
   
   // Estados para paginación
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
+  
+  // Callback estable para manejar cambios de bounds del mapa
+  const handleBoundsChange = useCallback((bounds: { north: number; south: number; east: number; west: number } | null) => {
+    console.log('🗺️ Map bounds changed:', bounds);
+    setMapBounds(bounds);
+    setShowMap(false);
+  }, []);
 
-  // Estados para agencias resultantes y listas combinadas
-  const [filteredToursAgencies, setFilteredToursAgencies] = useState<any[]>([]);
-  const [toursAgencies, setToursAgencies] = useState<any[]>([]);
-  const [filteredToursByLocation, setFilteredToursByLocation] = useState<TourOut[] | null>(null);
-
-  // Cargar tours
+  // Cargar tours (no requiere autenticación)
   useEffect(() => {
     let mounted = true;
-
-    // Si no hay token, no podemos cargar los tours
-    // ya que el endpoint requiere autenticación
-    if (!token) {
-      console.warn('⚠️ No hay token disponible. No se pueden cargar los tours.');
-      if (mounted) {
-        setError('Se requiere autenticación para cargar los tours.');
-        setLoading(false);
-      }
-      return;
-    }
     
     setLoading(true);
+    console.log('🔄 Cargando tours...');
 
-    establishmentService.listTours(token)
+    // Intentar cargar tours sin token (público)
+    // Si el endpoint requiere token, el backend devolverá 401 y retornaremos array vacío
+    establishmentService.listTours(token || undefined)
       .then((toursData) => {
+        console.log('✅ Tours cargados:', toursData.length);
+        if (toursData.length > 0) {
+          console.log('📊 Primer tour ejemplo:', toursData[0]);
+        }
         if (mounted) {
           setTours(toursData);
           setError(null);
@@ -85,6 +83,7 @@ export default function ToursPage() {
       })
       .catch((err: unknown) => {
         if (mounted) {
+          console.error('❌ Error cargando tours:', err);
           setError(getErrorMessage(err));
         }
       })
@@ -97,7 +96,7 @@ export default function ToursPage() {
     return () => {
       mounted = false;
     };
-  }, [token, searchQuery, filters, mapBounds, userLocation]);
+  }, []); // Sin dependencias - carga una sola vez al montar
 
   // Función para obtener ubicación del usuario
   const getUserLocation = () => {
@@ -155,37 +154,7 @@ export default function ToursPage() {
     );
   };
 
-  // Filtrar tours (solo búsqueda, rating y precio); el filtrado por ubicación y el fetch de agencias
-  // se realiza en un efecto asíncrono porque requiere await.
-  const filteredTours = useMemo(() => {
-    let result = [...tours];
-
-    // Búsqueda por nombre
-    if (searchQuery) {
-      result = result.filter((tour) =>
-        tour.title.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-
-    // Rating filter
-    result = result.filter((tour) => {
-      if (!tour.score) return true;
-      const rating = tour.score || 0;
-      return rating >= filters.rating.min && rating <= filters.rating.max;
-    });
-
-    // Price filter
-    result = result.filter((tour) => {
-      const price = Number(tour.price) || 0;
-      return price >= filters.price.min && price <= filters.price.max;
-    });
-
-    return result;
-  }, [tours, searchQuery, filters]);
-
-  // Obtener agencias para los tours filtrados y aplicar filtros de ubicación/mapa de forma asíncrona
-  // Función para calcular distancia (fórmula de Haversine) - la declaramos aquí (hoisted) para
-  // evitar errores por usarla antes de su inicialización en efectos.
+  // Función para calcular distancia (fórmula de Haversine) - la declaramos antes del useMemo
   function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
     const R = 6371; // Radio de la Tierra en km
     const dLat = (lat2 - lat1) * (Math.PI / 180);
@@ -200,146 +169,143 @@ export default function ToursPage() {
     return R * c;
   }
 
-  useEffect(() => {
-    let mounted = true;
-    if (!token) {
-      // Sin token no intentamos obtener agencias
-      setFilteredToursAgencies([]);
-      setToursAgencies([]);
-      setFilteredToursByLocation(null);
-      return;
+  // Filtrar tours con TODOS los filtros (búsqueda, rating, precio Y ubicación)
+  // Los tours ya tienen información de ubicación, no necesitamos cargar agencias
+  const filteredTours = useMemo(() => {
+    console.log('🔍 Filtrando tours. Total:', tours.length);
+    let result = [...tours];
+
+    // Búsqueda por nombre
+    if (searchQuery) {
+      result = result.filter((tour) =>
+        tour.title.toLowerCase().includes(searchQuery.toLowerCase())
+      );
+      console.log('  Después de búsqueda:', result.length);
     }
 
-    // Indicar carga mientras buscamos agencias
-    setLoading(true);
+    // Rating filter - Solo filtrar si el tour tiene score
+    const beforeRating = result.length;
+    result = result.filter((tour) => {
+      if (!tour.score) return true; // Si no tiene score, incluirlo
+      const rating = tour.score || 0;
+      return rating >= filters.rating.min && rating <= filters.rating.max;
+    });
+    if (beforeRating !== result.length) {
+      console.log(`  Después de rating (${filters.rating.min}-${filters.rating.max}):`, result.length);
+    }
 
-    (async () => {
-      try {
-        // Sólo necesitamos buscar agencias si hay filtros de ubicación activos
-        const needsLocationFilter = Boolean(
-          filters.location.country ||
-            filters.location.city ||
-            filters.location.neighborhood ||
-            mapBounds ||
-            userLocation
-        );
-
-        if (!needsLocationFilter) {
-          // No aplicamos filtros de ubicación -> limpiar y no hacer peticiones adicionales
-          if (mounted) {
-            setFilteredToursByLocation(null);
-            setFilteredToursAgencies([]);
-            setToursAgencies([]);
-            setError(null);
-            setLoading(false);
-          }
-          return;
-        }
-        // 1. Obtener todas las agencias para los tours ya filtrados por nombre/rating
-        const toursWithAgencies = await Promise.all(
-          filteredTours.map(async (tour) => {
-            const agency = await establishmentService.getToursAgency(tour.agency_id, token!);
-            return { tour, agency };
-          })
-        );
-
-        // 2. Aplicar los filtros de ubicación/mapa sobre el conjunto combinado
-        let filtered = toursWithAgencies;
-
-        // Ciudad
-        if (filters.location.city) {
-          filtered = filtered.filter(({ agency }) =>
-            agency.locality?.toLowerCase().includes(filters.location.city.toLowerCase())
-          );
-        }
-
-        // País
-        if (filters.location.country) {
-          filtered = filtered.filter(({ agency }) =>
-            agency.country?.toLowerCase().includes(filters.location.country.toLowerCase())
-          );
-        }
-
-        // Barrio
-        // Nota: hay un filtro por barrio pero las agencias de tours no tienen barrio.
-        // if (filters.location.neighborhood) {
-        //   filtered = filtered.filter(({ agency }) =>
-        //     agency.neighborhood?.toLowerCase().includes(filters.location.neighborhood.toLowerCase())
-        //   );
-        // }
-
-        // Bounding box del mapa
-        if (mapBounds) {
-          filtered = filtered.filter(({ agency }) => {
-            const { latitude, longitude } = agency;
-            if (!latitude || !longitude) return false;
-            return (
-              latitude >= mapBounds.south &&
-              latitude <= mapBounds.north &&
-              longitude >= mapBounds.west &&
-              longitude <= mapBounds.east
-            );
-          });
-        }
-
-        // Distancia al usuario (si no hay bounding box)
-        if (userLocation && !mapBounds) {
-          filtered = filtered.filter(({ agency }) => {
-            if (!agency.latitude || !agency.longitude) return false;
-            const distance = getDistance(
-              userLocation.lat,
-              userLocation.lng,
-              agency.latitude,
-              agency.longitude
-            );
-            return distance <= 10; // 10 km
-          });
-        }
-
-        // 3. Convertir al array final de agencias y tours que pasaron los filtros
-        const finalAgencies = filtered.map(({ agency }) => agency);
-        const finalTours = filtered.map(({ tour }) => tour);
-
-        if (mounted) {
-          // guardamos las agencias y las tours filtradas por ubicación
-          setFilteredToursAgencies(finalAgencies);
-          setToursAgencies(finalAgencies);
-          setFilteredToursByLocation(finalTours);
-          setError(null);
-        }
-      } catch (err) {
-        if (mounted) {
-          setError(getErrorMessage(err));
-          setFilteredToursAgencies([]);
-          setToursAgencies([]);
-          setFilteredToursByLocation([]);
-        }
-      } finally {
-        if (mounted) setLoading(false);
+    // Price filter - Convertir price a número correctamente
+    const beforePrice = result.length;
+    result = result.filter((tour) => {
+      // Manejar tanto string como number
+      const priceStr = typeof tour.price === 'string' ? tour.price : String(tour.price || 0);
+      const price = parseFloat(priceStr) || 0;
+      const inRange = price >= filters.price.min && price <= filters.price.max;
+      if (!inRange && beforePrice === result.length) {
+        console.log(`  ❌ Tour "${tour.title}" filtrado por precio: ${price} (rango: ${filters.price.min}-${filters.price.max})`);
       }
-    })();
+      return inRange;
+    });
+    if (beforePrice !== result.length) {
+      console.log(`  Después de precio (${filters.price.min}-${filters.price.max}):`, result.length);
+    }
 
-    return () => {
-      mounted = false;
-    };
-  }, [filteredTours, searchQuery, filters, mapBounds, userLocation, token]);
+    // FILTROS DE UBICACIÓN - Directamente sobre tours
+    
+    // País - búsqueda flexible en múltiples campos
+    if (filters.location.country) {
+      const beforeCountry = result.length;
+      const countrySearch = filters.location.country.toLowerCase();
+      result = result.filter((tour) =>
+        tour.country?.toLowerCase().includes(countrySearch) ||
+        tour.formatted_address?.toLowerCase().includes(countrySearch)
+      );
+      if (beforeCountry !== result.length) {
+        console.log(`  Después de país "${filters.location.country}":`, result.length);
+      }
+    }
 
-  // Tours paginados
-  const effectiveFilteredTours = useMemo(() => {
-    return filteredToursByLocation ?? filteredTours;
-  }, [filteredToursByLocation, filteredTours]);
+    // Ciudad - búsqueda flexible en múltiples campos
+    if (filters.location.city) {
+      const beforeCity = result.length;
+      const citySearch = filters.location.city.toLowerCase();
+      result = result.filter((tour) =>
+        tour.locality?.toLowerCase().includes(citySearch) ||
+        tour.formatted_address?.toLowerCase().includes(citySearch)
+      );
+      if (beforeCity !== result.length) {
+        console.log(`  Después de ciudad "${filters.location.city}":`, result.length);
+      }
+    }
 
-  // Tours paginados
+    // Barrio/Localidad - búsqueda flexible en múltiples campos
+    if (filters.location.neighborhood) {
+      const beforeNeighborhood = result.length;
+      const neighborhoodSearch = filters.location.neighborhood.toLowerCase();
+      result = result.filter((tour) =>
+        tour.postal_code?.toLowerCase().includes(neighborhoodSearch) ||
+        tour.formatted_address?.toLowerCase().includes(neighborhoodSearch) ||
+        tour.locality?.toLowerCase().includes(neighborhoodSearch) ||
+        tour.additional_info?.toLowerCase().includes(neighborhoodSearch)
+      );
+      if (beforeNeighborhood !== result.length) {
+        console.log(`  Después de barrio "${filters.location.neighborhood}":`, result.length);
+      }
+    }
+
+    // Bounding box del mapa
+    if (mapBounds) {
+      const beforeMap = result.length;
+      result = result.filter((tour) => {
+        const { latitude, longitude } = tour;
+        if (!latitude || !longitude) return false;
+        return (
+          latitude >= mapBounds.south &&
+          latitude <= mapBounds.north &&
+          longitude >= mapBounds.west &&
+          longitude <= mapBounds.east
+        );
+      });
+      if (beforeMap !== result.length) {
+        console.log('  Después de mapa:', result.length);
+      }
+    }
+
+    // Distancia al usuario (si no hay bounding box del mapa)
+    if (userLocation && !mapBounds) {
+      const beforeDistance = result.length;
+      result = result.filter((tour) => {
+        if (!tour.latitude || !tour.longitude) return false;
+        const distance = getDistance(
+          userLocation.lat,
+          userLocation.lng,
+          tour.latitude,
+          tour.longitude
+        );
+        return distance <= 10; // 10 km
+      });
+      if (beforeDistance !== result.length) {
+        console.log('  Después de distancia (10km):', result.length);
+      }
+    }
+
+    console.log('✅ Total filtrado final:', result.length);
+    return result;
+  }, [tours, searchQuery, filters, mapBounds, userLocation]);
+
+  // Ya no necesitamos cargar agencias para filtrar - los filtros ahora trabajan directamente sobre tours
+
+  // Tours paginados - usamos filteredTours directamente
   const paginatedTours = useMemo(() => {
-    return effectiveFilteredTours.slice(0, displayedCount);
-  }, [effectiveFilteredTours, displayedCount]);
+    return filteredTours.slice(0, displayedCount);
+  }, [filteredTours, displayedCount]);
 
-  const hasMore = displayedCount < effectiveFilteredTours.length;
+  const hasMore = displayedCount < filteredTours.length;
 
   // Resetear paginación cuando cambien los filtros
   useEffect(() => {
     setDisplayedCount(PAGE_SIZE);
-  }, [searchQuery, filters, mapBounds]);
+  }, [searchQuery, filters, mapBounds, userLocation]);
 
   // Cargar más tours
   const loadMoreTours = useCallback(() => {
@@ -728,10 +694,10 @@ export default function ToursPage() {
               <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">
                 {loading ? (
                   'Cargando...'
-                ) : effectiveFilteredTours.length === 0 ? (
+                ) : filteredTours.length === 0 ? (
                   'No se encontraron tours'
                 ) : (
-                  `${effectiveFilteredTours.length} Tours`
+                  `${filteredTours.length} Tours`
                 )}
               </h2>
               {searchQuery && (
@@ -886,12 +852,12 @@ export default function ToursPage() {
                 </svg>
               </div>
               <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 text-center">
-                Servidor temporalmente no disponible
+                No se pudieron cargar los tours
               </h3>
               <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
-                Nuestro equipo está trabajando para solucionar el problema.
-                <br />
-                Podés intentar nuevamente en unos minutos.
+                {error === 'Se requiere autenticación para cargar los tours.' 
+                  ? 'Por favor, inicia sesión para ver los tours disponibles.'
+                  : 'Hubo un problema al conectar con el servidor. Por favor, intenta nuevamente.'}
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">
                 <Button
@@ -906,7 +872,7 @@ export default function ToursPage() {
                 />
               </div>
             </div>
-          ) : effectiveFilteredTours.length > 0 ? (
+          ) : filteredTours.length > 0 ? (
             <>
               <div className="animate-fadeIn">
                 <ActivityList activities={toursAsActivities} viewMode={viewMode} linkBasePath="/tour" />
@@ -965,12 +931,9 @@ export default function ToursPage() {
       {/* Mapa interactivo */}
       {showMap && (
         <InteractiveSearchMap
-          establishments={tours as any}
+          establishments={filteredTours as any}
           activities={[]}
-          onBoundsChange={(bounds) => {
-            setMapBounds(bounds);
-            setShowMap(false);
-          }}
+          onBoundsChange={handleBoundsChange}
           onClose={() => setShowMap(false)}
         />
       )}

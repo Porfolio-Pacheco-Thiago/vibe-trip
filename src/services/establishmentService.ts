@@ -503,24 +503,31 @@ export const establishmentService = {
   },
 
   // GET /api/v1/tours/ - Listar todos los tours
-  listTours: async (token: string): Promise<TourOut[]> => {
-    const res = await safeFetch(
-      buildApiUrl('/tours/'),
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
+  listTours: async (token?: string): Promise<TourOut[]> => {
+    try {
+      const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+      
+      const res = await safeFetch(
+        buildApiUrl('/tours/'),
+        {
+          method: 'GET',
+          headers,
+        }
+      );
 
-    if (!res.ok) {
-      console.warn('No se pudieron obtener los tours');
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.warn(`No se pudieron obtener los tours. Status: ${res.status}`, errorText);
+        return [];
+      }
+
+      const data = await res.json();
+      return data as TourOut[];
+    } catch (error) {
+      console.error('Error en listTours:', error);
+      // Retornar array vacío en vez de propagar el error
       return [];
     }
-
-    const data = await res.json();
-    return data as TourOut[];
   },
 
   // GET /api/v1/tours/agency/{agency_id} - Obtener tours de una agencia
