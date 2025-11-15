@@ -3,7 +3,7 @@ from typing import List, Optional
 import math
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from sqlalchemy import select, and_, false, delete
+from sqlalchemy import select, and_, false, delete, asc
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +18,8 @@ from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
+from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
+
 from vibetrip_backend.schemas.restaurant import (
     AvailabilitySlot,
     LocationUpdate,
@@ -806,6 +808,29 @@ async def update_restaurant_availability(
                     current_capacity=payload.capacity,
                 ))
                 current_time += timedelta(hours=duration_hours)
+
+    result = await db.execute(
+            select(RestaurantReservation)
+            .where(RestaurantReservation.restaurant_id == restaurant_id)
+            .order_by(
+                asc(RestaurantReservation.reservation_date),
+                asc(RestaurantReservation.reservation_time)
+            )
+        )
+    reservations = result.scalars().all()
+
+    
+    for reservation in reservations:
+        slotsBase = await db.execute(
+            select(RestaurantSlot)
+            .where(RestaurantSlot.slot_date == reservation.reservation_date)
+        )
+        slots = slotsBase.scalars().all()
+        for slot in slots:
+            if(slot.start_time >= reservation.reservation_time):
+                slot.current_capacity -= reservation.attendees
+                break
+            
 
     await db.commit()
     # Convert back to response format
