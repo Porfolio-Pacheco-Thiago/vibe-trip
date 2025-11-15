@@ -166,15 +166,27 @@ export default function ToursPage() {
       return rating >= filters.rating.min && rating <= filters.rating.max;
     });
 
-    // Location filters (ciudad/país)
-    if (filters.location.city) {
+    // Location filters (país/ciudad/barrio) - búsqueda flexible en múltiples campos
+    if (filters.location.country) {
+      const countrySearch = filters.location.country.toLowerCase();
       result = result.filter((agency) =>
-        agency.locality?.toLowerCase().includes(filters.location.city.toLowerCase())
+        agency.country?.toLowerCase().includes(countrySearch) ||
+        agency.formatted_address?.toLowerCase().includes(countrySearch)
       );
     }
-    if (filters.location.country) {
+    if (filters.location.city) {
+      const citySearch = filters.location.city.toLowerCase();
       result = result.filter((agency) =>
-        agency.country?.toLowerCase().includes(filters.location.country.toLowerCase())
+        agency.locality?.toLowerCase().includes(citySearch) ||
+        agency.formatted_address?.toLowerCase().includes(citySearch)
+      );
+    }
+    if (filters.location.neighborhood) {
+      const neighborhoodSearch = filters.location.neighborhood.toLowerCase();
+      result = result.filter((agency) =>
+        agency.postal_code?.toLowerCase().includes(neighborhoodSearch) ||
+        agency.formatted_address?.toLowerCase().includes(neighborhoodSearch) ||
+        agency.locality?.toLowerCase().includes(neighborhoodSearch)
       );
     }
 

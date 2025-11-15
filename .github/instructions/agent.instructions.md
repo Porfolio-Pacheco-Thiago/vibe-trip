@@ -2,7 +2,7 @@
 
 This document outlines the design principles, UI patterns, and development conventions for the VibeTrip frontend application. Adherence to these guidelines is crucial for maintaining visual consistency, a high-quality user experience, and code reusability.
 
-## 1. General Philosophy & Aesthetic
+## 1. General Philosophy & Aesthetic 
 
 The VibeTrip UI is modern, clean, and vibrant, with a focus on creating an engaging and intuitive user experience. The design prioritizes clarity and ease of use, employing a mobile-first responsive approach.
 

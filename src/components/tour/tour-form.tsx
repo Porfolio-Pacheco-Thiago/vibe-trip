@@ -443,7 +443,23 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
             min="1"
             step="1"
             value={formData.capacity ?? ''}
-            onChange={(e) => setFormData({ ...formData, capacity: e.target.value ? parseInt(e.target.value) : undefined })}
+            onChange={(e) => {
+              const value = e.target.value;
+              if (!value) {
+                setFormData({ ...formData, capacity: undefined });
+                return;
+              }
+              const num = parseInt(value, 10);
+              if (!isNaN(num) && num >= 1) {
+                setFormData({ ...formData, capacity: num });
+              }
+            }}
+            onBlur={(e) => {
+              // Al perder foco, normalizar el valor
+              if (e.target.value && formData.capacity) {
+                e.target.value = String(formData.capacity);
+              }
+            }}
             placeholder="Ej: 20"
             className={errors.capacity ? 'border-destructive' : ''}
           />

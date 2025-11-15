@@ -49,6 +49,13 @@ export default function RestaurantsPage() {
   
   // Estados para paginación
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
+  
+  // Callback estable para manejar cambios de bounds del mapa
+  const handleBoundsChange = useCallback((bounds: { north: number; south: number; east: number; west: number } | null) => {
+    console.log('🗺️ Map bounds changed:', bounds);
+    setMapBounds(bounds);
+    setShowMap(false);
+  }, []);
 
   // Cargar restaurantes
   useEffect(() => {
@@ -154,6 +161,21 @@ export default function RestaurantsPage() {
     );
   };
 
+  // Función para calcular distancia (fórmula de Haversine) - declarada antes del useMemo
+  function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
+    const R = 6371; // Radio de la Tierra en km
+    const dLat = (lat2 - lat1) * (Math.PI / 180);
+    const dLon = (lon2 - lon1) * (Math.PI / 180);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * (Math.PI / 180)) *
+        Math.cos(lat2 * (Math.PI / 180)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
   // Filtrar restaurantes
   const filteredRestaurants = useMemo(() => {
     let result = [...restaurants];
@@ -172,21 +194,27 @@ export default function RestaurantsPage() {
       return rating >= filters.rating.min && rating <= filters.rating.max;
     });
 
-    // Location filters (país/ciudad/barrio)
+    // Location filters (país/ciudad/barrio) - búsqueda flexible en múltiples campos
     if (filters.location.country) {
+      const countrySearch = filters.location.country.toLowerCase();
       result = result.filter((restaurant) =>
-        restaurant.country?.toLowerCase().includes(filters.location.country.toLowerCase())
+        restaurant.country?.toLowerCase().includes(countrySearch) ||
+        restaurant.formatted_address?.toLowerCase().includes(countrySearch)
       );
     }
     if (filters.location.city) {
+      const citySearch = filters.location.city.toLowerCase();
       result = result.filter((restaurant) =>
-        restaurant.locality?.toLowerCase().includes(filters.location.city.toLowerCase())
+        restaurant.locality?.toLowerCase().includes(citySearch) ||
+        restaurant.formatted_address?.toLowerCase().includes(citySearch)
       );
     }
     if (filters.location.neighborhood) {
+      const neighborhoodSearch = filters.location.neighborhood.toLowerCase();
       result = result.filter((restaurant) =>
-        restaurant.postal_code?.toLowerCase().includes(filters.location.neighborhood.toLowerCase()) ||
-        restaurant.formatted_address?.toLowerCase().includes(filters.location.neighborhood.toLowerCase())
+        restaurant.postal_code?.toLowerCase().includes(neighborhoodSearch) ||
+        restaurant.formatted_address?.toLowerCase().includes(neighborhoodSearch) ||
+        restaurant.locality?.toLowerCase().includes(neighborhoodSearch)
       );
     }
 
@@ -219,21 +247,6 @@ export default function RestaurantsPage() {
 
     return result;
   }, [restaurants, searchQuery, filters, mapBounds, userLocation]);
-
-  // Función para calcular distancia (fórmula de Haversine)
-  const getDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const R = 6371; // Radio de la Tierra en km
-    const dLat = (lat2 - lat1) * (Math.PI / 180);
-    const dLon = (lon2 - lon1) * (Math.PI / 180);
-    const a =
-      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-      Math.cos(lat1 * (Math.PI / 180)) *
-        Math.cos(lat2 * (Math.PI / 180)) *
-        Math.sin(dLon / 2) *
-        Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-  };
 
   // Restaurantes paginados
   const paginatedRestaurants = useMemo(() => {
@@ -844,12 +857,9 @@ export default function RestaurantsPage() {
       {/* Mapa interactivo */}
       {showMap && (
         <InteractiveSearchMap
-          establishments={restaurants as any}
+          establishments={filteredRestaurants as any}
           activities={[]}
-          onBoundsChange={(bounds) => {
-            setMapBounds(bounds);
-            setShowMap(false);
-          }}
+          onBoundsChange={handleBoundsChange}
           onClose={() => setShowMap(false)}
         />
       )}
