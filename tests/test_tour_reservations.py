@@ -100,6 +100,7 @@ async def tour_with_slot(db_session: AsyncSession, owner_user):
         slot_date=date(2025, 12, 15),
         start_time=time(10, 0),
         current_capacity=10,
+        duration=1,
     )
     db_session.add(slot)
     await db_session.commit()
@@ -297,6 +298,7 @@ async def test_get_tour_reservations_success(
         reservation_date=date(2025, 12, 15),
         reservation_time=time(10, 0),
         attendees=3,
+        reservation_duration=1,
     )
     db_session.add(reservation)
     await db_session.commit()

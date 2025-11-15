@@ -769,6 +769,7 @@ async def test_get_availability_slots_with_reservations(
         slot_date=date(2025, 11, 10),  # A Monday
         start_time=time(9, 0),
         current_capacity=30,
+        duration=1,
     )
     db_session.add(slot_9am)
     
@@ -778,6 +779,7 @@ async def test_get_availability_slots_with_reservations(
         slot_date=date(2025, 11, 10),
         start_time=time(10, 0),
         current_capacity=45,
+        duration=1,
     )
     db_session.add(slot_10am)
     
@@ -1033,18 +1035,21 @@ async def test_get_availability_slots_all_slots_with_entries(
         slot_date=date(2025, 11, 15),  # A Saturday
         start_time=time(12, 0),
         current_capacity=60,
+        duration=1,
     )
     slot_14 = RestaurantSlot(
         restaurant_id=restaurant.id,
         slot_date=date(2025, 11, 15),
         start_time=time(14, 0),
         current_capacity=50,
+        duration=1,
     )
     slot_16 = RestaurantSlot(
         restaurant_id=restaurant.id,
         slot_date=date(2025, 11, 15),
         start_time=time(16, 0),
         current_capacity=45,
+        duration=1,
     )
     slot_18 = RestaurantSlot(
         restaurant_id=restaurant.id,
@@ -1057,6 +1062,7 @@ async def test_get_availability_slots_all_slots_with_entries(
         slot_date=date(2025, 11, 15),
         start_time=time(20, 0),
         current_capacity=35,
+        duration=1,
     )
     db_session.add(slot_12)
     db_session.add(slot_14)
@@ -1115,6 +1121,7 @@ async def test_slot_capacity_boundary_values(
         slot_date=date(2025, 11, 16),  # A Sunday
         start_time=time(17, 0),
         current_capacity=1,
+        duration=1,
     )
     
     # Create slot with very high capacity (499 reserved)
@@ -1123,6 +1130,7 @@ async def test_slot_capacity_boundary_values(
         slot_date=date(2025, 11, 16),
         start_time=time(18, 0),
         current_capacity=499,
+        duration=1,
     )
     
     db_session.add(slot_almost_full)
@@ -1161,6 +1169,7 @@ async def test_slot_uniqueness_constraint(
         slot_date=date(2025, 11, 10),
         start_time=time(19, 0),
         current_capacity=30,
+        duration=1,
     )
     db_session.add(slot1)
     await db_session.commit()

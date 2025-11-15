@@ -783,6 +783,7 @@ async def test_get_availability_slots_with_reservations(
         slot_date=date(2025, 11, 10),  # A Monday
         start_time=time(9, 0),
         current_capacity=12,
+        duration=1,
     )
     db_session.add(slot_9am)
     
@@ -1034,18 +1035,21 @@ async def test_get_availability_slots_all_slots_with_entries(
         slot_date=date(2025, 11, 15),  # A Saturday
         start_time=time(9, 0),
         current_capacity=40,
+        duration=1,
     )
     slot_12 = TourSlot(
         tour_id=tour.id,
         slot_date=date(2025, 11, 15),
         start_time=time(12, 0),
         current_capacity=35,
+        duration=1,
     )
     slot_15 = TourSlot(
         tour_id=tour.id,
         slot_date=date(2025, 11, 15),
         start_time=time(15, 0),
         current_capacity=48,
+        duration=1,
     )
     db_session.add(slot_9)
     db_session.add(slot_12)
@@ -1096,6 +1100,7 @@ async def test_slot_capacity_boundary_values(
         slot_date=date(2025, 11, 16),  # A Sunday
         start_time=time(10, 0),
         current_capacity=1,
+        duration=1,
     )
     
     # Create slot with very high capacity (999 reserved)
@@ -1104,6 +1109,7 @@ async def test_slot_capacity_boundary_values(
         slot_date=date(2025, 11, 16),
         start_time=time(12, 0),
         current_capacity=999,
+        duration=1,
     )
     
     db_session.add(slot_almost_full)
@@ -1139,6 +1145,7 @@ async def test_slot_uniqueness_constraint(
         slot_date=date(2025, 11, 10),
         start_time=time(9, 0),
         current_capacity=15,
+        duration=1,
     )
     db_session.add(slot1)
     await db_session.commit()
