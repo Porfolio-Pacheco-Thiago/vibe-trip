@@ -629,6 +629,7 @@ async def create_tour_availability(
                         slot_date=current_date,             # YYYY-MM-DD
                         start_time=current_time.time(),     # HH:MM:SS
                         current_capacity=availability.capacity,
+                        duration=availability.duration,
                     )
                 )
                 current_time += timedelta(hours=availability.duration)
