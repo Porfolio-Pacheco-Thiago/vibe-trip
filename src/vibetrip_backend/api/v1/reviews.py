@@ -1,8 +1,9 @@
 from datetime import datetime, timedelta, timezone
-from typing import List, Optional
+from decimal import Decimal
+from typing import List
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import func, select, and_, or_
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func, select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import vibetrip_backend.core.security as security
@@ -10,13 +11,35 @@ from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.review import Review
-from vibetrip_backend.models.review_image import ReviewImage
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.schemas.review import ReviewCreate, ReviewOut, ReviewUpdate
 
 router = APIRouter()
+
+
+def _review_to_dict(review: Review) -> dict:
+    """Convert Review model to dictionary for response."""
+    return {
+        "id": review.id,
+        "title": review.title,
+        "description": review.description,
+        "rating": review.rating,
+        "tourist_id": review.tourist_id,
+        "restaurant_id": review.restaurant_id,
+        "tour_id": review.tour_id,
+        "restaurant_reservation_id": review.restaurant_reservation_id,
+        "tour_reservation_id": review.tour_reservation_id,
+        "is_verified": (
+            review.restaurant_reservation_id is not None
+            or review.tour_reservation_id is not None
+        ),
+        "likes": review.likes,
+        "created_at": review.created_at,
+        "updated_at": review.updated_at,
+        "images": [],
+    }
 
 
 async def _update_restaurant_scores(db: AsyncSession, restaurant_id: int):
@@ -50,8 +73,6 @@ async def _update_restaurant_scores(db: AsyncSession, restaurant_id: int):
 
 async def _update_tour_scores(db: AsyncSession, tour_id: int):
     """Update verified_score and total_score for a tour."""
-    from decimal import Decimal
-    
     # Calculate verified score (reviews linked to reservations)
     verified_result = await db.execute(
         select(func.avg(Review.rating)).where(
@@ -105,11 +126,10 @@ async def _validate_restaurant_reservation(
         )
     
     # Check if reservation is in the past
-    from datetime import datetime, date
     reservation_datetime = datetime.combine(
-        reservation.reservation_date, reservation.reservation_time
+        reservation.reservation_date, reservation.reservation_time, tzinfo=timezone.utc
     )
-    if reservation_datetime >= datetime.now():
+    if reservation_datetime >= datetime.now(timezone.utc):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La reserva debe estar en el pasado para poder reseñar",
@@ -154,11 +174,10 @@ async def _validate_tour_reservation(
         )
     
     # Check if reservation is in the past
-    from datetime import datetime
     reservation_datetime = datetime.combine(
-        reservation.reservation_date, reservation.reservation_time
+        reservation.reservation_date, reservation.reservation_time, tzinfo=timezone.utc
     )
-    if reservation_datetime >= datetime.now():
+    if reservation_datetime >= datetime.now(timezone.utc):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La reserva debe estar en el pasado para poder reseñar",
@@ -236,25 +255,7 @@ async def create_restaurant_review(
     await db.commit()
     await db.refresh(review)
     
-    # Prepare response with is_verified field
-    review_dict = {
-        "id": review.id,
-        "title": review.title,
-        "description": review.description,
-        "rating": review.rating,
-        "tourist_id": review.tourist_id,
-        "restaurant_id": review.restaurant_id,
-        "tour_id": review.tour_id,
-        "restaurant_reservation_id": review.restaurant_reservation_id,
-        "tour_reservation_id": review.tour_reservation_id,
-        "is_verified": review.restaurant_reservation_id is not None,
-        "likes": review.likes,
-        "created_at": review.created_at,
-        "updated_at": review.updated_at,
-        "images": [],
-    }
-    
-    return ReviewOut(**review_dict)
+    return ReviewOut(**_review_to_dict(review))
 
 
 @router.post(
@@ -309,32 +310,12 @@ async def create_tour_review(
     )
     
     db.add(review)
+    await db.flush()  # Make review.id available if needed
+    await _update_tour_scores(db, tour_id)
     await db.commit()
     await db.refresh(review)
     
-    # Update tour scores
-    await _update_tour_scores(db, tour_id)
-    await db.commit()
-    
-    # Prepare response with is_verified field
-    review_dict = {
-        "id": review.id,
-        "title": review.title,
-        "description": review.description,
-        "rating": review.rating,
-        "tourist_id": review.tourist_id,
-        "restaurant_id": review.restaurant_id,
-        "tour_id": review.tour_id,
-        "restaurant_reservation_id": review.restaurant_reservation_id,
-        "tour_reservation_id": review.tour_reservation_id,
-        "is_verified": review.tour_reservation_id is not None,
-        "likes": review.likes,
-        "created_at": review.created_at,
-        "updated_at": review.updated_at,
-        "images": [],
-    }
-    
-    return ReviewOut(**review_dict)
+    return ReviewOut(**_review_to_dict(review))
 
 
 @router.get(
@@ -364,28 +345,7 @@ async def list_restaurant_reviews(
     )
     reviews = result.scalars().all()
     
-    # Convert to response format with is_verified
-    review_list = []
-    for review in reviews:
-        review_dict = {
-            "id": review.id,
-            "title": review.title,
-            "description": review.description,
-            "rating": review.rating,
-            "tourist_id": review.tourist_id,
-            "restaurant_id": review.restaurant_id,
-            "tour_id": review.tour_id,
-            "restaurant_reservation_id": review.restaurant_reservation_id,
-            "tour_reservation_id": review.tour_reservation_id,
-            "is_verified": review.restaurant_reservation_id is not None,
-            "likes": review.likes,
-            "created_at": review.created_at,
-            "updated_at": review.updated_at,
-            "images": [],
-        }
-        review_list.append(ReviewOut(**review_dict))
-    
-    return review_list
+    return [ReviewOut(**_review_to_dict(review)) for review in reviews]
 
 
 @router.get(
@@ -411,28 +371,7 @@ async def list_tour_reviews(
     result = await db.execute(select(Review).where(Review.tour_id == tour_id))
     reviews = result.scalars().all()
     
-    # Convert to response format with is_verified
-    review_list = []
-    for review in reviews:
-        review_dict = {
-            "id": review.id,
-            "title": review.title,
-            "description": review.description,
-            "rating": review.rating,
-            "tourist_id": review.tourist_id,
-            "restaurant_id": review.restaurant_id,
-            "tour_id": review.tour_id,
-            "restaurant_reservation_id": review.restaurant_reservation_id,
-            "tour_reservation_id": review.tour_reservation_id,
-            "is_verified": review.tour_reservation_id is not None,
-            "likes": review.likes,
-            "created_at": review.created_at,
-            "updated_at": review.updated_at,
-            "images": [],
-        }
-        review_list.append(ReviewOut(**review_dict))
-    
-    return review_list
+    return [ReviewOut(**_review_to_dict(review)) for review in reviews]
 
 
 @router.put(
@@ -469,7 +408,8 @@ async def update_review(
     
     # Check if within 1 day of creation
     one_day_ago = datetime.now(timezone.utc) - timedelta(days=1)
-    if review.created_at < one_day_ago.replace(tzinfo=None):
+    review_created_at = review.created_at.replace(tzinfo=timezone.utc) if review.created_at.tzinfo is None else review.created_at
+    if review_created_at < one_day_ago:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Solo se pueden editar reseñas con un día de antigüedad como máximo",
@@ -482,35 +422,12 @@ async def update_review(
     
     review.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
     
-    await db.commit()
-    await db.refresh(review)
-    
     # Update scores
     if review.restaurant_id:
         await _update_restaurant_scores(db, review.restaurant_id)
     if review.tour_id:
         await _update_tour_scores(db, review.tour_id)
     await db.commit()
+    await db.refresh(review)
     
-    # Prepare response
-    review_dict = {
-        "id": review.id,
-        "title": review.title,
-        "description": review.description,
-        "rating": review.rating,
-        "tourist_id": review.tourist_id,
-        "restaurant_id": review.restaurant_id,
-        "tour_id": review.tour_id,
-        "restaurant_reservation_id": review.restaurant_reservation_id,
-        "tour_reservation_id": review.tour_reservation_id,
-        "is_verified": (
-            review.restaurant_reservation_id is not None
-            or review.tour_reservation_id is not None
-        ),
-        "likes": review.likes,
-        "created_at": review.created_at,
-        "updated_at": review.updated_at,
-        "images": [],
-    }
-    
-    return ReviewOut(**review_dict)
+    return ReviewOut(**_review_to_dict(review))

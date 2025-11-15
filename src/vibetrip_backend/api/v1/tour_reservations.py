@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, asc
+from sqlalchemy.orm import selectinload
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tour_slot import TourSlot
@@ -44,8 +45,6 @@ async def get_tour_reservations(
             )
 
         # Obtener reservas del tour ordenadas por fecha y hora
-        from sqlalchemy.orm import selectinload
-        
         result = await db.execute(
             select(TourReservation)
             .options(selectinload(TourReservation.review))

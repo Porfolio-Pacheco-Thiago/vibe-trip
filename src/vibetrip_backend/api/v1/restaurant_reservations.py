@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, asc
+from sqlalchemy.orm import selectinload
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
@@ -35,8 +36,6 @@ async def get_restaurant_reservations(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="No tienes permiso para ver las reservas de este restaurante",
             )
-        from sqlalchemy.orm import selectinload
-        
         reservations = await db.execute(
             select(RestaurantReservation)
             .options(selectinload(RestaurantReservation.review))

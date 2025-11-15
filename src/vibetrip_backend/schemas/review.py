@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class ReviewImageOut(BaseModel):
@@ -28,6 +28,12 @@ class ReviewCreate(BaseModel):
         if not v or not v.strip():
             raise ValueError("Field cannot be empty or only whitespace")
         return v.strip()
+
+    @model_validator(mode='after')
+    def check_reservation_ids(self) -> 'ReviewCreate':
+        if self.restaurant_reservation_id and self.tour_reservation_id:
+            raise ValueError("Review cannot be linked to both restaurant and tour reservations")
+        return self
 
 
 class ReviewUpdate(BaseModel):
