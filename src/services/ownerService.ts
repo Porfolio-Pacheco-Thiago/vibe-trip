@@ -279,40 +279,48 @@ export const ownerService = {
    * de owners están en /uploads/owners/. Este helper corrige automáticamente.
    */
   getOwnerProfilePictureUrl: (profilePictureUrl: string | null | undefined): string | null => {
-    if (!profilePictureUrl) return null;
+    if (!profilePictureUrl || profilePictureUrl.trim() === '') {
+      return null;
+    }
     
-    // Si ya es una URL completa (http/https), solo corregir el path si es necesario
-    if (profilePictureUrl.startsWith('http://') || profilePictureUrl.startsWith('https://')) {
-      // Aún así, corregir el path establishments -> owners
-      if (profilePictureUrl.includes('/uploads/establishments/')) {
-        return profilePictureUrl.replace('/uploads/establishments/', '/uploads/owners/');
+    let url = profilePictureUrl.trim();
+    
+    // Si ya es una URL completa (http/https), retornarla tal cual
+    // (asumimos que si es una URL completa, ya está correcta o es externa)
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return url;
+    }
+    
+    // NORMALIZAR LA RUTA
+    // 1. Remover /api/v1 si existe al inicio
+    if (url.startsWith('/api/v1/')) {
+      url = url.replace('/api/v1/', '');
+    } else if (url.startsWith('api/v1/')) {
+      url = url.replace('api/v1/', '');
+    }
+    
+    // 2. Remover múltiples slashes al inicio
+    url = url.replace(/^\/+/, '');
+    
+    // 3. FIX DEL BUG DEL BACKEND: Reemplazar "uploads/establishments/" por "uploads/owners/"
+    // El backend guarda en owners pero devuelve establishments en la URL
+    if (url.includes('uploads/establishments/')) {
+      url = url.replace('uploads/establishments/', 'uploads/owners/');
+    }
+    
+    // 4. Asegurar que la ruta empiece con "uploads/owners/"
+    if (!url.startsWith('uploads/owners/')) {
+      // Si empieza con "uploads/" pero no tiene "owners", agregarlo
+      if (url.startsWith('uploads/')) {
+        url = url.replace('uploads/', 'uploads/owners/');
+      } 
+      // Si no empieza con uploads, agregar la ruta completa
+      else {
+        url = `uploads/owners/${url}`;
       }
-      return profilePictureUrl;
     }
     
-    // FIX CRÍTICO: El backend devuelve /uploads/establishments/ para owners
-    // Esto es un bug del backend - necesitamos corregirlo en el frontend
-    let correctedUrl = profilePictureUrl;
-    
-    // Remover el prefijo /api/v1 si existe (a veces el backend lo incluye)
-    if (correctedUrl.startsWith('/api/v1/')) {
-      correctedUrl = correctedUrl.replace('/api/v1/', '/');
-    }
-    
-    // Reemplazar establishments por owners
-    if (correctedUrl.includes('/uploads/establishments/')) {
-      correctedUrl = correctedUrl.replace('/uploads/establishments/', '/uploads/owners/');
-    }
-    
-    // Si no tiene el prefijo /uploads/, agregarlo
-    if (!correctedUrl.startsWith('/uploads/')) {
-      // Si solo es el nombre del archivo, agregar la ruta completa
-      if (!correctedUrl.startsWith('/')) {
-        correctedUrl = `/uploads/owners/${correctedUrl}`;
-      }
-    }
-    
-    // Construir la URL completa
-    return buildApiUrl(correctedUrl);
+    // 5. Construir la URL completa con el dominio del API
+    return buildApiUrl(`/${url}`);
   },
 };
