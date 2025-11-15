@@ -71,7 +71,3 @@ class Review(Base):
     )
     
     # Ensure at least one of restaurant_id or tour_id is set
-    __table_args__ = (
-        UniqueConstraint('restaurant_reservation_id', name='uq_review_restaurant_reservation'),
-        UniqueConstraint('tour_reservation_id', name='uq_review_tour_reservation'),
-    )
