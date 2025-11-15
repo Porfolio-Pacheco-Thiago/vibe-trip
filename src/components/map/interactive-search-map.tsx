@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { MapContainer, TileLayer, Marker, Popup, Rectangle, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { X, Maximize2, Navigation, Trash2, UtensilsCrossed, Compass, Star, MapPin as MapPinIcon } from 'lucide-react';
+import { X, Maximize2, Navigation, Trash2, UtensilsCrossed, Compass, Star, MapPin as MapPinIcon, ExternalLink } from 'lucide-react';
 import type { AppActivity } from '@/services/activityService';
 import type { EstablishmentOut } from '@/services/establishmentService';
 
@@ -188,8 +189,24 @@ export default function InteractiveSearchMap({
   onBoundsChange,
   onClose,
 }: InteractiveSearchMapProps) {
+  const router = useRouter();
   const [userLocation, setUserLocation] = useState<[number, number] | null>(null);
   const [selectionMode, setSelectionMode] = useState(false);
+
+  // Función para navegar al detalle del establecimiento
+  const handleEstablishmentClick = (establishment: EstablishmentOut, estType: 'restaurant' | 'tour') => {
+    const id = establishment.id;
+    if (estType === 'restaurant') {
+      router.push(`/restaurant/${id}`);
+    } else {
+      // Para tours, necesitamos verificar si es un tour o una agencia
+      if ((establishment as any).type === 'tours_agency') {
+        router.push(`/tours-agency/${id}`);
+      } else {
+        router.push(`/tour/${id}`);
+      }
+    }
+  };
 
   // Debug: Ver qué establecimientos tienen coordenadas
   useEffect(() => {
@@ -440,7 +457,7 @@ export default function InteractiveSearchMap({
                           </p>
                         )}
                         
-                        <div className="space-y-2">
+                        <div className="space-y-2 mb-3">
                           {establishment.locality && (
                             <div className="flex items-center gap-2 text-xs text-gray-600">
                               <MapPinIcon className="w-3 h-3 flex-shrink-0" />
@@ -455,6 +472,19 @@ export default function InteractiveSearchMap({
                             </div>
                           )}
                         </div>
+                        
+                        <Button
+                          size="sm"
+                          onClick={() => handleEstablishmentClick(establishment, estType)}
+                          className={`w-full text-xs font-semibold ${
+                            estType === 'restaurant'
+                              ? 'bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600'
+                              : 'bg-gradient-to-r from-green-400 to-emerald-400 hover:from-green-500 hover:to-emerald-500'
+                          } text-white`}
+                        >
+                          <ExternalLink className="w-3 h-3 mr-1" />
+                          Ver detalles
+                        </Button>
                       </div>
                     </Popup>
                   </Marker>
