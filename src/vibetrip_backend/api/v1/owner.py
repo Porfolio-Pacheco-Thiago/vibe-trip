@@ -23,7 +23,7 @@ from vibetrip_backend.core.mailer import create_verification_email_html, send_em
 from vibetrip_backend.core.security import hash_password
 from vibetrip_backend.core.storage import (
     delete_image_file,
-    save_upload_file,
+    save_owner_upload_file,
     validate_image_file,
 )
 from vibetrip_backend.db.session import get_session
@@ -129,7 +129,7 @@ async def _update_profile_picture(
             pass
 
     try:
-        image_url, file_size = await save_upload_file(profile_picture, owner_id)
+        image_url, file_size = await save_owner_upload_file(profile_picture, owner_id)
         owner.profile_picture_url = image_url
         owner.profile_picture_original_filename = profile_picture.filename or "unknown"
         owner.profile_picture_file_size = file_size
