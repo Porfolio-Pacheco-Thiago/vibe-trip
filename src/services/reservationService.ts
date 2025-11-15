@@ -50,6 +50,9 @@ export interface TourBasic {
  * This interface combines the common fields from both reservation types for the tourist view
  */
 export interface TouristReservation {
+  // Reservation ID from backend
+  id?: number;
+  
   // Common fields
   reservation_date: string;
   reservation_time: string;

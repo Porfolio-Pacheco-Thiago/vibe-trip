@@ -3,7 +3,7 @@
 
 import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
-import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewSummary } from '@/types/review';
+import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewCreate } from '@/types/review';
 
 // Helper for safe fetch
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -248,5 +248,144 @@ export const reviewService = {
     
     throw new Error('Not implemented yet');
   },
-};
 
+  /**
+   * Create a new review
+   * @param activityId - Restaurant or Tour ID
+   * @param data - Review data (rating, title, description, and optional reservation_id)
+   * @param isTour - Whether this is a tour review
+   * @param token - Auth token (required)
+   * @param userId - User ID
+   * @param userName - User's display name for the review
+   * @param userEmail - User's email for the review
+   * @returns Promise with created review
+   * 
+   * Note: The reservation_id field is optional and should be included when:
+   * - A tourist submits a review from their booking card (links review to reservation)
+   * When omitted:
+   * - Reviews submitted from restaurant/tour detail pages (general reviews)
+   * 
+   * Expected endpoint: POST /restaurants/{id}/reviews or POST /tours/{id}/reviews
+   * Request body: { rating, title, description, reservation_id? }
+   * Response: Review object with id, user info, timestamps, etc.
+   */
+  createReview: async (
+    activityId: number,
+    data: ReviewCreate,
+    isTour: boolean = false,
+    token: string,
+    userId: string,
+    userName?: string,
+    userEmail?: string
+  ): Promise<Review> => {
+    // TODO: Uncomment when backend endpoint is ready
+    // const endpoint = isTour 
+    //   ? `/tours/${activityId}/reviews`
+    //   : `/restaurants/${activityId}/reviews`;
+    // const url = buildApiUrl(endpoint);
+    // const headers: HeadersInit = {
+    //   'Content-Type': 'application/json',
+    //   'Authorization': `Bearer ${token}`
+    // };
+    // 
+    // const body = JSON.stringify({
+    //   rating: data.rating,
+    //   title: data.title,
+    //   description: data.description,
+    //   ...(data.reservation_id && { reservation_id: data.reservation_id }), // Include only if provided
+    // });
+    // 
+    // const res = await safeFetch(url, { 
+    //   method: 'POST', 
+    //   headers,
+    //   body 
+    // });
+    // 
+    // if (!res.ok) {
+    //   const errorData = await res.json().catch(() => ({}));
+    //   const errorMessage = extractErrorMessageFromResponse(errorData, 'No se pudo crear la reseña');
+    //   throw new Error(errorMessage);
+    // }
+    // 
+    // // Backend will validate:
+    // // - Title length: min 5 chars, max 200 chars
+    // // - Description word count: min 10 words, max 500 words
+    // // - Rating: between 1 and 5
+    // // If reservation_id provided, also validate ownership and uniqueness
+    // // If validation fails, backend returns error with specific message
+    // 
+    // return res.json();
+
+    // MOCK IMPLEMENTATION - Returns successful review creation
+    // This will be replaced with the actual API call above once backend is ready
+    const mockReview: Review = {
+      id: Math.floor(Math.random() * 1000000), // Generate random ID
+      ...(isTour ? { tour_id: activityId } : { restaurant_id: activityId }),
+      user_id: parseInt(userId, 10),
+      user_name: userName,
+      user_email: userEmail,
+      rating: data.rating,
+      title: data.title,
+      description: data.description,
+      created_at: new Date().toISOString(),
+      likes_count: 0,
+      user_liked: false,
+    };
+
+    return mockReview;
+  },
+
+  /**
+   * Check if a review exists for a specific reservation
+   * @param reservationId - Reservation ID
+   * @param isTour - Whether this is a tour reservation
+   * @param token - Auth token (required)
+   * @returns Promise<boolean> - true if review exists, false otherwise
+   * 
+   * TODO: Backend Implementation Required
+   * When the backend endpoint is ready, it should:
+   * 1. Accept a GET request to check if a review exists for a reservation
+   * 2. Return { exists: boolean, review_id?: number } 
+   * 3. Only return true if the current user submitted a review for this reservation
+   * 
+   * Expected endpoint: GET /reservations/{reservation_id}/review
+   * Response: { exists: boolean, review_id?: number }
+   */
+  checkReservationReview: async (
+    reservationId: number,
+    isTour: boolean = false,
+    token: string
+  ): Promise<boolean> => {
+    // TODO: Uncomment when backend endpoint is ready
+    // const endpoint = `/reservations/${reservationId}/review`;
+    // const url = buildApiUrl(endpoint);
+    // const headers: HeadersInit = {
+    //   'Content-Type': 'application/json',
+    //   'Authorization': `Bearer ${token}`
+    // };
+    // 
+    // try {
+    //   const res = await safeFetch(url, { headers });
+    //   
+    //   if (res.status === 404) {
+    //     return false; // No review found
+    //   }
+    //   
+    //   if (!res.ok) {
+    //     console.error('Error checking reservation review:', res.status);
+    //     return false; // Assume no review on error
+    //   }
+    //   
+    //   const data = await res.json();
+    //   return data.exists || false;
+    // } catch (error) {
+    //   console.error('Error checking reservation review:', error);
+    //   return false; // Assume no review on error
+    // }
+
+    // MOCK IMPLEMENTATION - Always returns false (no review exists)
+    // This allows users to submit reviews in the mock environment
+    console.log('🔍 [MOCK] Checking if review exists for reservation:', reservationId);
+    return false;
+  },
+};
