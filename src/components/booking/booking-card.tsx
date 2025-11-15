@@ -4,19 +4,32 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import {
   Calendar,
   Clock,
   Compass,
   Users,
   Utensils,
   Trash2,
+  MessageSquare,
 } from 'lucide-react';
 import { establishmentService } from '@/services/establishmentService';
 import { tourService } from '@/services/tourService';
+import { reviewService } from '@/services/reviewService';
 import { useState, useEffect } from 'react';
 import { toast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/auth-context';
+import ReviewInput from '@/components/reviews/review-input';
+import type { ReviewCreate } from '@/types/review';
 
 export interface Reservation {
+  id?: number; // Reservation ID from backend
   user_id?: number;
   tourist_id?: number;
   restaurant_id?: number;
@@ -38,13 +51,19 @@ export default function ReservationCard({
   token?: string;
   onCancel?: (reservation: Reservation) => Promise<void>;
 }) {
+  const { user } = useAuth();
   const [isCancelling, setIsCancelling] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [title, setTitle] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showReviewDialog, setShowReviewDialog] = useState(false);
+  const [hasReview, setHasReview] = useState(false);
+  const [checkingReview, setCheckingReview] = useState(false);
+  const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
   const reservationDate = new Date(`${reservation.reservation_date}T${reservation.reservation_time}`);
+  const isPastReservation = reservationDate < new Date(); // Check if reservation is in the past
 
   const handleCancelClick = async () => {
     if (!onCancel || isCancelling) return;
@@ -68,6 +87,69 @@ export default function ReservationCard({
       // Error handling is done in parent component
       setIsCancelling(false);
       setShowConfirm(false);
+    }
+  };
+
+  const handleReviewSubmit = async (reviewData: {
+    rating: number;
+    title: string;
+    description: string;
+    images: File[];
+  }) => {
+    if (!token || !user) {
+      toast({
+        title: 'Error',
+        description: 'Debes iniciar sesión para dejar una reseña',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsSubmittingReview(true);
+
+    try {
+      const isTour = !!reservation.tour_id;
+      const entityId = isTour ? reservation.tour_id : reservation.restaurant_id;
+
+      if (!entityId) {
+        throw new Error('No se pudo identificar el establecimiento');
+      }
+
+      const reviewCreateData: ReviewCreate = {
+        rating: reviewData.rating,
+        title: reviewData.title,
+        description: reviewData.description,
+        ...(isTour ? { tour_id: entityId } : { restaurant_id: entityId }),
+        reservation_id: reservation.id, // Link to reservation
+      };
+
+      await reviewService.createReview(
+        entityId,
+        reviewCreateData,
+        isTour,
+        token,
+        user.email, // Use email as user ID
+        `${user.first_name} ${user.last_name}`.trim() || user.name,
+        user.email
+      );
+
+      toast({
+        title: '¡Reseña enviada!',
+        description: 'Tu reseña se ha publicado correctamente',
+      });
+
+      // Update state to reflect that review has been submitted
+      setHasReview(true);
+      setShowReviewDialog(false);
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'No se pudo enviar la reseña';
+      toast({
+        title: 'Error',
+        description: errorMessage,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSubmittingReview(false);
     }
   };
   
@@ -110,6 +192,35 @@ export default function ReservationCard({
 
     fetchEntityTitle();
   }, [reservation.restaurant_id, reservation.tour_id, isTourist, token]);
+
+  // Check if review already exists for this reservation
+  useEffect(() => {
+    async function checkReview() {
+      // Only check for tourists with a valid reservation ID
+      if (!isTourist || !reservation.id || !token || !user || user.role !== 'tourist') {
+        return;
+      }
+
+      setCheckingReview(true);
+      try {
+        const isTour = !!reservation.tour_id;
+        const reviewExists = await reviewService.checkReservationReview(
+          reservation.id,
+          isTour,
+          token
+        );
+        setHasReview(reviewExists);
+      } catch (err) {
+        console.error('Error checking review:', err);
+        // On error, assume no review (allow user to try)
+        setHasReview(false);
+      } finally {
+        setCheckingReview(false);
+      }
+    }
+
+    checkReview();
+  }, [reservation.id, reservation.tour_id, isTourist, token, user]);
   
   return (
     <Card className="hover:shadow-lg transition-shadow">
@@ -199,7 +310,71 @@ export default function ReservationCard({
             </Button>
           </div>
         )}
+
+        {/* Leave Review Button - only show for tourists with past reservations */}
+        {isTourist && user?.role === 'tourist' && reservation.id && isPastReservation && (
+          <div className={onCancel ? 'pt-2' : 'pt-2 border-t'}>
+            {checkingReview ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full gap-2"
+                disabled
+              >
+                <LoadingSpinner size="sm" />
+                Verificando...
+              </Button>
+            ) : hasReview ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full gap-2 cursor-not-allowed opacity-60"
+                disabled
+                title="Ya has dejado una reseña para esta reserva"
+              >
+                <MessageSquare className="h-4 w-4" />
+                Reseña enviada
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full gap-2 text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
+                onClick={() => setShowReviewDialog(true)}
+              >
+                <MessageSquare className="h-4 w-4" />
+                Dejar reseña
+              </Button>
+            )}
+          </div>
+        )}
       </CardContent>
+
+      {/* Review Dialog */}
+      <Dialog open={showReviewDialog} onOpenChange={setShowReviewDialog}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="sr-only">
+              Dejar reseña
+            </DialogTitle>
+            <DialogDescription>
+              Comparte tu experiencia sobre {title || 'esta actividad'}
+            </DialogDescription>
+          </DialogHeader>
+          
+          {reservation.restaurant_id || reservation.tour_id ? (
+            <ReviewInput
+              entityId={reservation.tour_id || reservation.restaurant_id || 0}
+              isTour={!!reservation.tour_id}
+              onReviewSubmit={handleReviewSubmit}
+            />
+          ) : (
+            <p className="text-muted-foreground">
+              No se pudo cargar el formulario de reseña.
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

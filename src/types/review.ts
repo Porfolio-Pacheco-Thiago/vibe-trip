@@ -63,6 +63,7 @@ export interface ReviewCreate {
   rating: number;
   title: string;
   description: string;
+  reservation_id?: number; // Optional: Links review to a specific reservation
 }
 
 /**

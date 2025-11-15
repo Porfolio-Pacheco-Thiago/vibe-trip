@@ -461,7 +461,7 @@ export default function ReviewInput({
                 className={cn(
                     "w-full font-semibold shadow-lg transition-all duration-300",
                     isTour 
-                    ? "h-14 rounded-xl bg-gradient-to-r from-cyan-500 to-teal-500 hover:from-cyan-600 hover:to-teal-600 text-base font-bold text-white shadow-xl hover:shadow-2xl hover:scale-[1.03] active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 group relative overflow-hidden"
+                    ? "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 py-6"
                     : "bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white py-6"
                 )}
                 >
