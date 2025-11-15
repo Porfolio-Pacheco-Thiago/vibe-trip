@@ -301,9 +301,10 @@ export default function ReservationCard({
             <Button
               size="sm"
               variant="outline"
-              className="w-full gap-2 text-destructive hover:bg-destructive hover:text-destructive-foreground"
+              className="w-full gap-2 text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-50 disabled:cursor-not-allowed"
               onClick={handleCancelClick}
-              disabled={isCancelling}
+              disabled={isCancelling || isPastReservation}
+              title={isPastReservation ? 'No se pueden cancelar reservas pasadas' : ''}
             >
               <Trash2 className="h-4 w-4" />
               {isCancelling ? 'Cancelando...' : 'Cancelar reserva'}
