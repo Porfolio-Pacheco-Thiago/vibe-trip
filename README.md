@@ -22,3 +22,5 @@ Proyecto web tipo TripAdvisor. Moderno, responsive, accesible y preparado para a
 ---
 
 Sigue las instrucciones de `.github/instructions/VibeTripInstrucciones.instructions.md` para mantener el estilo y calidad del proyecto.
+
+
