@@ -25,6 +25,11 @@ export default function ActivityList({
   const [activitiesWithImages, setActivitiesWithImages] = useState<Activity[]>(activities);
   const [isLoadingImages, setIsLoadingImages] = useState(false);
 
+  // Actualizar inmediatamente cuando cambia el array de actividades
+  useEffect(() => {
+    setActivitiesWithImages(activities);
+  }, [activities]);
+
   // Cargar imágenes para las actividades visibles
   useEffect(() => {
     const loadImages = async () => {

@@ -503,24 +503,31 @@ export const establishmentService = {
   },
 
   // GET /api/v1/tours/ - Listar todos los tours
-  listTours: async (token: string): Promise<TourOut[]> => {
-    const res = await safeFetch(
-      buildApiUrl('/tours/'),
-      {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      }
-    );
+  listTours: async (token?: string): Promise<TourOut[]> => {
+    try {
+      const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+      
+      const res = await safeFetch(
+        buildApiUrl('/tours/'),
+        {
+          method: 'GET',
+          headers,
+        }
+      );
 
-    if (!res.ok) {
-      console.warn('No se pudieron obtener los tours');
+      if (!res.ok) {
+        const errorText = await res.text();
+        console.warn(`No se pudieron obtener los tours. Status: ${res.status}`, errorText);
+        return [];
+      }
+
+      const data = await res.json();
+      return data as TourOut[];
+    } catch (error) {
+      console.error('Error en listTours:', error);
+      // Retornar array vacío en vez de propagar el error
       return [];
     }
-
-    const data = await res.json();
-    return data as TourOut[];
   },
 
   // GET /api/v1/tours/agency/{agency_id} - Obtener tours de una agencia
@@ -1245,10 +1252,11 @@ export const establishmentService = {
 
   // GET /api/v1/restaurants/{restaurant_id}/availability - Obtener horarios (for restaurants)
   // GET /api/v1/tours-agencies/{tours_agency_id}/availability - Obtener horarios (for tours agencies)
+  // Retorna null si no hay horarios definidos (404)
   getOpeningHours: async (
     establishmentId: number,
     establishmentType: 'restaurant' | 'tours_agency'
-  ): Promise<EstablishmentAvailabilityOut> => {
+  ): Promise<EstablishmentAvailabilityOut | null> => {
     const endpoint = establishmentType === 'restaurant' 
       ? `/restaurants/${establishmentId}/availability`
       : `/tours-agencies/${establishmentId}/availability`;
@@ -1270,9 +1278,9 @@ export const establishmentService = {
 
     if (!res.ok) {
       if (res.status === 404) {
-        throw new Error(
-          'No se encontraron horarios para este establecimiento.'
-        );
+        // No hay horarios definidos - esto es válido, no es un error
+        console.info('No hay horarios definidos para este establecimiento (404)');
+        return null;
       }
       const msg = extractErrorMessageFromResponse(
         responseData,

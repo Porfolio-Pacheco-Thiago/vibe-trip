@@ -106,7 +106,7 @@ export default function BusinessProfileEditor() {
   const router = useRouter();
   const pathname = usePathname();
   const params = useParams();
-  const establishmentId = Number(params.id);
+  const establishmentId = params?.id ? Number(params.id) : 0;
   const { token, user } = useAuth();
   const { showAlert } = useAlert();
   const [showPreview, setShowPreview] = useState(false)
@@ -411,7 +411,14 @@ export default function BusinessProfileEditor() {
         setProfile(newProfile);
         // --- Precargar horarios ---
         try {
-          const horariosData: Record<string, any> = await establishmentService.getOpeningHours(establishmentId, establishmentType);
+          const horariosData = await establishmentService.getOpeningHours(establishmentId, establishmentType);
+          
+          // Si no hay horarios definidos (null), no hacer nada
+          if (!horariosData) {
+            console.info('No hay horarios definidos aún para este establecimiento');
+            setHasExistingSchedule(false);
+            return;
+          }
           
           // Si llegamos aquí, significa que ya existen horarios
           setHasExistingSchedule(true);
@@ -430,7 +437,7 @@ export default function BusinessProfileEditor() {
           
           const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
           diasMap.forEach((dia, idx) => {
-            const dayData = horariosData[dia];
+            const dayData = (horariosData as any)[dia];
             if (dayData && typeof dayData.opening_hour === 'number' && typeof dayData.closing_hour === 'number') {
               const inicio = hourToTimeString(dayData.opening_hour);
               const fin = hourToTimeString(dayData.closing_hour);
@@ -1645,7 +1652,26 @@ export default function BusinessProfileEditor() {
                       min="1"
                       max="10000"
                       value={profile.capacity || ''}
-                      onChange={(e) => handleInputChange("capacity", e.target.value ? Number(e.target.value) : undefined)}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        // Permitir campo vacío
+                        if (!value) {
+                          handleInputChange("capacity", undefined);
+                          return;
+                        }
+                        // Convertir a número y validar
+                        const num = parseInt(value, 10);
+                        if (!isNaN(num) && num >= 1 && num <= 10000) {
+                          handleInputChange("capacity", num);
+                        }
+                      }}
+                      onBlur={(e) => {
+                        // Al perder foco, normalizar el valor
+                        const value = e.target.value;
+                        if (value && profile.capacity) {
+                          e.target.value = String(profile.capacity);
+                        }
+                      }}
                       placeholder="Ej: 50"
                       className="mt-1.5"
                     />
