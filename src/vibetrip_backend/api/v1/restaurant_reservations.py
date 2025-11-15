@@ -52,21 +52,8 @@ async def get_restaurant_reservations(
                 detail="No hay reservas para este restaurante",
             )
         
-        # Add review_id to each reservation
-        result_list = []
-        for reservation in list_reservations:
-            reservation_dict = {
-                "id": reservation.id,
-                "user_id": reservation.user_id,
-                "restaurant_id": reservation.restaurant_id,
-                "reservation_date": reservation.reservation_date,
-                "reservation_time": reservation.reservation_time,
-                "attendees": reservation.attendees,
-                "review_id": reservation.review.id if reservation.review else None,
-            }
-            result_list.append(reservation_dict)
-        
-        return result_list
+        # Use Pydantic schema for serialization
+        return [RestaurantReservationOut.from_orm(reservation) for reservation in list_reservations]
     except HTTPException:
         raise
     except Exception as e:

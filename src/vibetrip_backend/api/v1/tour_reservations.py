@@ -66,16 +66,10 @@ async def get_tour_reservations(
         # Add review_id to each reservation
         result_list = []
         for reservation in reservations:
-            reservation_dict = {
-                "id": reservation.id,
-                "tourist_id": reservation.tourist_id,
-                "tour_id": reservation.tour_id,
-                "reservation_date": reservation.reservation_date,
-                "reservation_time": reservation.reservation_time,
-                "attendees": reservation.attendees,
-                "review_id": reservation.review.id if reservation.review else None,
-            }
-            result_list.append(reservation_dict)
+            reservation_out = TourReservationBaseOut.from_orm(reservation)
+            # Set review_id if not handled by from_orm
+            reservation_out.review_id = reservation.review.id if reservation.review else None
+            result_list.append(reservation_out)
         
         return result_list
 
