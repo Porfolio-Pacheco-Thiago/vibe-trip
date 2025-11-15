@@ -172,15 +172,21 @@ export default function RestaurantsPage() {
       return rating >= filters.rating.min && rating <= filters.rating.max;
     });
 
-    // Location filters (ciudad/país)
+    // Location filters (país/ciudad/barrio)
+    if (filters.location.country) {
+      result = result.filter((restaurant) =>
+        restaurant.country?.toLowerCase().includes(filters.location.country.toLowerCase())
+      );
+    }
     if (filters.location.city) {
       result = result.filter((restaurant) =>
         restaurant.locality?.toLowerCase().includes(filters.location.city.toLowerCase())
       );
     }
-    if (filters.location.country) {
+    if (filters.location.neighborhood) {
       result = result.filter((restaurant) =>
-        restaurant.country?.toLowerCase().includes(filters.location.country.toLowerCase())
+        restaurant.postal_code?.toLowerCase().includes(filters.location.neighborhood.toLowerCase()) ||
+        restaurant.formatted_address?.toLowerCase().includes(filters.location.neighborhood.toLowerCase())
       );
     }
 
@@ -257,10 +263,12 @@ export default function RestaurantsPage() {
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (filters.location.country || filters.location.city) count++;
+    if (filters.location.neighborhood) count++;
     if (filters.rating.min !== 1 || filters.rating.max !== 5) count++;
     if (mapBounds) count++;
+    if (userLocation && !mapBounds) count++; // Solo contar si no hay mapa activo
     return count;
-  }, [filters, mapBounds]);
+  }, [filters, mapBounds, userLocation]);
 
   const clearAllFilters = () => {
     setSearchQuery('');
@@ -269,6 +277,7 @@ export default function RestaurantsPage() {
       rating: { min: 1, max: 5 },
     });
     setMapBounds(null);
+    setUserLocation(null);
     setDisplayedCount(PAGE_SIZE);
   };
 
@@ -539,6 +548,23 @@ export default function RestaurantsPage() {
                   </button>
                 </span>
               )}
+              {filters.location.neighborhood && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded-full text-sm font-medium">
+                  <MapPin className="w-3 h-3" />
+                  Barrio: {filters.location.neighborhood}
+                  <button
+                    onClick={() =>
+                      setFilters((f) => ({
+                        ...f,
+                        location: { ...f.location, neighborhood: '' },
+                      }))
+                    }
+                    className="ml-1 hover:text-purple-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
               {mapBounds && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm font-medium">
                   <MapPin className="w-3 h-3" />
@@ -546,6 +572,18 @@ export default function RestaurantsPage() {
                   <button
                     onClick={() => setMapBounds(null)}
                     className="ml-1 hover:text-blue-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {userLocation && !mapBounds && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded-full text-sm font-medium">
+                  <Navigation className="w-3 h-3" />
+                  A 10 km de tu ubicación
+                  <button
+                    onClick={() => setUserLocation(null)}
+                    className="ml-1 hover:text-green-600"
                   >
                     <X className="w-3 h-3" />
                   </button>

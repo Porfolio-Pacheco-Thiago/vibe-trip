@@ -1,14 +1,8 @@
 'use client';
 
-import { locations } from '@/lib/activities-data';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 interface LocationFilterProps {
   country: string;
@@ -29,80 +23,52 @@ export default function LocationFilter({
   onNeighborhoodChange,
   onClear,
 }: LocationFilterProps) {
-  const countries = Object.keys(locations);
-  const cities =
-    country && locations[country as keyof typeof locations]
-      ? Object.keys(
-          ((locations as Record<string, unknown>)[country] as Record<
-            string,
-            unknown
-          >) || {}
-        )
-      : [];
-  const neighborhoods: string[] =
-    country &&
-    city &&
-    (
-      (locations as Record<string, unknown>)[country] as Record<
-        string,
-        string[]
-      >
-    )[city]
-      ? (
-          (locations as Record<string, unknown>)[country] as Record<
-            string,
-            string[]
-          >
-        )[city]
-      : [];
+  // Usar inputs de texto para búsqueda flexible en lugar de dropdowns estáticos
+  // Esto permite buscar cualquier ubicación en la base de datos
 
   return (
     <div className="space-y-3">
       <h3 className="font-semibold text-foreground">Ubicación</h3>
 
-      <div className="space-y-2">
-        <Select value={country} onValueChange={onCountryChange}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="País" />
-          </SelectTrigger>
-          <SelectContent>
-            {countries.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="space-y-3">
+        <div className="space-y-1.5">
+          <Label htmlFor="country" className="text-sm text-muted-foreground">
+            País
+          </Label>
+          <Input
+            id="country"
+            value={country}
+            onChange={(e) => onCountryChange(e.target.value)}
+            placeholder="Ej: Argentina, Uruguay..."
+            className="w-full"
+          />
+        </div>
 
-        <Select value={city} onValueChange={onCityChange} disabled={!country}>
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Ciudad" />
-          </SelectTrigger>
-          <SelectContent>
-            {cities.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="space-y-1.5">
+          <Label htmlFor="city" className="text-sm text-muted-foreground">
+            Ciudad
+          </Label>
+          <Input
+            id="city"
+            value={city}
+            onChange={(e) => onCityChange(e.target.value)}
+            placeholder="Ej: Buenos Aires, Montevideo..."
+            className="w-full"
+          />
+        </div>
 
-        <Select
-          value={neighborhood}
-          onValueChange={onNeighborhoodChange}
-          disabled={!city}
-        >
-          <SelectTrigger className="w-full">
-            <SelectValue placeholder="Localidad/Barrio" />
-          </SelectTrigger>
-          <SelectContent>
-            {neighborhoods.map((n: string) => (
-              <SelectItem key={n} value={n}>
-                {n}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="space-y-1.5">
+          <Label htmlFor="neighborhood" className="text-sm text-muted-foreground">
+            Localidad/Barrio
+          </Label>
+          <Input
+            id="neighborhood"
+            value={neighborhood}
+            onChange={(e) => onNeighborhoodChange(e.target.value)}
+            placeholder="Ej: Palermo, Pocitos..."
+            className="w-full"
+          />
+        </div>
       </div>
 
       {(country || city || neighborhood) && (

@@ -360,8 +360,9 @@ export default function ToursPage() {
     if (filters.rating.min !== 1 || filters.rating.max !== 5) count++;
     if (filters.price.min !== 0 || filters.price.max !== 10000) count++;
     if (mapBounds) count++;
+    if (userLocation && !mapBounds) count++; // Solo contar si no hay mapa activo
     return count;
-  }, [filters, mapBounds]);
+  }, [filters, mapBounds, userLocation]);
 
   const clearAllFilters = () => {
     setSearchQuery('');
@@ -371,6 +372,7 @@ export default function ToursPage() {
       price: { min: 0, max: 10000 },
     });
     setMapBounds(null);
+    setUserLocation(null);
     setDisplayedCount(PAGE_SIZE);
   };
 
@@ -695,6 +697,18 @@ export default function ToursPage() {
                   <button
                     onClick={() => setMapBounds(null)}
                     className="ml-1 hover:text-blue-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {userLocation && !mapBounds && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-teal-100 dark:bg-teal-900 text-teal-800 dark:text-teal-200 rounded-full text-sm font-medium">
+                  <Navigation className="w-3 h-3" />
+                  A 10 km de tu ubicación
+                  <button
+                    onClick={() => setUserLocation(null)}
+                    className="ml-1 hover:text-teal-600"
                   >
                     <X className="w-3 h-3" />
                   </button>
