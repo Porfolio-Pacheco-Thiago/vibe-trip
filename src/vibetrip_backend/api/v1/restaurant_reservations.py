@@ -113,6 +113,7 @@ async def create_restaurant_reservation(
             user_id=current_tourist.id,
             reservation_date=reservation_in.reservation_date,
             reservation_time=reservation_in.reservation_time,
+            reservation_duration = slot.duration,
             attendees=reservation_in.attendees
         )
 

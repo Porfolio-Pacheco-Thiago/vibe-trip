@@ -380,7 +380,10 @@ async def get_restaurant_availability_slots(
             # If slot entry exists in DB, use its current_capacity
             # Otherwise, use max capacity from availability config
             if slot_time in existing_slots:
-                available_capacity = existing_slots[slot_time]
+                if(existing_slots[slot_time] < 0):
+                    available_capacity = 0
+                else:
+                    available_capacity = existing_slots[slot_time]
             else:
                 available_capacity = slot_capacity
             
@@ -806,6 +809,7 @@ async def update_restaurant_availability(
                     slot_date=current_date,
                     start_time=current_time.time(),
                     current_capacity=payload.capacity,
+                    duration = payload.duration
                 ))
                 current_time += timedelta(hours=duration_hours)
 
@@ -821,6 +825,9 @@ async def update_restaurant_availability(
 
     
     for reservation in reservations:
+        if reservation.reservation_duration != availability.duration:
+            continue
+
         slotsBase = await db.execute(
             select(RestaurantSlot)
             .where(RestaurantSlot.slot_date == reservation.reservation_date)

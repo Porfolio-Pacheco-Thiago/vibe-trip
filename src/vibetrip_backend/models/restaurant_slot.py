@@ -18,6 +18,7 @@ class RestaurantSlot(Base):
     restaurant_id: Mapped[int] = mapped_column(ForeignKey("restaurants.id"), nullable=False, index=True)
     slot_date: Mapped[date] = mapped_column(Date, nullable=False)
     start_time: Mapped[time] = mapped_column(Time, nullable=False)
+    duration: Mapped[int] = mapped_column(Integer, nullable=False) 
     current_capacity: Mapped[int] = mapped_column(Integer, nullable=False)
 
     __table_args__ = (
