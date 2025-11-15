@@ -1,7 +1,7 @@
 """update tables
 
 Revision ID: 8df06c880940
-Revises: 7efb868e91fc
+Revises: ff57da73e82d
 Create Date: 2025-11-15 14:46:22.828392
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = '8df06c880940'
-down_revision: Union[str, Sequence[str], None] = '7efb868e91fc'
+down_revision: Union[str, Sequence[str], None] = 'ff57da73e82d'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
