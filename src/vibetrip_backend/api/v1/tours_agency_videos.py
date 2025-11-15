@@ -9,10 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from vibetrip_backend.core.security import get_current_owner
 from vibetrip_backend.core.storage import (
-    MAX_VIDEOS_PER_ESTABLISHMENT,
+    MAX_VIDEOS_PER_TOUR_AGENCY,
     delete_video_file,
     resolve_video_path,
-    save_establishment_video_file,
+    save_tour_agency_video_file,
     validate_video_file,
 )
 from vibetrip_backend.db.session import get_session
@@ -73,10 +73,10 @@ async def upload_tours_agency_video(
     )
     video_count = count_result.scalar_one()
     
-    if video_count >= MAX_VIDEOS_PER_ESTABLISHMENT:
+    if video_count >= MAX_VIDEOS_PER_TOUR_AGENCY:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Se ha alcanzado el límite máximo de {MAX_VIDEOS_PER_ESTABLISHMENT} videos por agencia de tours",
+            detail=f"Se ha alcanzado el límite máximo de {MAX_VIDEOS_PER_TOUR_AGENCY} videos por agencia de tours",
         )
     
     # Validate file
@@ -84,7 +84,7 @@ async def upload_tours_agency_video(
     
     # Save file to disk and extract duration
     try:
-        video_url, file_size, duration = await save_establishment_video_file(file, tours_agency_id)
+        video_url, file_size, duration = await save_tour_agency_video_file(file, tours_agency_id)
     except HTTPException:
         raise
     except Exception as e:

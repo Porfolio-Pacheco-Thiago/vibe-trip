@@ -9,10 +9,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from vibetrip_backend.core.security import get_current_owner
 from vibetrip_backend.core.storage import (
-    MAX_IMAGES_PER_ESTABLISHMENT,
+    MAX_IMAGES_PER_TOUR,
     delete_image_file,
     resolve_image_path,
-    save_upload_file,
+    save_tour_image_file,
     validate_image_file,
 )
 from vibetrip_backend.db.session import get_session
@@ -79,10 +79,10 @@ async def upload_tour_image(
     )
     image_count = count_result.scalar_one()
     
-    if image_count >= MAX_IMAGES_PER_ESTABLISHMENT:
+    if image_count >= MAX_IMAGES_PER_TOUR:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Se ha alcanzado el límite máximo de {MAX_IMAGES_PER_ESTABLISHMENT} imágenes por tour",
+            detail=f"Se ha alcanzado el límite máximo de {MAX_IMAGES_PER_TOUR} imágenes por tour",
         )
     
     # Validate file
@@ -90,7 +90,7 @@ async def upload_tour_image(
     
     # Save file to disk
     try:
-        image_url, file_size = await save_upload_file(file, tour_id)
+        image_url, file_size = await save_tour_image_file(file, tour_id)
     except HTTPException:
         raise
     except Exception as e:
