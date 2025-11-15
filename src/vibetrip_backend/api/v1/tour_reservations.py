@@ -66,8 +66,8 @@ async def get_tour_reservations(
         # Add review_id to each reservation
         result_list = []
         for reservation in reservations:
-            reservation_out = TourReservationBaseOut.from_orm(reservation)
-            # Set review_id if not handled by from_orm
+            reservation_out = TourReservationBaseOut.model_validate(reservation)
+            # Set review_id if not handled by model_validate
             reservation_out.review_id = reservation.review.id if reservation.review else None
             result_list.append(reservation_out)
         

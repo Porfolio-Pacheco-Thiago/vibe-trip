@@ -53,7 +53,7 @@ async def get_restaurant_reservations(
             )
         
         # Use Pydantic schema for serialization
-        return [RestaurantReservationOut.from_orm(reservation) for reservation in list_reservations]
+        return [RestaurantReservationOut.model_validate(reservation) for reservation in list_reservations]
     except HTTPException:
         raise
     except Exception as e:

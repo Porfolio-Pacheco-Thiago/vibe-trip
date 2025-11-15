@@ -8,7 +8,7 @@ class TourReservationBase(BaseModel):
     attendees: int
 
     class Config:
-        orm_mode = True
+        from_attributes = True
 
 class TourReservationBaseOut(BaseModel):
     id: int
@@ -20,4 +20,4 @@ class TourReservationBaseOut(BaseModel):
     review_id: int | None = None
 
     class Config:
-        orm_mode = True
+        from_attributes = True
