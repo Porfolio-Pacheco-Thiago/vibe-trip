@@ -3,7 +3,7 @@
  * Maneja todas las operaciones relacionadas con el perfil del propietario/empresa
  */
 
-import { buildApiUrl } from '@/lib/api-config';
+import { buildApiUrl, buildImageUrl } from '@/lib/api-config';
 
 // Helper para normalizar errores de red (misma implementación que en otros servicios)
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -273,54 +273,16 @@ export const ownerService = {
 
   /**
    * Construir URL completa para la foto de perfil del owner
-   * El backend devuelve una ruta relativa, necesitamos construir la URL completa
+   * El backend devuelve una ruta relativa como "uploads/owners/1_xxx.png"
+   * Las imágenes se sirven directamente desde el dominio (sin /api/v1/)
    * 
-   * IMPORTANTE: El backend devuelve URLs con /uploads/establishments/ pero las imágenes
-   * de owners están en /uploads/owners/. Este helper corrige automáticamente.
+   * Usa buildImageUrl() que maneja correctamente las rutas de imágenes
    */
   getOwnerProfilePictureUrl: (profilePictureUrl: string | null | undefined): string | null => {
     if (!profilePictureUrl || profilePictureUrl.trim() === '') {
       return null;
     }
     
-    let url = profilePictureUrl.trim();
-    
-    // Si ya es una URL completa (http/https), retornarla tal cual
-    // (asumimos que si es una URL completa, ya está correcta o es externa)
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return url;
-    }
-    
-    // NORMALIZAR LA RUTA
-    // 1. Remover /api/v1 si existe al inicio
-    if (url.startsWith('/api/v1/')) {
-      url = url.replace('/api/v1/', '');
-    } else if (url.startsWith('api/v1/')) {
-      url = url.replace('api/v1/', '');
-    }
-    
-    // 2. Remover múltiples slashes al inicio
-    url = url.replace(/^\/+/, '');
-    
-    // 3. FIX DEL BUG DEL BACKEND: Reemplazar "uploads/establishments/" por "uploads/owners/"
-    // El backend guarda en owners pero devuelve establishments en la URL
-    if (url.includes('uploads/establishments/')) {
-      url = url.replace('uploads/establishments/', 'uploads/owners/');
-    }
-    
-    // 4. Asegurar que la ruta empiece con "uploads/owners/"
-    if (!url.startsWith('uploads/owners/')) {
-      // Si empieza con "uploads/" pero no tiene "owners", agregarlo
-      if (url.startsWith('uploads/')) {
-        url = url.replace('uploads/', 'uploads/owners/');
-      } 
-      // Si no empieza con uploads, agregar la ruta completa
-      else {
-        url = `uploads/owners/${url}`;
-      }
-    }
-    
-    // 5. Construir la URL completa con el dominio del API
-    return buildApiUrl(`/${url}`);
+    return buildImageUrl(profilePictureUrl.trim());
   },
 };
