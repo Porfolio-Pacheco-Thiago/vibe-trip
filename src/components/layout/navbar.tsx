@@ -164,15 +164,18 @@ export function Navbar() {
 
   // Calcular enlaces de navegación según el rol del usuario
   const navItems = useMemo(() => {
-    // For company users, change "Inicio" to point to /company
+    console.log('NavBar - isLoggedIn:', isLoggedIn, 'user role:', user?.role);
+    // For company users, show private views of their establishments
     if (isLoggedIn && user?.role === 'company') {
+      console.log('NavBar - Using company navigation');
       return [
         { href: '/company', label: 'Inicio' },
-        { href: '/restaurant', label: 'Restaurantes' },
-        { href: '/tour', label: 'Tours' },
+        { href: '/company/restaurants', label: 'Restaurantes' },
+        { href: '/company/agencies', label: 'Tours' },
       ];
     }
     // For all other users (tourists and non-logged in), use base navigation
+    console.log('NavBar - Using base navigation');
     return baseNavItems;
   }, [isLoggedIn, user?.role]);
 
