@@ -72,15 +72,9 @@ function UserMenu({ user, onLogout, establishmentId, establishmentType, pathname
           </div>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
-            <Link href="/tourist/profile" className="cursor-pointer">
+            <Link href="/tourist/dashboard" className="cursor-pointer">
               <User className="mr-2 h-4 w-4" />
-              Mis Datos
-            </Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href="/tourist" className="cursor-pointer">
-              <Settings className="mr-2 h-4 w-4" />
-              Dashboard
+              Mi Cuenta
             </Link>
           </DropdownMenuItem>
           <DropdownMenuSeparator />
@@ -164,12 +158,12 @@ export function Navbar() {
 
   // Calcular enlaces de navegación según el rol del usuario
   const navItems = useMemo(() => {
-    // For company users, change "Inicio" to point to /company
+    // For company users, show private views of their establishments
     if (isLoggedIn && user?.role === 'company') {
       return [
         { href: '/company', label: 'Inicio' },
-        { href: '/restaurant', label: 'Restaurantes' },
-        { href: '/tour', label: 'Tours' },
+        { href: '/company/restaurants', label: 'Restaurantes' },
+        { href: '/company/agencies', label: 'Tours' },
       ];
     }
     // For all other users (tourists and non-logged in), use base navigation
@@ -323,12 +317,12 @@ export function Navbar() {
                             {user.role === 'tourist' && (
                               <>
                                 <Link
-                                  href="/tourist/profile"
+                                  href="/tourist/dashboard"
                                   onClick={() => setOpen(false)}
                                   className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-foreground/85 transition hover:bg-accent"
                                 >
                                   <User className="h-4 w-4" />
-                                  Mis Datos
+                                  Mi Cuenta
                                 </Link>
                               </>
                             )}

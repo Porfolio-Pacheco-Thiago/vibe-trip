@@ -1,0 +1,232 @@
+'use client';
+
+import { useParams } from 'next/navigation';
+import { RouteGuard } from '@/components/auth/route-guard';
+import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useAuth } from '@/contexts/auth-context';
+import {
+  Card,
+  CardContent,
+} from '@/components/ui/card';
+import { BackButton } from '@/components/shared';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { AlertCircle } from 'lucide-react';
+import { reservationService, TourReservationOut } from '@/services/reservationService';
+import { tourService } from '@/services/tourService';
+import { toast } from '@/hooks/use-toast';
+import ReservationCard from '@/components/booking/booking-card';
+import BookingFilter, { BookingFilterType } from '@/components/booking/booking-filter';
+
+export default function TourReservationsDetailPage() {
+  const params = useParams();
+  const agencyId = Number(params.id);
+  const tourId = Number(params.tourId);
+  const { token } = useAuth();
+  
+  const [reservations, setReservations] = useState<TourReservationOut[]>([]);
+  const [tourTitle, setTourTitle] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
+
+  const fetchData = useCallback(async () => {
+    if (!token) {
+      setError('No authentication token available');
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setLoading(true);
+      setError(null);
+
+      // Fetch tour details
+      const tour = await tourService.getTourById(tourId);
+      setTourTitle(tour.title);
+
+      // Fetch reservations
+      const fetchedReservations = await reservationService.getTourReservations(tourId, token);
+      
+      // Return all reservations - let component handle filtering
+      setReservations(fetchedReservations);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Error al cargar las reservas'
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [token, tourId]);
+
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
+
+  const cancelReservation = useCallback(
+    async (reservation: TourReservationOut) => {
+      if (!token) {
+        toast({
+          title: 'Error',
+          description: 'No hay token de autenticación disponible',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      try {
+        // Call mocked cancellation service
+        await reservationService.cancelTourReservation(
+          reservation.tour_id,
+          reservation.reservation_date,
+          reservation.reservation_time,
+          token
+        );
+
+        // Remove from local state
+        setReservations((prev) =>
+          prev.filter(
+            (r) =>
+              r.reservation_date !== reservation.reservation_date ||
+              r.reservation_time !== reservation.reservation_time
+          )
+        );
+
+        // Show success toast
+        toast({
+          title: 'Reserva cancelada',
+          description:
+            'La reserva ha sido cancelada exitosamente. El horario está disponible nuevamente.',
+          variant: 'default',
+        });
+      } catch (err) {
+        toast({
+          title: 'Error al cancelar',
+          description:
+            err instanceof Error ? err.message : 'No se pudo cancelar la reserva',
+          variant: 'destructive',
+        });
+        throw err; // Re-throw to allow component to handle it
+      }
+    },
+    [token]
+  );
+
+  // Filter reservations based on selected filter
+  const filteredReservations = useMemo(() => {
+    const now = new Date();
+    
+    return reservations.filter((res) => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      
+      if (selectedFilter === 'active') {
+        return resDate >= now;
+      } else if (selectedFilter === 'past') {
+        return resDate < now;
+      }
+      return true; // 'all'
+    });
+  }, [reservations, selectedFilter]);
+
+  // Calculate counts for each filter
+  const counts = useMemo(() => {
+    const now = new Date();
+    const active = reservations.filter(res => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate >= now;
+    }).length;
+    const past = reservations.filter(res => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate < now;
+    }).length;
+    
+    return {
+      all: reservations.length,
+      active,
+      past,
+    };
+  }, [reservations]);
+
+  if (loading) {
+    return (
+      <RouteGuard requiredRole="company">
+        <div className="container mx-auto py-8 px-4">
+          <div className="flex items-center justify-center min-h-[400px]">
+            <LoadingSpinner size="lg" />
+          </div>
+        </div>
+      </RouteGuard>
+    );
+  }
+
+  if (error) {
+    return (
+      <RouteGuard requiredRole="company">
+        <div className="container mx-auto py-8 px-4">
+          <Card className="border-destructive">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2 text-destructive">
+                <AlertCircle className="h-5 w-5" />
+                <p>{error}</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </RouteGuard>
+    );
+  }
+
+  return (
+    <RouteGuard requiredRole="company">
+      <div className="container mx-auto py-8 px-4">
+        <div className="mb-8">
+          <BackButton className="mb-8" />
+          <h1 className="text-3xl font-bold tracking-tight mb-2">
+            Reservas: {tourTitle}
+          </h1>
+          <p className="text-muted-foreground">
+            {filteredReservations.length}{' '}
+            {filteredReservations.length === 1 ? 'reserva' : 'reservas'}
+            {selectedFilter !== 'all' && ` ${selectedFilter === 'active' ? 'activa' : 'pasada'}${filteredReservations.length !== 1 ? 's' : ''}`}
+          </p>
+        </div>
+
+        <BookingFilter
+          selectedFilter={selectedFilter}
+          onFilterChange={setSelectedFilter}
+          counts={counts}
+        />
+
+        {filteredReservations.length === 0 ? (
+          <Card className="py-12">
+            <CardContent className="text-center">
+              <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <h3 className="text-lg font-semibold mb-2">
+                No hay reservas {selectedFilter === 'active' ? 'activas' : selectedFilter === 'past' ? 'pasadas' : ''}
+              </h3>
+              <p className="text-muted-foreground">
+                {selectedFilter === 'active' 
+                  ? 'Las nuevas reservas para este tour aparecerán aquí' 
+                  : selectedFilter === 'past'
+                  ? 'No hay reservas pasadas para este tour'
+                  : 'No hay reservas para este tour'}
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {filteredReservations.map((reservation, index) => (
+              <ReservationCard
+                key={index}
+                reservation={reservation}
+                onCancel={async (res) => {
+                  // Cast back to TourReservationOut for the cancelReservation function
+                  await cancelReservation(res as any);
+                }}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </RouteGuard>
+  );
+}

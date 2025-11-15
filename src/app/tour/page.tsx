@@ -10,10 +10,11 @@ import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
 import LocationFilter from '@/components/filters/location-filter';
 import RatingFilter from '@/components/filters/rating-filter';
+import PriceFilter from '@/components/filters/price-filter';
 import { ActivityListLoading } from '@/components/activities/shared/activity-loading-states';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
-import { SlidersHorizontal, X, MapPin, Star, Navigation, Compass } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, Navigation, Compass, DollarSign } from 'lucide-react';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
 const InteractiveSearchMap = dynamic(
@@ -37,6 +38,7 @@ export default function ToursPage() {
   const [filters, setFilters] = useState({
     location: { country: '', city: '', neighborhood: '' },
     rating: { min: 1, max: 5 },
+    price: { min: 0, max: 10000 },
   });
   
   // Estados para mapa y geolocalización
@@ -153,7 +155,7 @@ export default function ToursPage() {
     );
   };
 
-  // Filtrar tours (solo búsqueda y rating); el filtrado por ubicación y el fetch de agencias
+  // Filtrar tours (solo búsqueda, rating y precio); el filtrado por ubicación y el fetch de agencias
   // se realiza en un efecto asíncrono porque requiere await.
   const filteredTours = useMemo(() => {
     let result = [...tours];
@@ -170,6 +172,12 @@ export default function ToursPage() {
       if (!tour.score) return true;
       const rating = tour.score || 0;
       return rating >= filters.rating.min && rating <= filters.rating.max;
+    });
+
+    // Price filter
+    result = result.filter((tour) => {
+      const price = Number(tour.price) || 0;
+      return price >= filters.price.min && price <= filters.price.max;
     });
 
     return result;
@@ -350,17 +358,21 @@ export default function ToursPage() {
     let count = 0;
     if (filters.location.country || filters.location.city) count++;
     if (filters.rating.min !== 1 || filters.rating.max !== 5) count++;
+    if (filters.price.min !== 0 || filters.price.max !== 10000) count++;
     if (mapBounds) count++;
+    if (userLocation && !mapBounds) count++; // Solo contar si no hay mapa activo
     return count;
-  }, [filters, mapBounds]);
+  }, [filters, mapBounds, userLocation]);
 
   const clearAllFilters = () => {
     setSearchQuery('');
     setFilters({
       location: { country: '', city: '', neighborhood: '' },
       rating: { min: 1, max: 5 },
+      price: { min: 0, max: 10000 },
     });
     setMapBounds(null);
+    setUserLocation(null);
     setDisplayedCount(PAGE_SIZE);
   };
 
@@ -409,7 +421,7 @@ export default function ToursPage() {
   }, [paginatedTours, agencies]);
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-green-50/30 via-white to-emerald-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+    <main className="min-h-screen bg-gradient-to-b from-green-50/30 via-white to-emerald-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       <style jsx global>{`
         @keyframes slideDown {
           from {
@@ -451,7 +463,7 @@ export default function ToursPage() {
       `}</style>
 
       {/* HEADER SECTION */}
-      <section className="relative bg-gradient-to-b from-white/95 to-white dark:from-gray-800/95 dark:to-gray-800 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700">
+      <section className="relative bg-gradient-to-b from-white/95 to-white dark:from-gray-900 dark:to-gray-900 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
           {/* Título principal */}
           <div className="text-center">
@@ -459,7 +471,7 @@ export default function ToursPage() {
               Explorá tours
             </h1>
             <p className="text-gray-600 dark:text-gray-300 text-lg flex items-center justify-center gap-2">
-              <Compass className="w-5 h-5" />
+              <Compass className="w-5 h-5 dark:text-gray-400" />
               Descubrí las mejores excursiones y aventuras
             </p>
           </div>
@@ -487,12 +499,12 @@ export default function ToursPage() {
               onClick={() => setShowMap(true)}
               size="lg"
               variant="secondary"
-              className="flex-1 gap-2 py-6 font-semibold bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600"
+              className="flex-1 gap-2 py-6 font-semibold bg-gradient-to-r from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] hover:from-[#28b5b5] hover:via-[#30cfcf] hover:to-[#9f82ff] text-white shadow-lg hover:shadow-xl transition-all duration-300"
             >
               <MapPin className="w-5 h-5" />
               Mapa
               {mapBounds && (
-                <span className="ml-auto px-2.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-bold animate-pulse">
+                <span className="ml-auto px-2.5 py-0.5 bg-white/90 text-[#30cfcf] text-xs rounded-full font-bold animate-pulse">
                   Activo
                 </span>
               )}
@@ -521,7 +533,7 @@ export default function ToursPage() {
 
       {/* PANEL DE FILTROS */}
       {showFilters && (
-        <section className="sticky top-16 z-40 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-xl shadow-green-500/10 animate-slideDown">
+        <section className="sticky top-16 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 shadow-xl shadow-green-500/10 animate-slideDown">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             {/* Header del panel */}
             <div className="flex items-center justify-between mb-8">
@@ -533,7 +545,7 @@ export default function ToursPage() {
                   <h3 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white">
                     Refina tu búsqueda
                   </h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  <p className="text-sm text-gray-500 dark:text-gray-300 mt-1">
                     Personaliza los filtros para encontrar el tour perfecto
                   </p>
                 </div>
@@ -607,6 +619,19 @@ export default function ToursPage() {
                   setFilters((f) => ({ ...f, rating: { min: 1, max: 5 } }))
                 }
               />
+              <PriceFilter
+                min={filters.price.min}
+                max={filters.price.max}
+                onMinChange={(min) =>
+                  setFilters((f) => ({ ...f, price: { ...f.price, min } }))
+                }
+                onMaxChange={(max) =>
+                  setFilters((f) => ({ ...f, price: { ...f.price, max } }))
+                }
+                onClear={() =>
+                  setFilters((f) => ({ ...f, price: { min: 0, max: 10000 } }))
+                }
+              />
             </div>
           </div>
         </section>
@@ -614,8 +639,8 @@ export default function ToursPage() {
 
       {/* FILTROS ACTIVOS */}
       {activeFiltersCount > 0 && (
-        <section className="bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <section className="bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 Filtros activos:
@@ -651,6 +676,20 @@ export default function ToursPage() {
                   </button>
                 </span>
               )}
+              {(filters.price.min !== 0 || filters.price.max !== 10000) && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded-full text-sm font-medium">
+                  <DollarSign className="w-3 h-3" />
+                  ${filters.price.min} - ${filters.price.max}
+                  <button
+                    onClick={() =>
+                      setFilters((f) => ({ ...f, price: { min: 0, max: 10000 } }))
+                    }
+                    className="ml-1 hover:text-purple-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
               {mapBounds && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm font-medium">
                   <MapPin className="w-3 h-3" />
@@ -658,6 +697,18 @@ export default function ToursPage() {
                   <button
                     onClick={() => setMapBounds(null)}
                     className="ml-1 hover:text-blue-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {userLocation && !mapBounds && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-teal-100 dark:bg-teal-900 text-teal-800 dark:text-teal-200 rounded-full text-sm font-medium">
+                  <Navigation className="w-3 h-3" />
+                  A 10 km de tu ubicación
+                  <button
+                    onClick={() => setUserLocation(null)}
+                    className="ml-1 hover:text-teal-600"
                   >
                     <X className="w-3 h-3" />
                   </button>

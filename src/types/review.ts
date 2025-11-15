@@ -24,6 +24,7 @@ export interface Review {
   rating: number; // 1-5 stars
   title: string; // Max 200 characters
   description: string; // Review text content
+  image_urls?: string[]; // URLs of uploaded review photos
   created_at: string; // ISO date string
   updated_at?: string; // ISO date string
   likes_count: number; // Total number of likes
@@ -54,7 +55,7 @@ export interface ReviewListResponse {
 }
 
 /**
- * Review create request (for future use)
+ * Review create request
  */
 export interface ReviewCreate {
   restaurant_id?: number;
@@ -62,6 +63,7 @@ export interface ReviewCreate {
   rating: number;
   title: string;
   description: string;
+  reservation_id?: number; // Optional: Links review to a specific reservation
 }
 
 /**

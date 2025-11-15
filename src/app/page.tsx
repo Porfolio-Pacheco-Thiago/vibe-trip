@@ -196,134 +196,171 @@ export default function HomePage() {
         }
       `}</style>
 
-      {/* HERO SECTION - Super Moderno */}
-      <section className="relative w-full h-screen flex items-center justify-center overflow-hidden bg-white">
-        {/* Background con gradiente animado (se oscurece en modo oscuro) */}
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-50 to-cyan-50 dark:from-neutral-900/60 dark:to-neutral-900/60" />
-
-        {/* Imagen de fondo con overlay (más oscura en dark mode) */}
+      {/* HERO SECTION - Ultra Premium */}
+      <section className="relative w-full h-screen flex items-center justify-center overflow-hidden">
+        {/* Imagen de fondo de alta calidad con múltiples overlays */}
         <div className="absolute inset-0">
           <Image
-            src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=2000&q=80"
-            alt="Hero Background"
+            src="https://images.unsplash.com/photo-1530789253388-582c481c54b0?auto=format&fit=crop&w=2400&q=90"
+            alt="Grupo de viajeros disfrutando experiencias únicas"
             fill
-            className="object-cover opacity-20 dark:opacity-45"
+            className="object-cover scale-105"
             priority
           />
-          {/* Overlay oscuro para modo oscuro y sutil en modo claro */}
-          <div className="absolute inset-0 bg-black/10 dark:bg-black/60 pointer-events-none" />
+          {/* Overlay con gradiente sofisticado - más oscuro para mejor contraste */}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-black/60 to-black/80" />
+          <div className="absolute inset-0 bg-gradient-to-r from-cyan-900/40 via-transparent to-teal-900/40" />
+          {/* Vignette effect */}
+          <div className="absolute inset-0 shadow-[inset_0_0_150px_rgba(0,0,0,0.7)]" />
         </div>
 
-        {/* Efectos decorativos flotantes */}
+        {/* Partículas flotantes decorativas */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute top-20 left-10 w-72 h-72 bg-cyan-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float" />
+          <div className="absolute top-1/4 left-10 w-96 h-96 bg-cyan-500/10 rounded-full mix-blend-screen filter blur-3xl opacity-50 animate-float" />
           <div
-            className="absolute top-40 right-10 w-72 h-72 bg-blue-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float delay-200"
+            className="absolute top-1/3 right-20 w-80 h-80 bg-teal-500/10 rounded-full mix-blend-screen filter blur-3xl opacity-40 animate-float"
             style={{ animationDelay: '2s' }}
           />
           <div
-            className="absolute -bottom-32 left-1/3 w-72 h-72 bg-teal-200 rounded-full mix-blend-multiply filter blur-3xl opacity-30 animate-float delay-400"
+            className="absolute bottom-1/4 left-1/3 w-72 h-72 bg-blue-500/10 rounded-full mix-blend-screen filter blur-3xl opacity-30 animate-float"
             style={{ animationDelay: '4s' }}
           />
         </div>
 
         {/* Contenido del Hero */}
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <div className="space-y-8">
-            {/* Título principal */}
-            <h1 className="text-5xl md:text-7xl lg:text-8xl font-extrabold text-gray-900 leading-tight animate-fadeInUp delay-100">
-              Descubrí tu próxima
-              <br />
-              <span style={{ color: '#30CFCF' }}>aventura gastronómica</span>
-            </h1>
-
-            {/* Subtítulo */}
-            <p className="text-xl md:text-2xl text-gray-700 max-w-3xl mx-auto leading-relaxed animate-fadeInUp delay-200">
-              Explorá los mejores restaurantes y tours de tu ciudad.
-              <br className="hidden md:block" />
-              Reservá experiencias únicas. Tu próxima aventura comienza aquí.
-            </p>
-
-            {/* CTAs */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 animate-fadeInUp delay-300">
-              <Link
-                href="/restaurant"
-                className="group relative px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full shadow-2xl hover:shadow-orange-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2 border-orange-500"
-              >
-                <Utensils className="inline-block w-5 h-5 mr-2 -mt-1" />
-                <span className="relative z-10">Explorar Restaurantes</span>
-              </Link>
-
-              <Link
-                href="/tour"
-                className="group relative px-8 py-4 bg-white text-gray-900 font-bold text-lg rounded-full shadow-2xl hover:shadow-green-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2 border-green-500"
-              >
-                <Plane className="inline-block w-5 h-5 mr-2 -mt-1" />
-                <span className="relative z-10">Descubrir Tours</span>
-              </Link>
-
-              {!isLoggedIn && (
-                <Link
-                  href="/auth/register"
-                  className="px-8 py-4 bg-white/20 backdrop-blur-sm text-gray-900 font-bold text-lg rounded-full hover:bg-white/30 transition-all duration-300 hover:scale-105 w-full sm:w-auto border-2 border-white/30"
-                >
-                  Registrate gratis
-                </Link>
-              )}
-            </div>
-
-            {/* Buscador moderno */}
-            <div className="max-w-3xl mx-auto animate-fadeInUp delay-400">
-              <div className="flex items-center gap-2 bg-white/20 backdrop-blur-sm rounded-2xl px-6 py-4 shadow-2xl hover:bg-white/30 transition-all duration-300 border border-white/30">
-                <Search className="w-6 h-6 text-gray-600" />
-                <input
-                  type="text"
-                  placeholder="Buscar restaurantes, tours, destinos..."
-                  className="flex-1 bg-transparent outline-none text-gray-900 placeholder:text-gray-600 text-lg"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      const query = e.currentTarget.value;
-                      if (query) router.push(`/restaurant?q=${encodeURIComponent(query)}`);
-                    }
-                  }}
-                />
-                <button
-                  type="button"
-                  className="px-6 py-2 text-white font-bold rounded-xl hover:shadow-lg transition-all duration-300 hover:scale-105"
-                  style={{ backgroundColor: '#30CFCF' }}
-                  onClick={(e) => {
-                    const input = e.currentTarget.previousElementSibling as HTMLInputElement;
-                    if (input?.value) router.push(`/restaurant?q=${encodeURIComponent(input.value)}`);
-                  }}
-                >
-                  Buscar
-                </button>
+          <div className="space-y-10">
+            {/* Badge superior */}
+            <div className="animate-fadeInUp opacity-0 delay-100" style={{ animationFillMode: 'forwards' }}>
+              <div className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 backdrop-blur-md border border-white/20 rounded-full">
+                <Award className="w-5 h-5 text-cyan-400" />
+                <span className="text-white font-semibold text-sm">La plataforma #1 de experiencias en Argentina</span>
               </div>
             </div>
 
-            {/* Scroll indicator */}
-            <div className="mt-8 animate-bounce">
-              <svg
-                className="w-6 h-6 mx-auto"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-                style={{ color: '#30CFCF' }}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="2"
-                  d="M19 14l-7 7m0 0l-7-7m7 7V3"
-                />
-              </svg>
+            {/* Título principal con efecto glassmorphism */}
+            <div className="animate-fadeInUp opacity-0 delay-200" style={{ animationFillMode: 'forwards' }}>
+              <h1 className="text-5xl md:text-7xl lg:text-8xl font-black text-white leading-tight drop-shadow-2xl mb-6">
+                Descubrí tu próxima
+                <br />
+                <span className="bg-gradient-to-r from-cyan-400 via-teal-400 to-emerald-400 bg-clip-text text-transparent animate-gradient">
+                  aventura única
+                </span>
+              </h1>
+            </div>
+
+            {/* Subtítulo mejorado */}
+            <div className="animate-fadeInUp opacity-0 delay-300" style={{ animationFillMode: 'forwards' }}>
+              <p className="text-xl md:text-2xl text-gray-100 max-w-4xl mx-auto leading-relaxed font-medium">
+                Explorá los <span className="text-orange-400 font-bold">mejores restaurantes</span> y viví <span className="text-green-400 font-bold">tours inolvidables</span>.
+                <br className="hidden md:block" />
+                Reservá <span className="text-cyan-400 font-bold">experiencias gastronómicas</span> y <span className="text-emerald-400 font-bold">aventuras turísticas</span> en segundos. <span className="text-white font-bold">Tu próxima experiencia comienza aquí.</span>
+              </p>
+            </div>
+
+            {/* Estadísticas rápidas */}
+            <div className="animate-fadeInUp opacity-0 delay-400" style={{ animationFillMode: 'forwards' }}>
+              <div className="flex flex-wrap items-center justify-center gap-8 text-white/90">
+                <div className="flex items-center gap-2">
+                  <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-red-500 rounded-full flex items-center justify-center shadow-lg">
+                    <Utensils className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-2xl font-bold">6+</div>
+                    <div className="text-xs text-gray-300">Restaurantes</div>
+                  </div>
+                </div>
+                <div className="h-8 w-px bg-white/20" />
+                <div className="flex items-center gap-2">
+                  <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-full flex items-center justify-center shadow-lg">
+                    <Plane className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-2xl font-bold">5+</div>
+                    <div className="text-xs text-gray-300">Tours</div>
+                  </div>
+                </div>
+                <div className="h-8 w-px bg-white/20" />
+                <div className="flex items-center gap-2">
+                  <div className="w-10 h-10 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-full flex items-center justify-center shadow-lg">
+                    <Star className="w-5 h-5 text-white fill-white" />
+                  </div>
+                  <div className="text-left">
+                    <div className="text-2xl font-bold">4.8</div>
+                    <div className="text-xs text-gray-300">Rating promedio</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* CTAs mejorados */}
+            <div className="animate-fadeInUp opacity-0 delay-500" style={{ animationFillMode: 'forwards' }}>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
+                <Link
+                  href="/restaurant"
+                  className="group relative px-10 py-5 bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold text-lg rounded-2xl shadow-2xl hover:shadow-orange-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto overflow-hidden"
+                >
+                  <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+                  <div className="relative flex items-center justify-center gap-3">
+                    <Utensils className="w-6 h-6" />
+                    <span>Explorar Restaurantes</span>
+                    <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </Link>
+
+                <Link
+                  href="/tour"
+                  className="group relative px-10 py-5 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white font-bold text-lg rounded-2xl shadow-2xl hover:shadow-green-500/50 transition-all duration-300 hover:scale-105 w-full sm:w-auto overflow-hidden"
+                >
+                  <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+                  <div className="relative flex items-center justify-center gap-3">
+                    <Plane className="w-6 h-6" />
+                    <span>Descubrir Tours</span>
+                    <ChevronRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </Link>
+
+                {!isLoggedIn && (
+                  <Link
+                    href="/auth/register"
+                    className="group px-10 py-5 bg-white/10 backdrop-blur-md border-2 border-white/30 hover:bg-white/20 hover:border-white/50 text-white font-bold text-lg rounded-2xl transition-all duration-300 hover:scale-105 w-full sm:w-auto"
+                  >
+                    <div className="flex items-center justify-center gap-3">
+                      <span>Registrate gratis</span>
+                      <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                      </svg>
+                    </div>
+                  </Link>
+                )}
+              </div>
+            </div>
+
+            {/* Scroll indicator mejorado */}
+            <div className="animate-fadeInUp opacity-0 delay-600" style={{ animationFillMode: 'forwards' }}>
+              <div className="mt-12 flex flex-col items-center gap-2 animate-bounce">
+                <span className="text-white/70 text-sm font-medium">Descubrí más</span>
+                <svg
+                  className="w-6 h-6 text-cyan-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="3"
+                    d="M19 14l-7 7m0 0l-7-7m7 7V3"
+                  />
+                </svg>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
       {/* CARACTERÍSTICAS - Sección nueva */}
-      <section className="py-20 bg-gradient-to-b from-transparent to-blue-50/50 dark:to-gray-900/50">
+      <section className="py-20 bg-gradient-to-b from-white via-blue-50/30 to-white dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2
@@ -332,7 +369,7 @@ export default function HomePage() {
             >
               ¿Por qué VibeTrip?
             </h2>
-            <p className="text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
+            <p className="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
               La plataforma más completa para descubrir y reservar experiencias
               únicas
             </p>
@@ -430,7 +467,7 @@ export default function HomePage() {
       </section>
 
       {/* CATEGORÍAS - Restaurantes y Tours */}
-      <section className="py-20">
+      <section className="py-20 bg-white dark:bg-gray-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2
@@ -439,7 +476,7 @@ export default function HomePage() {
             >
               ¿Qué te gustaría hacer?
             </h2>
-            <p className="text-xl text-gray-600 dark:text-gray-400">
+            <p className="text-xl text-gray-600 dark:text-gray-300">
               Elegí tu próxima aventura
             </p>
           </div>
@@ -495,7 +532,7 @@ export default function HomePage() {
       </section>
 
       {/* RESTAURANTES Y TOURS DESTACADOS */}
-      <section className="py-20">
+      <section className="py-20 bg-gradient-to-b from-white via-gray-50/50 to-white dark:from-gray-950 dark:via-gray-900/50 dark:to-gray-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <div className="flex items-center justify-center gap-2 mb-4">
@@ -507,7 +544,7 @@ export default function HomePage() {
                 Lo más popular ahora
               </h2>
             </div>
-            <p className="text-xl text-gray-600 dark:text-gray-400">
+            <p className="text-xl text-gray-600 dark:text-gray-300">
               Las experiencias favoritas de nuestros usuarios
             </p>
           </div>
@@ -736,7 +773,7 @@ export default function HomePage() {
       </section>
 
       {/* TESTIMONIOS - Mejorado */}
-      <section className="py-20 bg-gradient-to-b from-transparent to-blue-50/50 dark:to-gray-900/50">
+      <section className="py-20 bg-gradient-to-b from-white via-blue-50/40 to-white dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2
@@ -745,7 +782,7 @@ export default function HomePage() {
             >
               Lo que dicen los viajeros
             </h2>
-            <p className="text-xl text-gray-600 dark:text-gray-400">
+            <p className="text-xl text-gray-600 dark:text-gray-300">
               Historias reales de personas como vos
             </p>
           </div>
@@ -822,7 +859,7 @@ export default function HomePage() {
 
       {/* CTA FINAL */}
       {!isLoggedIn && (
-        <section className="py-20 bg-gradient-to-b from-blue-50/50 to-transparent dark:from-gray-900/50">
+        <section className="py-20 bg-gradient-to-b from-white via-blue-50/30 to-white dark:from-gray-950 dark:via-gray-900/50 dark:to-gray-950">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
             <h2
               className="text-4xl md:text-5xl font-extrabold mb-6"
@@ -830,7 +867,7 @@ export default function HomePage() {
             >
               ¿Listo para comenzar tu aventura?
             </h2>
-            <p className="text-xl text-gray-600 dark:text-gray-400 mb-8 max-w-2xl mx-auto">
+            <p className="text-xl text-gray-600 dark:text-gray-300 mb-8 max-w-2xl mx-auto">
               Creá tu cuenta gratis en segundos y accedé a miles de experiencias
               únicas en toda Argentina.
             </p>

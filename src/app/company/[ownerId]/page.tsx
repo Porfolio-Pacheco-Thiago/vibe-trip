@@ -206,10 +206,10 @@ export default function CompanyPublicProfilePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-blue-50/30 via-white to-purple-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-white via-gray-50/50 to-white dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 flex items-center justify-center">
         <div className="text-center">
           <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Cargando información de la compañía...</p>
+          <p className="text-gray-600 dark:text-gray-300">Cargando información de la compañía...</p>
         </div>
       </div>
     );
@@ -217,7 +217,7 @@ export default function CompanyPublicProfilePage() {
 
   if (error) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-blue-50/30 via-white to-purple-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-white via-gray-50/50 to-white dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 flex items-center justify-center">
         <div className="text-center max-w-md mx-auto p-8">
           <div className="w-24 h-24 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center mb-6 mx-auto">
             <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -237,7 +237,7 @@ export default function CompanyPublicProfilePage() {
   const companyName = ownerInfo?.name || ownerInfo?.email?.split('@')[0] || 'Compañía';
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-[#30cfcf]/5 via-white to-[#bfa2ff]/5 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+    <main className="min-h-screen bg-gradient-to-b from-white via-gray-50/50 to-white dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       {/* Hero Section */}
       <div className="relative bg-gradient-to-br from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] dark:from-[#28b5b5] dark:via-[#1a8a8a] dark:to-[#9f82ff] py-24 lg:py-32 overflow-hidden">
         {/* Animated Background */}

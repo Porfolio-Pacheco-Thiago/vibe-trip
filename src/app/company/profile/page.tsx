@@ -143,7 +143,7 @@ export default function CompanyProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/20">
+    <div className="min-h-screen bg-gradient-to-b from-white via-gray-50/50 to-white dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       <div className="container mx-auto px-4 py-8 max-w-6xl space-y-8 animate-fadeIn">
         <BackButton />
         
@@ -153,7 +153,7 @@ export default function CompanyProfilePage() {
             <h1 className="text-4xl font-bold bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text text-transparent">
               Mi Empresa
             </h1>
-            <p className="text-muted-foreground mt-2">
+            <p className="text-muted-foreground dark:text-gray-300 mt-2">
               Gestiona la información y configuración de tu empresa
             </p>
           </div>

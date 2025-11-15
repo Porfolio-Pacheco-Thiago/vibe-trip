@@ -25,7 +25,10 @@ import {
   Globe,
   MapPin,
   FileText,
-  Loader2
+  Loader2,
+  Share2,
+  Plus,
+  X
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 
@@ -61,6 +64,7 @@ export default function EditCompanyProfilePage() {
     contact_phone: '',
     website: '',
     description: '',
+    social_networks: [] as string[],
   });
   
   // Logo
@@ -117,6 +121,7 @@ export default function EditCompanyProfilePage() {
         contact_phone: ownerData.contact_phone || '',
         website: ownerData.website || '',
         description: ownerData.description || '',
+        social_networks: ownerData.social_networks || [],
       });
       
       // Cargar logo actual (construir URL completa)
@@ -174,6 +179,27 @@ export default function EditCompanyProfilePage() {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
+  const handleAddSocialNetwork = () => {
+    setFormData(prev => ({
+      ...prev,
+      social_networks: [...prev.social_networks, '']
+    }));
+  };
+
+  const handleRemoveSocialNetwork = (index: number) => {
+    setFormData(prev => ({
+      ...prev,
+      social_networks: prev.social_networks.filter((_, i) => i !== index)
+    }));
+  };
+
+  const handleSocialNetworkChange = (index: number, value: string) => {
+    setFormData(prev => ({
+      ...prev,
+      social_networks: prev.social_networks.map((sn, i) => i === index ? value : sn)
+    }));
+  };
+
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -217,6 +243,7 @@ export default function EditCompanyProfilePage() {
         contact_phone: formData.contact_phone,
         website: formData.website || undefined,
         description: formData.description || undefined,
+        social_networks: formData.social_networks.length > 0 ? formData.social_networks : undefined,
       };
       
       if (logoFile) {
@@ -298,19 +325,20 @@ export default function EditCompanyProfilePage() {
   const logoUrl = logoPreview || currentLogo;
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
-      {/* Header */}
-      <div className="mb-8">
-        <BackButton to="/company/profile" />
-        <div className="flex items-center justify-between mt-6">
-          <div>
-            <h1 className="text-3xl font-bold text-foreground mb-2">
-              Editar Perfil de Empresa
-            </h1>
-            <p className="text-muted-foreground">
-              Gestiona la información de tu empresa y ubicación
-            </p>
-          </div>
+    <div className="min-h-screen bg-gradient-to-b from-white via-gray-50/50 to-white dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
+      <div className="container mx-auto px-4 py-8 max-w-7xl">
+        {/* Header */}
+        <div className="mb-8">
+          <BackButton to="/company/profile" />
+          <div className="flex items-center justify-between mt-6">
+            <div>
+              <h1 className="text-3xl font-bold text-foreground mb-2">
+                Editar Perfil de Empresa
+              </h1>
+              <p className="text-muted-foreground dark:text-gray-300">
+                Gestiona la información de tu empresa y ubicación
+              </p>
+            </div>
           <Button
             onClick={handleViewPublicProfile}
             variant="outline"
@@ -456,6 +484,57 @@ export default function EditCompanyProfilePage() {
                 />
                 <p className="text-xs text-muted-foreground">
                   Esta descripción aparecerá en tu perfil público
+                </p>
+              </div>
+
+              {/* Redes Sociales */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <Label>
+                    <Share2 className="w-4 h-4 inline mr-2" />
+                    Redes Sociales
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddSocialNetwork}
+                    className="gap-2"
+                  >
+                    <Plus className="w-4 h-4" />
+                    Agregar Red Social
+                  </Button>
+                </div>
+                {formData.social_networks.length > 0 ? (
+                  <div className="space-y-2">
+                    {formData.social_networks.map((socialNetwork, index) => (
+                      <div key={index} className="flex items-center gap-2">
+                        <Input
+                          value={socialNetwork}
+                          onChange={(e) => handleSocialNetworkChange(index, e.target.value)}
+                          placeholder="https://www.instagram.com/tuempresa"
+                          type="url"
+                          className="flex-1"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveSocialNetwork(index)}
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        >
+                          <X className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    No hay redes sociales agregadas. Click en &quot;Agregar Red Social&quot; para agregar enlaces.
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  Agrega enlaces a tus perfiles en redes sociales (Instagram, Facebook, Twitter, LinkedIn, etc.)
                 </p>
               </div>
 
@@ -646,6 +725,7 @@ export default function EditCompanyProfilePage() {
           </Card>
         </TabsContent>
       </Tabs>
+      </div>
     </div>
   );
 }

@@ -172,15 +172,21 @@ export default function RestaurantsPage() {
       return rating >= filters.rating.min && rating <= filters.rating.max;
     });
 
-    // Location filters (ciudad/país)
+    // Location filters (país/ciudad/barrio)
+    if (filters.location.country) {
+      result = result.filter((restaurant) =>
+        restaurant.country?.toLowerCase().includes(filters.location.country.toLowerCase())
+      );
+    }
     if (filters.location.city) {
       result = result.filter((restaurant) =>
         restaurant.locality?.toLowerCase().includes(filters.location.city.toLowerCase())
       );
     }
-    if (filters.location.country) {
+    if (filters.location.neighborhood) {
       result = result.filter((restaurant) =>
-        restaurant.country?.toLowerCase().includes(filters.location.country.toLowerCase())
+        restaurant.postal_code?.toLowerCase().includes(filters.location.neighborhood.toLowerCase()) ||
+        restaurant.formatted_address?.toLowerCase().includes(filters.location.neighborhood.toLowerCase())
       );
     }
 
@@ -257,10 +263,12 @@ export default function RestaurantsPage() {
   const activeFiltersCount = useMemo(() => {
     let count = 0;
     if (filters.location.country || filters.location.city) count++;
+    if (filters.location.neighborhood) count++;
     if (filters.rating.min !== 1 || filters.rating.max !== 5) count++;
     if (mapBounds) count++;
+    if (userLocation && !mapBounds) count++; // Solo contar si no hay mapa activo
     return count;
-  }, [filters, mapBounds]);
+  }, [filters, mapBounds, userLocation]);
 
   const clearAllFilters = () => {
     setSearchQuery('');
@@ -269,6 +277,7 @@ export default function RestaurantsPage() {
       rating: { min: 1, max: 5 },
     });
     setMapBounds(null);
+    setUserLocation(null);
     setDisplayedCount(PAGE_SIZE);
   };
 
@@ -297,7 +306,7 @@ export default function RestaurantsPage() {
   }, [paginatedRestaurants]);
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+    <main className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       <style jsx global>{`
         @keyframes slideDown {
           from {
@@ -339,7 +348,7 @@ export default function RestaurantsPage() {
       `}</style>
 
       {/* HEADER SECTION */}
-      <section className="relative bg-gradient-to-b from-white/95 to-white dark:from-gray-800/95 dark:to-gray-800 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700">
+      <section className="relative bg-gradient-to-b from-white/95 to-white dark:from-gray-900 dark:to-gray-900 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
           {/* Título principal */}
           <div className="text-center">
@@ -347,7 +356,7 @@ export default function RestaurantsPage() {
               Explorá restaurantes
             </h1>
             <p className="text-gray-600 dark:text-gray-300 text-lg flex items-center justify-center gap-2">
-              <UtensilsCrossed className="w-5 h-5" />
+              <UtensilsCrossed className="w-5 h-5 dark:text-gray-400" />
               Descubrí los mejores sabores para tu viaje
             </p>
           </div>
@@ -375,12 +384,12 @@ export default function RestaurantsPage() {
               onClick={() => setShowMap(true)}
               size="lg"
               variant="secondary"
-              className="flex-1 gap-2 py-6 font-semibold bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600"
+              className="flex-1 gap-2 py-6 font-semibold bg-gradient-to-r from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] hover:from-[#28b5b5] hover:via-[#30cfcf] hover:to-[#9f82ff] text-white shadow-lg hover:shadow-xl transition-all duration-300"
             >
               <MapPin className="w-5 h-5" />
               Mapa
               {mapBounds && (
-                <span className="ml-auto px-2.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-bold animate-pulse">
+                <span className="ml-auto px-2.5 py-0.5 bg-white/90 text-[#30cfcf] text-xs rounded-full font-bold animate-pulse">
                   Activo
                 </span>
               )}
@@ -409,7 +418,7 @@ export default function RestaurantsPage() {
 
       {/* PANEL DE FILTROS */}
       {showFilters && (
-        <section className="sticky top-16 z-40 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-xl shadow-orange-500/10 animate-slideDown">
+        <section className="sticky top-16 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 shadow-xl shadow-orange-500/10 animate-slideDown">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             {/* Header del panel */}
             <div className="flex items-center justify-between mb-8">
@@ -421,7 +430,7 @@ export default function RestaurantsPage() {
                   <h3 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white">
                     Refina tu búsqueda
                   </h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  <p className="text-sm text-gray-500 dark:text-gray-300 mt-1">
                     Personaliza los filtros para encontrar el restaurante perfecto
                   </p>
                 </div>
@@ -502,8 +511,8 @@ export default function RestaurantsPage() {
 
       {/* FILTROS ACTIVOS */}
       {activeFiltersCount > 0 && (
-        <section className="bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <section className="bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 Filtros activos:
@@ -539,6 +548,23 @@ export default function RestaurantsPage() {
                   </button>
                 </span>
               )}
+              {filters.location.neighborhood && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded-full text-sm font-medium">
+                  <MapPin className="w-3 h-3" />
+                  Barrio: {filters.location.neighborhood}
+                  <button
+                    onClick={() =>
+                      setFilters((f) => ({
+                        ...f,
+                        location: { ...f.location, neighborhood: '' },
+                      }))
+                    }
+                    className="ml-1 hover:text-purple-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
               {mapBounds && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 rounded-full text-sm font-medium">
                   <MapPin className="w-3 h-3" />
@@ -546,6 +572,18 @@ export default function RestaurantsPage() {
                   <button
                     onClick={() => setMapBounds(null)}
                     className="ml-1 hover:text-blue-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {userLocation && !mapBounds && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200 rounded-full text-sm font-medium">
+                  <Navigation className="w-3 h-3" />
+                  A 10 km de tu ubicación
+                  <button
+                    onClick={() => setUserLocation(null)}
+                    className="ml-1 hover:text-green-600"
                   >
                     <X className="w-3 h-3" />
                   </button>
