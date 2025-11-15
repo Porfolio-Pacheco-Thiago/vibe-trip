@@ -760,7 +760,7 @@ async def update_restaurant_availability(
     availability.capacity = payload.capacity
     availability.duration = payload.duration
     
-    # Convert DaySchedule objects to time fields (only update if provided)
+    # Convert DaySchedule objects to time fields (None values will close that day)
 
     availability.monday_open_hour, availability.monday_close_hour = _day_schedule_to_time_fields(payload.monday)
     availability.tuesday_open_hour, availability.tuesday_close_hour = _day_schedule_to_time_fields(payload.tuesday)
