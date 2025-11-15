@@ -17,6 +17,7 @@ import type { Review, ReviewListResponse, ReviewFilterOptions } from '@/types/re
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
 import { reviewService } from '@/services/reviewService';
+import { reviewMediaService } from '@/services/reviewMediaService';
 
 interface ReviewListProps {
   entityId: number; // Restaurant or tour ID
@@ -180,6 +181,7 @@ export default function ReviewList({
     rating: number;
     title: string;
     description: string;
+    images: File[];
   }) => {
     if (!isLoggedIn || !token || !user) {
       toast({
@@ -191,21 +193,71 @@ export default function ReviewList({
     }
 
     try {
-      // Call the mock API to create the review
+      // Step 1: Create the review first (this ensures the review text is submitted)
       const newReview = await reviewService.createReview(
         entityId,
         reviewData,
         isTour,
         token,
-        // Here we pass user ID to associate the review with the user
-        user.name || user.first_name || 'Usuario' 
+        user.email || '0', // Use email as userId since User type doesn't have id
+        user.name || user.first_name || 'Usuario',
+        user.email
       );
 
-      // Prepend the new review to the list
+      // Step 2: Try to upload photos if there are any
+      // This happens AFTER the review is created, so review text is already saved
+      if (reviewData.images && reviewData.images.length > 0) {
+        try {
+          const uploadResults = await reviewMediaService.uploadMultipleImages(
+            newReview.id,
+            reviewData.images,
+            token,
+            isTour
+          );
+
+          // Check if any uploads succeeded
+          const successfulUploads = uploadResults.filter(r => r.success);
+          const failedUploads = uploadResults.filter(r => !r.success);
+
+          // Update the review with successful image URLs
+          if (successfulUploads.length > 0) {
+            newReview.image_urls = successfulUploads.map(r => r.imageUrl!);
+          }
+
+          // Show appropriate messages based on upload results
+          if (failedUploads.length > 0 && successfulUploads.length > 0) {
+            // Partial failure
+            toast({
+              title: 'Reseña publicada con advertencias',
+              description: `Tu reseña se publicó correctamente, pero ${failedUploads.length} de ${reviewData.images.length} foto(s) no se pudieron subir: ${failedUploads.map(f => f.filename).join(', ')}`,
+              variant: 'default',
+            });
+          } else if (failedUploads.length === reviewData.images.length) {
+            // All photos failed
+            toast({
+              title: 'Reseña publicada sin fotos',
+              description: 'Tu reseña se publicó correctamente, pero no se pudieron subir las fotos. Podés intentar agregarlas más tarde.',
+              variant: 'default',
+            });
+          }
+          // If all succeeded, the success message will be shown by ReviewInput
+        } catch (photoError) {
+          // Photo upload completely failed, but review was created
+          console.error('Error uploading photos:', photoError);
+          toast({
+            title: 'Reseña publicada sin fotos',
+            description: 'Tu reseña se publicó correctamente, pero hubo un error al subir las fotos. Podés intentar agregarlas más tarde.',
+            variant: 'default',
+          });
+        }
+      }
+
+      // Step 3: Add the review to the list (with or without photos)
       setReviews((prev) => [newReview, ...prev]);
 
-      // Success toast is shown by ReviewInput component
+      // Success toast is shown by ReviewInput component (if no photo issues)
     } catch (error) {
+      // This error is for review creation failure only
       // Error toast is shown by ReviewInput component
       throw error;
     }
