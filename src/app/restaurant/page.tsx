@@ -384,12 +384,12 @@ export default function RestaurantsPage() {
               onClick={() => setShowMap(true)}
               size="lg"
               variant="secondary"
-              className="flex-1 gap-2 py-6 font-semibold bg-gray-100 dark:bg-gray-700 text-gray-900 dark:text-white hover:bg-gray-200 dark:hover:bg-gray-600"
+              className="flex-1 gap-2 py-6 font-semibold bg-gradient-to-r from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] hover:from-[#28b5b5] hover:via-[#30cfcf] hover:to-[#9f82ff] text-white shadow-lg hover:shadow-xl transition-all duration-300"
             >
               <MapPin className="w-5 h-5" />
               Mapa
               {mapBounds && (
-                <span className="ml-auto px-2.5 py-0.5 bg-blue-600 text-white text-xs rounded-full font-bold animate-pulse">
+                <span className="ml-auto px-2.5 py-0.5 bg-white/90 text-[#30cfcf] text-xs rounded-full font-bold animate-pulse">
                   Activo
                 </span>
               )}
