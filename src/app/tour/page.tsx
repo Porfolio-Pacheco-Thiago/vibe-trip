@@ -10,10 +10,11 @@ import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
 import LocationFilter from '@/components/filters/location-filter';
 import RatingFilter from '@/components/filters/rating-filter';
+import PriceFilter from '@/components/filters/price-filter';
 import { ActivityListLoading } from '@/components/activities/shared/activity-loading-states';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
-import { SlidersHorizontal, X, MapPin, Star, Navigation, Compass } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, Navigation, Compass, DollarSign } from 'lucide-react';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
 const InteractiveSearchMap = dynamic(
@@ -37,6 +38,7 @@ export default function ToursPage() {
   const [filters, setFilters] = useState({
     location: { country: '', city: '', neighborhood: '' },
     rating: { min: 1, max: 5 },
+    price: { min: 0, max: 10000 },
   });
   
   // Estados para mapa y geolocalización
@@ -153,7 +155,7 @@ export default function ToursPage() {
     );
   };
 
-  // Filtrar tours (solo búsqueda y rating); el filtrado por ubicación y el fetch de agencias
+  // Filtrar tours (solo búsqueda, rating y precio); el filtrado por ubicación y el fetch de agencias
   // se realiza en un efecto asíncrono porque requiere await.
   const filteredTours = useMemo(() => {
     let result = [...tours];
@@ -170,6 +172,12 @@ export default function ToursPage() {
       if (!tour.score) return true;
       const rating = tour.score || 0;
       return rating >= filters.rating.min && rating <= filters.rating.max;
+    });
+
+    // Price filter
+    result = result.filter((tour) => {
+      const price = Number(tour.price) || 0;
+      return price >= filters.price.min && price <= filters.price.max;
     });
 
     return result;
@@ -350,6 +358,7 @@ export default function ToursPage() {
     let count = 0;
     if (filters.location.country || filters.location.city) count++;
     if (filters.rating.min !== 1 || filters.rating.max !== 5) count++;
+    if (filters.price.min !== 0 || filters.price.max !== 10000) count++;
     if (mapBounds) count++;
     return count;
   }, [filters, mapBounds]);
@@ -359,6 +368,7 @@ export default function ToursPage() {
     setFilters({
       location: { country: '', city: '', neighborhood: '' },
       rating: { min: 1, max: 5 },
+      price: { min: 0, max: 10000 },
     });
     setMapBounds(null);
     setDisplayedCount(PAGE_SIZE);
@@ -607,6 +617,19 @@ export default function ToursPage() {
                   setFilters((f) => ({ ...f, rating: { min: 1, max: 5 } }))
                 }
               />
+              <PriceFilter
+                min={filters.price.min}
+                max={filters.price.max}
+                onMinChange={(min) =>
+                  setFilters((f) => ({ ...f, price: { ...f.price, min } }))
+                }
+                onMaxChange={(max) =>
+                  setFilters((f) => ({ ...f, price: { ...f.price, max } }))
+                }
+                onClear={() =>
+                  setFilters((f) => ({ ...f, price: { min: 0, max: 10000 } }))
+                }
+              />
             </div>
           </div>
         </section>
@@ -646,6 +669,20 @@ export default function ToursPage() {
                       setFilters((f) => ({ ...f, rating: { min: 1, max: 5 } }))
                     }
                     className="ml-1 hover:text-yellow-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
+              {(filters.price.min !== 0 || filters.price.max !== 10000) && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200 rounded-full text-sm font-medium">
+                  <DollarSign className="w-3 h-3" />
+                  ${filters.price.min} - ${filters.price.max}
+                  <button
+                    onClick={() =>
+                      setFilters((f) => ({ ...f, price: { min: 0, max: 10000 } }))
+                    }
+                    className="ml-1 hover:text-purple-600"
                   >
                     <X className="w-3 h-3" />
                   </button>
