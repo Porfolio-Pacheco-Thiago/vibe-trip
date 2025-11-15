@@ -22,7 +22,7 @@ def upgrade() -> None:
     """Upgrade schema."""
     # Add reservation_duration column to restaurant_reservation
     op.add_column('restaurant_reservation', sa.Column('reservation_duration', sa.Integer(), nullable=False, server_default='1'))
-    
+
     # Add reservation_duration column to tour_reservation
     op.add_column('tour_reservation', sa.Column('reservation_duration', sa.Integer(), nullable=False, server_default='1'))
 
@@ -31,6 +31,6 @@ def downgrade() -> None:
     """Downgrade schema."""
     # Remove reservation_duration column from tour_reservation
     op.drop_column('tour_reservation', 'reservation_duration')
-    
+
     # Remove reservation_duration column from restaurant_reservation
     op.drop_column('restaurant_reservation', 'reservation_duration')
