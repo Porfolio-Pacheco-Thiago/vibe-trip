@@ -690,6 +690,7 @@ async def create_restaurant_availability(
                 slot_date=current_date,
                 start_time=current_time.time(),
                 current_capacity=availability.capacity,
+                duration=availability.duration,
             )
             db.add(slot)
             current_time += duration
