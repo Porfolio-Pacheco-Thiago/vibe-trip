@@ -421,7 +421,7 @@ export default function ToursPage() {
   }, [paginatedTours, agencies]);
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-green-50/30 via-white to-emerald-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+    <main className="min-h-screen bg-gradient-to-b from-green-50/30 via-white to-emerald-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       <style jsx global>{`
         @keyframes slideDown {
           from {
@@ -463,7 +463,7 @@ export default function ToursPage() {
       `}</style>
 
       {/* HEADER SECTION */}
-      <section className="relative bg-gradient-to-b from-white/95 to-white dark:from-gray-800/95 dark:to-gray-800 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700">
+      <section className="relative bg-gradient-to-b from-white/95 to-white dark:from-gray-900 dark:to-gray-900 backdrop-blur-sm border-b border-gray-200/50 dark:border-gray-700">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
           {/* Título principal */}
           <div className="text-center">
@@ -471,7 +471,7 @@ export default function ToursPage() {
               Explorá tours
             </h1>
             <p className="text-gray-600 dark:text-gray-300 text-lg flex items-center justify-center gap-2">
-              <Compass className="w-5 h-5" />
+              <Compass className="w-5 h-5 dark:text-gray-400" />
               Descubrí las mejores excursiones y aventuras
             </p>
           </div>
@@ -533,7 +533,7 @@ export default function ToursPage() {
 
       {/* PANEL DE FILTROS */}
       {showFilters && (
-        <section className="sticky top-16 z-40 bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 shadow-xl shadow-green-500/10 animate-slideDown">
+        <section className="sticky top-16 z-40 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 shadow-xl shadow-green-500/10 animate-slideDown">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
             {/* Header del panel */}
             <div className="flex items-center justify-between mb-8">
@@ -545,7 +545,7 @@ export default function ToursPage() {
                   <h3 className="text-xl md:text-2xl font-bold text-gray-900 dark:text-white">
                     Refina tu búsqueda
                   </h3>
-                  <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  <p className="text-sm text-gray-500 dark:text-gray-300 mt-1">
                     Personaliza los filtros para encontrar el tour perfecto
                   </p>
                 </div>
@@ -639,8 +639,8 @@ export default function ToursPage() {
 
       {/* FILTROS ACTIVOS */}
       {activeFiltersCount > 0 && (
-        <section className="bg-white/50 dark:bg-gray-800/50 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <section className="bg-white/50 dark:bg-gray-900/50 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 Filtros activos:
