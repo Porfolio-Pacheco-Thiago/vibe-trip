@@ -231,12 +231,10 @@ async def create_restaurant_review(
     )
     
     db.add(review)
-    await db.commit()
-    await db.refresh(review)
-    
-    # Update restaurant scores
+    await db.flush()  # Make review.id available
     await _update_restaurant_scores(db, restaurant_id)
     await db.commit()
+    await db.refresh(review)
     
     # Prepare response with is_verified field
     review_dict = {
