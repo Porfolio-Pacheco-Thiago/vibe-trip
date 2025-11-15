@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { establishmentService, type RestaurantOut, type EstablishmentImageOut, type EstablishmentVideoOut, type EstablishmentAvailabilityOut } from '@/services/establishmentService';
+import { ownerService, type OwnerOut } from '@/services/ownerService';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { MapPin, Phone, Mail, Globe, Star, Users, Calendar, Clock, Building2, Facebook, Instagram, Twitter, Video, AlertCircle } from 'lucide-react';
@@ -33,6 +34,7 @@ export default function RestaurantDetailPage() {
   const [openingHours, setOpeningHours] = useState<EstablishmentAvailabilityOut | null>(null);
   const [socialNetworks, setSocialNetworks] = useState<SocialNetworks>({});
   const [ownerName, setOwnerName] = useState<string>('');
+  const [ownerInfo, setOwnerInfo] = useState<OwnerOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -89,15 +91,17 @@ export default function RestaurantDetailPage() {
           setSocialNetworks(socials);
         }
         
-        // 6. Obtener nombre del owner/compañía
+        // 6. Obtener información completa del owner/compañía
         if (restaurantData.owner_id) {
           try {
             const ownerData = await establishmentService.getOwner(restaurantData.owner_id, '');
+            setOwnerInfo(ownerData);
             setOwnerName(ownerData?.name || ownerData?.email || 'la compañía');
-            console.log('👤 [RestaurantDetail] Owner cargado:', ownerName);
+            console.log('👤 [RestaurantDetail] Owner cargado:', ownerData);
           } catch (err) {
             console.warn('⚠️ [RestaurantDetail] No se pudo cargar el nombre del owner');
             setOwnerName('la compañía');
+            setOwnerInfo(null);
           }
         }
         
@@ -118,10 +122,10 @@ export default function RestaurantDetailPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 flex items-center justify-center">
         <div className="text-center">
           <div className="w-16 h-16 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="text-gray-600 dark:text-gray-400">Cargando restaurante...</p>
+          <p className="text-gray-600 dark:text-gray-300">Cargando restaurante...</p>
         </div>
       </div>
     );
@@ -129,7 +133,7 @@ export default function RestaurantDetailPage() {
 
   if (error || !restaurant) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900 flex items-center justify-center">
+      <div className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950 flex items-center justify-center">
         <div className="text-center max-w-md mx-auto p-8">
           <div className="w-24 h-24 bg-gradient-to-br from-orange-500 to-red-500 rounded-full flex items-center justify-center mb-6 mx-auto">
             <svg className="w-12 h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -150,7 +154,7 @@ export default function RestaurantDetailPage() {
     : '/placeholder.svg';
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-900 dark:via-gray-900 dark:to-gray-900">
+    <main className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
       {/* Hero Section con Imagen */}
       <div className="relative h-[400px] w-full">
         <Image
@@ -273,6 +277,27 @@ export default function RestaurantDetailPage() {
               </section>
             )}
 
+            {/* Mapa de Ubicación */}
+            {restaurant.latitude && restaurant.longitude && (
+              <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
+                <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white flex items-center gap-2">
+                  📍 Ubicación
+                </h2>
+                <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">
+                  Ubicación exacta del restaurante en el mapa
+                </p>
+                <div className="rounded-xl overflow-hidden border-2 border-gray-200 dark:border-gray-700 shadow-md">
+                  <ReadOnlyMap
+                    coordinates={{ lat: restaurant.latitude, lng: restaurant.longitude }}
+                    address={restaurant.formatted_address || ''}
+                    neighbourhood={restaurant.locality || restaurant.additional_info || ''}
+                    country={restaurant.country}
+                    establishmentType="restaurant"
+                  />
+                </div>
+              </section>
+            )}
+
             {/* Reviews Section */}
             <section className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-md">
               <ReviewList
@@ -281,48 +306,6 @@ export default function RestaurantDetailPage() {
                 initialData={getMockRestaurantReviews(restaurantId)}
                 showDeleteButton={false}
               />
-            </section>
-
-            {/* Link a perfil de compañía */}
-            <section className="relative overflow-hidden bg-gradient-to-br from-[#30cfcf]/10 via-[#bfa2ff]/10 to-[#ffd166]/10 dark:from-[#30cfcf]/5 dark:via-[#bfa2ff]/5 dark:to-[#ffd166]/5 rounded-2xl p-8 shadow-xl border-2 border-[#30cfcf]/20 group hover:shadow-2xl hover:border-[#30cfcf]/40 transition-all duration-300">
-              {/* Animated background elements */}
-              <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-[#30cfcf]/20 to-[#bfa2ff]/20 rounded-full -mr-20 -mt-20 blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
-              <div className="absolute bottom-0 left-0 w-32 h-32 bg-gradient-to-tr from-[#ffd166]/15 to-transparent rounded-full -ml-16 -mb-16 blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
-              
-              <div className="relative">
-                <div className="flex items-start gap-5 mb-6">
-                  <div className="w-16 h-16 bg-gradient-to-br from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] rounded-2xl flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300">
-                    <Building2 className="w-8 h-8 text-white drop-shadow" />
-                  </div>
-                  <div className="flex-1">
-                    <h3 className="text-xl font-black bg-gradient-to-r from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] bg-clip-text text-transparent mb-2 leading-tight">
-                      Explorá la compañía: {ownerName || 'Cargando...'}
-                    </h3>
-                    <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed font-medium">
-                      Descubrí todos nuestros restaurantes y agencias de tours en un solo lugar
-                    </p>
-                  </div>
-                </div>
-                
-                <Link href={`/company/${restaurant.owner_id}`} className="block group/button">
-                  <Button 
-                    className="w-full h-12 bg-gradient-to-r from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] hover:from-[#28b5b5] hover:via-[#30cfcf] hover:to-[#9f82ff] text-white font-bold text-base shadow-lg hover:shadow-xl transition-all duration-300 group-hover/button:scale-[1.02]"
-                  >
-                    <Building2 className="w-5 h-5 mr-2" />
-                    Ver todos nuestros establecimientos
-                    <svg className="w-5 h-5 ml-2 group-hover/button:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                    </svg>
-                  </Button>
-                </Link>
-                
-                {/* Decorative badge */}
-                <div className="mt-4 flex items-center justify-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                  <div className="w-2 h-2 bg-[#30cfcf] rounded-full animate-pulse"></div>
-                  <span>Parte de nuestra familia de establecimientos</span>
-                  <div className="w-2 h-2 bg-[#bfa2ff] rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
-                </div>
-              </div>
             </section>
           </div>
 
@@ -409,6 +392,61 @@ export default function RestaurantDetailPage() {
               <Calendar className="w-5 h-5 mr-2" />
               Reservar Mesa
             </Button>
+
+            {/* Link a perfil de compañía */}
+            <section className="relative overflow-hidden bg-gradient-to-br from-[#30cfcf]/10 via-[#bfa2ff]/10 to-[#ffd166]/10 dark:from-[#30cfcf]/5 dark:via-[#bfa2ff]/5 dark:to-[#ffd166]/5 rounded-2xl p-6 shadow-xl border-2 border-[#30cfcf]/20 group hover:shadow-2xl hover:border-[#30cfcf]/40 transition-all duration-300">
+              {/* Animated background elements */}
+              <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-[#30cfcf]/20 to-[#bfa2ff]/20 rounded-full -mr-16 -mt-16 blur-3xl group-hover:scale-150 transition-transform duration-700"></div>
+              <div className="absolute bottom-0 left-0 w-24 h-24 bg-gradient-to-tr from-[#ffd166]/15 to-transparent rounded-full -ml-12 -mb-12 blur-2xl group-hover:scale-125 transition-transform duration-700"></div>
+              
+              <div className="relative">
+                <div className="flex items-start gap-4 mb-4">
+                  {/* Logo de la empresa o icono por defecto */}
+                  {ownerInfo && ownerService.getOwnerProfilePictureUrl(ownerInfo.profile_picture_url) ? (
+                    <div className="relative w-12 h-12 rounded-xl overflow-hidden shadow-lg flex-shrink-0 ring-2 ring-[#30cfcf]/30 group-hover:ring-[#30cfcf]/50 transition-all">
+                      <Image
+                        src={ownerService.getOwnerProfilePictureUrl(ownerInfo.profile_picture_url)!}
+                        alt={ownerName}
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="w-12 h-12 bg-gradient-to-br from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 group-hover:rotate-3 transition-all duration-300 flex-shrink-0">
+                      <Building2 className="w-6 h-6 text-white drop-shadow" />
+                    </div>
+                  )}
+                  
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-base font-black bg-gradient-to-r from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] bg-clip-text text-transparent mb-1 leading-tight">
+                      Explorá la compañía: {ownerName || 'Cargando...'}
+                    </h3>
+                    <p className="text-gray-700 dark:text-gray-300 text-xs leading-relaxed font-medium">
+                      Descubrí todos nuestros establecimientos
+                    </p>
+                  </div>
+                </div>
+                
+                <Link href={`/company/${restaurant.owner_id}`} className="block group/button">
+                  <Button 
+                    className="w-full h-10 bg-gradient-to-r from-[#30cfcf] via-[#28b5b5] to-[#bfa2ff] hover:from-[#28b5b5] hover:via-[#30cfcf] hover:to-[#9f82ff] text-white font-bold text-sm shadow-lg hover:shadow-xl transition-all duration-300 group-hover/button:scale-[1.02]"
+                  >
+                    <Building2 className="w-4 h-4 mr-2" />
+                    Ver establecimientos
+                    <svg className="w-4 h-4 ml-2 group-hover/button:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                    </svg>
+                  </Button>
+                </Link>
+                
+                {/* Decorative badge */}
+                <div className="mt-3 flex items-center justify-center gap-2 text-[10px] font-semibold text-gray-500 dark:text-gray-400">
+                  <div className="w-1.5 h-1.5 bg-[#30cfcf] rounded-full animate-pulse"></div>
+                  <span>Parte de nuestra familia</span>
+                  <div className="w-1.5 h-1.5 bg-[#bfa2ff] rounded-full animate-pulse" style={{ animationDelay: '0.5s' }}></div>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
       </div>

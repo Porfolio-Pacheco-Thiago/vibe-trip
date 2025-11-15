@@ -3,7 +3,7 @@
  * Maneja todas las operaciones relacionadas con el perfil del propietario/empresa
  */
 
-import { buildApiUrl } from '@/lib/api-config';
+import { buildApiUrl, buildImageUrl } from '@/lib/api-config';
 
 // Helper para normalizar errores de red (misma implementación que en otros servicios)
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -273,46 +273,16 @@ export const ownerService = {
 
   /**
    * Construir URL completa para la foto de perfil del owner
-   * El backend devuelve una ruta relativa, necesitamos construir la URL completa
+   * El backend devuelve una ruta relativa como "uploads/owners/1_xxx.png"
+   * Las imágenes se sirven directamente desde el dominio (sin /api/v1/)
    * 
-   * IMPORTANTE: El backend devuelve URLs con /uploads/establishments/ pero las imágenes
-   * de owners están en /uploads/owners/. Este helper corrige automáticamente.
+   * Usa buildImageUrl() que maneja correctamente las rutas de imágenes
    */
   getOwnerProfilePictureUrl: (profilePictureUrl: string | null | undefined): string | null => {
-    if (!profilePictureUrl) return null;
-    
-    // Si ya es una URL completa (http/https), solo corregir el path si es necesario
-    if (profilePictureUrl.startsWith('http://') || profilePictureUrl.startsWith('https://')) {
-      // Aún así, corregir el path establishments -> owners
-      if (profilePictureUrl.includes('/uploads/establishments/')) {
-        return profilePictureUrl.replace('/uploads/establishments/', '/uploads/owners/');
-      }
-      return profilePictureUrl;
+    if (!profilePictureUrl || profilePictureUrl.trim() === '') {
+      return null;
     }
     
-    // FIX CRÍTICO: El backend devuelve /uploads/establishments/ para owners
-    // Esto es un bug del backend - necesitamos corregirlo en el frontend
-    let correctedUrl = profilePictureUrl;
-    
-    // Remover el prefijo /api/v1 si existe (a veces el backend lo incluye)
-    if (correctedUrl.startsWith('/api/v1/')) {
-      correctedUrl = correctedUrl.replace('/api/v1/', '/');
-    }
-    
-    // Reemplazar establishments por owners
-    if (correctedUrl.includes('/uploads/establishments/')) {
-      correctedUrl = correctedUrl.replace('/uploads/establishments/', '/uploads/owners/');
-    }
-    
-    // Si no tiene el prefijo /uploads/, agregarlo
-    if (!correctedUrl.startsWith('/uploads/')) {
-      // Si solo es el nombre del archivo, agregar la ruta completa
-      if (!correctedUrl.startsWith('/')) {
-        correctedUrl = `/uploads/owners/${correctedUrl}`;
-      }
-    }
-    
-    // Construir la URL completa
-    return buildApiUrl(correctedUrl);
+    return buildImageUrl(profilePictureUrl.trim());
   },
 };

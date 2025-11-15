@@ -64,6 +64,7 @@ export type AppTour = {
   media?: { photos: string[]; videos?: string[] };
   capacity?: number;
   agency_id: number;
+  establishmentId?: number; // ID de la agencia (mismo que agency_id)
 };
 
 // Interfaz para filtros de tours con soporte de bounding box geográfico
@@ -93,6 +94,7 @@ const mapTourOutToApp = (t: TourOut): AppTour => {
   return {
     id: t.id,
     agency_id: t.agency_id,
+    establishmentId: t.agency_id, // Mapear agency_id a establishmentId para compatibilidad
     name: t.title,
     rating: Math.round(rating * 10) / 10, // Redondear a 1 decimal
     reviews: reviews,
