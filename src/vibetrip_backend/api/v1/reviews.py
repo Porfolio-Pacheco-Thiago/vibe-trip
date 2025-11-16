@@ -239,6 +239,19 @@ async def create_restaurant_review(
                 detail="La reserva no corresponde a este restaurante",
             )
     
+    # Validate tour reservation if provided (should not be used for restaurant reviews)
+    if payload.tour_reservation_id:
+        tour_reservation = await _validate_tour_reservation(
+            db, payload.tour_reservation_id, current_tourist.id
+        )
+        
+        # Ensure reservation is not for a different tour (if somehow provided)
+        # This is a restaurant review, so tour reservations shouldn't be used here
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se puede usar una reserva de tour para una reseña de restaurante",
+        )
+    
     # Create review
     review = Review(
         title=payload.title,
@@ -298,6 +311,19 @@ async def create_tour_review(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="La reserva no corresponde a este tour",
             )
+    
+    # Validate restaurant reservation if provided (should not be used for tour reviews)
+    if payload.restaurant_reservation_id:
+        restaurant_reservation = await _validate_restaurant_reservation(
+            db, payload.restaurant_reservation_id, current_tourist.id
+        )
+        
+        # Ensure reservation is not for a different restaurant (if somehow provided)
+        # This is a tour review, so restaurant reservations shouldn't be used here
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No se puede usar una reserva de restaurante para una reseña de tour",
+        )
     
     # Create review
     review = Review(
