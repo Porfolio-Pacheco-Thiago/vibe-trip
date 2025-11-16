@@ -159,6 +159,7 @@ async def test_get_reservations_restaurant_only(
         restaurant_id=restaurant.id,
         reservation_date=date(2025, 12, 15),
         reservation_time=time(19, 0),
+        reservation_duration=1,
         attendees=4,
     )
     db_session.add(reservation)
@@ -193,6 +194,7 @@ async def test_get_reservations_tour_only(
         tour_id=tour.id,
         reservation_date=date(2025, 12, 20),
         reservation_time=time(10, 30),
+        reservation_duration=1,
         attendees=2,
     )
     db_session.add(reservation)
@@ -227,6 +229,7 @@ async def test_get_reservations_mixed(
         restaurant_id=restaurant.id,
         reservation_date=date(2025, 12, 15),
         reservation_time=time(19, 0),
+        reservation_duration=1,
         attendees=4,
     )
     db_session.add(restaurant_reservation)
@@ -237,6 +240,7 @@ async def test_get_reservations_mixed(
         tour_id=tour.id,
         reservation_date=date(2025, 12, 20),
         reservation_time=time(10, 30),
+        reservation_duration=1,
         attendees=2,
     )
     db_session.add(tour_reservation)
@@ -272,6 +276,7 @@ async def test_get_reservations_multiple_of_same_type(
         restaurant_id=restaurant.id,
         reservation_date=date(2025, 12, 15),
         reservation_time=time(19, 0),
+        reservation_duration=1,
         attendees=4,
     )
     reservation2 = RestaurantReservation(
@@ -279,6 +284,7 @@ async def test_get_reservations_multiple_of_same_type(
         restaurant_id=restaurant.id,
         reservation_date=date(2025, 12, 16),
         reservation_time=time(20, 0),
+        reservation_duration=1,
         attendees=2,
     )
     db_session.add(reservation1)
@@ -347,6 +353,7 @@ async def test_get_reservations_unauthorized_different_tourist(
         restaurant_id=restaurant.id,
         reservation_date=date(2025, 12, 15),
         reservation_time=time(19, 0),
+        reservation_duration=1,
         attendees=4,
     )
     db_session.add(reservation)

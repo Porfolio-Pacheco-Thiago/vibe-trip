@@ -10,7 +10,7 @@ class RestaurantSlot(Base):
     """Tracks capacity for a specific restaurant slot on a specific date.
     
     Only created when a reservation exists for that slot.
-    If no entry exists, the slot should show max capacity from availability config .
+    If no entry exists, the slot should show max capacity from availability config.
     """
     __tablename__ = "restaurant_slots"
 
