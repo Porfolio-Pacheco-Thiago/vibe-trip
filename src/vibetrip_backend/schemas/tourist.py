@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, ConfigDict
-
+from datetime import date, time
 
 class TouristCreate(BaseModel):
     email: EmailStr
@@ -11,3 +11,9 @@ class TouristOut(BaseModel):
     
     id: int
     email: EmailStr
+
+class ReservationOut(BaseModel):
+    place_name: str
+    reservation_date: date
+    reservation_time: time
+    attendees: int
