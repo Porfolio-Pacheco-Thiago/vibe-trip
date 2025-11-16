@@ -79,6 +79,7 @@ async def restaurant_with_slot(db_session: AsyncSession, owner_user):
         slot_date=date(2025, 12, 15),
         start_time=time(19, 0),
         current_capacity=20,
+        duration=1,
     )
     db_session.add(slot)
     await db_session.commit()
@@ -276,6 +277,7 @@ async def test_get_restaurant_reservations_success(
         reservation_date=date(2025, 12, 15),
         reservation_time=time(19, 0),
         attendees=4,
+        reservation_duration=1,
     )
     db_session.add(reservation)
     await db_session.commit()

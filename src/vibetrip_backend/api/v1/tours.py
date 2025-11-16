@@ -3,7 +3,7 @@ from typing import List, Optional
 import math
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select, and_, delete
+from sqlalchemy import select, and_, delete, asc
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -14,6 +14,7 @@ from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
 from vibetrip_backend.models.tour_slot import TourSlot
 from vibetrip_backend.models.tours_agency import ToursAgency
+from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.schemas.restaurant import AvailabilitySlot, WeeklyAvailabilitySlots
 from vibetrip_backend.schemas.restaurant_opening_hours import (
     DaySchedule,
@@ -451,7 +452,10 @@ async def get_tour_availability_slots(
             # If slot entry exists in DB, use its current_capacity
             # Otherwise, use max capacity from availability config
             if slot_time in existing_slots:
-                available_capacity = existing_slots[slot_time]
+                if(existing_slots[slot_time] < 0):
+                    available_capacity = 0
+                else :
+                    available_capacity = existing_slots[slot_time]
             else:
                 available_capacity = slot_capacity
             
@@ -625,6 +629,7 @@ async def create_tour_availability(
                         slot_date=current_date,             # YYYY-MM-DD
                         start_time=current_time.time(),     # HH:MM:SS
                         current_capacity=availability.capacity,
+                        duration=availability.duration,
                     )
                 )
                 current_time += timedelta(hours=availability.duration)
@@ -709,21 +714,13 @@ async def update_tour_availability(
     availability.capacity = payload.capacity
     availability.duration = payload.duration
     
-    # Convert DaySchedule objects to time fields (only update if provided)
-    if payload.monday is not None:
-        availability.monday_open_hour, availability.monday_close_hour = _day_schedule_to_time_fields(payload.monday)
-    if payload.tuesday is not None:
-        availability.tuesday_open_hour, availability.tuesday_close_hour = _day_schedule_to_time_fields(payload.tuesday)
-    if payload.wednesday is not None:
-        availability.wednesday_open_hour, availability.wednesday_close_hour = _day_schedule_to_time_fields(payload.wednesday)
-    if payload.thursday is not None:
-        availability.thursday_open_hour, availability.thursday_close_hour = _day_schedule_to_time_fields(payload.thursday)
-    if payload.friday is not None:
-        availability.friday_open_hour, availability.friday_close_hour = _day_schedule_to_time_fields(payload.friday)
-    if payload.saturday is not None:
-        availability.saturday_open_hour, availability.saturday_close_hour = _day_schedule_to_time_fields(payload.saturday)
-    if payload.sunday is not None:
-        availability.sunday_open_hour, availability.sunday_close_hour = _day_schedule_to_time_fields(payload.sunday)
+    availability.monday_open_hour, availability.monday_close_hour = _day_schedule_to_time_fields(payload.monday)
+    availability.tuesday_open_hour, availability.tuesday_close_hour = _day_schedule_to_time_fields(payload.tuesday)
+    availability.wednesday_open_hour, availability.wednesday_close_hour = _day_schedule_to_time_fields(payload.wednesday)
+    availability.thursday_open_hour, availability.thursday_close_hour = _day_schedule_to_time_fields(payload.thursday)
+    availability.friday_open_hour, availability.friday_close_hour = _day_schedule_to_time_fields(payload.friday)
+    availability.saturday_open_hour, availability.saturday_close_hour = _day_schedule_to_time_fields(payload.saturday)
+    availability.sunday_open_hour, availability.sunday_close_hour = _day_schedule_to_time_fields(payload.sunday)
     
     await db.commit()
     await db.refresh(availability)
@@ -768,10 +765,36 @@ async def update_tour_availability(
                         slot_date=current_date,             # YYYY-MM-DD
                         start_time=current_time.time(),     # HH:MM:SS
                         current_capacity=availability.capacity,
+                        duration = availability.duration
                     )
                 )
                 current_time += timedelta(hours=availability.duration)
 
+    result = await db.execute(
+            select(TourReservation)
+            .where(TourReservation.tour_id == tour_id)
+            .order_by(
+                asc(TourReservation.reservation_date),
+                asc(TourReservation.reservation_time)
+            )
+        )
+    reservations = result.scalars().all()
+
+    
+    for reservation in reservations:
+        if reservation.reservation_duration != availability.duration:
+            continue
+        
+        slotsBase = await db.execute(
+            select(TourSlot)
+            .where(TourSlot.slot_date == reservation.reservation_date)
+        )
+        slots = slotsBase.scalars().all()
+        for slot in slots:
+            if(slot.start_time >= reservation.reservation_time):
+                slot.current_capacity -= reservation.attendees
+                break
+            
     await db.commit()
     # Convert back to response format
     return TourAvailabilityOut(

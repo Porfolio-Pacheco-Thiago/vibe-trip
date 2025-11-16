@@ -16,6 +16,7 @@ async def lifespan(app: FastAPI):
         async with engine.begin() as conn:
             await conn.run_sync(lambda _: None)
         print("----Database connection OK----")
+        print("DATABASE_URL REAL:", settings.DATABASE_URL)
     except Exception as e:
         print(f"!!!!Database connection failed: {e}!!!!")
         raise e
