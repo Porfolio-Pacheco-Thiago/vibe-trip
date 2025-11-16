@@ -2,11 +2,15 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 import re
-
-from vibetrip_backend.core.security import hash_password
+from typing import List
+from vibetrip_backend.core.security import hash_password, get_current_tourist
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.tourist import Tourist
-from vibetrip_backend.schemas.tourist import TouristCreate, TouristOut
+from vibetrip_backend.schemas.tourist import TouristCreate, TouristOut, ReservationOut
+from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
+from vibetrip_backend.models.tour_reservation import TourReservation
+from vibetrip_backend.models.restaurant import Restaurant
+from vibetrip_backend.models.tour import Tour
 
 import random
 import string
@@ -94,3 +98,83 @@ async def create_tourist(
     )
 
     return obj
+
+
+@router.get("/reservations/{tourist_id}", response_model= List[ReservationOut],status_code=status.HTTP_200_OK)
+async def get_reservations(
+    tourist_id:int,
+    tourist: Tourist = Depends(get_current_tourist),
+    db: AsyncSession = Depends(get_session)
+):
+    try:
+        result = await db.execute(
+            select(Tourist).where(Tourist.id == tourist_id)
+        )
+        touristBase = result.scalar_one_or_none()
+        if not touristBase:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Turista no encontrado",
+            )
+        if (touristBase.id!= tourist.id):  
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para ver las reservas de este usuario",
+            )
+        
+        list_reservations = []
+        restaurant_reservations = await db.execute(
+            select(RestaurantReservation)
+            .where(RestaurantReservation.user_id == tourist_id)
+        )
+        list_reservations_restaurant = restaurant_reservations.scalars().all()
+            
+        
+        if list_reservations_restaurant:
+            for reservation in list_reservations_restaurant:
+                result = await db.execute(
+                select(Restaurant)
+                .where(Restaurant.id == reservation.restaurant_id)
+                )
+                restaurant = result.scalar_one_or_none()
+
+                a_reservation = ReservationOut(
+                    place_name = restaurant.title,
+                    reservation_date= reservation.reservation_date,
+                    reservation_time= reservation.reservation_time,
+                    attendees= reservation.attendees
+                )
+                list_reservations.append(a_reservation)
+
+        tour_reservations = await db.execute(
+            select(TourReservation)
+            .where(TourReservation.tourist_id == tourist_id)
+        )
+        list_reservations_tour = tour_reservations.scalars().all()
+            
+        if list_reservations_tour:
+            for reservation in list_reservations_tour:
+                result = await db.execute(
+                select(Tour)
+                .where(Tour.id == reservation.tour_id)
+                )
+                tour = result.scalar_one_or_none()
+
+                a_reservation = ReservationOut(
+                    place_name= tour.title,
+                    reservation_date= reservation.reservation_date,
+                    reservation_time= reservation.reservation_time,
+                    attendees= reservation.attendees
+                )
+                list_reservations.append(a_reservation)
+
+        if len(list_reservations) == 0:
+            raise HTTPException(status_code=404, detail=f"There are no reservations for this tourist.")
+        
+        return list_reservations
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error creating looking for reservation: {str(e)}")
+    
