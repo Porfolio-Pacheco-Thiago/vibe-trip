@@ -182,7 +182,7 @@ async def delete_restaurant_video(
     if not restaurant:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Restaurante no encontrado",
+            detail="Restaurante no encontrado.",
         )
     
     # Check if the current owner owns the restaurant
