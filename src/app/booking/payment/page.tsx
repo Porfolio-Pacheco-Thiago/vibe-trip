@@ -36,6 +36,13 @@ interface BookingData {
   participants?: number; // Para tours
   specialRequests: string;
   isTour?: boolean; // Flag para identificar el tipo
+  discount?: {
+    points: number;
+    discount: number;
+    amount: number;
+    subtotal: number;
+    total: number;
+  };
 }
 
 interface PaymentForm {
@@ -540,13 +547,41 @@ function PaymentContent() {
                       × {bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1)}
                     </span>
                   </div>
+                  
+                  {bookingData.discount && bookingData.discount.amount > 0 && (
+                    <>
+                      <Separator />
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground">Subtotal:</span>
+                        <span className="font-medium">${bookingData.discount.subtotal.toFixed(2)} USD</span>
+                      </div>
+                      <div className="flex items-center justify-between text-green-600 dark:text-green-400">
+                        <span>Descuento ({bookingData.discount.discount}%):</span>
+                        <span className="font-medium">-${bookingData.discount.amount.toFixed(2)} USD</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-muted-foreground">Puntos usados:</span>
+                        <span className="text-muted-foreground">{bookingData.discount.points.toLocaleString()} pts</span>
+                      </div>
+                    </>
+                  )}
+                  
                   <Separator />
                   <div className="flex items-center justify-between">
                     <span className="font-bold">Total:</span>
                     <span className="text-lg font-bold text-primary">
-                      ${(bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1)).toFixed(2)} USD
+                      ${(bookingData.discount ? bookingData.discount.total : (bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1))).toFixed(2)} USD
                     </span>
                   </div>
+                  
+                  {bookingData.discount && bookingData.discount.amount > 0 && (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Ahorro total:</span>
+                      <span className="font-semibold text-green-600 dark:text-green-400">
+                        ${bookingData.discount.amount.toFixed(2)} USD
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <Separator />

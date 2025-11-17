@@ -31,6 +31,12 @@ interface BookingForm {
   specialRequests: string;
 }
 
+interface DiscountTier {
+  points: number;
+  discount: number;
+  label: string;
+}
+
 export default function RestaurantBookingConfirmation({
   restaurant,
   date,
@@ -38,6 +44,17 @@ export default function RestaurantBookingConfirmation({
 }: RestaurantBookingConfirmationProps) {
   const router = useRouter();
   const { user } = useAuth();
+  
+  // Puntos del usuario (mockeado)
+  const userPoints = 2000;
+  
+  // Niveles de descuento disponibles
+  const discountTiers: DiscountTier[] = [
+    { points: 0, discount: 0, label: 'Sin descuento' },
+    { points: 1500, discount: 10, label: '10% de descuento (1,500 pts)' },
+    { points: 2500, discount: 20, label: '20% de descuento (2,500 pts)' },
+    { points: 5000, discount: 30, label: '30% de descuento (5,000 pts)' }
+  ];
   
   const [form, setForm] = useState<BookingForm>({
     firstName: '',
@@ -48,6 +65,7 @@ export default function RestaurantBookingConfirmation({
     specialRequests: ''
   });
   
+  const [selectedDiscount, setSelectedDiscount] = useState<DiscountTier>(discountTiers[0]);
   const [loading, setLoading] = useState(false);
   const [restaurantImage, setRestaurantImage] = useState<string>('/placeholder.svg');
 
@@ -102,6 +120,20 @@ export default function RestaurantBookingConfirmation({
     setLoading(true);
 
     try {
+      // Calcular totales
+      const subtotal = form.guests * 1.00;
+      const discountAmount = (subtotal * selectedDiscount.discount) / 100;
+      const total = subtotal - discountAmount;
+      
+      // Preparar datos de descuento (solo si hay descuento aplicado)
+      const discountData = selectedDiscount.discount > 0 ? {
+        points: selectedDiscount.points,
+        discount: selectedDiscount.discount,
+        amount: discountAmount,
+        subtotal: subtotal,
+        total: total
+      } : undefined;
+      
       // Redirigir a la página de pago con los datos de la reserva
       const bookingData = encodeURIComponent(JSON.stringify({
         restaurant: {
@@ -110,7 +142,8 @@ export default function RestaurantBookingConfirmation({
         },
         date: date.toISOString(),
         time,
-        ...form
+        ...form,
+        discount: discountData
       }));
       
       router.push(`/booking/payment?data=${bookingData}`);
@@ -224,6 +257,86 @@ export default function RestaurantBookingConfirmation({
                     />
                   </div>
 
+                  <Separator />
+
+                  {/* Sección de Puntos y Descuentos */}
+                  <div className="space-y-4 p-4 border border-primary/20 rounded-lg bg-primary/5">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h3 className="font-semibold text-foreground">Puntos Disponibles</h3>
+                        <p className="text-sm text-muted-foreground">Usa tus puntos para obtener descuentos</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-2xl font-bold text-primary">{userPoints.toLocaleString()}</p>
+                        <p className="text-xs text-muted-foreground">puntos</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>Selecciona tu descuento</Label>
+                      <div className="grid grid-cols-1 gap-2">
+                        {discountTiers.map((tier) => {
+                          const isAvailable = userPoints >= tier.points;
+                          const isSelected = selectedDiscount.points === tier.points;
+                          
+                          return (
+                            <button
+                              key={tier.points}
+                              type="button"
+                              disabled={!isAvailable}
+                              onClick={() => setSelectedDiscount(tier)}
+                              className={`
+                                p-3 rounded-lg border-2 text-left transition-all
+                                ${isSelected 
+                                  ? 'border-primary bg-primary text-primary-foreground' 
+                                  : isAvailable
+                                    ? 'border-border hover:border-primary hover:bg-accent'
+                                    : 'border-border bg-muted cursor-not-allowed opacity-50'
+                                }
+                              `}
+                            >
+                              <div className="flex items-center justify-between">
+                                <div>
+                                  <p className="font-medium">{tier.label}</p>
+                                  {tier.discount > 0 && (
+                                    <p className={`text-xs ${isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>
+                                      Ahorra ${((form.guests * 1.00 * tier.discount) / 100).toFixed(2)} USD
+                                    </p>
+                                  )}
+                                </div>
+                                {isSelected && (
+                                  <Check className="h-5 w-5" />
+                                )}
+                              </div>
+                              {!isAvailable && tier.points > 0 && (
+                                <p className="text-xs text-destructive mt-1">
+                                  Necesitas {(tier.points - userPoints).toLocaleString()} puntos más
+                                </p>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {selectedDiscount.discount > 0 && (
+                      <div className="p-3 bg-green-50 border border-green-200 rounded-lg">
+                        <p className="text-sm text-green-800 flex items-center gap-2">
+                          <Check className="h-4 w-4" />
+                          <span>
+                            ¡Descuento aplicado! Usarás <strong>{selectedDiscount.points.toLocaleString()} puntos</strong> y obtendrás <strong>{selectedDiscount.discount}% de descuento</strong> en los consumos del restaurante.
+                          </span>
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                      <p className="text-xs text-blue-800">
+                        <strong>💡 Nota importante:</strong> El monto de la reserva ($1.00 USD por persona) se descontará de tu consumo total en el restaurante. El descuento con puntos se aplicará sobre los gastos que realices en el establecimiento.
+                      </p>
+                    </div>
+                  </div>
+
                   <Button
                     type="submit"
                     disabled={loading}
@@ -237,7 +350,7 @@ export default function RestaurantBookingConfirmation({
                     ) : (
                       <>
                         <CreditCard className="mr-2 h-5 w-5" />
-                        Pagar
+                        Continuar al Pago
                       </>
                     )}
                   </Button>
@@ -312,13 +425,36 @@ export default function RestaurantBookingConfirmation({
                     <span className="text-muted-foreground">Cantidad de personas:</span>
                     <span className="font-medium">× {form.guests}</span>
                   </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Subtotal:</span>
+                    <span className="font-medium">${(form.guests * 1.00).toFixed(2)} USD</span>
+                  </div>
+                  
+                  {selectedDiscount.discount > 0 && (
+                    <>
+                      <div className="flex items-center justify-between text-sm text-green-600">
+                        <span className="font-medium">Descuento ({selectedDiscount.discount}%):</span>
+                        <span className="font-medium">-${((form.guests * 1.00 * selectedDiscount.discount) / 100).toFixed(2)} USD</span>
+                      </div>
+                      <div className="px-3 py-2 bg-green-50 border border-green-200 rounded text-xs text-green-700">
+                        Usando {selectedDiscount.points.toLocaleString()} puntos
+                      </div>
+                    </>
+                  )}
+                  
                   <Separator />
                   <div className="flex items-center justify-between">
-                    <span className="font-bold">Total:</span>
+                    <span className="font-bold">Total a Pagar:</span>
                     <span className="text-xl font-bold text-primary">
-                      ${form.guests.toFixed(2)} USD
+                      ${(form.guests * 1.00 * (1 - selectedDiscount.discount / 100)).toFixed(2)} USD
                     </span>
                   </div>
+                  
+                  {selectedDiscount.discount > 0 && (
+                    <p className="text-xs text-muted-foreground text-center pt-2">
+                      💰 Ahorras ${((form.guests * 1.00 * selectedDiscount.discount) / 100).toFixed(2)} USD con tu descuento
+                    </p>
+                  )}
                 </div>
 
                 <Separator />
