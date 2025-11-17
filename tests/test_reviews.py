@@ -133,6 +133,7 @@ async def past_restaurant_reservation(
         restaurant_id=restaurant.id,
         reservation_date=yesterday,
         reservation_time=time(12, 0, 0),
+        reservation_duration=60,
         attendees=2,
     )
     db_session.add(reservation)
@@ -153,6 +154,7 @@ async def future_restaurant_reservation(
         restaurant_id=restaurant.id,
         reservation_date=tomorrow,
         reservation_time=time(12, 0, 0),
+        reservation_duration=60,
         attendees=2,
     )
     db_session.add(reservation)
@@ -173,6 +175,7 @@ async def another_tourist_restaurant_reservation(
         restaurant_id=restaurant.id,
         reservation_date=yesterday,
         reservation_time=time(12, 0, 0),
+        reservation_duration=60,
         attendees=2,
     )
     db_session.add(reservation)
@@ -265,6 +268,7 @@ async def past_tour_reservation(
         tour_id=tour.id,
         reservation_date=yesterday,
         reservation_time=time(10, 0, 0),
+        reservation_duration=60,
         attendees=3,
     )
     db_session.add(reservation)
@@ -285,6 +289,7 @@ async def future_tour_reservation(
         tour_id=tour.id,
         reservation_date=tomorrow,
         reservation_time=time(10, 0, 0),
+        reservation_duration=60,
         attendees=3,
     )
     db_session.add(reservation)
@@ -305,6 +310,7 @@ async def another_tourist_tour_reservation(
         tour_id=tour.id,
         reservation_date=yesterday,
         reservation_time=time(10, 0, 0),
+        reservation_duration=60,
         attendees=3,
     )
     db_session.add(reservation)
@@ -604,6 +610,7 @@ async def test_create_restaurant_review_with_wrong_restaurant_reservation(
         restaurant_id=another_restaurant.id,
         reservation_date=yesterday,
         reservation_time=time(12, 0, 0),
+        reservation_duration=60,
         attendees=2,
     )
     db_session.add(wrong_reservation)
@@ -867,6 +874,7 @@ async def test_create_tour_review_with_wrong_tour_reservation(
         tour_id=another_tour.id,
         reservation_date=yesterday,
         reservation_time=time(10, 0, 0),
+        reservation_duration=60,
         attendees=3,
     )
     db_session.add(wrong_reservation)
