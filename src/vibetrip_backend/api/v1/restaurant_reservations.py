@@ -39,6 +39,7 @@ async def get_restaurant_reservations(
         reservations = await db.execute(
             select(RestaurantReservation)
             .options(selectinload(RestaurantReservation.review))
+            .options(selectinload(RestaurantReservation.user))
             .where(RestaurantReservation.restaurant_id == restaurant_id)
             .order_by(
                 asc(RestaurantReservation.reservation_date),
@@ -47,7 +48,6 @@ async def get_restaurant_reservations(
         )
         
         list_reservations = reservations.scalars().all()
-        print(list_reservations)
         if not list_reservations:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -57,11 +57,7 @@ async def get_restaurant_reservations(
 
         formated_list = []
         for reservation in list_reservations:
-            print(reservation.user_id) 
-            result = await db.execute(
-                select(Tourist).where(Tourist.id == reservation.user_id)
-            )
-            tourist = result.scalar_one_or_none()
+            tourist = reservation.user
             if not tourist:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
@@ -70,12 +66,12 @@ async def get_restaurant_reservations(
             a_reservation = RestaurantReservationOut(
                 restaurant_id=reservation.restaurant_id,
                 user_id=reservation.user_id,
-                first_name = tourist.first_name,
-                last_name = tourist.last_name,
+                first_name=tourist.first_name,
+                last_name=tourist.last_name,
                 reservation_date=reservation.reservation_date,
                 reservation_time=reservation.reservation_time,
-                reservation_duration = reservation.reservation_duration,
-                attendees= reservation.attendees
+                reservation_duration=reservation.reservation_duration,
+                attendees=reservation.attendees
             )
             formated_list.append(a_reservation)
 

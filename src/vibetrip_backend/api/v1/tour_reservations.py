@@ -48,6 +48,7 @@ async def get_tour_reservations(
         result = await db.execute(
             select(TourReservation)
             .options(selectinload(TourReservation.review))
+            .options(selectinload(TourReservation.tourist))
             .where(TourReservation.tour_id == tour_id)
             .order_by(
                 asc(TourReservation.reservation_date),
@@ -65,11 +66,7 @@ async def get_tour_reservations(
         
         formated_list = []
         for reservation in reservations:
-            
-            result = await db.execute(
-                select(Tourist).where(Tourist.id == reservation.tourist_id)
-            )
-            tourist = result.scalar_one_or_none()
+            tourist = reservation.tourist
             
             if not tourist:
                 raise HTTPException(
@@ -79,12 +76,12 @@ async def get_tour_reservations(
             a_reservation = TourReservationBaseOut(
                 tour_id=reservation.tour_id,
                 tourist_id=reservation.tourist_id,
-                first_name = tourist.first_name,
-                last_name = tourist.last_name,
+                first_name=tourist.first_name,
+                last_name=tourist.last_name,
                 reservation_date=reservation.reservation_date,
                 reservation_time=reservation.reservation_time,
-                reservation_duration = reservation.reservation_duration,
-                attendees= reservation.attendees
+                reservation_duration=reservation.reservation_duration,
+                attendees=reservation.attendees
             )
             formated_list.append(a_reservation)
 

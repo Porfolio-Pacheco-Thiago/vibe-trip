@@ -3,8 +3,8 @@ from datetime import date, time
 
 class TouristCreate(BaseModel):
     email: EmailStr
-    first_name:str
-    last_name:str
+    first_name: str
+    last_name: str
     password: str
 
 
@@ -13,8 +13,8 @@ class TouristOut(BaseModel):
     
     id: int
     email: EmailStr
-    first_name:str
-    last_name:str
+    first_name: str
+    last_name: str
 
 class ReservationOut(BaseModel):
     place_name: str

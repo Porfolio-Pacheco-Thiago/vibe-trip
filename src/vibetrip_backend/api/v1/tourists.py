@@ -81,8 +81,8 @@ async def create_tourist(
 
     obj = Tourist(
         email=data.email,
-        first_name = data.first_name,
-        last_name = data.last_name,
+        first_name=data.first_name,
+        last_name=data.last_name,
         hashed_password=hash_password(data.password),
         verification_code=code,
         code_expiration=expiration,
