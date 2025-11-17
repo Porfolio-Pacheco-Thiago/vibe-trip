@@ -22,6 +22,8 @@ async def tourist_user(db_session: AsyncSession):
     tourist = Tourist(
         email="tourist@example.com",
         hashed_password=hash_password("password123!"),
+        first_name="Test",
+        last_name="Tourist",
         is_verified=True,
     )
     db_session.add(tourist)

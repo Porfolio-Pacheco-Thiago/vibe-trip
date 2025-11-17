@@ -15,7 +15,7 @@ from vibetrip_backend.models.tourist import Tourist
 @pytest.mark.parametrize(
     "model_class,endpoint,model_name,expected_role,extra_data",
     [
-        (Tourist, "/api/v1/tourists", "tourist", ROLES.TOURIST, {}),
+        (Tourist, "/api/v1/tourists", "tourist", ROLES.TOURIST, {"first_name": "Test", "last_name": "Tourist"}),
         (Owner, "/api/v1/owners", "owner", ROLES.OWNER, {"name": "Test Restaurant"}),
     ],
 )
@@ -187,7 +187,7 @@ class TestLoginEdgeCases:
         email = "crossrole@example.com"
         password = "password123"
 
-        tourist = Tourist(email=email, hashed_password=hash_password(password), is_verified=True)
+        tourist = Tourist(email=email, hashed_password=hash_password(password), first_name="Cross", last_name="Role", is_verified=True)
         owner = Owner(
             email=email,
             hashed_password=hash_password(password),
@@ -225,6 +225,8 @@ class TestLoginEdgeCases:
         tourist = Tourist(
             email="expired@example.com",
             hashed_password=hash_password("password123"),
+            first_name="Expired",
+            last_name="Token",
             is_verified=True,
         )
         db_session.add(tourist)

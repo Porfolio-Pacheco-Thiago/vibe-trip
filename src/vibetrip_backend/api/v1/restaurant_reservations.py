@@ -39,12 +39,14 @@ async def get_restaurant_reservations(
         reservations = await db.execute(
             select(RestaurantReservation)
             .options(selectinload(RestaurantReservation.review))
+            .options(selectinload(RestaurantReservation.user))
             .where(RestaurantReservation.restaurant_id == restaurant_id)
             .order_by(
                 asc(RestaurantReservation.reservation_date),
                 asc(RestaurantReservation.reservation_time)
             )
         )
+        
         list_reservations = reservations.scalars().all()
         if not list_reservations:
             raise HTTPException(
@@ -52,8 +54,29 @@ async def get_restaurant_reservations(
                 detail="No hay reservas para este restaurante",
             )
         
-        # Use Pydantic schema for serialization
-        return [RestaurantReservationOut.model_validate(reservation) for reservation in list_reservations]
+
+        formated_list = []
+        for reservation in list_reservations:
+            tourist = reservation.user
+            if not tourist:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Turista no encontrado",
+                )
+            a_reservation = RestaurantReservationOut(
+                restaurant_id=reservation.restaurant_id,
+                user_id=reservation.user_id,
+                first_name=tourist.first_name,
+                last_name=tourist.last_name,
+                reservation_date=reservation.reservation_date,
+                reservation_time=reservation.reservation_time,
+                reservation_duration=reservation.reservation_duration,
+                attendees=reservation.attendees
+            )
+            formated_list.append(a_reservation)
+
+        return [RestaurantReservationOut.model_validate(reservation) for reservation in formated_list]
+      
     except HTTPException:
         raise
     except Exception as e:
@@ -111,6 +134,7 @@ async def create_restaurant_reservation(
 
         slot.current_capacity -= reservation_in.attendees
 
+        
         new_reservation = RestaurantReservation(
             restaurant_id=reservation_in.restaurant_id,
             user_id=current_tourist.id,

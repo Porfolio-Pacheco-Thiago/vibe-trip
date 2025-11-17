@@ -20,7 +20,8 @@ class Tourist(Base):
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="0")
     verification_code: Mapped[Optional[str]] = mapped_column(nullable=True)
     code_expiration: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
-
+    first_name: Mapped[str] = mapped_column(String(100))
+    last_name: Mapped[str] = mapped_column(String(100))
     # Relationships
     tour_reservation: Mapped[List["TourReservation"]] = relationship("TourReservation", back_populates="tourist")
     restaurant_reservations: Mapped[List["RestaurantReservation"]] = relationship("RestaurantReservation", back_populates="user")
