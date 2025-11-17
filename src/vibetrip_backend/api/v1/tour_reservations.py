@@ -74,7 +74,7 @@ async def get_tour_reservations(
             if not tourist:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
-                    detail="No hay reservas para este restaurante",
+                    detail="Turista no encontrado",
                 )
             a_reservation = TourReservationBaseOut(
                 tour_id=reservation.tour_id,
