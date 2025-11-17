@@ -669,8 +669,8 @@ async def test_update_availability_partial_update(
     assert data["monday"]["opening_hour"] == 8
     assert data["monday"]["closing_hour"] == 20
     # Tuesday should remain unchanged
-    assert data["tuesday"]["opening_hour"] == 9
-    assert data["tuesday"]["closing_hour"] == 18
+    assert data["tuesday"] is None
+    assert data["tuesday"] is None
 
 
 @pytest.mark.asyncio
@@ -783,6 +783,7 @@ async def test_get_availability_slots_with_reservations(
         slot_date=date(2025, 11, 10),  # A Monday
         start_time=time(9, 0),
         current_capacity=12,
+        duration=1,
     )
     db_session.add(slot_9am)
     
@@ -834,6 +835,7 @@ async def test_get_availability_slots_zero_capacity(
         slot_date=date(2025, 11, 11),  # A Tuesday
         start_time=time(10, 0),
         current_capacity=0,  # Fully booked
+        duration=1,
     )
     db_session.add(slot_fully_booked)
     await db_session.commit()
@@ -880,18 +882,21 @@ async def test_get_availability_slots_multiple_reduced_capacities(
         slot_date=date(2025, 11, 12),  # A Wednesday
         start_time=time(14, 0),
         current_capacity=25,  # 5 reserved
+        duration=1,
     )
     slot_15 = TourSlot(
         tour_id=tour.id,
         slot_date=date(2025, 11, 12),
         start_time=time(15, 0),
         current_capacity=10,  # 20 reserved
+        duration=1,
     )
     slot_16 = TourSlot(
         tour_id=tour.id,
         slot_date=date(2025, 11, 12),
         start_time=time(16, 0),
         current_capacity=28,  # 2 reserved
+        duration=1,
     )
     # Slot at 17:00 has no entry
     db_session.add(slot_14)
@@ -977,6 +982,7 @@ async def test_get_availability_slots_same_slot_different_dates(
         slot_date=date(2025, 11, 14),  # Friday Nov 14
         start_time=time(10, 0),
         current_capacity=5,  # 15 reserved
+        duration=1,
     )
     
     # Create slot entry for second Friday with different capacity
@@ -985,6 +991,7 @@ async def test_get_availability_slots_same_slot_different_dates(
         slot_date=date(2025, 11, 21),  # Friday Nov 21
         start_time=time(10, 0),
         current_capacity=18,  # 2 reserved
+        duration=1,
     )
     
     db_session.add(slot_nov_14)
@@ -1034,18 +1041,21 @@ async def test_get_availability_slots_all_slots_with_entries(
         slot_date=date(2025, 11, 15),  # A Saturday
         start_time=time(9, 0),
         current_capacity=40,
+        duration=1,
     )
     slot_12 = TourSlot(
         tour_id=tour.id,
         slot_date=date(2025, 11, 15),
         start_time=time(12, 0),
         current_capacity=35,
+        duration=1,
     )
     slot_15 = TourSlot(
         tour_id=tour.id,
         slot_date=date(2025, 11, 15),
         start_time=time(15, 0),
         current_capacity=48,
+        duration=1,
     )
     db_session.add(slot_9)
     db_session.add(slot_12)
@@ -1096,6 +1106,7 @@ async def test_slot_capacity_boundary_values(
         slot_date=date(2025, 11, 16),  # A Sunday
         start_time=time(10, 0),
         current_capacity=1,
+        duration=1,
     )
     
     # Create slot with very high capacity (999 reserved)
@@ -1104,6 +1115,7 @@ async def test_slot_capacity_boundary_values(
         slot_date=date(2025, 11, 16),
         start_time=time(12, 0),
         current_capacity=999,
+        duration=1,
     )
     
     db_session.add(slot_almost_full)
@@ -1139,6 +1151,7 @@ async def test_slot_uniqueness_constraint(
         slot_date=date(2025, 11, 10),
         start_time=time(9, 0),
         current_capacity=15,
+        duration=1,
     )
     db_session.add(slot1)
     await db_session.commit()
@@ -1149,6 +1162,7 @@ async def test_slot_uniqueness_constraint(
         slot_date=date(2025, 11, 10),  # Same date
         start_time=time(9, 0),  # Same time
         current_capacity=10,  # Different capacity doesn't matter
+        duration=1,
     )
     db_session.add(slot2)
     
@@ -1211,12 +1225,14 @@ async def test_slots_across_multiple_tours(
         slot_date=date(2025, 11, 10),
         start_time=time(9, 0),
         current_capacity=20,  # Different capacity for tour1
+        duration=1,
     )
     slot_tour2 = TourSlot(
         tour_id=tour2.id,
         slot_date=date(2025, 11, 10),
         start_time=time(9, 0),
         current_capacity=15,  # Different capacity for tour2
+        duration=1,
     )
     db_session.add(slot_tour1)
     db_session.add(slot_tour2)

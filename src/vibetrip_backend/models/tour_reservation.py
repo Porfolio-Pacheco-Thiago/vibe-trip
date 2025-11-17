@@ -16,6 +16,7 @@ class TourReservation(Base):
     tour_id: Mapped[int] = mapped_column(ForeignKey("tours.id"), nullable=False)
     reservation_date: Mapped[date] = mapped_column(Date, nullable=False)
     reservation_time: Mapped[time] = mapped_column(Time, nullable=False)
+    reservation_duration: Mapped[int] = mapped_column(Integer, nullable=False) 
     attendees: Mapped[int] = mapped_column(Integer, nullable=False)
 
     tourist = relationship("Tourist", back_populates="tour_reservation")
