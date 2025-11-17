@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { Calendar, Clock, Users, User, Mail, Phone, CreditCard, DollarSign, MapPin } from 'lucide-react';
+import { Calendar, Clock, Users, User, Mail, Phone, CreditCard, DollarSign, MapPin, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -31,6 +31,12 @@ interface BookingForm {
   specialRequests: string;
 }
 
+interface DiscountTier {
+  points: number;
+  discount: number;
+  label: string;
+}
+
 export default function TourBookingConfirmation({
   tour,
   date,
@@ -38,6 +44,17 @@ export default function TourBookingConfirmation({
 }: TourBookingConfirmationProps) {
   const router = useRouter();
   const { user } = useAuth();
+  
+  // Puntos del usuario (mockeado)
+  const userPoints = 2000;
+  
+  // Niveles de descuento disponibles
+  const discountTiers: DiscountTier[] = [
+    { points: 0, discount: 0, label: 'Sin descuento' },
+    { points: 1500, discount: 10, label: '10% de descuento (1,500 pts)' },
+    { points: 2500, discount: 20, label: '20% de descuento (2,500 pts)' },
+    { points: 5000, discount: 30, label: '30% de descuento (5,000 pts)' }
+  ];
   
   const [form, setForm] = useState<BookingForm>({
     firstName: '',
@@ -48,6 +65,7 @@ export default function TourBookingConfirmation({
     specialRequests: ''
   });
   
+  const [selectedDiscount, setSelectedDiscount] = useState<DiscountTier>(discountTiers[0]);
   const [loading, setLoading] = useState(false);
   const [tourImage, setTourImage] = useState<string>('/placeholder.svg');
 
@@ -102,6 +120,20 @@ export default function TourBookingConfirmation({
     setLoading(true);
 
     try {
+      // Calcular descuento
+      const subtotal = form.participants * 1.00;
+      const discountAmount = (subtotal * selectedDiscount.discount) / 100;
+      const total = subtotal - discountAmount;
+
+      // Preparar datos de descuento (solo si hay descuento aplicado)
+      const discountData = selectedDiscount.discount > 0 ? {
+        points: selectedDiscount.points,
+        discount: selectedDiscount.discount,
+        amount: discountAmount,
+        subtotal: subtotal,
+        total: total
+      } : undefined;
+
       // Redirigir a la página de pago con los datos de la reserva
       const bookingData = encodeURIComponent(JSON.stringify({
         tour: {
@@ -111,7 +143,8 @@ export default function TourBookingConfirmation({
         date: date.toISOString(),
         time,
         ...form,
-        isTour: true // Flag para identificar que es un tour
+        isTour: true, // Flag para identificar que es un tour
+        discount: discountData
       }));
       
       router.push(`/booking/payment?data=${bookingData}`);
@@ -135,7 +168,9 @@ export default function TourBookingConfirmation({
   const calculateTotal = () => {
     // Precio fijo de $1.00 USD por persona
     const pricePerPerson = 1.00;
-    return pricePerPerson * form.participants;
+    const subtotal = pricePerPerson * form.participants;
+    const discountAmount = (subtotal * selectedDiscount.discount) / 100;
+    return subtotal - discountAmount;
   };
 
   return (
@@ -231,6 +266,80 @@ export default function TourBookingConfirmation({
                     />
                   </div>
 
+                  <Separator className="my-6" />
+
+                  {/* Sistema de Descuentos con Puntos */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-semibold">Usa tus puntos</h3>
+                      <div className="text-right">
+                        <p className="text-sm text-muted-foreground">Puntos disponibles</p>
+                        <p className="text-2xl font-bold text-primary">{userPoints.toLocaleString()}</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {discountTiers.map((tier) => {
+                        const isAvailable = userPoints >= tier.points;
+                        const isSelected = selectedDiscount.points === tier.points;
+                        const savingsAmount = ((form.participants * 1.00) * tier.discount) / 100;
+
+                        return (
+                          <button
+                            key={tier.points}
+                            type="button"
+                            onClick={() => isAvailable && setSelectedDiscount(tier)}
+                            disabled={!isAvailable}
+                            className={`w-full p-4 rounded-lg border-2 text-left transition-all ${
+                              isSelected
+                                ? 'border-primary bg-primary/10'
+                                : isAvailable
+                                ? 'border-gray-200 hover:border-primary/50 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800'
+                                : 'border-gray-200 bg-gray-50 opacity-50 cursor-not-allowed dark:border-gray-800 dark:bg-gray-900'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-semibold">{tier.label}</span>
+                                  {isSelected && (
+                                    <Check className="h-5 w-5 text-primary" />
+                                  )}
+                                </div>
+                                {tier.discount > 0 && (
+                                  <p className="text-sm text-muted-foreground mt-1">
+                                    Ahorras: ${savingsAmount.toFixed(2)} USD
+                                  </p>
+                                )}
+                                {!isAvailable && tier.points > 0 && (
+                                  <p className="text-xs text-destructive mt-1">
+                                    Necesitas {(tier.points - userPoints).toLocaleString()} puntos más
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {selectedDiscount.discount > 0 && (
+                      <div className="p-3 bg-green-50 dark:bg-green-950/20 rounded-lg border border-green-200 dark:border-green-800">
+                        <p className="text-sm text-green-800 dark:text-green-200">
+                          🎉 ¡Genial! Usarás <strong>{selectedDiscount.points.toLocaleString()} puntos</strong> para obtener un <strong>{selectedDiscount.discount}% de descuento</strong>
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-800">
+                      <p className="text-xs text-blue-800 dark:text-blue-200">
+                        <strong>Importante:</strong> El monto de reserva se descontará de los gastos del tour. El descuento con puntos se aplicará sobre los consumos del establecimiento.
+                      </p>
+                    </div>
+                  </div>
+
+                  <Separator className="my-6" />
+
                   <Button
                     type="submit"
                     disabled={loading}
@@ -319,7 +428,7 @@ export default function TourBookingConfirmation({
 
                 <Separator />
 
-                {/* Precio */}
+                {/* Precio con descuento */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">Precio por persona:</span>
@@ -329,6 +438,27 @@ export default function TourBookingConfirmation({
                     <span className="text-muted-foreground">Cantidad de personas:</span>
                     <span className="font-medium">× {form.participants}</span>
                   </div>
+                  
+                  {selectedDiscount.discount > 0 && (
+                    <>
+                      <Separator />
+                      <div className="flex items-center justify-between text-sm">
+                        <span className="text-muted-foreground">Subtotal:</span>
+                        <span className="font-medium">${(form.participants * 1.00).toFixed(2)} USD</span>
+                      </div>
+                      <div className="flex items-center justify-between text-sm text-green-600 dark:text-green-400">
+                        <span>Descuento ({selectedDiscount.discount}%):</span>
+                        <span className="font-medium">
+                          -${(((form.participants * 1.00) * selectedDiscount.discount) / 100).toFixed(2)} USD
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground">
+                        <span>Puntos usados:</span>
+                        <span>{selectedDiscount.points.toLocaleString()} pts</span>
+                      </div>
+                    </>
+                  )}
+                  
                   <Separator />
                   <div className="flex items-center justify-between">
                     <span className="font-bold">Total:</span>
@@ -336,6 +466,15 @@ export default function TourBookingConfirmation({
                       ${calculateTotal().toFixed(2)} USD
                     </span>
                   </div>
+                  
+                  {selectedDiscount.discount > 0 && (
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Ahorro total:</span>
+                      <span className="font-semibold text-green-600 dark:text-green-400">
+                        ${(((form.participants * 1.00) * selectedDiscount.discount) / 100).toFixed(2)} USD
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {/* Política de Cancelación */}

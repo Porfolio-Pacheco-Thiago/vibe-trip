@@ -3,11 +3,13 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { ChevronLeft, ChevronRight, Clock, Users, MapPin, DollarSign } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, Users, MapPin, DollarSign, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { bookingService, type BookingEntity, type ProcessedTimeSlot } from '@/services/bookingService';
 import { useBooking } from '@/contexts/booking-context';
+import { useAuth } from '@/contexts/auth-context';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 interface BookingTimeSelectionProps {
   entity: BookingEntity;
@@ -15,6 +17,7 @@ interface BookingTimeSelectionProps {
 
 export default function BookingTimeSelection({ entity }: BookingTimeSelectionProps) {
   const router = useRouter();
+  const { user, isLoggedIn } = useAuth();
   const { setSelectedRestaurant, setSelectedDate: setBookingDate, setSelectedTime } = useBooking();
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<string | null>(null);
@@ -25,6 +28,7 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
   const [error, setError] = useState<string | null>(null);
   const [openingHours, setOpeningHours] = useState<any>(null);
   const [loadingHours, setLoadingHours] = useState(true);
+  const [showAuthWarning, setShowAuthWarning] = useState(false);
 
   // Configurar fecha por defecto (hoy o mañana si ya es muy tarde)
   useEffect(() => {
@@ -134,6 +138,12 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
   }, [selectedDate, entity]);
 
   const handleContinue = () => {
+    // Verificar autenticación antes de continuar
+    if (!isLoggedIn) {
+      setShowAuthWarning(true);
+      return;
+    }
+
     if (selectedTimeSlot) {
       // Guardar la información en el contexto de booking
       if (entity.type === 'restaurant' && entity.restaurant_data) {
@@ -515,6 +525,35 @@ export default function BookingTimeSelection({ entity }: BookingTimeSelectionPro
               </span>
             </p>
           </div>
+        )}
+
+        {/* Auth Warning Alert */}
+        {showAuthWarning && !isLoggedIn && (
+          <Alert variant="destructive" className="mb-6">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Inicio de sesión requerido</AlertTitle>
+            <AlertDescription className="mt-2">
+              <p className="mb-3">Debes iniciar sesión para continuar con la reserva.</p>
+              <div className="flex gap-3">
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  onClick={() => router.push(`/auth/login?redirect=/booking/date?${entity.type}Id=${entity.id}`)}
+                  className="bg-white hover:bg-gray-50"
+                >
+                  Iniciar Sesión
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  onClick={() => router.push(`/auth/register?redirect=/booking/date?${entity.type}Id=${entity.id}`)}
+                  className="bg-white hover:bg-gray-50"
+                >
+                  Registrarse
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
         )}
 
         {/* Continue Button */}

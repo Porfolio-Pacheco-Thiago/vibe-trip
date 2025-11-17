@@ -37,6 +37,13 @@ interface SuccessData {
   paymentDate: string;
   cardLastDigits: string;
   isTour?: boolean;
+  discount?: {
+    points: number;
+    discount: number;
+    amount: number;
+    subtotal: number;
+    total: number;
+  };
 }
 
 function SuccessContent() {
@@ -89,7 +96,8 @@ function SuccessContent() {
   }
 
   const numberOfPeople = successData.isTour ? (successData.participants || 1) : (successData.guests || 1);
-  const totalAmount = numberOfPeople * 1.00;
+  const subtotalAmount = numberOfPeople * 1.00;
+  const totalAmount = successData.discount ? successData.discount.total : subtotalAmount;
 
   return (
     <>
@@ -323,19 +331,65 @@ function SuccessContent() {
               </div>
 
               <div className="print-total">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-                  <div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <p style={{ margin: 0, fontSize: '10px', color: '#666' }}>
                       Precio: $1.00 USD × {numberOfPeople}
                     </p>
+                    <p style={{ margin: 0, fontSize: '11px', fontWeight: '600' }}>
+                      ${subtotalAmount.toFixed(2)} USD
+                    </p>
                   </div>
-                  <div style={{ textAlign: 'right' }}>
+
+                  {successData.discount && successData.discount.amount > 0 && (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <p style={{ margin: 0, fontSize: '10px', color: '#10b981' }}>
+                          Descuento ({successData.discount.discount}%)
+                        </p>
+                        <p style={{ margin: 0, fontSize: '11px', fontWeight: '600', color: '#10b981' }}>
+                          -${successData.discount.amount.toFixed(2)} USD
+                        </p>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <p style={{ margin: 0, fontSize: '9px', color: '#666' }}>
+                          Puntos usados
+                        </p>
+                        <p style={{ margin: 0, fontSize: '9px', color: '#666' }}>
+                          {successData.discount.points.toLocaleString()} pts
+                        </p>
+                      </div>
+                      <div style={{ borderTop: '1px solid #ddd', marginTop: '4px', paddingTop: '6px' }}></div>
+                    </>
+                  )}
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <p style={{ margin: 0, fontSize: '10px', fontWeight: 'bold', color: '#10b981' }}>TOTAL PAGADO</p>
-                    <p style={{ margin: '2px 0 0 0', fontSize: '18px', fontWeight: 'bold', color: '#10b981' }}>
+                    <p style={{ margin: 0, fontSize: '18px', fontWeight: 'bold', color: '#10b981' }}>
                       ${totalAmount.toFixed(2)} USD
                     </p>
                   </div>
+
+                  {successData.discount && successData.discount.amount > 0 && (
+                    <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px dashed #ddd' }}>
+                      <p style={{ margin: 0, fontSize: '9px', color: '#10b981', textAlign: 'right' }}>
+                        Ahorro: ${successData.discount.amount.toFixed(2)} USD
+                      </p>
+                    </div>
+                  )}
                 </div>
+              </div>
+
+              <div className="print-highlight" style={{ marginTop: '10px' }}>
+                <p style={{ margin: 0, fontSize: '9px', fontWeight: 'bold', color: '#06b6d4' }}>
+                  ℹ️ Importante:
+                </p>
+                <p style={{ margin: '4px 0 0 0', fontSize: '9px', color: '#333', lineHeight: '1.4' }}>
+                  El monto de reserva se descontará de los gastos del {successData.isTour ? 'tour' : 'restaurante'}. 
+                  {successData.discount && successData.discount.amount > 0 && (
+                    <> El descuento con puntos se aplicará sobre los consumos del establecimiento.</>
+                  )}
+                </p>
               </div>
 
               {successData.specialRequests && (
@@ -564,11 +618,48 @@ function SuccessContent() {
                       <span className="text-sm text-muted-foreground">Cantidad:</span>
                       <span className="font-medium">× {numberOfPeople}</span>
                     </div>
+                    
+                    {successData.discount && successData.discount.amount > 0 && (
+                      <>
+                        <Separator className="my-2" />
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-sm text-muted-foreground">Subtotal:</span>
+                          <span className="font-medium">${subtotalAmount.toFixed(2)} USD</span>
+                        </div>
+                        <div className="flex items-center justify-between mb-2 text-green-600 dark:text-green-400">
+                          <span className="text-sm">Descuento ({successData.discount.discount}%):</span>
+                          <span className="font-medium">-${successData.discount.amount.toFixed(2)} USD</span>
+                        </div>
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-xs text-muted-foreground">Puntos usados:</span>
+                          <span className="text-xs text-muted-foreground">{successData.discount.points.toLocaleString()} pts</span>
+                        </div>
+                      </>
+                    )}
+                    
                     <Separator className="my-2" />
                     <div className="flex items-center justify-between">
                       <span className="font-bold">Total Pagado:</span>
                       <span className="text-xl font-bold text-primary">${totalAmount.toFixed(2)} USD</span>
                     </div>
+                    
+                    {successData.discount && successData.discount.amount > 0 && (
+                      <div className="flex items-center justify-between mt-2">
+                        <span className="text-xs text-muted-foreground">Ahorro total:</span>
+                        <span className="text-sm font-semibold text-green-600 dark:text-green-400">
+                          ${successData.discount.amount.toFixed(2)} USD
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="bg-blue-50 dark:bg-blue-950/20 p-3 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <p className="text-xs text-blue-800 dark:text-blue-200">
+                      <strong>Importante:</strong> El monto de reserva se descontará de los gastos del {successData.isTour ? 'tour' : 'restaurante'}. 
+                      {successData.discount && successData.discount.amount > 0 && (
+                        <> El descuento con puntos se aplicará sobre los consumos del establecimiento.</>
+                      )}
+                    </p>
                   </div>
 
                   {successData.specialRequests && (
