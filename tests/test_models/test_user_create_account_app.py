@@ -35,6 +35,13 @@ class TestBaseUserModelCreation:
                 "email": f"{model_name}{i}@example.com",
                 "password": f"password_{i}23",
             }
+            # Add first_name and last_name for tourist endpoint
+            if model_name == "tourist":
+                data["first_name"] = f"Test{i}"
+                data["last_name"] = f"User{i}"
+            # Add name for owner endpoint
+            elif model_name == "owner":
+                data["name"] = f"Test Owner {i}"
             users_data.append(data)
 
         created_users = []
@@ -132,6 +139,11 @@ class TestBaseUserModelValidation:
     ):
         """Test password field length validation."""
         data = {"email": "test@example1.com", "password": "password_123"}
+        if model_name == "tourist":
+            data["first_name"] = "Test"
+            data["last_name"] = "User"
+        elif model_name == "owner":
+            data["name"] = "Test Owner"
 
         max_password = "1!" + "a" * (boundary_string_data["max_password_length"] - 2)
         data["password"] = max_password
@@ -139,6 +151,11 @@ class TestBaseUserModelValidation:
         assert response.status_code == 201
 
         data_over = {"email": "test@example2.com", "password": "password_123"}
+        if model_name == "tourist":
+            data_over["first_name"] = "Test"
+            data_over["last_name"] = "User"
+        elif model_name == "owner":
+            data_over["name"] = "Test Owner"
 
         over_max_password = "1!" + "a" * (
             boundary_string_data["max_password_length"] - 1
@@ -166,6 +183,11 @@ class TestBaseUserModelValidation:
 
         for i, password in enumerate(short_passwords):
             establishment_data = {"email": f"test{i}@example.com", "password": password}
+            if model_name == "tourist":
+                establishment_data["first_name"] = "Test"
+                establishment_data["last_name"] = "User"
+            elif model_name == "owner":
+                establishment_data["name"] = "Test Owner"
             response = await client.post(endpoint, json=establishment_data)
             assert response.status_code == 422
 
@@ -185,6 +207,11 @@ class TestBaseUserModelValidation:
 
         for i, password in enumerate(passwords_without_special_chars):
             establishment_data = {"email": f"test{i}@example.com", "password": password}
+            if model_name == "tourist":
+                establishment_data["first_name"] = "Test"
+                establishment_data["last_name"] = "User"
+            elif model_name == "owner":
+                establishment_data["name"] = "Test Owner"
             response = await client.post(endpoint, json=establishment_data)
             assert response.status_code == 422
 
@@ -204,6 +231,11 @@ class TestBaseUserModelValidation:
 
         for i, password in enumerate(passwords_without_numbers):
             establishment_data = {"email": f"test{i}@example.com", "password": password}
+            if model_name == "tourist":
+                establishment_data["first_name"] = "Test"
+                establishment_data["last_name"] = "User"
+            elif model_name == "owner":
+                establishment_data["name"] = "Test Owner"
             response = await client.post(endpoint, json=establishment_data)
             assert response.status_code == 422
 
@@ -228,6 +260,11 @@ class TestBaseUserModelValidation:
                 "email": f"valid{i}@example.com",
                 "password": password,
             }
+            if model_name == "tourist":
+                establishment_data["first_name"] = "Test"
+                establishment_data["last_name"] = "User"
+            elif model_name == "owner":
+                establishment_data["name"] = "Test Owner"
             response = await client.post(endpoint, json=establishment_data)
             assert response.status_code == 201
             body = response.json()
@@ -260,6 +297,11 @@ class TestBaseUserModelEdgeCases:
 
         for i, email in enumerate(special_emails):
             user_data = {"email": email, "password": f"password_{i}"}
+            if model_name == "tourist":
+                user_data["first_name"] = "Test"
+                user_data["last_name"] = "User"
+            elif model_name == "owner":
+                user_data["name"] = "Test Owner"
             response = await client.post(endpoint, json=user_data)
             assert response.status_code == 201
             assert response.json().get("email") == email
@@ -284,6 +326,11 @@ class TestBaseUserModelEdgeCases:
                 "email": f"test{i}_{model_name}@example.com",
                 "password": password,
             }
+            if model_name == "tourist":
+                user_data["first_name"] = "Test"
+                user_data["last_name"] = "User"
+            elif model_name == "owner":
+                user_data["name"] = "Test Owner"
             response = await client.post(endpoint, json=user_data)
             assert response.status_code == 201
             body = response.json()
@@ -299,6 +346,11 @@ class TestBaseUserModelEdgeCases:
             "email": "a@b.c",  # Minimum valid email
             "password": "pw_12345",  # Minimum valid password
         }
+        if model_name == "tourist":
+            user_data["first_name"] = "A"
+            user_data["last_name"] = "B"
+        elif model_name == "owner":
+            user_data["name"] = "Min Owner"
 
         response = await client.post(endpoint, json=user_data)
         assert response.status_code == 201

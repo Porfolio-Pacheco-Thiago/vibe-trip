@@ -41,6 +41,12 @@ class TestBaseUserModelDatabaseCreation:
                 "email": f"{model_name}{i}@example.com",
                 "hashed_password": f"hash{i}"
             }
+            # Add model-specific required fields
+            if user_model == Tourist:
+                data["first_name"] = f"Test{i}"
+                data["last_name"] = f"User{i}"
+            elif user_model == Owner:
+                data["name"] = f"Test Owner {i}"
             users_db_data.append(data)
 
         created_users = []

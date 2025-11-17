@@ -13,7 +13,7 @@ async def test_get_current_user_as_tourist(client: AsyncClient, db_session: Asyn
     """Test that a logged-in tourist can retrieve their own information."""
     # Create a tourist
     tourist = Tourist(
-        email="tourist@example.com", hashed_password=hash_password("password123"), is_verified=True
+        email="tourist@example.com", hashed_password=hash_password("password123"), first_name="Test", last_name="Tourist", is_verified=True
     )
     db_session.add(tourist)
     await db_session.commit()
