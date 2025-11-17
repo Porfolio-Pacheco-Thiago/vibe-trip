@@ -28,8 +28,14 @@ def upgrade() -> None:
 
     # Drop tables and their indexes
     # IF EXISTS makes it idempotent (safe to run multiple times)
-    connection.execute(text("DROP TABLE IF EXISTS activity_images"))
-    connection.execute(text("DROP TABLE IF EXISTS activity_videos"))
+    dialect_name = connection.dialect.name
+    drop_images_sql = "DROP TABLE IF EXISTS activity_images"
+    drop_videos_sql = "DROP TABLE IF EXISTS activity_videos"
+    if dialect_name == "postgresql":
+        drop_images_sql += " CASCADE"
+        drop_videos_sql += " CASCADE"
+    connection.execute(text(drop_images_sql))
+    connection.execute(text(drop_videos_sql))
 
 
 def downgrade() -> None:
