@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, asc
+from sqlalchemy.orm import selectinload
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
@@ -36,12 +37,13 @@ async def get_restaurant_reservations(
                 detail="No tienes permiso para ver las reservas de este restaurante",
             )
         reservations = await db.execute(
-            select(RestaurantReservation).where(RestaurantReservation.restaurant_id == restaurant_id)
+            select(RestaurantReservation)
+            .options(selectinload(RestaurantReservation.review))
+            .where(RestaurantReservation.restaurant_id == restaurant_id)
             .order_by(
                 asc(RestaurantReservation.reservation_date),
                 asc(RestaurantReservation.reservation_time)
             )
-        
         )
         
         list_reservations = reservations.scalars().all()
@@ -52,6 +54,7 @@ async def get_restaurant_reservations(
                 detail="No hay reservas para este restaurante",
             )
         
+
         formated_list = []
         for reservation in list_reservations:
             print(reservation.user_id) 
@@ -77,8 +80,8 @@ async def get_restaurant_reservations(
             )
             formated_list.append(a_reservation)
 
-
-        return formated_list
+        return [RestaurantReservationOut.model_validate(reservation) for reservation in formated_list]
+      
     except HTTPException:
         raise
     except Exception as e:

@@ -7,6 +7,7 @@ from vibetrip_backend.db.base import Base
 if TYPE_CHECKING:
     from vibetrip_backend.models.tour_reservation import TourReservation
     from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
+    from vibetrip_backend.models.review import Review
 
 
 class Tourist(Base):
@@ -23,3 +24,4 @@ class Tourist(Base):
     # Relationships
     tour_reservation: Mapped[List["TourReservation"]] = relationship("TourReservation", back_populates="tourist")
     restaurant_reservations: Mapped[List["RestaurantReservation"]] = relationship("RestaurantReservation", back_populates="user")
+    reviews: Mapped[List["Review"]] = relationship("Review", back_populates="tourist")

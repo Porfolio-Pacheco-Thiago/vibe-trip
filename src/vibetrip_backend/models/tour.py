@@ -9,6 +9,7 @@ from vibetrip_backend.db.base import Base
 
 if TYPE_CHECKING:
     from vibetrip_backend.models.tour_reservation import TourReservation
+    from vibetrip_backend.models.review import Review
 
 
 class Tour(Base):
@@ -21,6 +22,8 @@ class Tour(Base):
     description: Mapped[str] = mapped_column(String(2000))
     capacity: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     score: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
+    verified_score: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
+    total_score: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
 
     country: Mapped[str] = mapped_column(String(100))
     locality: Mapped[str] = mapped_column(String(100))
@@ -33,3 +36,4 @@ class Tour(Base):
 
     # Relationships
     reservations: Mapped[List["TourReservation"]] = relationship("TourReservation", back_populates="tour")
+    reviews: Mapped[List["Review"]] = relationship("Review", back_populates="tour")
