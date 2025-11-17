@@ -861,8 +861,13 @@ async def unlike_review(
     # Remove like
     await db.delete(like)
     
-    # Update likes count in review
-    review.likes = max(0, review.likes - 1)
+    # Update likes count in review atomically
+    await db.execute(
+        Review.__table__.update()
+        .where(Review.id == review_id)
+        .where(Review.likes > 0)
+        .values(likes=Review.likes - 1)
+    )
     
     await db.commit()
     
