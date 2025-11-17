@@ -2,63 +2,69 @@ import asyncio
 import httpx
 import random
 from decimal import Decimal
-from datetime import time
 
 # --- Configuration ---
 BASE_URL = "http://localhost:8000/api/v1"
-BASE_PASSWORD = "Password123!"
+
+# Tourist credentials
 TOURIST_EMAIL = "tourist@example.com"
-TOURIST_PASSWORD = "Password789!"
+TOURIST_PASSWORD = "string.123"
+TOURIST_FIRST_NAME = "John"
+TOURIST_LAST_NAME = "Doe"
+
+# Owner credentials
+OWNER_EMAIL = "restaurant_owner@example.com"
+OWNER_PASSWORD = "string.123"
+OWNER_NAME = "Restaurant Owner"
+
+VERIFICATION_CODE = "123456"
 
 # --- Sample Data ---
-ESTABLISHMENT_NAMES = [
-    "Hotel Sol Radiante", "Posada Luna Mística", "Resort Montaña Azul", 
-    "Cabañas Bosque Secreto", "Hostal El Viajero Feliz", "Apartamentos Vista al Mar",
-    "Restaurante El Sabor Andino", "Café La Esquina Literaria", "Bar Noche Eterna",
-    "Viñedo Sol Poniente"
+RESTAURANT_NAMES = [
+    "La Parrilla Argentina", "Sushi Zen", "Trattoria Bella Italia",
+    "Le Petit Bistro", "Thai Orchid", "El Asador Criollo",
+    "Sakura Japanese", "Mediterranean Breeze", "The Steakhouse",
+    "Vegan Garden", "Seafood Paradise", "Pizza Napolitana",
+    "Burger & Grill", "Indian Spice", "Mexican Cantina",
+    "Farm to Table", "The Wine Cellar", "Urban Kitchen",
+    "Coastal Catch", "Mountain View Restaurant"
 ]
 
-ACTIVITIES = [
-    {
-        "titulo": "Suite de Lujo con Vista a la Montaña", "tipo": "alojamiento", "precio": Decimal("295.50"),
-        "descripcion": "Una espaciosa suite con balcón privado y vistas panorámicas a las cumbres nevadas."
-    },
-    {
-        "titulo": "Habitación Doble Estándar", "tipo": "alojamiento", "precio": Decimal("120.00"),
-        "descripcion": "Habitación cómoda y acogedora, perfecta para dos personas."
-    },
-    {
-        "titulo": "Cena Gourmet de 5 Platos", "tipo": "culinario", "precio": Decimal("150.00"),
-        "descripcion": "Experiencia culinaria exclusiva con maridaje de vinos seleccionados por nuestro sommelier."
-    },
-    {
-        "titulo": "Brunch Dominical con Mimosas", "tipo": "culinario", "precio": Decimal("55.00"),
-        "descripcion": "Disfruta de un variado brunch con mimosas ilimitadas en nuestra terraza."
-    },
-    {
-        "titulo": "Tour Guiado de Senderismo", "tipo": "experiencia", "precio": Decimal("75.00"),
-        "descripcion": "Recorrido de 4 horas por los senderos del parque nacional con un guía experto."
-    },
-    {
-        "titulo": "Clase de Cocina Regional", "tipo": "experiencia", "precio": Decimal("90.00"),
-        "descripcion": "Aprende a preparar los platos más emblemáticos de la región con nuestros chefs."
-    },
-    {
-        "titulo": "Degustación de Vinos Premium", "tipo": "experiencia", "precio": Decimal("110.00"),
-        "descripcion": "Cata de 5 vinos de alta gama de nuestra cosecha privada."
-    },
-    {
-        "titulo": "Acceso al Spa y Circuito de Aguas", "tipo": "experiencia", "precio": Decimal("85.00"),
-        "descripcion": "Relájate en nuestro spa de clase mundial con sauna, baño turco y piscinas termales."
-    },
-    {
-        "titulo": "Alquiler de Bicicleta de Montaña", "tipo": "experiencia", "precio": Decimal("40.00"),
-        "descripcion": "Explora los alrededores a tu propio ritmo con nuestras bicicletas de montaña."
-    },
-    {
-        "titulo": "Noche de Tapas y Vinos", "tipo": "culinario", "precio": Decimal("65.00"),
-        "descripcion": "Una selección de las mejores tapas locales maridadas con vinos de la casa."
-    }
+DESCRIPTIONS = [
+    "Experience authentic flavors in a cozy atmosphere with the finest ingredients.",
+    "A culinary journey featuring traditional recipes passed down through generations.",
+    "Modern cuisine meets classic techniques in our award-winning restaurant.",
+    "Fresh, locally-sourced ingredients prepared with passion and expertise.",
+    "An intimate dining experience showcasing seasonal specialties.",
+    "Where food lovers gather to enjoy exceptional dishes and warm hospitality.",
+    "Innovative menu crafted by our expert chefs using premium ingredients.",
+    "A hidden gem offering unforgettable flavors and impeccable service.",
+    "Casual elegance paired with bold, creative flavors.",
+    "From our kitchen to your table, taste the difference quality makes."
+]
+
+# Real Buenos Aires neighborhoods with actual coordinates
+NEIGHBORHOODS = [
+    {"name": "Palermo", "lat": -34.5875, "lng": -58.4225, "streets": ["Av. Santa Fe", "Av. Las Heras", "Av. Córdoba"]},
+    {"name": "Recoleta", "lat": -34.5889, "lng": -58.3933, "streets": ["Av. Callao", "Av. Pueyrredón", "Av. Quintana"]},
+    {"name": "San Telmo", "lat": -34.6211, "lng": -58.3724, "streets": ["Av. Defensa", "Av. Brasil", "Av. San Juan"]},
+    {"name": "Belgrano", "lat": -34.5627, "lng": -58.4576, "streets": ["Av. Cabildo", "Av. Monroe", "Av. Libertador"]},
+    {"name": "Caballito", "lat": -34.6186, "lng": -58.4397, "streets": ["Av. Rivadavia", "Av. Acoyte", "Av. Pedro Goyena"]},
+    {"name": "Villa Crespo", "lat": -34.5987, "lng": -58.4377, "streets": ["Av. Corrientes", "Av. Scalabrini Ortiz", "Av. Warnes"]},
+    {"name": "Colegiales", "lat": -34.5742, "lng": -58.4484, "streets": ["Av. Cabildo", "Av. Forest", "Av. Dorrego"]},
+    {"name": "Núñez", "lat": -34.5437, "lng": -58.4610, "streets": ["Av. del Libertador", "Av. Cabildo", "Av. Congreso"]},
+    {"name": "Puerto Madero", "lat": -34.6118, "lng": -58.3636, "streets": ["Av. Alicia Moreau de Justo", "Av. Huergo", "Av. Madero"]},
+    {"name": "Monserrat", "lat": -34.6116, "lng": -58.3844, "streets": ["Av. de Mayo", "Av. Belgrano", "Av. Rivadavia"]},
+    {"name": "Retiro", "lat": -34.5925, "lng": -58.3772, "streets": ["Av. del Libertador", "Av. Santa Fe", "Av. Córdoba"]},
+    {"name": "Barrio Norte", "lat": -34.5964, "lng": -58.3964, "streets": ["Av. Callao", "Av. Córdoba", "Av. Santa Fe"]},
+    {"name": "Almagro", "lat": -34.6086, "lng": -58.4189, "streets": ["Av. Corrientes", "Av. Rivadavia", "Av. Medrano"]},
+    {"name": "Balvanera", "lat": -34.6096, "lng": -58.4011, "streets": ["Av. Corrientes", "Av. Pueyrredón", "Av. Entre Ríos"]},
+    {"name": "La Boca", "lat": -34.6345, "lng": -58.3636, "streets": ["Av. Almirante Brown", "Av. Pedro de Mendoza", "Caminito"]},
+    {"name": "Constitución", "lat": -34.6277, "lng": -58.3816, "streets": ["Av. San Juan", "Av. Brasil", "Av. Entre Ríos"]},
+    {"name": "Flores", "lat": -34.6333, "lng": -58.4667, "streets": ["Av. Rivadavia", "Av. Avellaneda", "Av. Directorio"]},
+    {"name": "Chacarita", "lat": -34.5886, "lng": -58.4511, "streets": ["Av. Corrientes", "Av. Warnes", "Av. Forest"]},
+    {"name": "Villa Urquiza", "lat": -34.5725, "lng": -58.4819, "streets": ["Av. Triunvirato", "Av. Monroe", "Av. Olazábal"]},
+    {"name": "Boedo", "lat": -34.6333, "lng": -58.4167, "streets": ["Av. Boedo", "Av. San Juan", "Av. La Plata"]},
 ]
 
 # --- Helper Functions ---
@@ -80,12 +86,37 @@ async def make_request(client, method, url, **kwargs):
 
 # --- API Interaction Functions ---
 
-async def create_establishment(client, email, password, name):
-    print(f"--- Creating establishment: {name} ---")
-    return await make_request(client, "POST", f"{BASE_URL}/establishments", 
-                              json={"email": email, "password": password, "name": name})
+async def create_tourist(client, email, password, first_name, last_name):
+    """Create a new tourist account."""
+    print(f"--- Creating tourist: {email} ---")
+    return await make_request(
+        client, "POST", f"{BASE_URL}/tourists",
+        json={
+            "email": email,
+            "password": password,
+            "first_name": first_name,
+            "last_name": last_name
+        }
+    )
+
+async def create_owner(client, email, password, name):
+    """Create a new owner account."""
+    print(f"--- Creating owner: {email} ---")
+    return await make_request(
+        client, "POST", f"{BASE_URL}/owners",
+        json={"email": email, "password": password, "name": name}
+    )
+
+async def verify_email(client, email, code):
+    """Verify owner email with verification code."""
+    print(f"--- Verifying email: {email} with code: {code} ---")
+    return await make_request(
+        client, "POST", f"{BASE_URL}/auth/verify/email",
+        params={"email": email, "code": code}
+    )
 
 async def login(client, email, password):
+    """Login and get access token."""
     print(f"--- Logging in as: {email} ---")
     data = {"username": email, "password": password}
     response_data = await make_request(client, "POST", f"{BASE_URL}/auth/token", data=data)
@@ -94,115 +125,218 @@ async def login(client, email, password):
         return response_data.get("access_token")
     return None
 
-async def update_establishment_details(client, token, est_id, details):
-    print(f"--- Updating details for establishment ID: {est_id} ---")
+async def create_restaurant(client, token, restaurant_data):
+    """Create a new restaurant."""
+    print(f"--- Creating restaurant: {restaurant_data['title']} ---")
     headers = {"Authorization": f"Bearer {token}"}
-    return await make_request(client, "PUT", f"{BASE_URL}/establishments/{est_id}", headers=headers, json=details)
+    return await make_request(
+        client, "POST", f"{BASE_URL}/restaurants/",
+        headers=headers, json=restaurant_data
+    )
 
-async def update_establishment_location(client, token, est_id, location_data):
-    print(f"--- Updating location for establishment ID: {est_id} ---")
+async def create_restaurant_availability(client, token, restaurant_id, availability_data):
+    """Create availability configuration for a restaurant."""
+    print(f"--- Creating availability for restaurant ID: {restaurant_id} ---")
     headers = {"Authorization": f"Bearer {token}"}
-    return await make_request(client, "PUT", f"{BASE_URL}/establishments/{est_id}/location", headers=headers, json=location_data)
+    return await make_request(
+        client, "POST", f"{BASE_URL}/restaurants/{restaurant_id}/availability",
+        headers=headers, json=availability_data
+    )
 
-async def create_activity(client, token, activity_data):
-    print(f"--- Creating activity: {activity_data['titulo']} ---")
-    headers = {"Authorization": f"Bearer {token}"}
-    # Convert Decimal to string for JSON
-    activity_data['precio'] = str(activity_data['precio'])
-    return await make_request(client, "POST", f"{BASE_URL}/activity/", headers=headers, json=activity_data)
+# --- Data Generation Functions ---
 
-async def create_opening_hours(client, est_id, hours_data):
-    print(f"--- Creating opening hours for establishment ID: {est_id} ---")
-    payload = {"establishment_id": est_id, **hours_data}
-    for key, value in payload.items():
-        if isinstance(value, time):
-            payload[key] = value.isoformat()
-    return await make_request(client, "POST", f"{BASE_URL}/establishment-opening-hours", json=payload)
+def generate_restaurant_data(index):
+    """Generate restaurant data for creation."""
+    # Use modulo to cycle through neighborhoods if we have more restaurants than neighborhoods
+    neighborhood = NEIGHBORHOODS[index % len(NEIGHBORHOODS)]
 
-async def create_tourist(client, email, password):
-    print(f"--- Creating tourist: {email} ---")
-    return await make_request(client, "POST", f"{BASE_URL}/tourists", 
-                              json={"email": email, "password": password})
+    # Add slight random variation to coordinates (within ~500m of center)
+    lat_variation = (random.random() - 0.5) * 0.005
+    lng_variation = (random.random() - 0.5) * 0.005
+
+    street = random.choice(neighborhood["streets"])
+    street_number = random.randint(100, 9999)
+
+    return {
+        "title": RESTAURANT_NAMES[index],
+        "description": random.choice(DESCRIPTIONS),
+        "capacity": random.choice([30, 40, 50, 60, 80, 100, 120]),
+        "contact_email": f"contact.{RESTAURANT_NAMES[index].lower().replace(' ', '')}@example.com",
+        "contact_phone": f"+54-11-{random.randint(4000, 4999)}-{random.randint(1000, 9999)}",
+        "website": f"https://www.{RESTAURANT_NAMES[index].lower().replace(' ', '')}.com",
+        "social_networks": [
+            f"https://instagram.com/{RESTAURANT_NAMES[index].lower().replace(' ', '')}",
+            f"https://facebook.com/{RESTAURANT_NAMES[index].lower().replace(' ', '')}"
+        ],
+        "country": "Argentina",
+        "locality": neighborhood["name"],
+        "place_id": f"ChIJ{random.randint(100000000000, 999999999999)}_AR",
+        "postal_code": f"C{random.randint(1000, 1450)}{'ABCD'[random.randint(0, 3)]}",
+        "additional_info": f"Floor {random.randint(1, 5)}, Local {random.choice(['A', 'B', 'C'])}",
+        "formatted_address": f"{street} {street_number}, {neighborhood['name']}, Buenos Aires, Argentina",
+        "latitude": neighborhood["lat"] + lat_variation,
+        "longitude": neighborhood["lng"] + lng_variation
+    }
+
+def generate_availability_data():
+    """Generate random availability configuration."""
+    # Random opening/closing hours
+    opening_hour = random.choice([9, 10, 11, 12])
+    closing_hour = random.choice([21, 22, 23])
+
+    return {
+        "capacity": random.choice([4, 6, 8, 10]),  # People per slot
+        "duration": random.choice([1, 2]),  # Hours per slot
+        "monday": {"opening_hour": opening_hour, "closing_hour": closing_hour},
+        "tuesday": {"opening_hour": opening_hour, "closing_hour": closing_hour},
+        "wednesday": {"opening_hour": opening_hour, "closing_hour": closing_hour},
+        "thursday": {"opening_hour": opening_hour, "closing_hour": closing_hour},
+        "friday": {"opening_hour": opening_hour, "closing_hour": closing_hour + 1},
+        "saturday": {"opening_hour": opening_hour + 1, "closing_hour": closing_hour + 1},
+        "sunday": {"opening_hour": opening_hour + 2, "closing_hour": closing_hour - 1}
+    }
 
 # --- Main Execution ---
 
 async def main():
     """Main function to run the population script."""
-    async with httpx.AsyncClient(timeout=20.0) as client:
-        
-        for i in range(10):
-            est_num = 10 + i
-            email = f"est{est_num}@example.com"
-            name = ESTABLISHMENT_NAMES[i]
-            
-            # 1. Create Establishment
-            establishment = await create_establishment(client, email, BASE_PASSWORD, name)
-            if not establishment:
-                print(f"Stopping: Failed to create establishment {name}.")
-                continue
-            
-            est_id = establishment['id']
+    async with httpx.AsyncClient(timeout=30.0) as client:
 
-            # 2. Log in to get token
-            token = await login(client, email, BASE_PASSWORD)
-            if not token:
-                print(f"Stopping: Failed to log in as {email}.")
-                continue
+        # 1. Create Tourist Account
+        print("\n" + "="*60)
+        print("STEP 1: Creating Tourist Account")
+        print("="*60)
+        tourist = await create_tourist(
+            client, TOURIST_EMAIL, TOURIST_PASSWORD,
+            TOURIST_FIRST_NAME, TOURIST_LAST_NAME
+        )
+        if not tourist:
+            print("Failed to create tourist. Exiting.")
+            return
 
-            # 3. Update with detailed info (PUT)
-            details_payload = {
-                "contact_phone": f"+1-555-10{est_num}",
-                "contact_email": f"contact@{name.lower().replace(' ', '')}.com",
-                "website": f"https://www.{name.lower().replace(' ', '')}.com",
-                "description": f"The best place in town for {ACTIVITIES[i]['tipo']}. We are {name}.",
-                "type": "hotel" if ACTIVITIES[i]['tipo'] == 'alojamiento' else "restaurant",
-                "social_networks": [f"https://instagram.com/{name.lower().replace(' ', '')}"]
-            }
-            await update_establishment_details(client, token, est_id, details_payload)
+        tourist_id = tourist['id']
+        print(f"✓ Tourist created successfully with ID: {tourist_id}")
 
-            # 4. Update location info (PUT)
-            location_payload = {
-                "place_id": f"ChIJ{random.randint(10000000000, 99999999999)}_w",
-                "formatted_address": f"{100 + i} Main St, Cityville, Country",
-                "latitude": 34.0522 + (i * 0.01),
-                "longitude": -118.2437 + (i * 0.01),
-                "country": "Country",
-                "locality": "Cityville",
-                "postal_code": f"900{est_num}",
-                "additional_info": f"Floor {i+1}"
-            }
-            await update_establishment_location(client, token, est_id, location_payload)
+        # 2. Verify Tourist Email
+        print("\n" + "="*60)
+        print("STEP 2: Verifying Tourist Email")
+        print("="*60)
+        verification_result = await verify_email(client, TOURIST_EMAIL, VERIFICATION_CODE)
+        if verification_result is None:
+            print("Failed to verify tourist email. Exiting.")
+            return
+        print("✓ Tourist email verified successfully")
 
-            # 5. Create one Activity
-            activity_payload = ACTIVITIES[i]
-            activity_payload["telefono"] = f"+1-555-20{est_num}"
-            activity_payload["email"] = f"activity{est_num}@example.com"
-            await create_activity(client, token, activity_payload)
+        # 3. Create Owner Account
+        print("\n" + "="*60)
+        print("STEP 3: Creating Owner Account")
+        print("="*60)
+        owner = await create_owner(client, OWNER_EMAIL, OWNER_PASSWORD, OWNER_NAME)
+        if not owner:
+            print("Failed to create owner. Exiting.")
+            return
 
-            # 6. Create Opening Hours
-            hours_payload = {
-                "monday_open_hour": time(9, 0), "monday_close_hour": time(18, 0),
-                "tuesday_open_hour": time(9, 0), "tuesday_close_hour": time(18, 0),
-                "wednesday_open_hour": time(9, 0), "wednesday_close_hour": time(18, 0),
-                "thursday_open_hour": time(9, 0), "thursday_close_hour": time(18, 0),
-                "friday_open_hour": time(9, 0), "friday_close_hour": time(23, 0),
-                "saturday_open_hour": time(10, 0), "saturday_close_hour": time(23, 0),
-                "sunday_open_hour": None, "sunday_close_hour": None,
-            }
-            await create_opening_hours(client, est_id, hours_payload)
-            
-            print("-" * 40)
-            await asyncio.sleep(1) # Delay to avoid overwhelming the server
+        owner_id = owner['id']
+        print(f"✓ Owner created successfully with ID: {owner_id}")
 
-        # 7. Create a single Tourist
-        await create_tourist(client, TOURIST_EMAIL, TOURIST_PASSWORD)
-        
-        # 8. Log in as the Tourist
-        await login(client, TOURIST_EMAIL, TOURIST_PASSWORD)
+        # 4. Verify Owner Email
+        print("\n" + "="*60)
+        print("STEP 4: Verifying Owner Email")
+        print("="*60)
+        verification_result = await verify_email(client, OWNER_EMAIL, VERIFICATION_CODE)
+        if verification_result is None:
+            print("Failed to verify owner email. Exiting.")
+            return
+        print("✓ Owner email verified successfully")
 
+        # 5. Login to Get Token
+        print("\n" + "="*60)
+        print("STEP 5: Logging In as Owner")
+        print("="*60)
+        token = await login(client, OWNER_EMAIL, OWNER_PASSWORD)
+        if not token:
+            print("Failed to log in. Exiting.")
+            return
+        print("✓ Login successful, token obtained")
+
+        # 6. Create 1 Restaurant
+        print("\n" + "="*60)
+        print("STEP 6: Creating Restaurant")
+        print("="*60)
+
+        restaurant_data = generate_restaurant_data(0)
+        restaurant = await create_restaurant(client, token, restaurant_data)
+
+        if not restaurant:
+            print("Failed to create restaurant. Exiting.")
+            return
+
+        restaurant_id = restaurant['id']
+        print(f"✓ Restaurant created with ID: {restaurant_id}")
+        print(f"  - Title: {restaurant_data['title']}")
+        print(f"  - Description: {restaurant_data['description']}")
+        print(f"  - Capacity: {restaurant_data['capacity']}")
+        print(f"  - Location: {restaurant_data['formatted_address']}")
+
+        # 7. Create Availability for Restaurant
+        print("\n" + "="*60)
+        print("STEP 7: Configuring Restaurant Availability")
+        print("="*60)
+        availability_data = generate_availability_data()
+        availability = await create_restaurant_availability(
+            client, token, restaurant_id, availability_data
+        )
+        if availability:
+            print(f"✓ Availability configured for restaurant {restaurant_id}")
+        else:
+            print(f"⚠ Failed to configure availability for restaurant {restaurant_id}")
+
+        # Summary
+        print("\n" + "="*60)
+        print("SUMMARY")
+        print("="*60)
+        print(f"✓ Tourist created: {TOURIST_EMAIL}")
+        print(f"  - Name: {TOURIST_FIRST_NAME} {TOURIST_LAST_NAME}")
+        print(f"  - Password: {TOURIST_PASSWORD}")
+        print(f"  - Tourist ID: {tourist_id}")
+        print()
+        print(f"✓ Owner created: {OWNER_EMAIL}")
+        print(f"  - Name: {OWNER_NAME}")
+        print(f"  - Password: {OWNER_PASSWORD}")
+        print(f"  - Owner ID: {owner_id}")
+        print()
+        print(f"✓ Restaurant created: {restaurant_data['title']}")
+        print(f"  - Restaurant ID: {restaurant_id}")
+        print(f"  - Location: {restaurant_data['locality']}")
+        print()
         print("\n--- Data population script finished! ---")
+        print("\nYou can now:")
+        print(f"  - Login as tourist: {TOURIST_EMAIL}")
+        print(f"  - Login as owner: {OWNER_EMAIL}")
+        print(f"  - Password for both: string.123")
+        print(f"  - View restaurants at: GET {BASE_URL}/restaurants/")
+        print(f"  - View owner's restaurants at: GET {BASE_URL}/restaurants/owner/{owner_id}")
 
 if __name__ == "__main__":
     # NOTE: Ensure the VibeTrip backend server is running before executing this script.
     # It's recommended to start with a fresh, empty database.
+    # Run with: python populate_data.py
+    print("\n" + "="*60)
+    print("VibeTrip Backend - Test Data Population Script")
+    print("="*60)
+    print("\nThis script will:")
+    print("  1. Create a tourist account (tourist@example.com)")
+    print("  2. Verify the tourist's email")
+    print("  3. Create a restaurant owner account (restaurant_owner@example.com)")
+    print("  4. Verify the owner's email")
+    print("  5. Login to obtain an access token")
+    print("  6. Create 1 restaurant with full details")
+    print("  7. Configure availability for the restaurant")
+    print("\nBoth accounts use password: string.123")
+    print("\nStarting in 2 seconds...")
+    print("="*60 + "\n")
+
+    import time
+    time.sleep(2)
+
     asyncio.run(main())
