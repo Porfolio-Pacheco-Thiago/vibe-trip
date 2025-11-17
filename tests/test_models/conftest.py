@@ -47,7 +47,9 @@ def valid_tourist_creation_data():
     """Provide valid data for creating a Tourist."""
     return {
         "email": "tourist@example.com",
-        "password": "password_456"
+        "password": "password_456",
+        "first_name": "Test",
+        "last_name": "Tourist"
     }
 
 @pytest.fixture
