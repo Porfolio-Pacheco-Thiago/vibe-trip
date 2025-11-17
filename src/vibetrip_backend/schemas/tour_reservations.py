@@ -12,6 +12,8 @@ class TourReservationBase(BaseModel):
 
 class TourReservationBaseOut(BaseModel):
     tourist_id: int
+    first_name:str
+    last_name: str
     tour_id: int
     reservation_date: date
     reservation_time: time

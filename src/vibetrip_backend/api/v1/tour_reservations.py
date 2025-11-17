@@ -60,8 +60,34 @@ async def get_tour_reservations(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="No hay reservas para este tour"
             )
+        
+        formated_list = []
+        for reservation in reservations:
+            
+            result = await db.execute(
+                select(Tourist).where(Tourist.id == reservation.tourist_id)
+            )
+            tourist = result.scalar_one_or_none()
+            
+            if not tourist:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="No hay reservas para este restaurante",
+                )
+            a_reservation = TourReservationBaseOut(
+                tour_id=reservation.tour_id,
+                tourist_id=reservation.tourist_id,
+                first_name = tourist.first_name,
+                last_name = tourist.last_name,
+                reservation_date=reservation.reservation_date,
+                reservation_time=reservation.reservation_time,
+                reservation_duration = reservation.reservation_duration,
+                attendees= reservation.attendees
+            )
+            formated_list.append(a_reservation)
 
-        return reservations
+
+        return formated_list
 
     except HTTPException:
         raise

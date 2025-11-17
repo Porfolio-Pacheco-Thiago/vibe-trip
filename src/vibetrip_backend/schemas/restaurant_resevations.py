@@ -14,7 +14,9 @@ class RestaurantReservationCreate(RestaurantReservationBase):
 
 
 class RestaurantReservationOut(BaseModel):
-    user_id: int 
+    user_id: int
+    first_name: str
+    last_name: str
     restaurant_id: int
     reservation_date: date
     reservation_time: time

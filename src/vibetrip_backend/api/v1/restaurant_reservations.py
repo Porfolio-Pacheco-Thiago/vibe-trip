@@ -43,14 +43,42 @@ async def get_restaurant_reservations(
             )
         
         )
+        
         list_reservations = reservations.scalars().all()
+        print(list_reservations)
         if not list_reservations:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="No hay reservas para este restaurante",
             )
         
-        return list_reservations
+        formated_list = []
+        for reservation in list_reservations:
+            print(reservation.user_id) 
+            result = await db.execute(
+                select(Tourist).where(Tourist.id == reservation.user_id)
+            )
+            tourist = result.scalar_one_or_none()
+            print(tourist)
+            if not tourist:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="No hay reservas para este restaurante",
+                )
+            a_reservation = RestaurantReservationOut(
+                restaurant_id=reservation.restaurant_id,
+                user_id=reservation.user_id,
+                first_name = tourist.first_name,
+                last_name = tourist.last_name,
+                reservation_date=reservation.reservation_date,
+                reservation_time=reservation.reservation_time,
+                reservation_duration = reservation.reservation_duration,
+                attendees= reservation.attendees
+            )
+            formated_list.append(a_reservation)
+
+
+        return formated_list
     except HTTPException:
         raise
     except Exception as e:
@@ -108,6 +136,7 @@ async def create_restaurant_reservation(
 
         slot.current_capacity -= reservation_in.attendees
 
+        
         new_reservation = RestaurantReservation(
             restaurant_id=reservation_in.restaurant_id,
             user_id=current_tourist.id,
