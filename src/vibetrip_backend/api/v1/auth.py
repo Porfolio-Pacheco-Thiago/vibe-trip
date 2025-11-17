@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, OAuth2PasswordRequest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+
 from vibetrip_backend.core.config import settings
 from vibetrip_backend.core.mailer import send_email
 from vibetrip_backend.core.roles import ROLES
