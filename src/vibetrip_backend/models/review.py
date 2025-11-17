@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from vibetrip_backend.models.tour import Tour
     from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
     from vibetrip_backend.models.tour_reservation import TourReservation
+    from vibetrip_backend.models.review_like import ReviewLike
 
 
 class Review(Base):
@@ -69,5 +70,6 @@ class Review(Base):
     tour_reservation: Mapped[Optional["TourReservation"]] = relationship(
         "TourReservation", back_populates="review"
     )
+    review_likes: Mapped[List["ReviewLike"]] = relationship("ReviewLike", back_populates="review", cascade="all, delete-orphan")
     
     # Ensure at least one of restaurant_id or tour_id is set

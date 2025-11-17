@@ -17,3 +17,4 @@ from .tour_reservation import TourReservation
 from .restaurant_reservation import RestaurantReservation
 from .review import Review
 from .review_image import ReviewImage
+from .review_like import ReviewLike
