@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
     from vibetrip_backend.models.tour_reservation import TourReservation
     from vibetrip_backend.models.review_like import ReviewLike
+    from vibetrip_backend.models.review_image import ReviewImage
 
 
 class Review(Base):
@@ -71,5 +72,6 @@ class Review(Base):
         "TourReservation", back_populates="review"
     )
     review_likes: Mapped[List["ReviewLike"]] = relationship("ReviewLike", back_populates="review", cascade="all, delete-orphan")
+    images: Mapped[List["ReviewImage"]] = relationship("ReviewImage", back_populates="review", cascade="all, delete-orphan")
     
     # Ensure at least one of restaurant_id or tour_id is set

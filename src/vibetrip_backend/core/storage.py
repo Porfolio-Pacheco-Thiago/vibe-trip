@@ -11,10 +11,12 @@ RESTAURANT_UPLOAD_DIR = Path("uploads/restaurants")
 TOUR_AGENCY_UPLOAD_DIR = Path("uploads/tour_agencies")
 TOUR_UPLOAD_DIR = Path("uploads/tours")
 OWNER_UPLOAD_DIR = Path("uploads/owners")
+REVIEW_UPLOAD_DIR = Path("uploads/reviews")
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 MAX_IMAGES_PER_RESTAURANT = 20
 MAX_IMAGES_PER_TOUR_AGENCY = 20
 MAX_IMAGES_PER_TOUR = 20
+MAX_IMAGES_PER_REVIEW = 5
 ALLOWED_MIME_TYPES = {
     "image/jpeg",
     "image/jpg", 
@@ -212,6 +214,23 @@ async def save_tour_image_file(file: UploadFile, tour_id: int) -> Tuple[str, int
         HTTPException: If file size exceeds limit or save fails
     """
     return await _save_upload_file_internal(file, tour_id, TOUR_UPLOAD_DIR)
+
+
+async def save_review_image_file(file: UploadFile, review_id: int) -> Tuple[str, int]:
+    """
+    Save uploaded image file to disk for reviews.
+    
+    Args:
+        file: The uploaded file to save
+        review_id: ID of the review
+        
+    Returns:
+        Tuple of (file_path, file_size)
+        
+    Raises:
+        HTTPException: If file size exceeds limit or save fails
+    """
+    return await _save_upload_file_internal(file, review_id, REVIEW_UPLOAD_DIR)
 
 
 def delete_image_file(image_url: str) -> None:

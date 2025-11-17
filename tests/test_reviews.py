@@ -352,9 +352,9 @@ async def test_create_restaurant_review_success(
     assert data["likes"] == 0
 
     # Fetch restaurant again to check review counts
-    restaurant_in_db = (await db_session.execute(select(Restaurant).where(Restaurant.id == restaurant.id))).scalar_one()
-    assert restaurant_in_db.unverified_reviews_count == 1
-    assert restaurant_in_db.verified_reviews_count == 0
+    await db_session.refresh(restaurant)
+    assert restaurant.unverified_reviews_count == 1
+    assert restaurant.verified_reviews_count == 0
 
 
 @pytest.mark.asyncio
@@ -390,9 +390,9 @@ async def test_create_restaurant_review_with_reservation(
     assert data["is_verified"] is True
 
     # Fetch restaurant again to check review counts
-    restaurant_in_db = (await db_session.execute(select(Restaurant).where(Restaurant.id == restaurant.id))).scalar_one()
-    assert restaurant_in_db.unverified_reviews_count == 0
-    assert restaurant_in_db.verified_reviews_count == 1
+    await db_session.refresh(restaurant)
+    assert restaurant.unverified_reviews_count == 0
+    assert restaurant.verified_reviews_count == 1
 
 
 @pytest.mark.asyncio
@@ -485,11 +485,23 @@ async def test_list_restaurant_reviews(
         "rating": 5,
     }
     
-    await client.post(
+    create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
+    review_id = create_response.json()["id"]
+
+    # Upload an image
+    with open("test.jpg", "wb") as f:
+        f.write(b"test")
+    
+    with open("test.jpg", "rb") as f:
+        await client.post(
+            f"/api/v1/reviews/{review_id}/images",
+            files={"files": ("test.jpg", f, "image/jpeg")},
+            headers={"Authorization": f"Bearer {token}"},
+        )
     
     # List reviews
     response = await client.get(f"/api/v1/restaurants/{restaurant.id}/reviews")
@@ -499,6 +511,8 @@ async def test_list_restaurant_reviews(
     assert len(data) == 1
     assert data[0]["title"] == "Great food!"
     assert data[0]["rating"] == 5
+    assert len(data[0]["images"]) == 1
+    assert data[0]["images"][0]["image_url"].startswith("uploads/reviews/")
 
 
 @pytest.mark.asyncio
@@ -777,9 +791,9 @@ async def test_create_tour_review_success(
     assert data["likes"] == 0
 
     # Fetch tour again to check review counts
-    tour_in_db = (await db_session.execute(select(Tour).where(Tour.id == tour.id))).scalar_one()
-    assert tour_in_db.unverified_reviews_count == 1
-    assert tour_in_db.verified_reviews_count == 0
+    await db_session.refresh(tour)
+    assert tour.unverified_reviews_count == 1
+    assert tour.verified_reviews_count == 0
 
 
 @pytest.mark.asyncio
@@ -815,9 +829,9 @@ async def test_create_tour_review_with_reservation(
     assert data["is_verified"] is True
 
     # Fetch tour again to check review counts
-    tour_in_db = (await db_session.execute(select(Tour).where(Tour.id == tour.id))).scalar_one()
-    assert tour_in_db.unverified_reviews_count == 0
-    assert tour_in_db.verified_reviews_count == 1
+    await db_session.refresh(tour)
+    assert tour.unverified_reviews_count == 0
+    assert tour.verified_reviews_count == 1
 
 
 @pytest.mark.asyncio
@@ -1043,8 +1057,8 @@ async def test_delete_review_success(
     review_id = create_response.json()["id"]
 
     # Check that the review exists and count is updated
-    restaurant_in_db = (await db_session.execute(select(Restaurant).where(Restaurant.id == restaurant.id))).scalar_one()
-    assert restaurant_in_db.unverified_reviews_count == 1
+    await db_session.refresh(restaurant)
+    assert restaurant.unverified_reviews_count == 1
 
     # Delete the review
     delete_response = await client.delete(
@@ -1059,8 +1073,8 @@ async def test_delete_review_success(
     assert review_in_db is None
 
     # Verify the review count is updated
-    restaurant_in_db = (await db_session.execute(select(Restaurant).where(Restaurant.id == restaurant.id))).scalar_one()
-    assert restaurant_in_db.unverified_reviews_count == 0
+    await db_session.refresh(restaurant)
+    assert restaurant.unverified_reviews_count == 0
 
 
 @pytest.mark.asyncio
@@ -1095,6 +1109,48 @@ async def test_delete_tourist_cascades_reviews(
     # Verify the review is also deleted
     review_in_db = (await db_session.execute(select(Review).where(Review.id == review_id))).scalar_one_or_none()
     assert review_in_db is None
+
+
+@pytest.mark.asyncio
+async def test_upload_review_images(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    db_session: AsyncSession,
+):
+    """Test uploading images to a review."""
+    token = tourist_with_token["token"]
+    
+    # Create a review first
+    review_data = {
+        "title": "Review with images",
+        "description": "This review will have images.",
+        "rating": 4,
+    }
+    
+    create_response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response.status_code == 201
+    review_id = create_response.json()["id"]
+
+    # Upload an image
+    with open("test.jpg", "wb") as f:
+        f.write(b"test")
+    
+    with open("test.jpg", "rb") as f:
+        upload_response = await client.post(
+            f"/api/v1/reviews/{review_id}/images",
+            files={"files": ("test.jpg", f, "image/jpeg")},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+    assert upload_response.status_code == 200
+    data = upload_response.json()
+    assert len(data["images"]) == 1
+    assert data["images"][0]["image_url"].startswith("uploads/reviews/")
 
 
 # ========== Complete Flow Test ==========

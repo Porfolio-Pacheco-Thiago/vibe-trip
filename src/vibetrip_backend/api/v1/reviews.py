@@ -2,21 +2,32 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
 from sqlalchemy import desc, func, select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 import vibetrip_backend.core.security as security
+from vibetrip_backend.core.storage import (
+    save_review_image_file,
+    validate_image_file,
+    MAX_IMAGES_PER_REVIEW,
+)
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.review import Review
+from vibetrip_backend.models.review_image import ReviewImage
 from vibetrip_backend.models.review_like import ReviewLike
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
-from vibetrip_backend.schemas.review import ReviewCreate, ReviewOut, ReviewUpdate
+from vibetrip_backend.schemas.review import (
+    ReviewCreate,
+    ReviewOut,
+    ReviewUpdate,
+    ReviewImageOut,
+)
 
 router = APIRouter()
 
@@ -48,6 +59,9 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
     if hasattr(review, 'tourist') and review.tourist:
         user_name = review.tourist.email  # Using email as name for now
     
+    # Get images
+    images = [ReviewImageOut.model_validate(img) for img in review.images]
+
     return {
         "id": review.id,
         "title": review.title,
@@ -69,78 +83,149 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
         "like_id": like_id,
         "created_at": review.created_at,
         "updated_at": review.updated_at,
-        "images": [],
+        "images": images,
     }
 
 
-async def _update_restaurant_scores(db: AsyncSession, restaurant_id: int):
+async def _update_restaurant_scores(
+    db: AsyncSession,
+    restaurant_id: int,
+    review: Optional[Review] = None,
+    action: str = "create",
+):
     """Update verified_score, total_score, and review counts for a restaurant."""
-    # Calculate verified score
-    verified_result = await db.execute(
-        select(func.avg(Review.rating), func.count(Review.id)).where(
-            and_(
-                Review.restaurant_id == restaurant_id,
-                Review.restaurant_reservation_id.isnot(None),
-            )
-        )
-    )
-    verified_score, verified_count = verified_result.one_or_none() or (None, 0)
-
-    # Calculate total score and count
-    total_result = await db.execute(
-        select(func.avg(Review.rating), func.count(Review.id)).where(
-            Review.restaurant_id == restaurant_id
-        )
-    )
-    total_score, total_count = total_result.one_or_none() or (None, 0)
-
     # Get restaurant
     restaurant_result = await db.execute(
         select(Restaurant).where(Restaurant.id == restaurant_id)
     )
     restaurant = restaurant_result.scalar_one()
 
+    # Update counts
+    if review:
+        if action == "create":
+            if review.restaurant_reservation_id:
+                restaurant.verified_reviews_count += 1
+            else:
+                restaurant.unverified_reviews_count += 1
+        elif action == "delete":
+            if review.restaurant_reservation_id:
+                restaurant.verified_reviews_count = max(
+                    0, restaurant.verified_reviews_count - 1
+                )
+            else:
+                restaurant.unverified_reviews_count = max(
+                    0, restaurant.unverified_reviews_count - 1
+                )
+    else:
+        # Recalculate counts from scratch
+        verified_count_result = await db.execute(
+            select(func.count(Review.id)).where(
+                and_(
+                    Review.restaurant_id == restaurant_id,
+                    Review.restaurant_reservation_id.isnot(None),
+                )
+            )
+        )
+        restaurant.verified_reviews_count = verified_count_result.scalar() or 0
+
+        total_count_result = await db.execute(
+            select(func.count(Review.id)).where(
+                Review.restaurant_id == restaurant_id
+            )
+        )
+        total_count = total_count_result.scalar() or 0
+        restaurant.unverified_reviews_count = (
+            total_count - restaurant.verified_reviews_count
+        )
+
+    # Calculate verified score
+    verified_result = await db.execute(
+        select(func.avg(Review.rating)).where(
+            and_(
+                Review.restaurant_id == restaurant_id,
+                Review.restaurant_reservation_id.isnot(None),
+            )
+        )
+    )
+    verified_score = verified_result.scalar()
+
+    # Calculate total score
+    total_result = await db.execute(
+        select(func.avg(Review.rating)).where(
+            Review.restaurant_id == restaurant_id
+        )
+    )
+    total_score = total_result.scalar()
+
     # Update scores
     restaurant.verified_score = float(verified_score) if verified_score else None
     restaurant.total_score = float(total_score) if total_score else None
-    restaurant.review_score = float(total_score) if total_score else None  # Backwards compatibility
+    restaurant.review_score = (
+        float(total_score) if total_score else None
+    )  # Backwards compatibility
+
+
+
+async def _update_tour_scores(
+    db: AsyncSession, tour_id: int, review: Optional[Review] = None, action: str = "create"
+):
+    """Update verified_score, total_score, and review counts for a tour."""
+    # Get tour
+    tour_result = await db.execute(select(Tour).where(Tour.id == tour_id))
+    tour = tour_result.scalar_one()
 
     # Update counts
-    restaurant.verified_reviews_count = verified_count
-    restaurant.unverified_reviews_count = total_count - verified_count
+    if review:
+        if action == "create":
+            if review.tour_reservation_id:
+                tour.verified_reviews_count += 1
+            else:
+                tour.unverified_reviews_count += 1
+        elif action == "delete":
+            if review.tour_reservation_id:
+                tour.verified_reviews_count = max(0, tour.verified_reviews_count - 1)
+            else:
+                tour.unverified_reviews_count = max(0, tour.unverified_reviews_count - 1)
+    else:
+        # Recalculate counts from scratch
+        verified_count_result = await db.execute(
+            select(func.count(Review.id)).where(
+                and_(
+                    Review.tour_id == tour_id,
+                    Review.tour_reservation_id.isnot(None),
+                )
+            )
+        )
+        tour.verified_reviews_count = verified_count_result.scalar() or 0
 
+        total_count_result = await db.execute(
+            select(func.count(Review.id)).where(Review.tour_id == tour_id)
+        )
+        total_count = total_count_result.scalar() or 0
+        tour.unverified_reviews_count = total_count - tour.verified_reviews_count
 
-async def _update_tour_scores(db: AsyncSession, tour_id: int):
-    """Update verified_score, total_score, and review counts for a tour."""
     # Calculate verified score and count
     verified_result = await db.execute(
-        select(func.avg(Review.rating), func.count(Review.id)).where(
+        select(func.avg(Review.rating)).where(
             and_(
                 Review.tour_id == tour_id,
                 Review.tour_reservation_id.isnot(None),
             )
         )
     )
-    verified_score, verified_count = verified_result.one_or_none() or (None, 0)
+    verified_score = verified_result.scalar()
 
     # Calculate total score and count
     total_result = await db.execute(
-        select(func.avg(Review.rating), func.count(Review.id)).where(Review.tour_id == tour_id)
+        select(func.avg(Review.rating)).where(Review.tour_id == tour_id)
     )
-    total_score, total_count = total_result.one_or_none() or (None, 0)
-
-    # Get tour
-    tour_result = await db.execute(select(Tour).where(Tour.id == tour_id))
-    tour = tour_result.scalar_one()
+    total_score = total_result.scalar()
 
     # Update scores
     tour.verified_score = Decimal(str(verified_score)) if verified_score else None
     tour.total_score = Decimal(str(total_score)) if total_score else None
     tour.score = Decimal(str(total_score)) if total_score else None  # Backwards compatibility
 
-    # Update counts
-    tour.verified_reviews_count = verified_count
-    tour.unverified_reviews_count = total_count - verified_count
 
 
 async def _validate_restaurant_reservation(
@@ -307,9 +392,9 @@ async def create_restaurant_review(
     
     db.add(review)
     await db.flush()  # Make review.id available
-    await _update_restaurant_scores(db, restaurant_id)
+    await _update_restaurant_scores(db, restaurant_id, review=review, action="create")
     await db.commit()
-    await db.refresh(review, ["tourist"])  # Refresh with tourist relationship
+    await db.refresh(review, ["tourist", "images"])  # Refresh with tourist and images relationship
     
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
@@ -380,9 +465,9 @@ async def create_tour_review(
     
     db.add(review)
     await db.flush()  # Make review.id available if needed
-    await _update_tour_scores(db, tour_id)
+    await _update_tour_scores(db, tour_id, review=review, action="create")
     await db.commit()
-    await db.refresh(review, ["tourist"])  # Refresh with tourist relationship
+    await db.refresh(review, ["tourist", "images"])  # Refresh with tourist and images relationship
     
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
@@ -425,7 +510,9 @@ async def list_restaurant_reviews(
         )
     
     # Build query
-    query = select(Review).where(Review.restaurant_id == restaurant_id).options(selectinload(Review.tourist))
+    query = select(Review).where(Review.restaurant_id == restaurant_id).options(
+        selectinload(Review.tourist), selectinload(Review.images)
+    )
     
     # Apply filters
     if min_rating is not None:
@@ -493,7 +580,9 @@ async def list_tour_reviews(
         )
     
     # Build query
-    query = select(Review).where(Review.tour_id == tour_id).options(selectinload(Review.tourist))
+    query = select(Review).where(Review.tour_id == tour_id).options(
+        selectinload(Review.tourist), selectinload(Review.images)
+    )
     
     # Apply filters
     if min_rating is not None:
@@ -535,13 +624,10 @@ async def update_review(
     current_tourist: Tourist = Depends(security.get_current_tourist),
     db: AsyncSession = Depends(get_session),
 ):
-    """
-    Update a review.
-    
-    Only the review author can update it, and only within 1 day of creation.
-    """
     # Get review
-    result = await db.execute(select(Review).where(Review.id == review_id))
+    result = await db.execute(
+        select(Review).options(selectinload(Review.images)).where(Review.id == review_id)
+    )
     review = result.scalar_one_or_none()
     
     if not review:
@@ -579,7 +665,7 @@ async def update_review(
     if review.tour_id:
         await _update_tour_scores(db, review.tour_id)
     await db.commit()
-    await db.refresh(review, ["tourist"])
+    await db.refresh(review, ["tourist", "images"])
     
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
@@ -621,13 +707,64 @@ async def delete_review(
 
     # Update scores
     if restaurant_id:
-        await _update_restaurant_scores(db, restaurant_id)
+        await _update_restaurant_scores(
+            db, restaurant_id, review=review, action="delete"
+        )
     if tour_id:
-        await _update_tour_scores(db, tour_id)
+        await _update_tour_scores(db, tour_id, review=review, action="delete")
     
     await db.commit()
 
     return {"message": "Reseña eliminada exitosamente"}
+
+
+@router.post("/reviews/{review_id}/images", response_model=ReviewOut)
+async def upload_review_images(
+    review_id: int,
+    files: List[UploadFile] = File(...),
+    current_tourist: Tourist = Depends(security.get_current_tourist),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Upload images for a review.
+    """
+    result = await db.execute(
+        select(Review).options(selectinload(Review.images)).where(Review.id == review_id)
+    )
+    review = result.scalar_one_or_none()
+
+    if not review:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Reseña no encontrada"
+        )
+
+    if review.tourist_id != current_tourist.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para agregar imágenes a esta reseña",
+        )
+
+    if len(review.images) + len(files) > MAX_IMAGES_PER_REVIEW:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"No se pueden subir más de {MAX_IMAGES_PER_REVIEW} imágenes por reseña",
+        )
+
+    for file in files:
+        validate_image_file(file)
+        image_url, file_size = await save_review_image_file(file, review.id)
+        review_image = ReviewImage(
+            review_id=review.id,
+            image_url=image_url,
+            original_filename=file.filename,
+            file_size=file_size,
+            mime_type=file.content_type,
+        )
+        db.add(review_image)
+
+    await db.commit()
+    await db.refresh(review)
+    return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
 
 @router.post(
