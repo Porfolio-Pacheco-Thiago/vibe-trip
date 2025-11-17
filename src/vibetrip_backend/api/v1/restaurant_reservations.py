@@ -62,7 +62,6 @@ async def get_restaurant_reservations(
                 select(Tourist).where(Tourist.id == reservation.user_id)
             )
             tourist = result.scalar_one_or_none()
-            print(tourist)
             if not tourist:
                 raise HTTPException(
                     status_code=status.HTTP_404_NOT_FOUND,
