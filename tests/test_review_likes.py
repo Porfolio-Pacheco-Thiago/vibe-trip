@@ -18,6 +18,8 @@ async def tourist_with_token(client: AsyncClient, db_session: AsyncSession):
     """Create a tourist and return tourist object with auth token."""
     tourist = Tourist(
         email="tourist@example.com",
+        first_name="Test",
+        last_name="Tourist",
         hashed_password=hash_password("password123!"),
         is_verified=True,
     )
@@ -35,6 +37,8 @@ async def another_tourist_with_token(db_session: AsyncSession):
     """Create another tourist for testing."""
     tourist = Tourist(
         email="another_tourist@example.com",
+        first_name="Another",
+        last_name="Tourist",
         hashed_password=hash_password("password123!"),
         is_verified=True,
     )
