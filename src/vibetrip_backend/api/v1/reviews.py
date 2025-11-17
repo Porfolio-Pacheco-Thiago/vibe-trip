@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from enum import Enum
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
 from sqlalchemy import desc, func, select, and_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -32,27 +34,49 @@ from vibetrip_backend.schemas.review import (
 router = APIRouter()
 
 
+class SortBy(str, Enum):
+    """Valid sort fields for reviews."""
+    rating = "rating"
+    created_at = "created_at"
+    likes = "likes"
+
+
+class SortOrder(str, Enum):
+    """Valid sort orders."""
+    asc = "asc"
+    desc = "desc"
+
+
 async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: Optional[int] = None) -> dict:
     """Convert Review model to dictionary for response."""
     # Get likes count from the denormalized column
     likes_count = review.likes
     
-    # Check if current user liked the review
+    # Check if current user liked the review using preloaded relationship if available
     user_liked = False
     like_id = None
     if current_tourist_id:
-        like_result = await db.execute(
-            select(ReviewLike).where(
-                and_(
-                    ReviewLike.review_id == review.id,
-                    ReviewLike.tourist_id == current_tourist_id
+        if hasattr(review, 'review_likes'):
+            # Use preloaded review_likes to avoid N+1 query
+            for like in review.review_likes:
+                if like.tourist_id == current_tourist_id:
+                    user_liked = True
+                    like_id = like.id
+                    break
+        else:
+            # Fallback to querying if not preloaded
+            like_result = await db.execute(
+                select(ReviewLike).where(
+                    and_(
+                        ReviewLike.review_id == review.id,
+                        ReviewLike.tourist_id == current_tourist_id
+                    )
                 )
             )
-        )
-        like = like_result.scalar_one_or_none()
-        if like:
-            user_liked = True
-            like_id = like.id
+            like = like_result.scalar_one_or_none()
+            if like:
+                user_liked = True
+                like_id = like.id
     
     # Get user name - need to load the tourist relationship
     user_name = None
@@ -394,7 +418,14 @@ async def create_restaurant_review(
     await db.flush()  # Make review.id available
     await _update_restaurant_scores(db, restaurant_id, review=review, action="create")
     await db.commit()
-    await db.refresh(review, ["tourist", "images"])  # Refresh with tourist and images relationship
+    
+    # Reload review with relationships
+    result = await db.execute(
+        select(Review)
+        .where(Review.id == review.id)
+        .options(selectinload(Review.tourist), selectinload(Review.images), selectinload(Review.review_likes))
+    )
+    review = result.scalar_one()
     
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
@@ -467,7 +498,14 @@ async def create_tour_review(
     await db.flush()  # Make review.id available if needed
     await _update_tour_scores(db, tour_id, review=review, action="create")
     await db.commit()
-    await db.refresh(review, ["tourist", "images"])  # Refresh with tourist and images relationship
+    
+    # Reload review with relationships
+    result = await db.execute(
+        select(Review)
+        .where(Review.id == review.id)
+        .options(selectinload(Review.tourist), selectinload(Review.images), selectinload(Review.review_likes))
+    )
+    review = result.scalar_one()
     
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
@@ -482,8 +520,8 @@ async def list_restaurant_reviews(
     current_tourist: Optional[Tourist] = Depends(security.get_current_tourist_optional),
     page: int = Query(1, ge=1, description="Page number"),
     per_page: int = Query(10, ge=1, le=100, description="Results per page"),
-    sort_by: Optional[str] = Query(None, description="Sort by: 'rating', 'created_at', 'likes'"),
-    order: Optional[str] = Query("desc", description="Sort order: 'asc' or 'desc'"),
+    sort_by: Optional[SortBy] = Query(None, description="Sort by: 'rating', 'created_at', 'likes'"),
+    order: SortOrder = Query(SortOrder.desc, description="Sort order: 'asc' or 'desc'"),
     min_rating: Optional[int] = Query(None, ge=1, le=5, description="Filter by minimum rating"),
     verified_only: Optional[bool] = Query(None, description="Filter verified reviews only"),
 ):
@@ -509,9 +547,11 @@ async def list_restaurant_reviews(
             detail="Restaurante no encontrado",
         )
     
-    # Build query
+    # Build query with eager loading to avoid N+1 queries
     query = select(Review).where(Review.restaurant_id == restaurant_id).options(
-        selectinload(Review.tourist), selectinload(Review.images)
+        selectinload(Review.tourist), 
+        selectinload(Review.images),
+        selectinload(Review.review_likes)
     )
     
     # Apply filters
@@ -522,14 +562,13 @@ async def list_restaurant_reviews(
         query = query.where(Review.restaurant_reservation_id.isnot(None))
     
     # Apply sorting
-    if sort_by == "rating":
-        query = query.order_by(desc(Review.rating) if order == "desc" else Review.rating)
-    elif sort_by == "likes":
-        # For likes, we need to join with review_likes and count
-        # For simplicity, we'll use the likes field (which should be kept in sync)
-        query = query.order_by(desc(Review.likes) if order == "desc" else Review.likes)
+    if sort_by == SortBy.rating:
+        query = query.order_by(desc(Review.rating) if order == SortOrder.desc else Review.rating)
+    elif sort_by == SortBy.likes:
+        # Use the denormalized likes field for performance
+        query = query.order_by(desc(Review.likes) if order == SortOrder.desc else Review.likes)
     else:  # Default to created_at
-        query = query.order_by(desc(Review.created_at) if order == "desc" else Review.created_at)
+        query = query.order_by(desc(Review.created_at) if order == SortOrder.desc else Review.created_at)
     
     # Apply pagination
     offset = (page - 1) * per_page
@@ -554,8 +593,8 @@ async def list_tour_reviews(
     current_tourist: Optional[Tourist] = Depends(security.get_current_tourist_optional),
     page: int = Query(1, ge=1, description="Page number"),
     per_page: int = Query(10, ge=1, le=100, description="Results per page"),
-    sort_by: Optional[str] = Query(None, description="Sort by: 'rating', 'created_at', 'likes'"),
-    order: Optional[str] = Query("desc", description="Sort order: 'asc' or 'desc'"),
+    sort_by: Optional[SortBy] = Query(None, description="Sort by: 'rating', 'created_at', 'likes'"),
+    order: SortOrder = Query(SortOrder.desc, description="Sort order: 'asc' or 'desc'"),
     min_rating: Optional[int] = Query(None, ge=1, le=5, description="Filter by minimum rating"),
     verified_only: Optional[bool] = Query(None, description="Filter verified reviews only"),
 ):
@@ -579,9 +618,11 @@ async def list_tour_reviews(
             detail="Tour no encontrado",
         )
     
-    # Build query
+    # Build query with eager loading to avoid N+1 queries
     query = select(Review).where(Review.tour_id == tour_id).options(
-        selectinload(Review.tourist), selectinload(Review.images)
+        selectinload(Review.tourist), 
+        selectinload(Review.images),
+        selectinload(Review.review_likes)
     )
     
     # Apply filters
@@ -592,14 +633,13 @@ async def list_tour_reviews(
         query = query.where(Review.tour_reservation_id.isnot(None))
     
     # Apply sorting
-    if sort_by == "rating":
-        query = query.order_by(desc(Review.rating) if order == "desc" else Review.rating)
-    elif sort_by == "likes":
-        # For likes, we need to join with review_likes and count
-        # For simplicity, we'll use the likes field (which should be kept in sync)
-        query = query.order_by(desc(Review.likes) if order == "desc" else Review.likes)
+    if sort_by == SortBy.rating:
+        query = query.order_by(desc(Review.rating) if order == SortOrder.desc else Review.rating)
+    elif sort_by == SortBy.likes:
+        # Use the denormalized likes field for performance
+        query = query.order_by(desc(Review.likes) if order == SortOrder.desc else Review.likes)
     else:  # Default to created_at
-        query = query.order_by(desc(Review.created_at) if order == "desc" else Review.created_at)
+        query = query.order_by(desc(Review.created_at) if order == SortOrder.desc else Review.created_at)
     
     # Apply pagination
     offset = (page - 1) * per_page
@@ -665,7 +705,14 @@ async def update_review(
     if review.tour_id:
         await _update_tour_scores(db, review.tour_id)
     await db.commit()
-    await db.refresh(review, ["tourist", "images"])
+    
+    # Reload review with relationships
+    result = await db.execute(
+        select(Review)
+        .where(Review.id == review.id)
+        .options(selectinload(Review.tourist), selectinload(Review.images), selectinload(Review.review_likes))
+    )
+    review = result.scalar_one()
     
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
@@ -698,20 +745,33 @@ async def delete_review(
             detail="No tienes permiso para eliminar esta reseña",
         )
 
+    # Capture all needed values before deletion to avoid detached instance issues
     restaurant_id = review.restaurant_id
     tour_id = review.tour_id
+    restaurant_reservation_id = review.restaurant_reservation_id
+    tour_reservation_id = review.tour_reservation_id
 
     # Delete the review
     await db.delete(review)
     await db.flush()
 
-    # Update scores
+    # Update scores - pass the reservation IDs since review is now detached
     if restaurant_id:
+        # Create a temporary object with the needed attributes
+        class ReviewInfo:
+            def __init__(self, res_id):
+                self.restaurant_reservation_id = res_id
+        
         await _update_restaurant_scores(
-            db, restaurant_id, review=review, action="delete"
+            db, restaurant_id, review=ReviewInfo(restaurant_reservation_id), action="delete"
         )
     if tour_id:
-        await _update_tour_scores(db, tour_id, review=review, action="delete")
+        # Create a temporary object with the needed attributes
+        class ReviewInfo:
+            def __init__(self, res_id):
+                self.tour_reservation_id = res_id
+        
+        await _update_tour_scores(db, tour_id, review=ReviewInfo(tour_reservation_id), action="delete")
     
     await db.commit()
 
@@ -763,7 +823,16 @@ async def upload_review_images(
         db.add(review_image)
 
     await db.commit()
-    await db.refresh(review, ["tourist", "images"])
+    
+    # Expire the review to clear cached relationships, then reload with fresh data
+    await db.refresh(review)
+    result = await db.execute(
+        select(Review)
+        .where(Review.id == review.id)
+        .options(selectinload(Review.tourist), selectinload(Review.images), selectinload(Review.review_likes))
+    )
+    review = result.scalar_one()
+    
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
 
@@ -810,13 +879,35 @@ async def like_review(
     )
     db.add(like)
     
-    # Update likes count in review
-    review.likes = review.likes + 1
-    
-    await db.commit()
-    await db.refresh(like)
-    
-    return {"message": "Like agregado exitosamente", "like_id": like.id}
+    try:
+        # Update likes count atomically to prevent race conditions
+        await db.execute(
+            Review.__table__.update()
+            .where(Review.id == review_id)
+            .values(likes=Review.likes + 1)
+        )
+        
+        await db.commit()
+        await db.refresh(like)
+        
+        return {"message": "Like agregado exitosamente", "like_id": like.id}
+    except IntegrityError:
+        # Race condition: like was created by another request between check and insert
+        await db.rollback()
+        # Get the existing like
+        existing_like_result = await db.execute(
+            select(ReviewLike).where(
+                and_(
+                    ReviewLike.review_id == review_id,
+                    ReviewLike.tourist_id == current_tourist.id
+                )
+            )
+        )
+        existing_like = existing_like_result.scalar_one_or_none()
+        if existing_like:
+            return {"message": "Ya has dado like a esta reseña", "like_id": existing_like.id}
+        # If still not found, re-raise the error
+        raise
 
 
 @router.delete(

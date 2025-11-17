@@ -493,15 +493,21 @@ async def test_list_restaurant_reviews(
     review_id = create_response.json()["id"]
 
     # Upload an image
-    with open("test.jpg", "wb") as f:
-        f.write(b"test")
-    
-    with open("test.jpg", "rb") as f:
-        await client.post(
-            f"/api/v1/reviews/{review_id}/images",
-            files={"files": ("test.jpg", f, "image/jpeg")},
-            headers={"Authorization": f"Bearer {token}"},
-        )
+    import os
+    try:
+        with open("test.jpg", "wb") as f:
+            f.write(b"test")
+        
+        with open("test.jpg", "rb") as f:
+            await client.post(
+                f"/api/v1/reviews/{review_id}/images",
+                files={"files": ("test.jpg", f, "image/jpeg")},
+                headers={"Authorization": f"Bearer {token}"},
+            )
+    finally:
+        # Clean up test file
+        if os.path.exists("test.jpg"):
+            os.remove("test.jpg")
     
     # List reviews
     response = await client.get(f"/api/v1/restaurants/{restaurant.id}/reviews")
@@ -1137,20 +1143,26 @@ async def test_upload_review_images(
     review_id = create_response.json()["id"]
 
     # Upload an image
-    with open("test.jpg", "wb") as f:
-        f.write(b"test")
-    
-    with open("test.jpg", "rb") as f:
-        upload_response = await client.post(
-            f"/api/v1/reviews/{review_id}/images",
-            files={"files": ("test.jpg", f, "image/jpeg")},
-            headers={"Authorization": f"Bearer {token}"},
-        )
+    import os
+    try:
+        with open("test.jpg", "wb") as f:
+            f.write(b"test")
+        
+        with open("test.jpg", "rb") as f:
+            upload_response = await client.post(
+                f"/api/v1/reviews/{review_id}/images",
+                files={"files": ("test.jpg", f, "image/jpeg")},
+                headers={"Authorization": f"Bearer {token}"},
+            )
 
-    assert upload_response.status_code == 200
-    data = upload_response.json()
-    assert len(data["images"]) == 1
-    assert data["images"][0]["image_url"].startswith("uploads/reviews/")
+        assert upload_response.status_code == 200
+        data = upload_response.json()
+        assert len(data["images"]) == 1
+        assert data["images"][0]["image_url"].startswith("uploads/reviews/")
+    finally:
+        # Clean up test file
+        if os.path.exists("test.jpg"):
+            os.remove("test.jpg")
 
 
 # ========== Complete Flow Test ==========
