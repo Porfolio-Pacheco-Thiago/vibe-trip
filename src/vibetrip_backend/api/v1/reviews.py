@@ -23,11 +23,8 @@ router = APIRouter()
 
 async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: Optional[int] = None) -> dict:
     """Convert Review model to dictionary for response."""
-    # Get likes count
-    likes_count_result = await db.execute(
-        select(func.count(ReviewLike.id)).where(ReviewLike.review_id == review.id)
-    )
-    likes_count = likes_count_result.scalar() or 0
+    # Get likes count from the denormalized column
+    likes_count = review.likes
     
     # Check if current user liked the review
     user_liked = False
@@ -77,61 +74,73 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
 
 
 async def _update_restaurant_scores(db: AsyncSession, restaurant_id: int):
-    """Update verified_score and total_score for a restaurant."""
-    # Calculate verified score (reviews linked to reservations)
+    """Update verified_score, total_score, and review counts for a restaurant."""
+    # Calculate verified score
     verified_result = await db.execute(
-        select(func.avg(Review.rating)).where(
+        select(func.avg(Review.rating), func.count(Review.id)).where(
             and_(
                 Review.restaurant_id == restaurant_id,
                 Review.restaurant_reservation_id.isnot(None),
             )
         )
     )
-    verified_score = verified_result.scalar()
-    
-    # Calculate total score (all reviews)
+    verified_score, verified_count = verified_result.one_or_none() or (None, 0)
+
+    # Calculate total score and count
     total_result = await db.execute(
-        select(func.avg(Review.rating)).where(Review.restaurant_id == restaurant_id)
+        select(func.avg(Review.rating), func.count(Review.id)).where(
+            Review.restaurant_id == restaurant_id
+        )
     )
-    total_score = total_result.scalar()
-    
-    # Update restaurant
+    total_score, total_count = total_result.one_or_none() or (None, 0)
+
+    # Get restaurant
     restaurant_result = await db.execute(
         select(Restaurant).where(Restaurant.id == restaurant_id)
     )
     restaurant = restaurant_result.scalar_one()
+
+    # Update scores
     restaurant.verified_score = float(verified_score) if verified_score else None
     restaurant.total_score = float(total_score) if total_score else None
-    restaurant.review_score = float(total_score) if total_score else None  # Keep review_score for backwards compatibility
+    restaurant.review_score = float(total_score) if total_score else None  # Backwards compatibility
+
+    # Update counts
+    restaurant.verified_reviews_count = verified_count
+    restaurant.unverified_reviews_count = total_count - verified_count
 
 
 async def _update_tour_scores(db: AsyncSession, tour_id: int):
-    """Update verified_score and total_score for a tour."""
-    # Calculate verified score (reviews linked to reservations)
+    """Update verified_score, total_score, and review counts for a tour."""
+    # Calculate verified score and count
     verified_result = await db.execute(
-        select(func.avg(Review.rating)).where(
+        select(func.avg(Review.rating), func.count(Review.id)).where(
             and_(
                 Review.tour_id == tour_id,
                 Review.tour_reservation_id.isnot(None),
             )
         )
     )
-    verified_score = verified_result.scalar()
-    
-    # Calculate total score (all reviews)
+    verified_score, verified_count = verified_result.one_or_none() or (None, 0)
+
+    # Calculate total score and count
     total_result = await db.execute(
-        select(func.avg(Review.rating)).where(Review.tour_id == tour_id)
+        select(func.avg(Review.rating), func.count(Review.id)).where(Review.tour_id == tour_id)
     )
-    total_score = total_result.scalar()
-    
-    # Update tour
-    tour_result = await db.execute(
-        select(Tour).where(Tour.id == tour_id)
-    )
+    total_score, total_count = total_result.one_or_none() or (None, 0)
+
+    # Get tour
+    tour_result = await db.execute(select(Tour).where(Tour.id == tour_id))
     tour = tour_result.scalar_one()
+
+    # Update scores
     tour.verified_score = Decimal(str(verified_score)) if verified_score else None
     tour.total_score = Decimal(str(total_score)) if total_score else None
-    tour.score = Decimal(str(total_score)) if total_score else None  # Keep score for backwards compatibility
+    tour.score = Decimal(str(total_score)) if total_score else None  # Backwards compatibility
+
+    # Update counts
+    tour.verified_reviews_count = verified_count
+    tour.unverified_reviews_count = total_count - verified_count
 
 
 async def _validate_restaurant_reservation(
@@ -573,6 +582,52 @@ async def update_review(
     await db.refresh(review, ["tourist"])
     
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
+
+
+@router.delete("/reviews/{review_id}", status_code=status.HTTP_200_OK)
+async def delete_review(
+    review_id: int,
+    current_tourist: Tourist = Depends(security.get_current_tourist),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Delete a review.
+    
+    Only the author of the review can delete it.
+    """
+    # Get review
+    result = await db.execute(select(Review).where(Review.id == review_id))
+    review = result.scalar_one_or_none()
+
+    if not review:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reseña no encontrada",
+        )
+
+    # Check ownership
+    if review.tourist_id != current_tourist.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para eliminar esta reseña",
+        )
+
+    restaurant_id = review.restaurant_id
+    tour_id = review.tour_id
+
+    # Delete the review
+    await db.delete(review)
+    await db.flush()
+
+    # Update scores
+    if restaurant_id:
+        await _update_restaurant_scores(db, restaurant_id)
+    if tour_id:
+        await _update_tour_scores(db, tour_id)
+    
+    await db.commit()
+
+    return {"message": "Reseña eliminada exitosamente"}
 
 
 @router.post(

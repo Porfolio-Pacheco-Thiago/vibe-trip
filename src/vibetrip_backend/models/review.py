@@ -27,7 +27,7 @@ class Review(Base):
     rating: Mapped[int] = mapped_column(Integer, nullable=False)  # 1-5
     
     # Foreign keys - one of restaurant_id or tour_id must be set
-    tourist_id: Mapped[int] = mapped_column(ForeignKey("tourists.id"), nullable=False, index=True)
+    tourist_id: Mapped[int] = mapped_column(ForeignKey("tourists.id", ondelete="CASCADE"), nullable=False, index=True)
     restaurant_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=True, index=True
     )

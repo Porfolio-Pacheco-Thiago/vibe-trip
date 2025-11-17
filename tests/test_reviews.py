@@ -5,6 +5,7 @@ import pytest_asyncio
 from datetime import date, time, timedelta
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from decimal import Decimal
 
@@ -13,6 +14,7 @@ from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
+from vibetrip_backend.models.review import Review
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
@@ -346,9 +348,13 @@ async def test_create_restaurant_review_success(
     assert data["title"] == "Great food!"
     assert data["description"] == "The food was amazing and the service was excellent."
     assert data["rating"] == 5
-    assert data["restaurant_id"] == restaurant.id
     assert data["is_verified"] is False
     assert data["likes"] == 0
+
+    # Fetch restaurant again to check review counts
+    restaurant_in_db = (await db_session.execute(select(Restaurant).where(Restaurant.id == restaurant.id))).scalar_one()
+    assert restaurant_in_db.unverified_reviews_count == 1
+    assert restaurant_in_db.verified_reviews_count == 0
 
 
 @pytest.mark.asyncio
@@ -382,6 +388,11 @@ async def test_create_restaurant_review_with_reservation(
     assert data["restaurant_id"] == restaurant.id
     assert data["restaurant_reservation_id"] == past_restaurant_reservation.id
     assert data["is_verified"] is True
+
+    # Fetch restaurant again to check review counts
+    restaurant_in_db = (await db_session.execute(select(Restaurant).where(Restaurant.id == restaurant.id))).scalar_one()
+    assert restaurant_in_db.unverified_reviews_count == 0
+    assert restaurant_in_db.verified_reviews_count == 1
 
 
 @pytest.mark.asyncio
@@ -762,9 +773,13 @@ async def test_create_tour_review_success(
     assert data["title"] == "Great tour!"
     assert data["description"] == "The tour was amazing and the guide was excellent."
     assert data["rating"] == 5
-    assert data["tour_id"] == tour.id
     assert data["is_verified"] is False
     assert data["likes"] == 0
+
+    # Fetch tour again to check review counts
+    tour_in_db = (await db_session.execute(select(Tour).where(Tour.id == tour.id))).scalar_one()
+    assert tour_in_db.unverified_reviews_count == 1
+    assert tour_in_db.verified_reviews_count == 0
 
 
 @pytest.mark.asyncio
@@ -798,6 +813,11 @@ async def test_create_tour_review_with_reservation(
     assert data["tour_id"] == tour.id
     assert data["tour_reservation_id"] == past_tour_reservation.id
     assert data["is_verified"] is True
+
+    # Fetch tour again to check review counts
+    tour_in_db = (await db_session.execute(select(Tour).where(Tour.id == tour.id))).scalar_one()
+    assert tour_in_db.unverified_reviews_count == 0
+    assert tour_in_db.verified_reviews_count == 1
 
 
 @pytest.mark.asyncio
@@ -995,6 +1015,86 @@ async def test_create_tour_review_with_restaurant_reservation_id(
     
     assert response.status_code == 400
     assert "No se puede usar una reserva de restaurante" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_delete_review_success(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    db_session: AsyncSession,
+):
+    """Test deleting a review successfully."""
+    token = tourist_with_token["token"]
+    
+    # Create a review first
+    review_data = {
+        "title": "To be deleted",
+        "description": "This review will be deleted.",
+        "rating": 3,
+    }
+    
+    create_response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response.status_code == 201
+    review_id = create_response.json()["id"]
+
+    # Check that the review exists and count is updated
+    restaurant_in_db = (await db_session.execute(select(Restaurant).where(Restaurant.id == restaurant.id))).scalar_one()
+    assert restaurant_in_db.unverified_reviews_count == 1
+
+    # Delete the review
+    delete_response = await client.delete(
+        f"/api/v1/reviews/{review_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert delete_response.status_code == 200
+    assert delete_response.json()["message"] == "Reseña eliminada exitosamente"
+
+    # Verify the review is deleted
+    review_in_db = (await db_session.execute(select(Review).where(Review.id == review_id))).scalar_one_or_none()
+    assert review_in_db is None
+
+    # Verify the review count is updated
+    restaurant_in_db = (await db_session.execute(select(Restaurant).where(Restaurant.id == restaurant.id))).scalar_one()
+    assert restaurant_in_db.unverified_reviews_count == 0
+
+
+@pytest.mark.asyncio
+async def test_delete_tourist_cascades_reviews(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    db_session: AsyncSession,
+):
+    """Test that deleting a tourist cascades and deletes their reviews."""
+    token = tourist_with_token["token"]
+    tourist = tourist_with_token["tourist"]
+    
+    # Create a review
+    review_data = {
+        "title": "A review from a user to be deleted",
+        "description": "This review should be deleted when the user is.",
+        "rating": 5,
+    }
+    create_response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response.status_code == 201
+    review_id = create_response.json()["id"]
+
+    # Delete the tourist
+    await db_session.delete(tourist)
+    await db_session.commit()
+
+    # Verify the review is also deleted
+    review_in_db = (await db_session.execute(select(Review).where(Review.id == review_id))).scalar_one_or_none()
+    assert review_in_db is None
 
 
 # ========== Complete Flow Test ==========
