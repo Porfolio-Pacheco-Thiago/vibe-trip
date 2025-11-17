@@ -63,7 +63,11 @@ class ReviewOut(BaseModel):
     restaurant_reservation_id: Optional[int] = None
     tour_reservation_id: Optional[int] = None
     is_verified: bool = False
-    likes: int  # Deprecated, use likes_count
+    likes: Optional[int] = Field(
+        None,
+        deprecated=True,
+        description="Deprecated, use likes_count"
+    )
     likes_count: int = 0  # Total number of likes
     user_liked: bool = False  # Whether the current user liked this review
     like_id: Optional[int] = None  # ID of the like if user has liked the review
