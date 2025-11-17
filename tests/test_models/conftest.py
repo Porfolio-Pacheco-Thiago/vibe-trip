@@ -55,7 +55,9 @@ def valid_tourist_db_data():
     """Provide valid data for creating a Tourist."""
     return {
         "email": "tourist@example.com",
-        "hashed_password": "hashed_password_456"
+        "hashed_password": "hashed_password_456",
+        "first_name": "Test",
+        "last_name": "Tourist"
     }
 
 @pytest_asyncio.fixture
@@ -91,7 +93,7 @@ async def logged_in_user(request: pytest.FixtureRequest, client: AsyncClient, db
     password = "Password123!"
 
     if role == "tourist":
-        user = Tourist(email=email, hashed_password=hash_password(password), is_verified=True)
+        user = Tourist(email=email, hashed_password=hash_password(password), first_name="Test", last_name="User", is_verified=True)
         db_session.add(user)
         await db_session.commit()
         await db_session.refresh(user)

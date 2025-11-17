@@ -23,6 +23,8 @@ async def test_login_unverified_tourist_should_fail(
     tourist = Tourist(
         email="unverified_tourist@example.com",
         hashed_password=hash_password("TestPassword123!"),
+        first_name="Unverified",
+        last_name="Tourist",
         is_verified=False,
         verification_code="ABC123",
         code_expiration=datetime.now(timezone.utc) + timedelta(minutes=10),
@@ -51,6 +53,8 @@ async def test_login_verified_tourist_should_succeed(
     tourist = Tourist(
         email="verified_tourist@example.com",
         hashed_password=hash_password("TestPassword123!"),
+        first_name="Verified",
+        last_name="Tourist",
         is_verified=True,
         verification_code=None,
         code_expiration=None,
@@ -143,6 +147,8 @@ async def test_verify_email_then_login_tourist(
     tourist = Tourist(
         email="flow_tourist@example.com",
         hashed_password=hash_password("TestPassword123!"),
+        first_name="Flow",
+        last_name="Tourist",
         is_verified=False,
         verification_code="VERIFY1",
         code_expiration=datetime.now(timezone.utc).replace(tzinfo=None)
@@ -228,6 +234,8 @@ async def test_login_with_wrong_password_unverified_user(
     tourist = Tourist(
         email="wrong_password@example.com",
         hashed_password=hash_password("CorrectPassword123!"),
+        first_name="Wrong",
+        last_name="Password",
         is_verified=False,
         verification_code="ABC123",
         code_expiration=datetime.now(timezone.utc) + timedelta(minutes=10),

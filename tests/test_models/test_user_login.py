@@ -187,7 +187,7 @@ class TestLoginEdgeCases:
         email = "crossrole@example.com"
         password = "password123"
 
-        tourist = Tourist(email=email, hashed_password=hash_password(password), is_verified=True)
+        tourist = Tourist(email=email, hashed_password=hash_password(password), first_name="Cross", last_name="Role", is_verified=True)
         owner = Owner(
             email=email,
             hashed_password=hash_password(password),
@@ -225,6 +225,8 @@ class TestLoginEdgeCases:
         tourist = Tourist(
             email="expired@example.com",
             hashed_password=hash_password("password123"),
+            first_name="Expired",
+            last_name="Token",
             is_verified=True,
         )
         db_session.add(tourist)

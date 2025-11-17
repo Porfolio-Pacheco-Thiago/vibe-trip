@@ -238,7 +238,7 @@ async def test_update_owner_by_tourist_forbidden(
         name="Original Name",
     )
     tourist = Tourist(
-        email="tourist@example.com", hashed_password=hash_password("touristpass")
+        email="tourist@example.com", hashed_password=hash_password("touristpass"), first_name="Test", last_name="Tourist"
     )
     db_session.add_all([owner, tourist])
     await db_session.commit()

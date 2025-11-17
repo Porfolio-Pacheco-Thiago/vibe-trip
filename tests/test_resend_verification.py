@@ -17,6 +17,8 @@ async def test_resend_verification_code_success(client: AsyncClient, db_session:
     tourist = Tourist(
         email="test_resend@example.com",
         hashed_password=hash_password("TestPassword123!"),
+        first_name="Test",
+        last_name="Resend",
         verification_code="ABC123",
         code_expiration=datetime.now(timezone.utc) - timedelta(minutes=1),  # Código expirado
         is_verified=False,
@@ -58,6 +60,8 @@ async def test_resend_verification_code_already_verified(client: AsyncClient, db
     tourist = Tourist(
         email="verified@example.com",
         hashed_password=hash_password("TestPassword123!"),
+        first_name="Verified",
+        last_name="User",
         verification_code=None,
         code_expiration=None,
         is_verified=True,
