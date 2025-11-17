@@ -150,6 +150,24 @@ async def get_current_tourist(
     return user
 
 
+# Optional authentication
+bearer_scheme_optional = HTTPBearer(auto_error=False)
+
+
+async def get_current_tourist_optional(
+    token: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme_optional),
+) -> Optional[Tourist]:
+    """Get current tourist if authenticated, otherwise return None."""
+    if not token or not token.credentials:
+        return None
+    
+    try:
+        user = await _get_current_user(token, required_role="tourist")
+        return user
+    except HTTPException:
+        return None
+
+
 async def get_current_owner(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> Owner:
