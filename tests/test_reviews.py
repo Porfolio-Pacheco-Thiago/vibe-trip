@@ -6,12 +6,17 @@ from datetime import date, time, timedelta
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from decimal import Decimal
+
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
+from vibetrip_backend.models.tour import Tour
+from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
+from vibetrip_backend.models.tours_agency import ToursAgency
 
 
 @pytest_asyncio.fixture
@@ -75,6 +80,48 @@ async def restaurant(owner_with_token, db_session: AsyncSession):
 
 
 @pytest_asyncio.fixture
+async def another_tourist_with_token(db_session: AsyncSession):
+    """Create another tourist for testing unauthorized access."""
+    tourist = Tourist(
+        email="another_tourist@example.com",
+        hashed_password=hash_password("password123!"),
+        is_verified=True,
+    )
+    db_session.add(tourist)
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    token = create_access_token(sub=str(tourist.id), role=ROLES.TOURIST)
+    
+    return {"tourist": tourist, "token": token}
+
+
+@pytest_asyncio.fixture
+async def another_restaurant(owner_with_token, db_session: AsyncSession):
+    """Create another test restaurant."""
+    owner = owner_with_token["owner"]
+    restaurant = Restaurant(
+        owner_id=owner.id,
+        title="Another Restaurant",
+        description="Another great place to eat",
+        capacity=30,
+        contact_email="another@example.com",
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1426",
+        additional_info="Floor 1",
+        formatted_address="Av. Corrientes 1234, Buenos Aires",
+        latitude=-34.6037,
+        longitude=-58.3816,
+    )
+    db_session.add(restaurant)
+    await db_session.commit()
+    await db_session.refresh(restaurant)
+    return restaurant
+
+
+@pytest_asyncio.fixture
 async def past_restaurant_reservation(
     tourist_with_token, restaurant, db_session: AsyncSession
 ):
@@ -87,6 +134,178 @@ async def past_restaurant_reservation(
         reservation_date=yesterday,
         reservation_time=time(12, 0, 0),
         attendees=2,
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    await db_session.refresh(reservation)
+    return reservation
+
+
+@pytest_asyncio.fixture
+async def future_restaurant_reservation(
+    tourist_with_token, restaurant, db_session: AsyncSession
+):
+    """Create a future restaurant reservation."""
+    tourist = tourist_with_token["tourist"]
+    tomorrow = date.today() + timedelta(days=1)
+    reservation = RestaurantReservation(
+        user_id=tourist.id,
+        restaurant_id=restaurant.id,
+        reservation_date=tomorrow,
+        reservation_time=time(12, 0, 0),
+        attendees=2,
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    await db_session.refresh(reservation)
+    return reservation
+
+
+@pytest_asyncio.fixture
+async def another_tourist_restaurant_reservation(
+    another_tourist_with_token, restaurant, db_session: AsyncSession
+):
+    """Create a restaurant reservation belonging to another tourist."""
+    tourist = another_tourist_with_token["tourist"]
+    yesterday = date.today() - timedelta(days=1)
+    reservation = RestaurantReservation(
+        user_id=tourist.id,
+        restaurant_id=restaurant.id,
+        reservation_date=yesterday,
+        reservation_time=time(12, 0, 0),
+        attendees=2,
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    await db_session.refresh(reservation)
+    return reservation
+
+
+@pytest_asyncio.fixture
+async def tours_agency(owner_with_token, db_session: AsyncSession):
+    """Create a tours agency."""
+    owner = owner_with_token["owner"]
+    agency = ToursAgency(
+        owner_id=owner.id,
+        title="Test Tours Agency",
+        description="Adventure tours",
+        contact_email="agency@example.com",
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1426",
+        additional_info="Floor 3",
+        formatted_address="Av. Corrientes 1234, Buenos Aires",
+        latitude=-34.6037,
+        longitude=-58.3816,
+    )
+    db_session.add(agency)
+    await db_session.commit()
+    await db_session.refresh(agency)
+    return agency
+
+
+@pytest_asyncio.fixture
+async def tour(tours_agency, db_session: AsyncSession):
+    """Create a test tour."""
+    tour = Tour(
+        agency_id=tours_agency.id,
+        title="City Walking Tour",
+        description="Explore the city",
+        price=Decimal("29.99"),
+        capacity=15,
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1002",
+        additional_info="Meeting point: Plaza",
+        formatted_address="Plaza de Mayo, Buenos Aires",
+        latitude=-34.6083,
+        longitude=-58.3712,
+    )
+    db_session.add(tour)
+    await db_session.commit()
+    await db_session.refresh(tour)
+    return tour
+
+
+@pytest_asyncio.fixture
+async def another_tour(tours_agency, db_session: AsyncSession):
+    """Create another test tour."""
+    tour = Tour(
+        agency_id=tours_agency.id,
+        title="Another Tour",
+        description="Another great tour",
+        price=Decimal("39.99"),
+        capacity=20,
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1002",
+        additional_info="Different meeting point",
+        formatted_address="Plaza San Martin, Buenos Aires",
+        latitude=-34.5956,
+        longitude=-58.3816,
+    )
+    db_session.add(tour)
+    await db_session.commit()
+    await db_session.refresh(tour)
+    return tour
+
+
+@pytest_asyncio.fixture
+async def past_tour_reservation(
+    tourist_with_token, tour, db_session: AsyncSession
+):
+    """Create a past tour reservation."""
+    tourist = tourist_with_token["tourist"]
+    yesterday = date.today() - timedelta(days=1)
+    reservation = TourReservation(
+        tourist_id=tourist.id,
+        tour_id=tour.id,
+        reservation_date=yesterday,
+        reservation_time=time(10, 0, 0),
+        attendees=3,
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    await db_session.refresh(reservation)
+    return reservation
+
+
+@pytest_asyncio.fixture
+async def future_tour_reservation(
+    tourist_with_token, tour, db_session: AsyncSession
+):
+    """Create a future tour reservation."""
+    tourist = tourist_with_token["tourist"]
+    tomorrow = date.today() + timedelta(days=1)
+    reservation = TourReservation(
+        tourist_id=tourist.id,
+        tour_id=tour.id,
+        reservation_date=tomorrow,
+        reservation_time=time(10, 0, 0),
+        attendees=3,
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    await db_session.refresh(reservation)
+    return reservation
+
+
+@pytest_asyncio.fixture
+async def another_tourist_tour_reservation(
+    another_tourist_with_token, tour, db_session: AsyncSession
+):
+    """Create a tour reservation belonging to another tourist."""
+    tourist = another_tourist_with_token["tourist"]
+    yesterday = date.today() - timedelta(days=1)
+    reservation = TourReservation(
+        tourist_id=tourist.id,
+        tour_id=tour.id,
+        reservation_date=yesterday,
+        reservation_time=time(10, 0, 0),
+        attendees=3,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -307,3 +526,551 @@ async def test_update_review_success(
     assert data["title"] == "Updated title"
     assert data["rating"] == 4
     assert data["description"] == "The food was amazing."  # Unchanged
+
+
+# ========== Restaurant Review Reservation Validation Tests ==========
+
+@pytest.mark.asyncio
+async def test_create_restaurant_review_with_nonexistent_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    db_session: AsyncSession,
+):
+    """Test that creating a restaurant review with non-existent reservation ID fails."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to use a fake reservation ID",
+        "rating": 5,
+        "restaurant_reservation_id": 99999,  # Non-existent ID
+    }
+    
+    response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 404
+    assert "Reserva no encontrada" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_restaurant_review_with_another_tourist_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    another_tourist_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that creating a restaurant review with another tourist's reservation fails."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to use another tourist's reservation",
+        "rating": 5,
+        "restaurant_reservation_id": another_tourist_restaurant_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 403
+    assert "No tienes permiso" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_restaurant_review_with_wrong_restaurant_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    another_restaurant,
+    db_session: AsyncSession,
+):
+    """Test that creating a restaurant review with reservation for different restaurant fails."""
+    token = tourist_with_token["token"]
+    
+    # Create a reservation for another restaurant
+    tourist = tourist_with_token["tourist"]
+    yesterday = date.today() - timedelta(days=1)
+    wrong_reservation = RestaurantReservation(
+        user_id=tourist.id,
+        restaurant_id=another_restaurant.id,
+        reservation_date=yesterday,
+        reservation_time=time(12, 0, 0),
+        attendees=2,
+    )
+    db_session.add(wrong_reservation)
+    await db_session.commit()
+    await db_session.refresh(wrong_reservation)
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to use reservation for different restaurant",
+        "rating": 5,
+        "restaurant_reservation_id": wrong_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 400
+    assert "no corresponde a este restaurante" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_restaurant_review_with_future_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    future_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that creating a restaurant review with future reservation fails."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to review a future reservation",
+        "rating": 5,
+        "restaurant_reservation_id": future_restaurant_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 400
+    assert "debe estar en el pasado" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_restaurant_review_with_already_reviewed_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    past_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that creating a restaurant review for a reservation that already has a review fails."""
+    token = tourist_with_token["token"]
+    
+    # Create first review with the reservation
+    first_review_data = {
+        "title": "First review",
+        "description": "My first review",
+        "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
+    }
+    
+    await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=first_review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    # Try to create another review with the same reservation
+    second_review_data = {
+        "title": "Second review",
+        "description": "Trying to review again",
+        "rating": 4,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=second_review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 409
+    assert "Ya existe una reseña" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_restaurant_review_with_tour_reservation_id(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    past_tour_reservation,
+    db_session: AsyncSession,
+):
+    """Test that creating a restaurant review with tour reservation ID fails."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to use tour reservation for restaurant review",
+        "rating": 5,
+        "tour_reservation_id": past_tour_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 400
+    assert "No se puede usar una reserva de tour" in response.json()["detail"]
+
+
+# ========== Tour Review Reservation Validation Tests ==========
+
+@pytest.mark.asyncio
+async def test_create_tour_review_success(
+    client: AsyncClient,
+    tourist_with_token,
+    tour,
+    db_session: AsyncSession,
+):
+    """Test creating a tour review with valid data."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Great tour!",
+        "description": "The tour was amazing and the guide was excellent.",
+        "rating": 5,
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 201
+    data = response.json()
+    assert data["title"] == "Great tour!"
+    assert data["description"] == "The tour was amazing and the guide was excellent."
+    assert data["rating"] == 5
+    assert data["tour_id"] == tour.id
+    assert data["is_verified"] is False
+    assert data["likes"] == 0
+
+
+@pytest.mark.asyncio
+async def test_create_tour_review_with_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    tour,
+    past_tour_reservation,
+    db_session: AsyncSession,
+):
+    """Test creating a verified tour review linked to a reservation."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Verified tour review",
+        "description": "This is a verified review from my reservation.",
+        "rating": 4,
+        "tour_reservation_id": past_tour_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 201
+    data = response.json()
+    assert data["title"] == "Verified tour review"
+    assert data["rating"] == 4
+    assert data["tour_id"] == tour.id
+    assert data["tour_reservation_id"] == past_tour_reservation.id
+    assert data["is_verified"] is True
+
+
+@pytest.mark.asyncio
+async def test_create_tour_review_with_nonexistent_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    tour,
+    db_session: AsyncSession,
+):
+    """Test that creating a tour review with non-existent reservation ID fails."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to use a fake reservation ID",
+        "rating": 5,
+        "tour_reservation_id": 99999,  # Non-existent ID
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 404
+    assert "Reserva no encontrada" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_tour_review_with_another_tourist_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    tour,
+    another_tourist_tour_reservation,
+    db_session: AsyncSession,
+):
+    """Test that creating a tour review with another tourist's reservation fails."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to use another tourist's reservation",
+        "rating": 5,
+        "tour_reservation_id": another_tourist_tour_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 403
+    assert "No tienes permiso" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_tour_review_with_wrong_tour_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    tour,
+    another_tour,
+    db_session: AsyncSession,
+):
+    """Test that creating a tour review with reservation for different tour fails."""
+    token = tourist_with_token["token"]
+    
+    # Create a reservation for another tour
+    tourist = tourist_with_token["tourist"]
+    yesterday = date.today() - timedelta(days=1)
+    wrong_reservation = TourReservation(
+        tourist_id=tourist.id,
+        tour_id=another_tour.id,
+        reservation_date=yesterday,
+        reservation_time=time(10, 0, 0),
+        attendees=3,
+    )
+    db_session.add(wrong_reservation)
+    await db_session.commit()
+    await db_session.refresh(wrong_reservation)
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to use reservation for different tour",
+        "rating": 5,
+        "tour_reservation_id": wrong_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 400
+    assert "no corresponde a este tour" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_tour_review_with_future_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    tour,
+    future_tour_reservation,
+    db_session: AsyncSession,
+):
+    """Test that creating a tour review with future reservation fails."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to review a future reservation",
+        "rating": 5,
+        "tour_reservation_id": future_tour_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 400
+    assert "debe estar en el pasado" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_tour_review_with_already_reviewed_reservation(
+    client: AsyncClient,
+    tourist_with_token,
+    tour,
+    past_tour_reservation,
+    db_session: AsyncSession,
+):
+    """Test that creating a tour review for a reservation that already has a review fails."""
+    token = tourist_with_token["token"]
+    
+    # Create first review with the reservation
+    first_review_data = {
+        "title": "First review",
+        "description": "My first review",
+        "rating": 5,
+        "tour_reservation_id": past_tour_reservation.id,
+    }
+    
+    await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=first_review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    # Try to create another review with the same reservation
+    second_review_data = {
+        "title": "Second review",
+        "description": "Trying to review again",
+        "rating": 4,
+        "tour_reservation_id": past_tour_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=second_review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 409
+    assert "Ya existe una reseña" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_create_tour_review_with_restaurant_reservation_id(
+    client: AsyncClient,
+    tourist_with_token,
+    tour,
+    past_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that creating a tour review with restaurant reservation ID fails."""
+    token = tourist_with_token["token"]
+    
+    review_data = {
+        "title": "Test review",
+        "description": "Trying to use restaurant reservation for tour review",
+        "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 400
+    assert "No se puede usar una reserva de restaurante" in response.json()["detail"]
+
+
+# ========== Complete Flow Test ==========
+
+@pytest.mark.asyncio
+async def test_tourist_tries_to_review_with_fake_reservation_id(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    tour,
+    db_session: AsyncSession,
+):
+    """
+    Complete flow test: Tourist tries to place a review with no reservations done 
+    but providing fake reservation IDs anyway - should fail.
+    """
+    token = tourist_with_token["token"]
+    
+    # Tourist tries to create restaurant review with fake restaurant reservation ID
+    restaurant_review_data = {
+        "title": "Fake review",
+        "description": "Trying to use a reservation I never made",
+        "rating": 5,
+        "restaurant_reservation_id": 99999,  # Fake ID
+    }
+    
+    response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=restaurant_review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 404
+    assert "Reserva no encontrada" in response.json()["detail"]
+    
+    # Tourist tries to create tour review with fake tour reservation ID
+    tour_review_data = {
+        "title": "Fake tour review",
+        "description": "Trying to use a tour reservation I never made",
+        "rating": 5,
+        "tour_reservation_id": 88888,  # Fake ID
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=tour_review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 404
+    assert "Reserva no encontrada" in response.json()["detail"]
+    
+    # Tourist tries to create restaurant review with fake tour reservation ID
+    mixed_review_data = {
+        "title": "Mixed up review",
+        "description": "Trying to use tour reservation for restaurant",
+        "rating": 5,
+        "tour_reservation_id": 77777,  # Fake tour reservation ID
+    }
+    
+    response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=mixed_review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    # Should fail because the reservation doesn't exist
+    assert response.status_code == 404
+    assert "Reserva no encontrada" in response.json()["detail"]
+    
+    # Tourist tries to create tour review with fake restaurant reservation ID
+    mixed_tour_review_data = {
+        "title": "Mixed up tour review",
+        "description": "Trying to use restaurant reservation for tour",
+        "rating": 5,
+        "restaurant_reservation_id": 66666,  # Fake restaurant reservation ID
+    }
+    
+    response = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=mixed_tour_review_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    # Should fail because the reservation doesn't exist
+    assert response.status_code == 404
+    assert "Reserva no encontrada" in response.json()["detail"]
