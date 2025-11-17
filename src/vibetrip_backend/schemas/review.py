@@ -1,0 +1,71 @@
+from datetime import datetime
+from typing import Optional, List
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+
+class ReviewImageOut(BaseModel):
+    id: int
+    image_url: str
+    original_filename: str
+    file_size: int
+    mime_type: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ReviewCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=200)
+    description: str = Field(..., min_length=1, max_length=10000)
+    rating: int = Field(..., ge=1, le=5)
+    restaurant_reservation_id: Optional[int] = None
+    tour_reservation_id: Optional[int] = None
+
+    @field_validator("title", "description")
+    @classmethod
+    def validate_not_empty(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("Field cannot be empty or only whitespace")
+        return v.strip()
+
+    @model_validator(mode='after')
+    def check_reservation_ids(self) -> 'ReviewCreate':
+        if self.restaurant_reservation_id and self.tour_reservation_id:
+            raise ValueError("Review cannot be linked to both restaurant and tour reservations")
+        return self
+
+
+class ReviewUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    description: Optional[str] = Field(None, min_length=1, max_length=10000)
+    rating: Optional[int] = Field(None, ge=1, le=5)
+
+    @field_validator("title", "description")
+    @classmethod
+    def validate_not_empty(cls, v: Optional[str]) -> Optional[str]:
+        if v is not None:
+            if not v or not v.strip():
+                raise ValueError("Field cannot be empty or only whitespace")
+            return v.strip()
+        return v
+
+
+class ReviewOut(BaseModel):
+    id: int
+    title: str
+    description: str
+    rating: int
+    tourist_id: int
+    restaurant_id: Optional[int] = None
+    tour_id: Optional[int] = None
+    restaurant_reservation_id: Optional[int] = None
+    tour_reservation_id: Optional[int] = None
+    is_verified: bool = False
+    likes: int
+    created_at: datetime
+    updated_at: Optional[datetime] = None
+    images: List[ReviewImageOut] = []
+
+    class Config:
+        from_attributes = True

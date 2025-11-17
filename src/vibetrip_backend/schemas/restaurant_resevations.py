@@ -14,11 +14,13 @@ class RestaurantReservationCreate(RestaurantReservationBase):
 
 
 class RestaurantReservationOut(BaseModel):
+    id: int
     user_id: int 
     restaurant_id: int
     reservation_date: date
     reservation_time: time
     attendees: int
+    review_id: int | None = None
 
     class Config:
-        orm_mode = True
+        from_attributes = True

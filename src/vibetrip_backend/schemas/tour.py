@@ -12,6 +12,8 @@ class TourOut(BaseModel):
     capacity: Optional[int] = None
     price: Decimal
     score: Optional[float] = None
+    verified_score: Optional[float] = None
+    total_score: Optional[float] = None
 
     country: str
     locality: str

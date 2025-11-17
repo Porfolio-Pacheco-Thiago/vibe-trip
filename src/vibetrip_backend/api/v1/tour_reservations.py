@@ -2,6 +2,7 @@ from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, asc
+from sqlalchemy.orm import selectinload
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tour_slot import TourSlot
@@ -46,6 +47,7 @@ async def get_tour_reservations(
         # Obtener reservas del tour ordenadas por fecha y hora
         result = await db.execute(
             select(TourReservation)
+            .options(selectinload(TourReservation.review))
             .where(TourReservation.tour_id == tour_id)
             .order_by(
                 asc(TourReservation.reservation_date),
@@ -61,7 +63,15 @@ async def get_tour_reservations(
                 detail="No hay reservas para este tour"
             )
 
-        return reservations
+        # Add review_id to each reservation
+        result_list = []
+        for reservation in reservations:
+            reservation_out = TourReservationBaseOut.model_validate(reservation)
+            # Set review_id if not handled by model_validate
+            reservation_out.review_id = reservation.review.id if reservation.review else None
+            result_list.append(reservation_out)
+        
+        return result_list
 
     except HTTPException:
         raise

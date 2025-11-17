@@ -15,3 +15,5 @@ from .tours_agency_image import ToursAgencyImage
 from .tours_agency_video import ToursAgencyVideo
 from .tour_reservation import TourReservation
 from .restaurant_reservation import RestaurantReservation
+from .review import Review
+from .review_image import ReviewImage
