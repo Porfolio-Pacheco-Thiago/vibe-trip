@@ -15,7 +15,7 @@ from vibetrip_backend.models.tourist import Tourist
 @pytest.mark.parametrize(
     "model_class,endpoint,model_name,expected_role,extra_data",
     [
-        (Tourist, "/api/v1/tourists", "tourist", ROLES.TOURIST, {}),
+        (Tourist, "/api/v1/tourists", "tourist", ROLES.TOURIST, {"first_name": "Test", "last_name": "Tourist"}),
         (Owner, "/api/v1/owners", "owner", ROLES.OWNER, {"name": "Test Restaurant"}),
     ],
 )
