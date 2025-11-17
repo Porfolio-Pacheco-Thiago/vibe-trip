@@ -20,52 +20,22 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    with op.batch_alter_table('reviews',
-        recreate='always',
-        copy_from=sa.Table(
-            'reviews',
-            sa.MetaData(),
-            sa.Column('id', sa.Integer(), nullable=False),
-            sa.Column('title', sa.String(length=200), nullable=False),
-            sa.Column('description', sa.Text(), nullable=False),
-            sa.Column('rating', sa.Integer(), nullable=False),
-            sa.Column('tourist_id', sa.Integer(), nullable=False),
-            sa.Column('restaurant_id', sa.Integer(), nullable=True),
-            sa.Column('tour_id', sa.Integer(), nullable=True),
-            sa.Column('restaurant_reservation_id', sa.Integer(), nullable=True),
-            sa.Column('tour_reservation_id', sa.Integer(), nullable=True),
-            sa.Column('likes', sa.Integer(), nullable=False),
-            sa.Column('created_at', sa.DateTime(), nullable=False),
-            sa.Column('updated_at', sa.DateTime(), nullable=True),
-        ),
-    ) as batch_op:
-        batch_op.create_foreign_key(
-            'fk_reviews_tourist_id_tourists', 'tourists',
-            ['tourist_id'], ['id'], ondelete='CASCADE'
-        )
+    # Drop existing foreign key constraint
+    op.drop_constraint('reviews_tourist_id_fkey', 'reviews', type_='foreignkey')
+    
+    # Recreate with CASCADE
+    op.create_foreign_key(
+        'reviews_tourist_id_fkey', 'reviews', 'tourists',
+        ['tourist_id'], ['id'], ondelete='CASCADE'
+    )
 
 def downgrade() -> None:
     """Downgrade schema."""
-    with op.batch_alter_table('reviews',
-        recreate='always',
-        copy_from=sa.Table(
-            'reviews',
-            sa.MetaData(),
-            sa.Column('id', sa.Integer(), nullable=False),
-            sa.Column('title', sa.String(length=200), nullable=False),
-            sa.Column('description', sa.Text(), nullable=False),
-            sa.Column('rating', sa.Integer(), nullable=False),
-            sa.Column('tourist_id', sa.Integer(), nullable=False),
-            sa.Column('restaurant_id', sa.Integer(), nullable=True),
-            sa.Column('tour_id', sa.Integer(), nullable=True),
-            sa.Column('restaurant_reservation_id', sa.Integer(), nullable=True),
-            sa.Column('tour_reservation_id', sa.Integer(), nullable=True),
-            sa.Column('likes', sa.Integer(), nullable=False),
-            sa.Column('created_at', sa.DateTime(), nullable=False),
-            sa.Column('updated_at', sa.DateTime(), nullable=True),
-        ),
-    ) as batch_op:
-        batch_op.create_foreign_key(
-            'fk_reviews_tourist_id_tourists', 'tourists',
-            ['tourist_id'], ['id']
-        )
+    # Drop CASCADE foreign key constraint
+    op.drop_constraint('reviews_tourist_id_fkey', 'reviews', type_='foreignkey')
+    
+    # Recreate without CASCADE
+    op.create_foreign_key(
+        'reviews_tourist_id_fkey', 'reviews', 'tourists',
+        ['tourist_id'], ['id']
+    )
