@@ -763,7 +763,7 @@ async def upload_review_images(
         db.add(review_image)
 
     await db.commit()
-    await db.refresh(review)
+    await db.refresh(review, ["tourist", "images"])
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
 
