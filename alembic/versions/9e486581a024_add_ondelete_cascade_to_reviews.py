@@ -20,22 +20,24 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Upgrade schema."""
-    # Drop existing foreign key constraint
-    op.drop_constraint('reviews_tourist_id_fkey', 'reviews', type_='foreignkey')
-    
-    # Recreate with CASCADE
-    op.create_foreign_key(
-        'reviews_tourist_id_fkey', 'reviews', 'tourists',
-        ['tourist_id'], ['id'], ondelete='CASCADE'
-    )
+    with op.batch_alter_table('reviews', schema=None) as batch_op:
+        # Drop existing foreign key constraint
+        batch_op.drop_constraint('fk_reviews_tourist_id_tourists', type_='foreignkey')
+        
+        # Recreate with CASCADE
+        batch_op.create_foreign_key(
+            'fk_reviews_tourist_id_tourists', 'tourists',
+            ['tourist_id'], ['id'], ondelete='CASCADE'
+        )
 
 def downgrade() -> None:
     """Downgrade schema."""
-    # Drop CASCADE foreign key constraint
-    op.drop_constraint('reviews_tourist_id_fkey', 'reviews', type_='foreignkey')
-    
-    # Recreate without CASCADE
-    op.create_foreign_key(
-        'reviews_tourist_id_fkey', 'reviews', 'tourists',
-        ['tourist_id'], ['id']
-    )
+    with op.batch_alter_table('reviews', schema=None) as batch_op:
+        # Drop CASCADE foreign key constraint
+        batch_op.drop_constraint('fk_reviews_tourist_id_tourists', type_='foreignkey')
+        
+        # Recreate without CASCADE
+        batch_op.create_foreign_key(
+            'fk_reviews_tourist_id_tourists', 'tourists',
+            ['tourist_id'], ['id']
+        )
