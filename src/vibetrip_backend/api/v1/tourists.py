@@ -1,8 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 import re
-from typing import List
+from typing import List, Optional
 from vibetrip_backend.core.security import hash_password, get_current_tourist
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.tourist import Tourist
@@ -11,6 +11,7 @@ from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.tour import Tour
+from vibetrip_backend.models.reservation_status import ReservationStatus
 
 import random
 import string
@@ -106,8 +107,17 @@ async def create_tourist(
 async def get_reservations(
     tourist_id:int,
     tourist: Tourist = Depends(get_current_tourist),
-    db: AsyncSession = Depends(get_session)
+    db: AsyncSession = Depends(get_session),
+    reservation_status: Optional[ReservationStatus] = Query(None, description="Filter by reservation status (confirmed or cancelled)")
 ):
+    """
+    Get all reservations for a tourist.
+
+    Optionally filter by status using the reservation_status query parameter.
+    - reservation_status=confirmed: Only confirmed reservations
+    - reservation_status=cancelled: Only cancelled reservations
+    - No parameter: All reservations
+    """
     try:
         result = await db.execute(
             select(Tourist).where(Tourist.id == tourist_id)
@@ -118,20 +128,23 @@ async def get_reservations(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Turista no encontrado",
             )
-        if (touristBase.id!= tourist.id):  
+        if (touristBase.id!= tourist.id):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="No tienes permiso para ver las reservas de este usuario",
             )
-        
+
         list_reservations = []
-        restaurant_reservations = await db.execute(
-            select(RestaurantReservation)
-            .where(RestaurantReservation.user_id == tourist_id)
-        )
+
+        # Build query with optional status filter
+        restaurant_query = select(RestaurantReservation).where(RestaurantReservation.user_id == tourist_id)
+        if reservation_status:
+            restaurant_query = restaurant_query.where(RestaurantReservation.status == reservation_status)
+
+        restaurant_reservations = await db.execute(restaurant_query)
         list_reservations_restaurant = restaurant_reservations.scalars().all()
-            
-        
+
+
         if list_reservations_restaurant:
             for reservation in list_reservations_restaurant:
                 result = await db.execute(
@@ -146,16 +159,20 @@ async def get_reservations(
                     reservation_date= reservation.reservation_date,
                     reservation_time= reservation.reservation_time,
                     attendees= reservation.attendees,
-                    restaurant_id=reservation.restaurant_id
+                    restaurant_id=reservation.restaurant_id,
+                    status=reservation.status,
+                    cancelled_at=reservation.cancelled_at
                 )
                 list_reservations.append(a_reservation)
 
-        tour_reservations = await db.execute(
-            select(TourReservation)
-            .where(TourReservation.tourist_id == tourist_id)
-        )
+        # Build query with optional status filter
+        tour_query = select(TourReservation).where(TourReservation.tourist_id == tourist_id)
+        if reservation_status:
+            tour_query = tour_query.where(TourReservation.status == reservation_status)
+
+        tour_reservations = await db.execute(tour_query)
         list_reservations_tour = tour_reservations.scalars().all()
-            
+
         if list_reservations_tour:
             for reservation in list_reservations_tour:
                 result = await db.execute(
@@ -170,13 +187,15 @@ async def get_reservations(
                     reservation_date= reservation.reservation_date,
                     reservation_time= reservation.reservation_time,
                     attendees= reservation.attendees,
-                    tour_id=reservation.tour_id
+                    tour_id=reservation.tour_id,
+                    status=reservation.status,
+                    cancelled_at=reservation.cancelled_at
                 )
                 list_reservations.append(a_reservation)
 
         if len(list_reservations) == 0:
             raise HTTPException(status_code=404, detail=f"There are no reservations for this tourist.")
-        
+
         return list_reservations
     except HTTPException:
         raise

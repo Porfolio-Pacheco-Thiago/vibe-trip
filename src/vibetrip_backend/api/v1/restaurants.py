@@ -19,6 +19,7 @@ from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
+from vibetrip_backend.models.reservation_status import ReservationStatus
 
 from vibetrip_backend.schemas.restaurant import (
     AvailabilitySlot,
@@ -816,7 +817,10 @@ async def update_restaurant_availability(
 
     result = await db.execute(
             select(RestaurantReservation)
-            .where(RestaurantReservation.restaurant_id == restaurant_id)
+            .where(
+                RestaurantReservation.restaurant_id == restaurant_id,
+                RestaurantReservation.status == ReservationStatus.CONFIRMED
+            )
             .order_by(
                 asc(RestaurantReservation.reservation_date),
                 asc(RestaurantReservation.reservation_time)
@@ -824,7 +828,7 @@ async def update_restaurant_availability(
         )
     reservations = result.scalars().all()
 
-    
+
     for reservation in reservations:
         if reservation.reservation_duration != availability.duration:
             continue
