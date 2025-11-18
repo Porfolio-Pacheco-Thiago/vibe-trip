@@ -24,6 +24,7 @@ interface TourFormProps {
   initialData?: AppTour;
   tourId?: number;
   onSuccess?: (tour: AppTour) => void;
+  agencyId?: number;
 }
 
 interface HorarioBloque {
@@ -32,7 +33,7 @@ interface HorarioBloque {
   fin: string;
 }
 
-export default function TourForm({ token, initialData, tourId, onSuccess }: TourFormProps) {
+export default function TourForm({ token, initialData, tourId, onSuccess, agencyId: propAgencyId }: TourFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -69,11 +70,17 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
   } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [horarios, setHorarios] = useState<HorarioBloque[]>([]);
+  const [horarioErrors, setHorarioErrors] = useState<Record<number, string>>({});
 
   // Días de la semana para horarios
   const diasSemana = [
     "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
   ];
+
+  // Helper function to check if a day is already used in other blocks
+  const isDayUsedInOtherBlock = (dia: string, currentBlockIdx: number): boolean => {
+    return horarios.some((h, idx) => idx !== currentBlockIdx && h.dias.includes(dia));
+  };
 
   // Funciones para gestionar horarios
   const addHorario = () => {
@@ -85,6 +92,21 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
 
   const removeHorario = (index: number) => {
     setHorarios(prev => prev.filter((_, idx) => idx !== index));
+    setHorarioErrors(prev => {
+      const newErrors = { ...prev };
+      delete newErrors[index];
+      // Reindex errors for remaining horarios
+      const reindexed: Record<number, string> = {};
+      Object.entries(newErrors).forEach(([key, value]) => {
+        const idx = parseInt(key);
+        if (idx > index) {
+          reindexed[idx - 1] = value;
+        } else if (idx < index) {
+          reindexed[idx] = value;
+        }
+      });
+      return reindexed;
+    });
   };
 
   const handleDiasChange = (horarioIdx: number, dia: string) => {
@@ -101,16 +123,82 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
   const handleHorarioChange = (horarioIdx: number, field: "inicio" | "fin", value: string) => {
     setHorarios(prev => {
       const newHorarios = [...prev];
-      newHorarios[horarioIdx][field] = value;
+      // Extract only the hour part (00-23), ignore minutes
+      const hour = parseInt(value.split(':')[0], 10);
+      if (isNaN(hour) || hour < 0 || hour > 23) {
+        return prev; // Invalid hour, don't update
+      }
+      // Store as HH:00 format (only full hours)
+      newHorarios[horarioIdx][field] = `${hour.toString().padStart(2, '0')}:00`;
+      
+      // Validate closing hour > opening hour
+      const inicioHour = parseInt(newHorarios[horarioIdx].inicio.split(':')[0], 10);
+      const finHour = parseInt(newHorarios[horarioIdx].fin.split(':')[0], 10);
+      
+      setHorarioErrors(prevErrors => {
+        const newErrors = { ...prevErrors };
+        if (finHour <= inicioHour) {
+          newErrors[horarioIdx] = 'La hora de cierre debe ser mayor que la hora de apertura';
+        } else {
+          delete newErrors[horarioIdx];
+        }
+        return newErrors;
+      });
+      
       return newHorarios;
     });
   };
 
   useEffect(() => {
     const fetchAgencyData = async () => {
+      // If agencyId is provided via props, use it directly
+      if (propAgencyId) {
+        setAgencyId(propAgencyId);
+        
+        // Fetch agency location data for fallback
+        try {
+          const currentUser = await establishmentService.getCurrentUser(token);
+          if (currentUser?.id) {
+            const agencies = await establishmentService.getOwnerToursAgencies(currentUser.id);
+            const agency = agencies.find(a => a.id === propAgencyId);
+            if (agency) {
+              setAgencyLocation({
+                country: agency.country || 'Argentina',
+                locality: agency.locality || '',
+                place_id: agency.place_id || '',
+                postal_code: agency.postal_code || '',
+                additional_info: agency.additional_info || '',
+                formatted_address: agency.formatted_address || '',
+                latitude: agency.latitude || 0,
+                longitude: agency.longitude || 0,
+              });
+            }
+          }
+        } catch (error) {
+          console.warn('⚠️ Could not fetch agency location data:', error);
+        }
+        return;
+      }
+      
+      // If editing existing tour, use the tour's agency
+      if (initialData) {
+        setAgencyId(initialData.agency_id);
+        setAgencyLocation({
+          country: initialData.location.country,
+          locality: initialData.location.city,
+          place_id: '',
+          postal_code: '',
+          additional_info: initialData.location.neighborhood,
+          formatted_address: initialData.location.address,
+          latitude: initialData.location.coordinates.lat,
+          longitude: initialData.location.coordinates.lng,
+        });
+        return;
+      }
+      
+      // Fallback: fetch first agency (legacy behavior)
       if (token && !initialData) {
         try {
-          // Get current user (owner)
           const currentUser = await establishmentService.getCurrentUser(token);
           console.log('👤 Current user:', currentUser);
           
@@ -119,7 +207,6 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
             return;
           }
           
-          // Get tours agencies owned by this user
           const agencies = await establishmentService.getOwnerToursAgencies(currentUser.id);
           console.log('🏢 Tours agencies:', agencies);
           
@@ -128,11 +215,10 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
             return;
           }
           
-          // Use the first agency (or you could let the user select if multiple)
+          // Use the first agency as fallback
           const agency = agencies[0];
           setAgencyId(agency.id);
           
-          // Store agency location as fallback if needed
           setAgencyLocation({
             country: agency.country || 'Argentina',
             locality: agency.locality || '',
@@ -147,22 +233,10 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
           console.error('❌ Error fetching agency data:', error);
           setErrorMessage('No se pudo obtener la información de la agencia. Verifica que tienes una agencia de tours creada.');
         }
-      } else if (initialData) {
-        setAgencyId(initialData.agency_id);
-        setAgencyLocation({
-          country: initialData.location.country,
-          locality: initialData.location.city,
-          place_id: '',
-          postal_code: '',
-          additional_info: initialData.location.neighborhood,
-          formatted_address: initialData.location.address,
-          latitude: initialData.location.coordinates.lat,
-          longitude: initialData.location.coordinates.lng,
-        });
       }
     };
     fetchAgencyData();
-  }, [token, initialData]);
+  }, [token, initialData, propAgencyId]);
 
   useEffect(() => {
     const loadAvailability = async () => {
@@ -266,6 +340,40 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
       const hasDaysSelected = horarios.some(h => h.dias && h.dias.length > 0);
       if (!hasDaysSelected) {
         newErrors.horarios = 'Si configuras horarios, debes seleccionar al menos un día';
+      }
+      
+      // Check for existing horario errors (e.g., closing hour <= opening hour)
+      if (Object.keys(horarioErrors).length > 0) {
+        newErrors.horarios = 'Corrige los errores en los horarios antes de continuar';
+      }
+      
+      // Validate each horario block
+      for (let i = 0; i < horarios.length; i++) {
+        const horario = horarios[i];
+        
+        // Extract hour values
+        const inicioHour = parseInt(horario.inicio.split(':')[0], 10);
+        const finHour = parseInt(horario.fin.split(':')[0], 10);
+        
+        // Check that closing hour is not smaller than opening hour
+        if (finHour <= inicioHour) {
+          newErrors.horarios = `Horario ${i + 1}: La hora de cierre debe ser mayor que la hora de apertura`;
+          break;
+        }
+      }
+      
+      // Check for duplicate days across different blocks
+      const allDaysUsed: string[] = [];
+      for (let i = 0; i < horarios.length; i++) {
+        const horario = horarios[i];
+        for (const dia of horario.dias) {
+          if (allDaysUsed.includes(dia)) {
+            newErrors.horarios = `El día ${dia} está configurado en más de un bloque de horario`;
+            break;
+          }
+          allDaysUsed.push(dia);
+        }
+        if (newErrors.horarios) break;
       }
     }
     setErrors(newErrors);
@@ -524,21 +632,29 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
                 <div className="flex flex-wrap gap-2">
                   {diasSemana.map((dia) => {
                     const seleccionado = horario.dias.includes(dia);
+                    const yaUsadoEnOtroBloque = isDayUsedInOtherBlock(dia, idx);
+                    const deshabilitado = yaUsadoEnOtroBloque && !seleccionado;
                     return (
                       <button
                         type="button"
                         key={dia}
+                        disabled={deshabilitado}
                         className={[
                           "px-3 py-1.5 rounded-md text-xs font-medium border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1",
                           seleccionado
                             ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                            : deshabilitado
+                            ? "bg-muted border-muted text-muted-foreground/40 cursor-not-allowed opacity-50"
                             : "bg-background border-border text-muted-foreground hover:bg-primary/10 hover:border-primary/50"
                         ].join(" ")}
                         onClick={function(e) {
                           e.preventDefault();
-                          handleDiasChange(idx, dia);
+                          if (!deshabilitado) {
+                            handleDiasChange(idx, dia);
+                          }
                         }}
                         aria-pressed={seleccionado}
+                        title={deshabilitado ? `${dia} ya está configurado en otro bloque` : ''}
                       >
                         {dia.slice(0, 3)}
                       </button>
@@ -555,8 +671,10 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
                     type="time"
                     value={horario.inicio}
                     onChange={(e) => handleHorarioChange(idx, "inicio", e.target.value)}
+                    step="3600"
                     className="w-full"
                   />
+                  <p className="text-xs text-muted-foreground mt-1">Solo horas completas (00-23)</p>
                 </div>
                 <div className="flex-1">
                   <Label htmlFor={`fin-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Hasta:</Label>
@@ -565,10 +683,18 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
                     type="time"
                     value={horario.fin}
                     onChange={(e) => handleHorarioChange(idx, "fin", e.target.value)}
-                    className="w-full"
+                    step="3600"
+                    className={horarioErrors[idx] ? 'border-destructive' : 'w-full'}
                   />
+                  <p className="text-xs text-muted-foreground mt-1">Solo horas completas (00-23)</p>
                 </div>
               </div>
+              {horarioErrors[idx] && (
+                <div className="flex items-center gap-2 p-2 bg-destructive/10 border border-destructive/20 rounded-md">
+                  <CircleAlert className="h-4 w-4 text-destructive flex-shrink-0" />
+                  <p className="text-sm text-destructive">{horarioErrors[idx]}</p>
+                </div>
+              )}
             </div>
           ))}
           

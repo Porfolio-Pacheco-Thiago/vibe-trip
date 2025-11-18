@@ -10,6 +10,7 @@ import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
 import { tourService, type AppTour } from '@/services/tourService';
 import { tourMediaService } from '@/services/tourMediaService';
+import { establishmentService } from '@/services/establishmentService';
 import { getErrorMessage } from '@/lib/error-handler';
 import TourCardList from '@/components/tour/tour-card-list';
 import { ActivityListLoading, EmptyState } from '@/components/activities/shared/activity-loading-states';
@@ -26,11 +27,50 @@ export default function ToursAgencyToursPage() {
   const [tours, setTours] = useState<TourWithImages[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [ownershipVerified, setOwnershipVerified] = useState(false);
+
+  // Verify ownership
+  useEffect(() => {
+    const verifyOwnership = async () => {
+      if (!isLoggedIn || user?.role !== 'company' || !token || !establishmentId) {
+        return;
+      }
+
+      try {
+        // Get current user (owner)
+        const currentUser = await establishmentService.getCurrentUser(token);
+        if (!currentUser?.id) {
+          setError('No se pudo identificar el usuario.');
+          setOwnershipVerified(false);
+          return;
+        }
+
+        // Get all tours agencies owned by this user
+        const ownedAgencies = await establishmentService.getOwnerToursAgencies(currentUser.id);
+        
+        // Verify that the agency belongs to this owner
+        const ownsAgency = ownedAgencies.some(agency => agency.id === establishmentId);
+        
+        if (!ownsAgency) {
+          setError('No tienes permiso para acceder a esta agencia. Solo el propietario puede ver sus tours.');
+          setOwnershipVerified(false);
+        } else {
+          setOwnershipVerified(true);
+        }
+      } catch (err) {
+        console.error('Error verifying ownership:', err);
+        setError('Error al verificar permisos.');
+        setOwnershipVerified(false);
+      }
+    };
+
+    verifyOwnership();
+  }, [isLoggedIn, user?.role, token, establishmentId]);
 
   // Fetch tours when component mounts
   useEffect(() => {
     const fetchTours = async () => {
-      if (!isLoggedIn || user?.role !== 'company' || !token || !establishmentId) {
+      if (!isLoggedIn || user?.role !== 'company' || !token || !establishmentId || !ownershipVerified) {
         return;
       }
 
@@ -72,7 +112,7 @@ export default function ToursAgencyToursPage() {
     };
 
     fetchTours();
-  }, [isLoggedIn, user?.role, token, establishmentId]);
+  }, [isLoggedIn, user?.role, token, establishmentId, ownershipVerified]);
 
   return (
     <RouteGuard requiredRole="company">
@@ -101,7 +141,7 @@ export default function ToursAgencyToursPage() {
               Gestiona todos los tours de tu agencia.
             </p>
           </div>
-          <Link href="/tour/create">
+          <Link href={`/tour/create?agencyId=${establishmentId}`}>
             <Button className="gap-2 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600">
               <Plus className="h-4 w-4" />
               Crear Tour

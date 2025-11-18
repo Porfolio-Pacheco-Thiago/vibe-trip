@@ -25,18 +25,57 @@ import { establishmentService, type TourOut } from '@/services/establishmentServ
 export default function ToursAgencyDashboard() {
   const params = useParams();
   const establishmentId = Number(params.id);
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, token } = useAuth();
   const [tours, setTours] = useState<TourOut[]>([]);
   const [toursLoading, setToursLoading] = useState(true);
   const [toursError, setToursError] = useState<string | null>(null);
+  const [ownershipVerified, setOwnershipVerified] = useState(false);
 
   // Check if user is a company
   const isCompanyUser = user?.role === 'company';
 
+  // Verify ownership
+  useEffect(() => {
+    const verifyOwnership = async () => {
+      if (!isLoggedIn || !token || !establishmentId) {
+        return;
+      }
+
+      try {
+        // Get current user (owner)
+        const currentUser = await establishmentService.getCurrentUser(token);
+        if (!currentUser?.id) {
+          setToursError('No se pudo identificar el usuario.');
+          setOwnershipVerified(false);
+          return;
+        }
+
+        // Get all tours agencies owned by this user
+        const ownedAgencies = await establishmentService.getOwnerToursAgencies(currentUser.id);
+        
+        // Verify that the agency belongs to this owner
+        const ownsAgency = ownedAgencies.some(agency => agency.id === establishmentId);
+        
+        if (!ownsAgency) {
+          setToursError('No tienes permiso para acceder a esta agencia. Solo el propietario puede ver su dashboard.');
+          setOwnershipVerified(false);
+        } else {
+          setOwnershipVerified(true);
+        }
+      } catch (err) {
+        console.error('Error verifying ownership:', err);
+        setToursError('Error al verificar permisos.');
+        setOwnershipVerified(false);
+      }
+    };
+
+    verifyOwnership();
+  }, [isLoggedIn, token, establishmentId]);
+
   // Fetch tours when component mounts (for tours agencies)
   useEffect(() => {
     const fetchTours = async () => {
-      if (!isLoggedIn || !establishmentId) {
+      if (!isLoggedIn || !establishmentId || !ownershipVerified) {
         return;
       }
 
@@ -55,10 +94,10 @@ export default function ToursAgencyDashboard() {
       }
     };
 
-    if (isLoggedIn && establishmentId) {
+    if (isLoggedIn && establishmentId && ownershipVerified) {
       fetchTours();
     }
-  }, [isLoggedIn, establishmentId]);
+  }, [isLoggedIn, establishmentId, ownershipVerified]);
 
   const renderMockBadge = (label = 'Maquetado') => (
     <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
@@ -180,7 +219,7 @@ export default function ToursAgencyDashboard() {
                     <CardDescription>Tours de la agencia</CardDescription>
                   </div>
                   {isCompanyUser && (
-                    <Link href={`/tour/create`}>
+                    <Link href={`/tour/create?agencyId=${establishmentId}`}>
                       <Button className="gap-2 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600">
                         <Plus className="w-4 h-4" />
                         Crear Tour
