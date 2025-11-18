@@ -28,12 +28,14 @@ def upgrade() -> None:
     op.execute("UPDATE tourists SET first_name = '' WHERE first_name IS NULL")
     op.execute("UPDATE tourists SET last_name = '' WHERE last_name IS NULL")
     
-    # Now make the columns non-nullable
-    op.alter_column('tourists', 'first_name', nullable=False)
-    op.alter_column('tourists', 'last_name', nullable=False)
+    # Now make the columns non-nullable using batch mode
+    with op.batch_alter_table('tourists', schema=None) as batch_op:
+        batch_op.alter_column('first_name', nullable=False)
+        batch_op.alter_column('last_name', nullable=False)
 
 
 def downgrade() -> None:
     """Remove first_name and last_name columns from tourists table."""
-    op.drop_column('tourists', 'last_name')
-    op.drop_column('tourists', 'first_name')
+    with op.batch_alter_table('tourists', schema=None) as batch_op:
+        batch_op.drop_column('last_name')
+        batch_op.drop_column('first_name')

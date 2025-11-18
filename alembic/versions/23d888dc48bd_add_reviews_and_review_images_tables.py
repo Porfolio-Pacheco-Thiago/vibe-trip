@@ -43,7 +43,7 @@ def upgrade() -> None:
         sa.Column('likes', sa.Integer(), nullable=False, server_default='0'),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.Column('updated_at', sa.DateTime(timezone=True), nullable=True),
-        sa.ForeignKeyConstraint(['tourist_id'], ['tourists.id']),
+        sa.ForeignKeyConstraint(['tourist_id'], ['tourists.id'], name='fk_reviews_tourist_id_tourists'),
         sa.ForeignKeyConstraint(['restaurant_id'], ['restaurants.id'], ondelete='CASCADE'),
         sa.ForeignKeyConstraint(['tour_id'], ['tours.id'], ondelete='CASCADE'),
         sa.ForeignKeyConstraint(['restaurant_reservation_id'], ['restaurant_reservation.id'], ondelete='SET NULL'),

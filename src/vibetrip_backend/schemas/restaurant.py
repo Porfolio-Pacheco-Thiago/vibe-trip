@@ -131,6 +131,8 @@ class RestaurantOut(BaseModel):
     review_score: Optional[float] = None
     verified_score: Optional[float] = None
     total_score: Optional[float] = None
+    verified_reviews_count: int = 0
+    unverified_reviews_count: int = 0
 
     menu_pdf_url: Optional[str] = None
     menu_pdf_filename: Optional[str] = None

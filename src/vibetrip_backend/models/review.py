@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional, TYPE_CHECKING
+from typing import List, Optional, TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -13,6 +13,8 @@ if TYPE_CHECKING:
     from vibetrip_backend.models.tour import Tour
     from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
     from vibetrip_backend.models.tour_reservation import TourReservation
+    from vibetrip_backend.models.review_like import ReviewLike
+    from vibetrip_backend.models.review_image import ReviewImage
 
 
 class Review(Base):
@@ -26,7 +28,7 @@ class Review(Base):
     rating: Mapped[int] = mapped_column(Integer, nullable=False)  # 1-5
     
     # Foreign keys - one of restaurant_id or tour_id must be set
-    tourist_id: Mapped[int] = mapped_column(ForeignKey("tourists.id"), nullable=False, index=True)
+    tourist_id: Mapped[int] = mapped_column(ForeignKey("tourists.id", ondelete="CASCADE"), nullable=False, index=True)
     restaurant_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("restaurants.id", ondelete="CASCADE"), nullable=True, index=True
     )
@@ -69,5 +71,7 @@ class Review(Base):
     tour_reservation: Mapped[Optional["TourReservation"]] = relationship(
         "TourReservation", back_populates="review"
     )
+    review_likes: Mapped[List["ReviewLike"]] = relationship("ReviewLike", back_populates="review", cascade="all, delete-orphan")
+    images: Mapped[List["ReviewImage"]] = relationship("ReviewImage", back_populates="review", cascade="all, delete-orphan")
     
     # Ensure at least one of restaurant_id or tour_id is set
