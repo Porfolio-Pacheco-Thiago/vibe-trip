@@ -168,6 +168,7 @@ async def test_get_reservations_restaurant_only(
     )
     db_session.add(reservation)
     await db_session.commit()
+    await db_session.refresh(reservation)
 
     # Get reservations
     response = await client.get(
@@ -182,6 +183,9 @@ async def test_get_reservations_restaurant_only(
     assert reservations[0]["reservation_date"] == "2025-12-15"
     assert reservations[0]["reservation_time"] == "19:00:00"
     assert reservations[0]["attendees"] == 4
+    assert reservations[0]["reservation_id"] == reservation.id
+    assert reservations[0]["restaurant_id"] == restaurant.id
+    assert reservations[0]["tour_id"] is None
 
 
 @pytest.mark.asyncio
@@ -203,6 +207,7 @@ async def test_get_reservations_tour_only(
     )
     db_session.add(reservation)
     await db_session.commit()
+    await db_session.refresh(reservation)
 
     # Get reservations
     response = await client.get(
@@ -217,6 +222,9 @@ async def test_get_reservations_tour_only(
     assert reservations[0]["reservation_date"] == "2025-12-20"
     assert reservations[0]["reservation_time"] == "10:30:00"
     assert reservations[0]["attendees"] == 2
+    assert reservations[0]["reservation_id"] == reservation.id
+    assert reservations[0]["tour_id"] == tour.id
+    assert reservations[0]["restaurant_id"] is None
 
 
 @pytest.mark.asyncio
@@ -249,6 +257,8 @@ async def test_get_reservations_mixed(
     )
     db_session.add(tour_reservation)
     await db_session.commit()
+    await db_session.refresh(restaurant_reservation)
+    await db_session.refresh(tour_reservation)
 
     # Get reservations
     response = await client.get(
@@ -261,9 +271,21 @@ async def test_get_reservations_mixed(
     assert len(reservations) == 2
 
     # Verify both reservations are present
-    place_names = [r["place_name"] for r in reservations]
-    assert "Test Restaurant" in place_names
-    assert "City Tour" in place_names
+    restaurant_res = next(
+        (r for r in reservations if r["place_name"] == "Test Restaurant"), None
+    )
+    tour_res = next((r for r in reservations if r["place_name"] == "City Tour"), None)
+
+    assert restaurant_res is not None
+    assert tour_res is not None
+
+    assert restaurant_res["reservation_id"] == restaurant_reservation.id
+    assert restaurant_res["restaurant_id"] == restaurant.id
+    assert restaurant_res["tour_id"] is None
+
+    assert tour_res["reservation_id"] == tour_reservation.id
+    assert tour_res["tour_id"] == tour.id
+    assert tour_res["restaurant_id"] is None
 
 
 @pytest.mark.asyncio
