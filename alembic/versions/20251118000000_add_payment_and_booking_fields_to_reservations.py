@@ -9,6 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 
 # revision identifiers, used by Alembic.
@@ -22,6 +23,11 @@ def upgrade() -> None:
     """Add payment and booking fields to reservation tables."""
     # For SQLite compatibility, keep server defaults
     # SQLite doesn't support ALTER COLUMN to drop defaults
+
+    # Create PaymentMethod enum type for PostgreSQL (SQLite will store as string)
+    # Use checkfirst=True to make it idempotent
+    payment_method_enum = postgresql.ENUM('TARJETA', 'TRANSFERENCIA', 'EFECTIVO', 'MERCADOPAGO', name='paymentmethod', create_type=False)
+    payment_method_enum.create(op.get_bind(), checkfirst=True)
 
     # Add columns to restaurant_reservation table
     op.add_column('restaurant_reservation', sa.Column('first_name', sa.String(length=100), nullable=False, server_default=''))
