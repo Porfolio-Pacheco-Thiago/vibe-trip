@@ -12,6 +12,7 @@ from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.payment_method import PaymentMethod
 from vibetrip_backend.models.restaurant import Restaurant
+from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.models.tourist import Tourist
@@ -75,6 +76,29 @@ async def restaurant_with_slot(db_session: AsyncSession, owner_user):
     db_session.add(restaurant)
     await db_session.commit()
     await db_session.refresh(restaurant)
+
+    # Create opening hours configuration (required for reservations)
+    opening_hours = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=50,
+        duration=1,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(22, 0),
+        tuesday_open_hour=time(9, 0),
+        tuesday_close_hour=time(22, 0),
+        wednesday_open_hour=time(9, 0),
+        wednesday_close_hour=time(22, 0),
+        thursday_open_hour=time(9, 0),
+        thursday_close_hour=time(22, 0),
+        friday_open_hour=time(9, 0),
+        friday_close_hour=time(22, 0),
+        saturday_open_hour=time(9, 0),
+        saturday_close_hour=time(22, 0),
+        sunday_open_hour=time(9, 0),
+        sunday_close_hour=time(22, 0),
+    )
+    db_session.add(opening_hours)
+    await db_session.commit()
 
     # Create a slot with available capacity
     slot = RestaurantSlot(

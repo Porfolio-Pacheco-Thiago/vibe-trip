@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
+from vibetrip_backend.models.payment_method import PaymentMethod
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.tour import Tour
@@ -165,6 +166,13 @@ async def test_get_reservations_restaurant_only(
         reservation_time=time(19, 0),
         reservation_duration=1,
         attendees=4,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=4000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -200,6 +208,13 @@ async def test_get_reservations_tour_only(
         reservation_time=time(10, 30),
         reservation_duration=1,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=2000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -235,6 +250,13 @@ async def test_get_reservations_mixed(
         reservation_time=time(19, 0),
         reservation_duration=1,
         attendees=4,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=4000.0,
     )
     db_session.add(restaurant_reservation)
 
@@ -246,6 +268,13 @@ async def test_get_reservations_mixed(
         reservation_time=time(10, 30),
         reservation_duration=1,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=2000.0,
     )
     db_session.add(tour_reservation)
     await db_session.commit()
@@ -282,6 +311,13 @@ async def test_get_reservations_multiple_of_same_type(
         reservation_time=time(19, 0),
         reservation_duration=1,
         attendees=4,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=4000.0,
     )
     reservation2 = RestaurantReservation(
         user_id=tourist.id,
@@ -290,6 +326,13 @@ async def test_get_reservations_multiple_of_same_type(
         reservation_time=time(20, 0),
         reservation_duration=1,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=2000.0,
     )
     db_session.add(reservation1)
     db_session.add(reservation2)
@@ -359,6 +402,13 @@ async def test_get_reservations_unauthorized_different_tourist(
         reservation_time=time(19, 0),
         reservation_duration=1,
         attendees=4,
+        first_name="Another",
+        last_name="Tourist",
+        email="another_tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=4000.0,
     )
     db_session.add(reservation)
     await db_session.commit()

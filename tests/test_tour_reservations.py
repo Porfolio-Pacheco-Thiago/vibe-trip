@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
+from vibetrip_backend.models.payment_method import PaymentMethod
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
 from vibetrip_backend.models.tour_reservation import TourReservation
@@ -301,6 +302,13 @@ async def test_get_tour_reservations_success(
         reservation_time=time(10, 0),
         attendees=3,
         reservation_duration=1,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=3000.0,
     )
     db_session.add(reservation)
     await db_session.commit()

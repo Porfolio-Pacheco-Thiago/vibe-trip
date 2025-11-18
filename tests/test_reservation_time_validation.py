@@ -10,6 +10,7 @@ from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
+from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.models.tourist import Tourist
 
@@ -49,6 +50,29 @@ async def test_reject_reservation_with_minutes(
     db_session.add(restaurant)
     await db_session.commit()
     await db_session.refresh(restaurant)
+
+    # Create opening hours configuration (required for reservations)
+    opening_hours = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=50,
+        duration=2,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(22, 0),
+        tuesday_open_hour=time(9, 0),
+        tuesday_close_hour=time(22, 0),
+        wednesday_open_hour=time(9, 0),
+        wednesday_close_hour=time(22, 0),
+        thursday_open_hour=time(9, 0),
+        thursday_close_hour=time(22, 0),
+        friday_open_hour=time(9, 0),
+        friday_close_hour=time(22, 0),
+        saturday_open_hour=time(9, 0),
+        saturday_close_hour=time(22, 0),
+        sunday_open_hour=time(9, 0),
+        sunday_close_hour=time(22, 0),
+    )
+    db_session.add(opening_hours)
+    await db_session.commit()
 
     # Create slot at 14:00
     slot = RestaurantSlot(
@@ -217,6 +241,29 @@ async def test_accept_reservation_on_exact_hour(
     db_session.add(restaurant)
     await db_session.commit()
     await db_session.refresh(restaurant)
+
+    # Create opening hours configuration (required for reservations)
+    opening_hours = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=50,
+        duration=2,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(22, 0),
+        tuesday_open_hour=time(9, 0),
+        tuesday_close_hour=time(22, 0),
+        wednesday_open_hour=time(9, 0),
+        wednesday_close_hour=time(22, 0),
+        thursday_open_hour=time(9, 0),
+        thursday_close_hour=time(22, 0),
+        friday_open_hour=time(9, 0),
+        friday_close_hour=time(22, 0),
+        saturday_open_hour=time(9, 0),
+        saturday_close_hour=time(22, 0),
+        sunday_open_hour=time(9, 0),
+        sunday_close_hour=time(22, 0),
+    )
+    db_session.add(opening_hours)
+    await db_session.commit()
 
     # Create slot at 14:00
     slot = RestaurantSlot(

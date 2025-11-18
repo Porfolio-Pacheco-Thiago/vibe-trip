@@ -12,6 +12,7 @@ from decimal import Decimal
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
+from vibetrip_backend.models.payment_method import PaymentMethod
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.review import Review
@@ -141,6 +142,13 @@ async def past_restaurant_reservation(
         reservation_time=time(12, 0, 0),
         reservation_duration=60,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=2000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -162,6 +170,13 @@ async def future_restaurant_reservation(
         reservation_time=time(12, 0, 0),
         reservation_duration=60,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=2000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -183,6 +198,13 @@ async def another_tourist_restaurant_reservation(
         reservation_time=time(12, 0, 0),
         reservation_duration=60,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=2000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -276,6 +298,13 @@ async def past_tour_reservation(
         reservation_time=time(10, 0, 0),
         reservation_duration=60,
         attendees=3,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=3000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -297,6 +326,13 @@ async def future_tour_reservation(
         reservation_time=time(10, 0, 0),
         reservation_duration=60,
         attendees=3,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=3000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -318,6 +354,13 @@ async def another_tourist_tour_reservation(
         reservation_time=time(10, 0, 0),
         reservation_duration=60,
         attendees=3,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=3000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -647,6 +690,13 @@ async def test_create_restaurant_review_with_wrong_restaurant_reservation(
         reservation_time=time(12, 0, 0),
         reservation_duration=60,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=2000.0,
     )
     db_session.add(wrong_reservation)
     await db_session.commit()
@@ -920,6 +970,13 @@ async def test_create_tour_review_with_wrong_tour_reservation(
         reservation_time=time(10, 0, 0),
         reservation_duration=60,
         attendees=3,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=3000.0,
     )
     db_session.add(wrong_reservation)
     await db_session.commit()
