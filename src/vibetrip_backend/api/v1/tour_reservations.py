@@ -116,28 +116,7 @@ async def create_tour_reservation(
         if slot.current_capacity < reservation_in.attendees:
             raise HTTPException(status_code=400, detail="Not enough capacity for this slot")
 
-        # Calculate total price
-        # In a real implementation, fetch from tour pricing
-        total_price = reservation_in.attendees * 1000.0
-
-        # Process payment using the same function as restaurant reservations
-        from vibetrip_backend.api.v1.restaurant_reservations import process_payment
-        
-        payment_success, error_message = process_payment(
-            reservation_in.payment_method,
-            reservation_in.card_number,
-            reservation_in.card_name,
-            reservation_in.expiry_date,
-            reservation_in.cvv,
-        )
-
-        if not payment_success:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Error procesando el pago: {error_message}"
-            )
-
-        # Only update slot capacity if payment is successful
+        # Update slot capacity
         slot.current_capacity -= reservation_in.attendees
 
         new_reservation = TourReservation(
@@ -153,10 +132,6 @@ async def create_tour_reservation(
             email=reservation_in.email,
             phone=reservation_in.phone,
             special_requests=reservation_in.special_requests,
-            # Payment information
-            payment_method=reservation_in.payment_method,
-            payment_confirmed=payment_success,
-            total_price=total_price,
         )
 
         db.add(new_reservation)
@@ -166,10 +141,8 @@ async def create_tour_reservation(
         await db.refresh(new_reservation)
 
         return {
-            "message": "Reserva confirmada exitosamente",
+            "message": "Reserva creada exitosamente",
             "reservation_id": new_reservation.id,
-            "payment_confirmed": payment_success,
-            "total_price": total_price,
         }
 
     except HTTPException:

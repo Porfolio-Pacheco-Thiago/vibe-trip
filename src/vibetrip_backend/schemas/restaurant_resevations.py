@@ -3,8 +3,6 @@ from typing import Optional
 
 from pydantic import BaseModel, EmailStr, Field
 
-from vibetrip_backend.models.payment_method import PaymentMethod
-
 
 class RestaurantReservationBase(BaseModel):
     """Base schema for restaurant reservations - used for creating reservations."""
@@ -20,13 +18,6 @@ class RestaurantReservationBase(BaseModel):
     email: EmailStr
     phone: str = Field(min_length=1, max_length=50)
     special_requests: Optional[str] = None
-
-    # Payment information
-    payment_method: PaymentMethod
-    card_number: Optional[str] = Field(None, min_length=13, max_length=19, description="Full card number (will be encrypted)")
-    card_name: Optional[str] = Field(None, max_length=255)
-    expiry_date: Optional[str] = Field(None, pattern=r"^\d{2}/\d{2}$", description="MM/YY format")
-    cvv: Optional[str] = Field(None, min_length=3, max_length=4, description="Card CVV (will not be stored)")
 
 
 class RestaurantReservationCreate(RestaurantReservationBase):
@@ -50,20 +41,7 @@ class RestaurantReservationOut(BaseModel):
     reservation_duration: int
     attendees: int
     special_requests: Optional[str] = None
-    payment_method: PaymentMethod
-    payment_confirmed: bool
-    total_price: float
     review_id: Optional[int] = None
 
     class Config:
         from_attributes = True
-
-
-class ReservationConfirmationOut(BaseModel):
-    """Schema for reservation confirmation response."""
-
-    message: str
-    reservation_id: int
-    payment_confirmed: bool
-    total_price: float
-    reservation_details: RestaurantReservationOut

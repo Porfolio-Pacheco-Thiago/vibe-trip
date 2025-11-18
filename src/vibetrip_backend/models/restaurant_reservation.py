@@ -1,10 +1,9 @@
 from datetime import date, time
 from typing import Optional, TYPE_CHECKING
-from sqlalchemy import Boolean, Enum as SQLEnum, Float, ForeignKey, Integer, Date, String, Text, Time
+from sqlalchemy import ForeignKey, Integer, Date, String, Text, Time
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from vibetrip_backend.db.base import Base
-from vibetrip_backend.models.payment_method import PaymentMethod
 
 if TYPE_CHECKING:
     from vibetrip_backend.models.review import Review
@@ -27,11 +26,6 @@ class RestaurantReservation(Base):
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     phone: Mapped[str] = mapped_column(String(50), nullable=False)
     special_requests: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-
-    # Payment information fields
-    payment_method: Mapped[PaymentMethod] = mapped_column(SQLEnum(PaymentMethod), nullable=False)
-    payment_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    total_price: Mapped[float] = mapped_column(Float, nullable=False)
 
     # Relaciones ORM (no crean columnas)
     user = relationship("Tourist", back_populates="restaurant_reservations")

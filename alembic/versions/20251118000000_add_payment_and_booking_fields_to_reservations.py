@@ -1,4 +1,4 @@
-"""add payment and booking fields to reservations
+"""add booking fields to reservations
 
 Revision ID: 20251118000000
 Revises: 20251117035330
@@ -19,31 +19,13 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    """Add payment and booking fields to reservation tables."""
-    from sqlalchemy import text
-    
-    # Create ENUM type first (PostgreSQL requirement)
-    conn = op.get_bind()
-    
-    # Check if we're on PostgreSQL
-    if conn.dialect.name == 'postgresql':
-        # Create ENUM type if it doesn't exist
-        conn.execute(text(
-            "DO $$ BEGIN "
-            "CREATE TYPE paymentmethod AS ENUM ('tarjeta', 'transferencia', 'efectivo', 'mercadopago'); "
-            "EXCEPTION WHEN duplicate_object THEN null; "
-            "END $$;"
-        ))
-    
+    """Add booking fields to reservation tables."""
     # Add columns to restaurant_reservation table
     op.add_column('restaurant_reservation', sa.Column('first_name', sa.String(length=100), nullable=False, server_default=''))
     op.add_column('restaurant_reservation', sa.Column('last_name', sa.String(length=100), nullable=False, server_default=''))
     op.add_column('restaurant_reservation', sa.Column('email', sa.String(length=255), nullable=False, server_default=''))
     op.add_column('restaurant_reservation', sa.Column('phone', sa.String(length=50), nullable=False, server_default=''))
     op.add_column('restaurant_reservation', sa.Column('special_requests', sa.Text(), nullable=True))
-    op.add_column('restaurant_reservation', sa.Column('payment_method', sa.Enum('tarjeta', 'transferencia', 'efectivo', 'mercadopago', name='paymentmethod'), nullable=False, server_default='tarjeta'))
-    op.add_column('restaurant_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default=sa.false()))
-    op.add_column('restaurant_reservation', sa.Column('total_price', sa.Float(), nullable=False, server_default='0.0'))
 
     # Add columns to tour_reservation table
     op.add_column('tour_reservation', sa.Column('first_name', sa.String(length=100), nullable=False, server_default=''))
@@ -51,19 +33,11 @@ def upgrade() -> None:
     op.add_column('tour_reservation', sa.Column('email', sa.String(length=255), nullable=False, server_default=''))
     op.add_column('tour_reservation', sa.Column('phone', sa.String(length=50), nullable=False, server_default=''))
     op.add_column('tour_reservation', sa.Column('special_requests', sa.Text(), nullable=True))
-    op.add_column('tour_reservation', sa.Column('payment_method', sa.Enum('tarjeta', 'transferencia', 'efectivo', 'mercadopago', name='paymentmethod'), nullable=False, server_default='tarjeta'))
-    op.add_column('tour_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default=sa.false()))
-    op.add_column('tour_reservation', sa.Column('total_price', sa.Float(), nullable=False, server_default='0.0'))
 
 
 def downgrade() -> None:
-    """Remove payment and booking fields from reservation tables."""
-    from sqlalchemy import text
-    
+    """Remove booking fields from reservation tables."""
     # Remove columns from tour_reservation table
-    op.drop_column('tour_reservation', 'total_price')
-    op.drop_column('tour_reservation', 'payment_confirmed')
-    op.drop_column('tour_reservation', 'payment_method')
     op.drop_column('tour_reservation', 'special_requests')
     op.drop_column('tour_reservation', 'phone')
     op.drop_column('tour_reservation', 'email')
@@ -71,16 +45,8 @@ def downgrade() -> None:
     op.drop_column('tour_reservation', 'first_name')
 
     # Remove columns from restaurant_reservation table
-    op.drop_column('restaurant_reservation', 'total_price')
-    op.drop_column('restaurant_reservation', 'payment_confirmed')
-    op.drop_column('restaurant_reservation', 'payment_method')
     op.drop_column('restaurant_reservation', 'special_requests')
     op.drop_column('restaurant_reservation', 'phone')
     op.drop_column('restaurant_reservation', 'email')
     op.drop_column('restaurant_reservation', 'last_name')
     op.drop_column('restaurant_reservation', 'first_name')
-
-    # Drop the enum type (PostgreSQL only)
-    conn = op.get_bind()
-    if conn.dialect.name == 'postgresql':
-        conn.execute(text('DROP TYPE IF EXISTS paymentmethod'))

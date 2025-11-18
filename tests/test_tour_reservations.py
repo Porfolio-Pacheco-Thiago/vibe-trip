@@ -11,7 +11,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
-from vibetrip_backend.models.payment_method import PaymentMethod
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
 from vibetrip_backend.models.tour_reservation import TourReservation
@@ -132,7 +131,6 @@ async def test_create_tour_reservation_success(
         "email": "john.doe@example.com",
         "phone": "+1234567890",
         # Payment information
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -142,7 +140,7 @@ async def test_create_tour_reservation_success(
     )
 
     assert response.status_code == 201
-    assert response.json()["message"] == "Reserva confirmada exitosamente"
+    assert response.json()["message"] == "Reserva creada exitosamente"
 
     # Verify slot capacity was updated
     await db_session.refresh(slot)
@@ -165,7 +163,6 @@ async def test_create_tour_reservation_without_token(
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -193,7 +190,6 @@ async def test_create_tour_reservation_as_owner_fails(
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -223,7 +219,6 @@ async def test_create_tour_reservation_slot_not_found(
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -253,7 +248,6 @@ async def test_create_tour_reservation_insufficient_capacity(
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -285,7 +279,6 @@ async def test_multiple_tour_reservations_update_capacity(
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response1 = await client.post(
@@ -308,7 +301,6 @@ async def test_multiple_tour_reservations_update_capacity(
         "last_name": "Smith",
         "email": "jane.smith@example.com",
         "phone": "+9876543210",
-        "payment_method": "transferencia",
     }
 
     response2 = await client.post(
@@ -343,9 +335,6 @@ async def test_get_tour_reservations_success(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
-        payment_method=PaymentMethod.EFECTIVO,
-        payment_confirmed=True,
-        total_price=3000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
