@@ -132,7 +132,7 @@ async def test_cancel_restaurant_reservation_success(
     reservation_id = future_restaurant_reservation.id
 
     response = await client.post(
-        f"/api/v1/restaurants/restaurant-reservations/{reservation_id}/cancel",
+        f"/api/v1/restaurants/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -176,7 +176,7 @@ async def test_cancel_restaurant_reservation_24_hour_rule_violation(
     await db_session.refresh(reservation)
 
     response = await client.post(
-        f"/api/v1/restaurants/restaurant-reservations/{reservation.id}/cancel",
+        f"/api/v1/restaurants/reservations/{reservation.id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -195,7 +195,7 @@ async def test_cancel_restaurant_reservation_unauthorized_different_tourist(
     reservation_id = future_restaurant_reservation.id
 
     response = await client.post(
-        f"/api/v1/restaurants/restaurant-reservations/{reservation_id}/cancel",
+        f"/api/v1/restaurants/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -212,7 +212,7 @@ async def test_cancel_restaurant_reservation_not_found(
     token = tourist_user["token"]
 
     response = await client.post(
-        "/api/v1/restaurants/restaurant-reservations/99999/cancel",
+        "/api/v1/restaurants/reservations/99999/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -232,14 +232,14 @@ async def test_cancel_already_cancelled_restaurant_reservation(
 
     # First cancellation
     response1 = await client.post(
-        f"/api/v1/restaurants/restaurant-reservations/{reservation_id}/cancel",
+        f"/api/v1/restaurants/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response1.status_code == 200
 
     # Second cancellation (should fail)
     response2 = await client.post(
-        f"/api/v1/restaurants/restaurant-reservations/{reservation_id}/cancel",
+        f"/api/v1/restaurants/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -260,7 +260,7 @@ async def test_cancelled_restaurant_reservation_status_immutable(
 
     # Cancel the reservation
     response = await client.post(
-        f"/api/v1/restaurants/restaurant-reservations/{reservation_id}/cancel",
+        f"/api/v1/restaurants/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 200
@@ -285,7 +285,7 @@ async def test_cancelled_restaurant_reservation_appears_in_cancelled_list(
 
     # Cancel the reservation
     await client.post(
-        f"/api/v1/restaurants/restaurant-reservations/{reservation_id}/cancel",
+        f"/api/v1/restaurants/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -317,13 +317,13 @@ async def test_owner_sees_cancelled_restaurant_reservations(
 
     # Cancel the reservation
     await client.post(
-        f"/api/v1/restaurants/restaurant-reservations/{reservation_id}/cancel",
+        f"/api/v1/restaurants/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {tourist_token}"},
     )
 
     # Owner gets cancelled reservations
     response = await client.get(
-        f"/api/v1/restaurants/restaurant-reservations/{restaurant.id}/cancelled",
+        f"/api/v1/restaurants/reservations/{restaurant.id}/cancelled",
         headers={"Authorization": f"Bearer {owner_token}"},
     )
 
@@ -349,13 +349,13 @@ async def test_owner_confirmed_restaurant_reservations_excludes_cancelled(
 
     # Cancel the reservation
     await client.post(
-        f"/api/v1/restaurants/restaurant-reservations/{reservation_id}/cancel",
+        f"/api/v1/restaurants/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {tourist_token}"},
     )
 
     # Owner gets confirmed reservations
     response = await client.get(
-        f"/api/v1/restaurants/restaurant-reservations/{restaurant.id}",
+        f"/api/v1/restaurants/reservations/{restaurant.id}",
         headers={"Authorization": f"Bearer {owner_token}"},
     )
 

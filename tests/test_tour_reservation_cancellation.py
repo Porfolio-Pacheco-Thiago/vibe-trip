@@ -154,7 +154,7 @@ async def test_cancel_tour_reservation_success(
     reservation_id = future_tour_reservation.id
 
     response = await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -199,7 +199,7 @@ async def test_cancel_tour_reservation_24_hour_rule_violation(
     await db_session.refresh(reservation)
 
     response = await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation.id}/cancel",
+        f"/api/v1/tours/reservations/{reservation.id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -240,7 +240,7 @@ async def test_cancel_tour_reservation_24_hour_rule_exactly_on_boundary(
     await db_session.refresh(reservation)
 
     response = await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation.id}/cancel",
+        f"/api/v1/tours/reservations/{reservation.id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -259,7 +259,7 @@ async def test_cancel_tour_reservation_unauthorized_different_tourist(
     reservation_id = future_tour_reservation.id
 
     response = await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -276,7 +276,7 @@ async def test_cancel_tour_reservation_not_found(
     token = tourist_user["token"]
 
     response = await client.post(
-        "/api/v1/tours/tour-reservations/99999/cancel",
+        "/api/v1/tours/reservations/99999/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -297,14 +297,14 @@ async def test_cancel_already_cancelled_reservation(
 
     # First cancellation (should succeed)
     response1 = await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response1.status_code == 200
 
     # Second cancellation (should fail)
     response2 = await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -325,7 +325,7 @@ async def test_cancelled_reservation_status_immutable(
 
     # Cancel the reservation
     response = await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 200
@@ -348,7 +348,7 @@ async def test_cancel_reservation_without_authentication(
     reservation_id = future_tour_reservation.id
 
     response = await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
     )
 
     assert response.status_code in [401, 403]
@@ -368,7 +368,7 @@ async def test_cancelled_reservation_appears_in_tourist_cancelled_list(
 
     # Cancel the reservation
     await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -399,7 +399,7 @@ async def test_cancelled_reservation_not_in_confirmed_list(
 
     # Cancel the reservation
     await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -431,13 +431,13 @@ async def test_owner_sees_cancelled_reservations_in_separate_endpoint(
 
     # Cancel the reservation
     await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {tourist_token}"},
     )
 
     # Owner gets cancelled reservations
     response = await client.get(
-        f"/api/v1/tours/tour-reservations/{tour.id}/cancelled",
+        f"/api/v1/tours/reservations/{tour.id}/cancelled",
         headers={"Authorization": f"Bearer {owner_token}"},
     )
 
@@ -464,13 +464,13 @@ async def test_owner_confirmed_reservations_excludes_cancelled(
 
     # Cancel the reservation
     await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation_id}/cancel",
+        f"/api/v1/tours/reservations/{reservation_id}/cancel",
         headers={"Authorization": f"Bearer {tourist_token}"},
     )
 
     # Owner gets confirmed reservations
     response = await client.get(
-        f"/api/v1/tours/tour-reservations/{tour.id}",
+        f"/api/v1/tours/reservations/{tour.id}",
         headers={"Authorization": f"Bearer {owner_token}"},
     )
 
@@ -518,7 +518,7 @@ async def test_multiple_cancellations_allowed(
     for reservation in reservations:
         await db_session.refresh(reservation)
         response = await client.post(
-            f"/api/v1/tours/tour-reservations/{reservation.id}/cancel",
+            f"/api/v1/tours/reservations/{reservation.id}/cancel",
             headers={"Authorization": f"Bearer {token}"},
         )
         assert response.status_code == 200

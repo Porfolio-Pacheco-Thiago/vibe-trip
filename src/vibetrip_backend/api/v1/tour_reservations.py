@@ -277,7 +277,7 @@ async def cancel_tour_reservation(
         today = date.today()
         min_cancellation_date = today + timedelta(days=1)
 
-        if reservation.reservation_date < min_cancellation_date:
+        if reservation.reservation_date <= min_cancellation_date:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="No se puede cancelar una reserva con menos de 24 horas de anticipación"
@@ -286,6 +286,19 @@ async def cancel_tour_reservation(
         # Cancel the reservation
         reservation.status = ReservationStatus.CANCELLED
         reservation.cancelled_at = datetime.utcnow()
+
+        # Restore slot capacity
+        slot_result = await db.execute(
+            select(TourSlot).where(
+                TourSlot.tour_id == reservation.tour_id,
+                TourSlot.slot_date == reservation.reservation_date,
+                TourSlot.start_time == reservation.reservation_time
+            )
+        )
+        slot = slot_result.scalar_one_or_none()
+
+        if slot:
+            slot.current_capacity += reservation.attendees
 
         await db.commit()
         await db.refresh(reservation)

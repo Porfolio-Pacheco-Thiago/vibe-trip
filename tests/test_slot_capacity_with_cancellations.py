@@ -102,6 +102,18 @@ async def test_cancelled_tour_reservations_dont_reduce_slot_capacity(
 
     # Create a confirmed reservation (5 attendees)
     test_date = date(2025, 11, 17)  # A Monday
+
+    # First, create the tour slot for this date/time
+    tour_slot = TourSlot(
+        tour_id=tour.id,
+        slot_date=test_date,
+        start_time=time(9, 0),
+        current_capacity=20,  # Initial capacity
+        duration=2
+    )
+    db_session.add(tour_slot)
+    await db_session.commit()
+
     confirmed_reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -116,6 +128,9 @@ async def test_cancelled_tour_reservations_dont_reduce_slot_capacity(
         status=ReservationStatus.CONFIRMED,
     )
     db_session.add(confirmed_reservation)
+
+    # Decrement slot capacity for confirmed reservation
+    tour_slot.current_capacity -= 5
 
     # Create a cancelled reservation (10 attendees - should NOT count)
     cancelled_reservation = TourReservation(
@@ -132,6 +147,7 @@ async def test_cancelled_tour_reservations_dont_reduce_slot_capacity(
         status=ReservationStatus.CANCELLED,
     )
     db_session.add(cancelled_reservation)
+    # Do NOT decrement slot capacity for cancelled reservation
     await db_session.commit()
 
     # Check slots - should show 15 available (20 - 5 confirmed, ignoring 10 cancelled)
@@ -208,6 +224,18 @@ async def test_cancelled_restaurant_reservations_dont_reduce_slot_capacity(
 
     # Create confirmed reservation (8 attendees)
     test_date = date(2025, 11, 17)  # A Monday
+
+    # First, create the restaurant slot for this date/time
+    restaurant_slot = RestaurantSlot(
+        restaurant_id=restaurant.id,
+        slot_date=test_date,
+        start_time=time(19, 0),
+        current_capacity=30,  # Initial capacity
+        duration=1
+    )
+    db_session.add(restaurant_slot)
+    await db_session.commit()
+
     confirmed_reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -222,6 +250,9 @@ async def test_cancelled_restaurant_reservations_dont_reduce_slot_capacity(
         status=ReservationStatus.CONFIRMED,
     )
     db_session.add(confirmed_reservation)
+
+    # Decrement slot capacity for confirmed reservation
+    restaurant_slot.current_capacity -= 8
 
     # Create cancelled reservation (12 attendees - should NOT count)
     cancelled_reservation = RestaurantReservation(
@@ -238,6 +269,7 @@ async def test_cancelled_restaurant_reservations_dont_reduce_slot_capacity(
         status=ReservationStatus.CANCELLED,
     )
     db_session.add(cancelled_reservation)
+    # Do NOT decrement slot capacity for cancelled reservation
     await db_session.commit()
 
     # Check slots - should show 22 available (30 - 8 confirmed, ignoring 12 cancelled)
@@ -332,6 +364,17 @@ async def test_cancelling_reservation_restores_slot_capacity(
     while future_date.weekday() != 1:  # 1 = Tuesday
         future_date += timedelta(days=1)
 
+    # First, create the tour slot for this date/time
+    tour_slot = TourSlot(
+        tour_id=tour.id,
+        slot_date=future_date,
+        start_time=time(10, 0),
+        current_capacity=10,  # Initial capacity
+        duration=2
+    )
+    db_session.add(tour_slot)
+    await db_session.commit()
+
     reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -346,6 +389,10 @@ async def test_cancelling_reservation_restores_slot_capacity(
         status=ReservationStatus.CONFIRMED,
     )
     db_session.add(reservation)
+
+    # Decrement slot capacity for the reservation
+    tour_slot.current_capacity -= 7
+
     await db_session.commit()
     await db_session.refresh(reservation)
 
@@ -358,7 +405,7 @@ async def test_cancelling_reservation_restores_slot_capacity(
 
     # Cancel the reservation
     cancel_response = await client.post(
-        f"/api/v1/tours/tour-reservations/{reservation.id}/cancel",
+        f"/api/v1/tours/reservations/{reservation.id}/cancel",
         headers={"Authorization": f"Bearer {token}"},
     )
     assert cancel_response.status_code == 200
