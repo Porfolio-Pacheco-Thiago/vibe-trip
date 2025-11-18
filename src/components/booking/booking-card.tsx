@@ -204,10 +204,20 @@ export default function ReservationCard({
       setCheckingReview(true);
       try {
         const isTour = !!reservation.tour_id;
+        const activityId = isTour ? reservation.tour_id : reservation.restaurant_id;
+        
+        if (!activityId) {
+          console.warn('No activity ID found for reservation');
+          setHasReview(false);
+          setCheckingReview(false);
+          return;
+        }
+        
         const reviewExists = await reviewService.checkReservationReview(
           reservation.id,
           isTour,
-          token
+          token,
+          activityId
         );
         setHasReview(reviewExists);
       } catch (err) {
