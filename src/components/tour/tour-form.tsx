@@ -24,6 +24,7 @@ interface TourFormProps {
   initialData?: AppTour;
   tourId?: number;
   onSuccess?: (tour: AppTour) => void;
+  agencyId?: number;
 }
 
 interface HorarioBloque {
@@ -32,7 +33,7 @@ interface HorarioBloque {
   fin: string;
 }
 
-export default function TourForm({ token, initialData, tourId, onSuccess }: TourFormProps) {
+export default function TourForm({ token, initialData, tourId, onSuccess, agencyId: propAgencyId }: TourFormProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -108,9 +109,54 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
 
   useEffect(() => {
     const fetchAgencyData = async () => {
+      // If agencyId is provided via props, use it directly
+      if (propAgencyId) {
+        setAgencyId(propAgencyId);
+        
+        // Fetch agency location data for fallback
+        try {
+          const currentUser = await establishmentService.getCurrentUser(token);
+          if (currentUser?.id) {
+            const agencies = await establishmentService.getOwnerToursAgencies(currentUser.id);
+            const agency = agencies.find(a => a.id === propAgencyId);
+            if (agency) {
+              setAgencyLocation({
+                country: agency.country || 'Argentina',
+                locality: agency.locality || '',
+                place_id: agency.place_id || '',
+                postal_code: agency.postal_code || '',
+                additional_info: agency.additional_info || '',
+                formatted_address: agency.formatted_address || '',
+                latitude: agency.latitude || 0,
+                longitude: agency.longitude || 0,
+              });
+            }
+          }
+        } catch (error) {
+          console.warn('⚠️ Could not fetch agency location data:', error);
+        }
+        return;
+      }
+      
+      // If editing existing tour, use the tour's agency
+      if (initialData) {
+        setAgencyId(initialData.agency_id);
+        setAgencyLocation({
+          country: initialData.location.country,
+          locality: initialData.location.city,
+          place_id: '',
+          postal_code: '',
+          additional_info: initialData.location.neighborhood,
+          formatted_address: initialData.location.address,
+          latitude: initialData.location.coordinates.lat,
+          longitude: initialData.location.coordinates.lng,
+        });
+        return;
+      }
+      
+      // Fallback: fetch first agency (legacy behavior)
       if (token && !initialData) {
         try {
-          // Get current user (owner)
           const currentUser = await establishmentService.getCurrentUser(token);
           console.log('👤 Current user:', currentUser);
           
@@ -119,7 +165,6 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
             return;
           }
           
-          // Get tours agencies owned by this user
           const agencies = await establishmentService.getOwnerToursAgencies(currentUser.id);
           console.log('🏢 Tours agencies:', agencies);
           
@@ -128,11 +173,10 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
             return;
           }
           
-          // Use the first agency (or you could let the user select if multiple)
+          // Use the first agency as fallback
           const agency = agencies[0];
           setAgencyId(agency.id);
           
-          // Store agency location as fallback if needed
           setAgencyLocation({
             country: agency.country || 'Argentina',
             locality: agency.locality || '',
@@ -147,22 +191,10 @@ export default function TourForm({ token, initialData, tourId, onSuccess }: Tour
           console.error('❌ Error fetching agency data:', error);
           setErrorMessage('No se pudo obtener la información de la agencia. Verifica que tienes una agencia de tours creada.');
         }
-      } else if (initialData) {
-        setAgencyId(initialData.agency_id);
-        setAgencyLocation({
-          country: initialData.location.country,
-          locality: initialData.location.city,
-          place_id: '',
-          postal_code: '',
-          additional_info: initialData.location.neighborhood,
-          formatted_address: initialData.location.address,
-          latitude: initialData.location.coordinates.lat,
-          longitude: initialData.location.coordinates.lng,
-        });
       }
     };
     fetchAgencyData();
-  }, [token, initialData]);
+  }, [token, initialData, propAgencyId]);
 
   useEffect(() => {
     const loadAvailability = async () => {
