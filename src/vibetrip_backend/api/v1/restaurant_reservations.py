@@ -343,12 +343,14 @@ async def cancel_restaurant_reservation(
         reservation.status = ReservationStatus.CANCELLED
         reservation.cancelled_at = datetime.utcnow()
 
-        # Restore slot capacity
+        # Restore slot capacity only if slot exists and matches reservation duration
+        # (availability might have changed since reservation was made)
         slot_result = await db.execute(
             select(RestaurantSlot).where(
                 RestaurantSlot.restaurant_id == reservation.restaurant_id,
                 RestaurantSlot.slot_date == reservation.reservation_date,
-                RestaurantSlot.start_time == reservation.reservation_time
+                RestaurantSlot.start_time == reservation.reservation_time,
+                RestaurantSlot.duration == reservation.reservation_duration
             )
         )
         slot = slot_result.scalar_one_or_none()

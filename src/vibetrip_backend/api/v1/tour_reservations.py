@@ -287,12 +287,14 @@ async def cancel_tour_reservation(
         reservation.status = ReservationStatus.CANCELLED
         reservation.cancelled_at = datetime.utcnow()
 
-        # Restore slot capacity
+        # Restore slot capacity only if slot exists and matches reservation duration
+        # (availability might have changed since reservation was made)
         slot_result = await db.execute(
             select(TourSlot).where(
                 TourSlot.tour_id == reservation.tour_id,
                 TourSlot.slot_date == reservation.reservation_date,
-                TourSlot.start_time == reservation.reservation_time
+                TourSlot.start_time == reservation.reservation_time,
+                TourSlot.duration == reservation.reservation_duration
             )
         )
         slot = slot_result.scalar_one_or_none()
