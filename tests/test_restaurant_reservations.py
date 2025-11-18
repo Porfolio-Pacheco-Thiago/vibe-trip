@@ -11,6 +11,7 @@ from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
+from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.models.tourist import Tourist
@@ -75,6 +76,29 @@ async def restaurant_with_slot(db_session: AsyncSession, owner_user):
     await db_session.commit()
     await db_session.refresh(restaurant)
 
+    # Create opening hours configuration (required for reservations)
+    opening_hours = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=50,
+        duration=1,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(22, 0),
+        tuesday_open_hour=time(9, 0),
+        tuesday_close_hour=time(22, 0),
+        wednesday_open_hour=time(9, 0),
+        wednesday_close_hour=time(22, 0),
+        thursday_open_hour=time(9, 0),
+        thursday_close_hour=time(22, 0),
+        friday_open_hour=time(9, 0),
+        friday_close_hour=time(22, 0),
+        saturday_open_hour=time(9, 0),
+        saturday_close_hour=time(22, 0),
+        sunday_open_hour=time(9, 0),
+        sunday_close_hour=time(22, 0),
+    )
+    db_session.add(opening_hours)
+    await db_session.commit()
+
     # Create a slot with available capacity
     slot = RestaurantSlot(
         restaurant_id=restaurant.id,
@@ -104,6 +128,16 @@ async def test_create_restaurant_reservation_success(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 4,
+        # Booking information
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        # Payment information
+        "card_number": "4111111111111111",
+        "card_name": "JOHN DOE",
+        "expiry_date": "12/25",
+        "cvv": "123",
     }
 
     response = await client.post(
@@ -113,7 +147,7 @@ async def test_create_restaurant_reservation_success(
     )
 
     assert response.status_code == 201
-    assert response.json()["message"] == "Reservation created successfully"
+    assert response.json()["message"] == "Reserva creada exitosamente"
 
     # Verify slot capacity was updated
     await db_session.refresh(slot)
@@ -132,6 +166,10 @@ async def test_create_restaurant_reservation_without_token(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 4,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
     }
 
     response = await client.post(
@@ -155,6 +193,10 @@ async def test_create_restaurant_reservation_as_owner_fails(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 4,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
     }
 
     response = await client.post(
@@ -169,17 +211,21 @@ async def test_create_restaurant_reservation_as_owner_fails(
 
 @pytest.mark.asyncio
 async def test_create_restaurant_reservation_slot_not_found(
-    client: AsyncClient, tourist_user, restaurant_with_slot
+    client: AsyncClient, tourist_user, restaurant_with_slot, db_session: AsyncSession
 ):
-    """Test creating a reservation for a non-existent slot fails."""
+    """Test creating a reservation for a valid time auto-creates the slot."""
     restaurant = restaurant_with_slot["restaurant"]
     token = tourist_user["token"]
 
     reservation_data = {
         "restaurant_id": restaurant.id,
-        "reservation_date": "2025-12-20",  # Different date, slot doesn't exist
-        "reservation_time": "19:00:00",
+        "reservation_date": "2025-12-20",  # Different date, slot doesn't exist yet
+        "reservation_time": "19:00:00",  # Valid time within opening hours
         "attendees": 4,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
     }
 
     response = await client.post(
@@ -188,8 +234,10 @@ async def test_create_restaurant_reservation_slot_not_found(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 404
-    assert "slot not found" in response.json()["detail"].lower()
+    # Should succeed and auto-create the slot
+    assert response.status_code == 201
+    data = response.json()
+    assert data["message"] == "Reserva creada exitosamente"
 
 
 @pytest.mark.asyncio
@@ -205,6 +253,10 @@ async def test_create_restaurant_reservation_insufficient_capacity(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 25,  # More than available capacity (20)
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
     }
 
     response = await client.post(
@@ -214,7 +266,8 @@ async def test_create_restaurant_reservation_insufficient_capacity(
     )
 
     assert response.status_code == 400
-    assert "capacity" in response.json()["detail"].lower()
+    detail = response.json()["detail"].lower()
+    assert "capacidad" in detail or "capacity" in detail
 
 
 @pytest.mark.asyncio
@@ -232,6 +285,10 @@ async def test_multiple_restaurant_reservations_update_capacity(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 4,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
     }
 
     response1 = await client.post(
@@ -250,6 +307,10 @@ async def test_multiple_restaurant_reservations_update_capacity(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 6,
+        "first_name": "Jane",
+        "last_name": "Smith",
+        "email": "jane.smith@example.com",
+        "phone": "+0987654321",
     }
 
     response2 = await client.post(
@@ -280,6 +341,10 @@ async def test_get_restaurant_reservations_success(
         reservation_time=time(19, 0),
         attendees=4,
         reservation_duration=1,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()

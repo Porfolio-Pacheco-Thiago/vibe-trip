@@ -165,6 +165,10 @@ async def test_get_reservations_restaurant_only(
         reservation_time=time(19, 0),
         reservation_duration=1,
         attendees=4,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -204,6 +208,10 @@ async def test_get_reservations_tour_only(
         reservation_time=time(10, 30),
         reservation_duration=1,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -243,6 +251,10 @@ async def test_get_reservations_mixed(
         reservation_time=time(19, 0),
         reservation_duration=1,
         attendees=4,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(restaurant_reservation)
 
@@ -254,6 +266,10 @@ async def test_get_reservations_mixed(
         reservation_time=time(10, 30),
         reservation_duration=1,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(tour_reservation)
     await db_session.commit()
@@ -304,6 +320,10 @@ async def test_get_reservations_multiple_of_same_type(
         reservation_time=time(19, 0),
         reservation_duration=1,
         attendees=4,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     reservation2 = RestaurantReservation(
         user_id=tourist.id,
@@ -312,6 +332,10 @@ async def test_get_reservations_multiple_of_same_type(
         reservation_time=time(20, 0),
         reservation_duration=1,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation1)
     db_session.add(reservation2)
@@ -381,6 +405,10 @@ async def test_get_reservations_unauthorized_different_tourist(
         reservation_time=time(19, 0),
         reservation_duration=1,
         attendees=4,
+        first_name="Another",
+        last_name="Tourist",
+        email="another_tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()

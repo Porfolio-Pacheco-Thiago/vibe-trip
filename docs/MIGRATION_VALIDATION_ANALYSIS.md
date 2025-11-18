@@ -127,3 +127,4 @@ Already done! The pre-commit hook uses `--strict`, which treats warnings as erro
 - Best practice: Always run migrations locally before committing
 
 
+

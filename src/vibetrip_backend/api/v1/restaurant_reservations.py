@@ -1,4 +1,5 @@
 from typing import List
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, asc
@@ -6,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
+from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.schemas.restaurant_resevations import RestaurantReservationBase, RestaurantReservationOut
 from vibetrip_backend.core.security import get_current_tourist, get_current_owner
 from vibetrip_backend.models.tourist import Tourist
@@ -55,33 +57,14 @@ async def get_restaurant_reservations(
             )
         
 
-        formated_list = []
-        for reservation in list_reservations:
-            tourist = reservation.user
-            if not tourist:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Turista no encontrado",
-                )
-            a_reservation = RestaurantReservationOut(
-                restaurant_id=reservation.restaurant_id,
-                user_id=reservation.user_id,
-                first_name=tourist.first_name,
-                last_name=tourist.last_name,
-                reservation_date=reservation.reservation_date,
-                reservation_time=reservation.reservation_time,
-                reservation_duration=reservation.reservation_duration,
-                attendees=reservation.attendees
-            )
-            formated_list.append(a_reservation)
-
-        return [RestaurantReservationOut.model_validate(reservation) for reservation in formated_list]
+        # Return reservations directly using the model
+        return [RestaurantReservationOut.model_validate(reservation) for reservation in list_reservations]
       
     except HTTPException:
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error creating looking for reservation: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error retrieving reservation: {str(e)}")
     
 
 @router.post("/reservations", status_code=status.HTTP_201_CREATED)
@@ -93,64 +76,142 @@ async def create_restaurant_reservation(
     try:
         from datetime import time as time_type
 
-        # --- Buscar todos los slots de ese restaurante y fecha ---
+        # Validate that restaurant exists
         result = await db.execute(
-            select(RestaurantSlot).where(
-                (RestaurantSlot.restaurant_id == reservation_in.restaurant_id) &
-                (RestaurantSlot.slot_date == reservation_in.reservation_date)
+            select(Restaurant).where(Restaurant.id == reservation_in.restaurant_id)
+        )
+        restaurant = result.scalar_one_or_none()
+        if not restaurant:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Restaurante no encontrado"
+            )
+
+        # Get the restaurant's opening hours configuration
+        result = await db.execute(
+            select(RestaurantOpeningHours).where(
+                RestaurantOpeningHours.restaurant_id == reservation_in.restaurant_id
             )
         )
-        slots = result.scalars().all()
+        opening_hours = result.scalar_one_or_none()
 
-        print("=== DEBUG SLOTS ===")
-        for s in slots:
-            print(f"Slot: {s.start_time} (type={type(s.start_time)})")
-        print(f"Requested time: {reservation_in.reservation_time} (type={type(reservation_in.reservation_time)})")
+        if not opening_hours:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No se encontró configuración de horarios para este restaurante"
+            )
 
-        # --- Asegurar que reservation_in.time sea un objeto time ---
+        # Convert reservation_time to time object if needed
         if isinstance(reservation_in.reservation_time, str):
             h, m, s = map(int, reservation_in.reservation_time.split(":"))
             reservation_time = time_type(h, m, s)
         else:
             reservation_time = reservation_in.reservation_time
 
-        # --- Buscar coincidencia exacta ---
-        matching_slot = next((s for s in slots if s.start_time == reservation_time), None)
-
-        if not matching_slot:
-            raise HTTPException(status_code=404, detail="Slot not found for the requested date and time")
-
-        slot = matching_slot        
-
-        if slot is None:
+        # Validate that reservation time is on exact hour (minutes and seconds must be 00)
+        if reservation_time.minute != 0 or reservation_time.second != 0:
             raise HTTPException(
-            status_code=404,
-            detail=f"No existe un slot exactamente a las {reservation_in.reservation_time} para este restaurante"
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Hora de reserva inválida: {reservation_time}. Solo se permiten horas exactas (ej: 14:00, 16:00)"
+            )
+
+        # Determine day of week for the reservation date
+        day_of_week = reservation_in.reservation_date.weekday()
+
+        # Map day of week to opening hours fields
+        day_fields = {
+            0: ("monday_open_hour", "monday_close_hour"),
+            1: ("tuesday_open_hour", "tuesday_close_hour"),
+            2: ("wednesday_open_hour", "wednesday_close_hour"),
+            3: ("thursday_open_hour", "thursday_close_hour"),
+            4: ("friday_open_hour", "friday_close_hour"),
+            5: ("saturday_open_hour", "saturday_close_hour"),
+            6: ("sunday_open_hour", "sunday_close_hour"),
+        }
+
+        open_field, close_field = day_fields[day_of_week]
+        open_hour = getattr(opening_hours, open_field)
+        close_hour = getattr(opening_hours, close_field)
+
+        # Check if restaurant is open on this day
+        if open_hour is None or close_hour is None:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"El restaurante está cerrado el día solicitado"
+            )
+
+        # Generate valid time slots for this day
+        valid_slots = []
+        current_time = datetime.combine(reservation_in.reservation_date, open_hour)
+        close_datetime = datetime.combine(reservation_in.reservation_date, close_hour)
+
+        while current_time < close_datetime:
+            valid_slots.append(current_time.time())
+            current_time += timedelta(hours=opening_hours.duration)
+
+        # Validate that the requested time is a valid slot
+        if reservation_time not in valid_slots:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Hora de reserva inválida: {reservation_time}. Los horarios disponibles son: {', '.join(str(s) for s in valid_slots)}"
+            )
+
+        # Get or create the slot entry in the database
+        result = await db.execute(
+            select(RestaurantSlot).where(
+                (RestaurantSlot.restaurant_id == reservation_in.restaurant_id) &
+                (RestaurantSlot.slot_date == reservation_in.reservation_date) &
+                (RestaurantSlot.start_time == reservation_time)
+            )
         )
-        print(slot.start_time)
+        slot = result.scalar_one_or_none()
 
+        # If slot doesn't exist, create it with max capacity
+        if slot is None:
+            slot = RestaurantSlot(
+                restaurant_id=reservation_in.restaurant_id,
+                slot_date=reservation_in.reservation_date,
+                start_time=reservation_time,
+                duration=opening_hours.duration,
+                current_capacity=opening_hours.capacity,
+            )
+            db.add(slot)
+            await db.flush()  # Flush to get the slot ID without committing
+
+        # Check if there's enough capacity
         if slot.current_capacity < reservation_in.attendees:
-            raise HTTPException(status_code=400, detail="Not enough capacity for this slot")
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"No hay suficiente capacidad. Capacidad disponible: {slot.current_capacity}, solicitada: {reservation_in.attendees}"
+            )
 
+        # Update slot capacity
         slot.current_capacity -= reservation_in.attendees
 
-        
+        # Create reservation
         new_reservation = RestaurantReservation(
             restaurant_id=reservation_in.restaurant_id,
             user_id=current_tourist.id,
             reservation_date=reservation_in.reservation_date,
             reservation_time=reservation_in.reservation_time,
-            reservation_duration = slot.duration,
-            attendees=reservation_in.attendees
+            reservation_duration=opening_hours.duration,
+            attendees=reservation_in.attendees,
+            # Booking information
+            first_name=reservation_in.first_name,
+            last_name=reservation_in.last_name,
+            email=reservation_in.email,
+            phone=reservation_in.phone,
+            special_requests=reservation_in.special_requests,
         )
 
         db.add(new_reservation)
-        db.add(slot)
-
         await db.commit()
         await db.refresh(new_reservation)
 
-        return {"message": "Reservation created successfully"}
+        return {
+            "message": "Reserva creada exitosamente",
+            "reservation_id": new_reservation.id,
+        }
 
     except HTTPException:
         raise

@@ -1,6 +1,6 @@
 from datetime import date, time
 from typing import Optional, TYPE_CHECKING
-from sqlalchemy import ForeignKey, Integer, Date, Time
+from sqlalchemy import ForeignKey, Integer, Date, String, Text, Time
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from vibetrip_backend.db.base import Base
@@ -20,6 +20,12 @@ class RestaurantReservation(Base):
     reservation_duration: Mapped[int] = mapped_column(Integer, nullable=False)
     attendees: Mapped[int] = mapped_column(Integer, nullable=False)
 
+    # Booking information fields
+    first_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    last_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    phone: Mapped[str] = mapped_column(String(50), nullable=False)
+    special_requests: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
     # Relaciones ORM (no crean columnas)
     user = relationship("Tourist", back_populates="restaurant_reservations")

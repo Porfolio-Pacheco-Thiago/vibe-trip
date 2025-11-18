@@ -5,6 +5,9 @@ import os
 # Set environment variables BEFORE any imports
 # This ensures SUPPRESS_SEND is set when mailer.py is imported
 os.environ["SUPPRESS_SEND"] = "true"
+# Override DATABASE_URL for tests to use in-memory SQLite
+# This must be set before importing anything that uses settings.DATABASE_URL
+os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
 
 import pytest
 import pytest_asyncio

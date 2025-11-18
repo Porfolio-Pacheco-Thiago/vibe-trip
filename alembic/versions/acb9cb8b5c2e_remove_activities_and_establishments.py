@@ -35,7 +35,6 @@ def upgrade() -> None:
     connection = op.get_bind()
 
     # Drop in correct order: child tables first, then parent tables
-    # Using CASCADE to automatically drop dependent foreign keys and indexes
 
     # Handle CASCADE for PostgreSQL compatibility (SQLite doesn't support it)
     dialect_name = connection.dialect.name

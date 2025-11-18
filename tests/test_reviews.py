@@ -141,6 +141,10 @@ async def past_restaurant_reservation(
         reservation_time=time(12, 0, 0),
         reservation_duration=60,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -162,6 +166,10 @@ async def future_restaurant_reservation(
         reservation_time=time(12, 0, 0),
         reservation_duration=60,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -183,6 +191,10 @@ async def another_tourist_restaurant_reservation(
         reservation_time=time(12, 0, 0),
         reservation_duration=60,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -276,6 +288,10 @@ async def past_tour_reservation(
         reservation_time=time(10, 0, 0),
         reservation_duration=60,
         attendees=3,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -297,6 +313,10 @@ async def future_tour_reservation(
         reservation_time=time(10, 0, 0),
         reservation_duration=60,
         attendees=3,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -318,6 +338,10 @@ async def another_tourist_tour_reservation(
         reservation_time=time(10, 0, 0),
         reservation_duration=60,
         attendees=3,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -647,6 +671,10 @@ async def test_create_restaurant_review_with_wrong_restaurant_reservation(
         reservation_time=time(12, 0, 0),
         reservation_duration=60,
         attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(wrong_reservation)
     await db_session.commit()
@@ -920,6 +948,10 @@ async def test_create_tour_review_with_wrong_tour_reservation(
         reservation_time=time(10, 0, 0),
         reservation_duration=60,
         attendees=3,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
     )
     db_session.add(wrong_reservation)
     await db_session.commit()

@@ -28,6 +28,7 @@ def upgrade() -> None:
 
     # Drop tables and their indexes
     # IF EXISTS makes it idempotent (safe to run multiple times)
+    # Handle CASCADE for PostgreSQL compatibility (SQLite doesn't support it)
     dialect_name = connection.dialect.name
     drop_images_sql = "DROP TABLE IF EXISTS activity_images"
     drop_videos_sql = "DROP TABLE IF EXISTS activity_videos"
