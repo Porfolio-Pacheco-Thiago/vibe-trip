@@ -50,23 +50,12 @@ export interface TourBasic {
  * This interface combines the common fields from both reservation types for the tourist view
  */
 export interface TouristReservation {
-  // Reservation ID from backend
-  id?: number;
-  
-  // Common fields
+  id: number;
+  place_name: string;
   reservation_date: string;
   reservation_time: string;
   attendees: number;
-  
-  // Type discriminator
-  type: 'restaurant' | 'tour';
-  
-  // Restaurant specific fields (populated when type='restaurant')
-  user_id?: number;
   restaurant_id?: number;
-  
-  // Tour specific fields (populated when type='tour')
-  tourist_id?: number;
   tour_id?: number;
 }
 
@@ -283,21 +272,23 @@ export async function cancelTourReservation(
 
 /**
  * Get all reservations for the authenticated tourist
- * GET /tourists/reservations
+ * GET /tourists/reservations/{tourist_id}
  * 
  * This function fetches all active reservations (both restaurant and tour) for the current tourist.
- * The backend should return a combined list of reservations from both sources.
+ * The backend returns a combined list of reservations from both sources.
  * 
+ * @param touristId - ID of the tourist user
  * @param token - Authentication token for the current user
  * @returns Promise<TouristReservation[]> - Array of all tourist reservations
  * @throws Error if the request fails or the user is not authenticated
  */
 export async function getTouristReservations(
+  touristId: number,
   token: string
 ): Promise<TouristReservation[]> {
   try {
     const res = await safeFetch(
-      buildApiUrl(`/tourists/reservations`), 
+      buildApiUrl(`/tourists/reservations/${touristId}`), 
       {
       method: 'GET',
       headers: { 
