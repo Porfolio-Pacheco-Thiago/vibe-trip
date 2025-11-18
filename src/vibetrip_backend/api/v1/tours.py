@@ -15,6 +15,7 @@ from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
 from vibetrip_backend.models.tour_slot import TourSlot
 from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.models.tour_reservation import TourReservation
+from vibetrip_backend.models.reservation_status import ReservationStatus
 from vibetrip_backend.schemas.restaurant import AvailabilitySlot, WeeklyAvailabilitySlots
 from vibetrip_backend.schemas.restaurant_opening_hours import (
     DaySchedule,
@@ -772,7 +773,10 @@ async def update_tour_availability(
 
     result = await db.execute(
             select(TourReservation)
-            .where(TourReservation.tour_id == tour_id)
+            .where(
+                TourReservation.tour_id == tour_id,
+                TourReservation.status == ReservationStatus.CONFIRMED
+            )
             .order_by(
                 asc(TourReservation.reservation_date),
                 asc(TourReservation.reservation_time)
@@ -780,11 +784,11 @@ async def update_tour_availability(
         )
     reservations = result.scalars().all()
 
-    
+
     for reservation in reservations:
         if reservation.reservation_duration != availability.duration:
             continue
-        
+
         slotsBase = await db.execute(
             select(TourSlot)
             .where(TourSlot.slot_date == reservation.reservation_date)

@@ -1,7 +1,9 @@
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import Optional
 
 from pydantic import BaseModel, EmailStr, Field
+
+from vibetrip_backend.models.reservation_status import ReservationStatus
 
 
 class RestaurantReservationBase(BaseModel):
@@ -42,6 +44,8 @@ class RestaurantReservationOut(BaseModel):
     attendees: int
     special_requests: Optional[str] = None
     review_id: Optional[int] = None
+    status: ReservationStatus
+    cancelled_at: Optional[datetime] = None
 
     class Config:
         from_attributes = True

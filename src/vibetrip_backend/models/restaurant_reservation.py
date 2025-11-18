@@ -1,9 +1,10 @@
-from datetime import date, time
+from datetime import date, datetime, time
 from typing import Optional, TYPE_CHECKING
-from sqlalchemy import ForeignKey, Integer, Date, String, Text, Time
+from sqlalchemy import ForeignKey, Integer, Date, String, Text, Time, Enum as SQLEnum, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from vibetrip_backend.db.base import Base
+from vibetrip_backend.models.reservation_status import ReservationStatus
 
 if TYPE_CHECKING:
     from vibetrip_backend.models.review import Review
@@ -26,6 +27,15 @@ class RestaurantReservation(Base):
     email: Mapped[str] = mapped_column(String(255), nullable=False)
     phone: Mapped[str] = mapped_column(String(50), nullable=False)
     special_requests: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    # Reservation status fields
+    status: Mapped[ReservationStatus] = mapped_column(
+        SQLEnum('confirmed', 'cancelled', name='reservationstatus', native_enum=True),
+        nullable=False,
+        default=ReservationStatus.CONFIRMED,
+        server_default='confirmed'
+    )
+    cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     # Relaciones ORM (no crean columnas)
     user = relationship("Tourist", back_populates="restaurant_reservations")

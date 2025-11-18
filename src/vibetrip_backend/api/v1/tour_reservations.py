@@ -1,4 +1,5 @@
 from typing import List
+from datetime import date, timedelta, datetime
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, asc
@@ -6,6 +7,7 @@ from sqlalchemy.orm import selectinload
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tour_slot import TourSlot
+from vibetrip_backend.models.reservation_status import ReservationStatus
 from vibetrip_backend.schemas.tour_reservations import TourReservationBase, TourReservationBaseOut
 from vibetrip_backend.core.security import get_current_tourist, get_current_owner
 from vibetrip_backend.models.tourist import Tourist
@@ -24,6 +26,12 @@ async def get_tour_reservations(
     owner: Owner = Depends(get_current_owner),
     db: AsyncSession = Depends(get_session)
 ):
+    """
+    Get confirmed (active) reservations for a tour.
+
+    Only returns reservations with status='confirmed'.
+    For cancelled reservations, use the /reservations/{tour_id}/cancelled endpoint.
+    """
     try:
         # Verificar que el tour exista
         result = await db.execute(select(Tour).where(Tour.id == tour_id))
@@ -49,7 +57,10 @@ async def get_tour_reservations(
             select(TourReservation)
             .options(selectinload(TourReservation.review))
             .options(selectinload(TourReservation.tourist))
-            .where(TourReservation.tour_id == tour_id)
+            .where(
+                TourReservation.tour_id == tour_id,
+                TourReservation.status == ReservationStatus.CONFIRMED
+            )
             .order_by(
                 asc(TourReservation.reservation_date),
                 asc(TourReservation.reservation_time)
@@ -61,9 +72,9 @@ async def get_tour_reservations(
         if not reservations:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="No hay reservas para este tour"
+                detail="No hay reservas confirmadas para este tour"
             )
-        
+
         # Return reservations directly using model_validate
         return [TourReservationBaseOut.model_validate(reservation) for reservation in reservations]
 
@@ -73,6 +84,74 @@ async def get_tour_reservations(
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail=f"Error al obtener reservas: {str(e)}")
+
+
+@router.get(
+    "/reservations/{tour_id}/cancelled",
+    response_model=List[TourReservationBaseOut],
+    status_code=status.HTTP_200_OK
+)
+async def get_cancelled_tour_reservations(
+    tour_id: int,
+    owner: Owner = Depends(get_current_owner),
+    db: AsyncSession = Depends(get_session)
+):
+    """
+    Get cancelled reservations for a tour.
+
+    Only returns reservations with status='cancelled'.
+    """
+    try:
+        # Verificar que el tour exista
+        result = await db.execute(select(Tour).where(Tour.id == tour_id))
+        tour = result.scalar_one_or_none()
+
+        if not tour:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Tour no encontrado"
+            )
+
+        # Validar que el dueño sea el correcto
+        result = await db.execute(select(ToursAgency).where(ToursAgency.id == tour.agency_id))
+        tour_agency = result.scalar_one_or_none()
+        if tour_agency.owner_id != owner.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para ver las reservas de este tour"
+            )
+
+        # Obtener reservas canceladas del tour ordenadas por fecha de cancelación
+        result = await db.execute(
+            select(TourReservation)
+            .options(selectinload(TourReservation.review))
+            .options(selectinload(TourReservation.tourist))
+            .where(
+                TourReservation.tour_id == tour_id,
+                TourReservation.status == ReservationStatus.CANCELLED
+            )
+            .order_by(
+                asc(TourReservation.cancelled_at)
+            )
+        )
+
+        reservations = result.scalars().all()
+
+        if not reservations:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="No hay reservas canceladas para este tour"
+            )
+
+        # Return reservations directly using model_validate
+        return [TourReservationBaseOut.model_validate(reservation) for reservation in reservations]
+
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al obtener reservas canceladas: {str(e)}")
 
 @router.post("/reservations", status_code=status.HTTP_201_CREATED)
 async def create_tour_reservation(
@@ -150,3 +229,90 @@ async def create_tour_reservation(
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail=f"Error creating reservation: {str(e)}")
+
+
+@router.post("/reservations/{reservation_id}/cancel", status_code=status.HTTP_200_OK)
+async def cancel_tour_reservation(
+    reservation_id: int,
+    current_tourist: Tourist = Depends(get_current_tourist),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Cancel a tour reservation.
+
+    Rules:
+    - Only the tourist who made the reservation can cancel it
+    - Reservation must be at least 24 hours in the future
+    - Reservation must be in 'confirmed' status
+    - Once cancelled, a reservation cannot be reactivated
+    """
+    try:
+        # Get the reservation
+        result = await db.execute(
+            select(TourReservation).where(TourReservation.id == reservation_id)
+        )
+        reservation = result.scalar_one_or_none()
+
+        if not reservation:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Reserva no encontrada"
+            )
+
+        # Check authorization - only the tourist who made the reservation can cancel
+        if reservation.tourist_id != current_tourist.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para cancelar esta reserva"
+            )
+
+        # Check if already cancelled
+        if reservation.status == ReservationStatus.CANCELLED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="La reserva ya está cancelada"
+            )
+
+        # Check 24-hour rule (simple date comparison)
+        today = date.today()
+        min_cancellation_date = today + timedelta(days=1)
+
+        if reservation.reservation_date <= min_cancellation_date:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="No se puede cancelar una reserva con menos de 24 horas de anticipación"
+            )
+
+        # Cancel the reservation
+        reservation.status = ReservationStatus.CANCELLED
+        reservation.cancelled_at = datetime.utcnow()
+
+        # Restore slot capacity only if slot exists and matches reservation duration
+        # (availability might have changed since reservation was made)
+        slot_result = await db.execute(
+            select(TourSlot).where(
+                TourSlot.tour_id == reservation.tour_id,
+                TourSlot.slot_date == reservation.reservation_date,
+                TourSlot.start_time == reservation.reservation_time,
+                TourSlot.duration == reservation.reservation_duration
+            )
+        )
+        slot = slot_result.scalar_one_or_none()
+
+        if slot:
+            slot.current_capacity += reservation.attendees
+
+        await db.commit()
+        await db.refresh(reservation)
+
+        return {
+            "message": "Reserva cancelada exitosamente",
+            "reservation_id": reservation.id,
+            "cancelled_at": reservation.cancelled_at
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al cancelar reserva: {str(e)}")
