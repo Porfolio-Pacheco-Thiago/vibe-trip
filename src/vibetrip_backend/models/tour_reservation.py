@@ -29,10 +29,10 @@ class TourReservation(Base):
 
     # Reservation status fields
     status: Mapped[ReservationStatus] = mapped_column(
-        SQLEnum(ReservationStatus),
+        SQLEnum('confirmed', 'cancelled', name='reservationstatus', native_enum=True),
         nullable=False,
         default=ReservationStatus.CONFIRMED,
-        server_default=ReservationStatus.CONFIRMED.value
+        server_default='confirmed'
     )
     cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
