@@ -274,7 +274,6 @@ export const reviewService = {
     data: ReviewCreate,
     isTour: boolean = false,
     token: string,
-    userId: string,
     userName?: string,
     userEmail?: string
   ): Promise<Review> => {

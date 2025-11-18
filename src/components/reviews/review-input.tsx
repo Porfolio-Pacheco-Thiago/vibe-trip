@@ -17,7 +17,7 @@ interface ReviewInputProps {
     title: string;
     description: string;
     images: File[];
-  }) => void;
+  }) => Promise<void>;
 }
 
 interface UploadingImage {
@@ -27,7 +27,7 @@ interface UploadingImage {
 
 const MAX_IMAGES = 5;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 export default function ReviewInput({
   entityId,
@@ -190,9 +190,9 @@ export default function ReviewInput({
     setIsSubmitting(true);
 
     try {
-      // Call the callback with the review data
+      // Call the callback with the review data and wait for it to complete
       if (onReviewSubmit) {
-        onReviewSubmit({
+        await onReviewSubmit({
           rating,
           title: title.trim(),
           description: description.trim(),
@@ -200,11 +200,14 @@ export default function ReviewInput({
         });
       }
 
-      // Show success message
-      toast({
-        title: '¡Reseña enviada!',
-        description: 'Tu reseña se ha publicado correctamente',
-      });
+      // Show success message only if there were no images
+      // (if there are images, review-list.tsx handles the success/error messages)
+      if (images.length === 0) {
+        toast({
+          title: '¡Reseña enviada!',
+          description: 'Tu reseña se ha publicado correctamente',
+        });
+      }
 
       // Clean up image previews
       images.forEach(img => URL.revokeObjectURL(img.preview));
