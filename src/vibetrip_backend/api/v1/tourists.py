@@ -141,10 +141,12 @@ async def get_reservations(
                 restaurant = result.scalar_one_or_none()
 
                 a_reservation = ReservationOut(
+                    reservation_id=reservation.id,
                     place_name = restaurant.title,
                     reservation_date= reservation.reservation_date,
                     reservation_time= reservation.reservation_time,
-                    attendees= reservation.attendees
+                    attendees= reservation.attendees,
+                    restaurant_id=reservation.restaurant_id
                 )
                 list_reservations.append(a_reservation)
 
@@ -163,10 +165,12 @@ async def get_reservations(
                 tour = result.scalar_one_or_none()
 
                 a_reservation = ReservationOut(
+                    reservation_id=reservation.id,
                     place_name= tour.title,
                     reservation_date= reservation.reservation_date,
                     reservation_time= reservation.reservation_time,
-                    attendees= reservation.attendees
+                    attendees= reservation.attendees,
+                    tour_id=reservation.tour_id
                 )
                 list_reservations.append(a_reservation)
 

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, develop, copilot/*, fix/*, refactor, feature/*]
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
   test:
