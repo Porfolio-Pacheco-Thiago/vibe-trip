@@ -132,7 +132,6 @@ export default function ReservationCard({
         reviewCreateData,
         isTour,
         token,
-        user.email, // Use email as user ID
         `${user.first_name} ${user.last_name}`.trim() || user.name,
         user.email
       );
