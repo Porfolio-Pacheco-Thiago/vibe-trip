@@ -10,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
-from vibetrip_backend.models.payment_method import PaymentMethod
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
@@ -135,7 +134,6 @@ async def test_create_restaurant_reservation_success(
         "email": "john.doe@example.com",
         "phone": "+1234567890",
         # Payment information
-        "payment_method": "tarjeta",
         "card_number": "4111111111111111",
         "card_name": "JOHN DOE",
         "expiry_date": "12/25",
@@ -149,7 +147,7 @@ async def test_create_restaurant_reservation_success(
     )
 
     assert response.status_code == 201
-    assert response.json()["message"] == "Reserva confirmada exitosamente"
+    assert response.json()["message"] == "Reserva creada exitosamente"
 
     # Verify slot capacity was updated
     await db_session.refresh(slot)
@@ -172,7 +170,6 @@ async def test_create_restaurant_reservation_without_token(
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -200,7 +197,6 @@ async def test_create_restaurant_reservation_as_owner_fails(
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -215,22 +211,21 @@ async def test_create_restaurant_reservation_as_owner_fails(
 
 @pytest.mark.asyncio
 async def test_create_restaurant_reservation_slot_not_found(
-    client: AsyncClient, tourist_user, restaurant_with_slot
+    client: AsyncClient, tourist_user, restaurant_with_slot, db_session: AsyncSession
 ):
-    """Test creating a reservation for a non-existent slot fails."""
+    """Test creating a reservation for a valid time auto-creates the slot."""
     restaurant = restaurant_with_slot["restaurant"]
     token = tourist_user["token"]
 
     reservation_data = {
         "restaurant_id": restaurant.id,
-        "reservation_date": "2025-12-20",  # Different date, slot doesn't exist
-        "reservation_time": "19:00:00",
+        "reservation_date": "2025-12-20",  # Different date, slot doesn't exist yet
+        "reservation_time": "19:00:00",  # Valid time within opening hours
         "attendees": 4,
         "first_name": "John",
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -239,8 +234,10 @@ async def test_create_restaurant_reservation_slot_not_found(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 404
-    assert "slot not found" in response.json()["detail"].lower()
+    # Should succeed and auto-create the slot
+    assert response.status_code == 201
+    data = response.json()
+    assert data["message"] == "Reserva creada exitosamente"
 
 
 @pytest.mark.asyncio
@@ -260,7 +257,6 @@ async def test_create_restaurant_reservation_insufficient_capacity(
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -270,7 +266,8 @@ async def test_create_restaurant_reservation_insufficient_capacity(
     )
 
     assert response.status_code == 400
-    assert "capacity" in response.json()["detail"].lower()
+    detail = response.json()["detail"].lower()
+    assert "capacidad" in detail or "capacity" in detail
 
 
 @pytest.mark.asyncio
@@ -292,7 +289,6 @@ async def test_multiple_restaurant_reservations_update_capacity(
         "last_name": "Doe",
         "email": "john.doe@example.com",
         "phone": "+1234567890",
-        "payment_method": "efectivo",
     }
 
     response1 = await client.post(
@@ -315,7 +311,6 @@ async def test_multiple_restaurant_reservations_update_capacity(
         "last_name": "Smith",
         "email": "jane.smith@example.com",
         "phone": "+0987654321",
-        "payment_method": "transferencia",
     }
 
     response2 = await client.post(
@@ -350,9 +345,6 @@ async def test_get_restaurant_reservations_success(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
-        payment_method=PaymentMethod.EFECTIVO,
-        payment_confirmed=True,
-        total_price=4000.0,
     )
     db_session.add(reservation)
     await db_session.commit()

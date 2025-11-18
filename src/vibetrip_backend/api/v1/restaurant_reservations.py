@@ -64,73 +64,8 @@ async def get_restaurant_reservations(
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error creating looking for reservation: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error retrieving reservation: {str(e)}")
     
-
-def process_payment(
-    payment_method: "PaymentMethod",
-    card_number: str | None,
-    card_name: str | None,
-    expiry_date: str | None,
-    cvv: str | None,
-) -> tuple[bool, str | None]:
-    """
-    Process payment for the reservation.
-
-    Returns:
-        tuple: (payment_success, error_message)
-    """
-    from vibetrip_backend.models.payment_method import PaymentMethod
-
-    # Validate card payment fields
-    if payment_method == PaymentMethod.TARJETA:
-        if not all([card_number, card_name, expiry_date, cvv]):
-            return False, "Todos los campos de tarjeta son requeridos para pago con tarjeta"
-
-        # Basic card number validation (should be numeric and 13-19 digits)
-        if not card_number.replace(" ", "").isdigit():
-            return False, "Número de tarjeta inválido"
-
-        card_digits = card_number.replace(" ", "")
-        if len(card_digits) < 13 or len(card_digits) > 19:
-            return False, "Número de tarjeta debe tener entre 13 y 19 dígitos"
-
-        # Validate CVV (3-4 digits)
-        if not cvv.isdigit() or len(cvv) < 3 or len(cvv) > 4:
-            return False, "CVV inválido"
-
-        # In a real implementation, here we would:
-        # 1. Call a payment gateway API (Stripe, MercadoPago, etc.)
-        # 2. Handle 3D Secure authentication
-        # 3. Get confirmation from the payment provider
-        # For MVP/demo purposes, we simulate successful payment
-        return True, None
-
-    elif payment_method == PaymentMethod.TRANSFERENCIA:
-        # For bank transfer, we might just confirm the reservation
-        # and wait for the transfer to be verified manually
-        return True, None
-
-    elif payment_method == PaymentMethod.EFECTIVO:
-        # For cash, the reservation is confirmed but payment is pending
-        return True, None
-
-    elif payment_method == PaymentMethod.MERCADOPAGO:
-        # In a real implementation, redirect to MercadoPago
-        return True, None
-
-    return False, "Método de pago no válido"
-
-
-def calculate_total_price(attendees: int, base_price_per_person: float = 1000.0) -> float:
-    """
-    Calculate total price for the reservation.
-
-    In a real implementation, this would fetch the price from the restaurant/tour.
-    For now, we use a default base price per person.
-    """
-    return attendees * base_price_per_person
-
 
 @router.post("/reservations", status_code=status.HTTP_201_CREATED)
 async def create_restaurant_reservation(
@@ -250,28 +185,10 @@ async def create_restaurant_reservation(
                 detail=f"No hay suficiente capacidad. Capacidad disponible: {slot.current_capacity}, solicitada: {reservation_in.attendees}"
             )
 
-        # Calculate total price
-        total_price = calculate_total_price(reservation_in.attendees)
-
-        # Process payment
-        payment_success, error_message = process_payment(
-            reservation_in.payment_method,
-            reservation_in.card_number,
-            reservation_in.card_name,
-            reservation_in.expiry_date,
-            reservation_in.cvv,
-        )
-
-        if not payment_success:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Error procesando el pago: {error_message}"
-            )
-
-        # Only update slot capacity if payment is successful
+        # Update slot capacity
         slot.current_capacity -= reservation_in.attendees
 
-        # Create reservation with payment information
+        # Create reservation
         new_reservation = RestaurantReservation(
             restaurant_id=reservation_in.restaurant_id,
             user_id=current_tourist.id,
@@ -285,10 +202,6 @@ async def create_restaurant_reservation(
             email=reservation_in.email,
             phone=reservation_in.phone,
             special_requests=reservation_in.special_requests,
-            # Payment information
-            payment_method=reservation_in.payment_method,
-            payment_confirmed=payment_success,
-            total_price=total_price,
         )
 
         db.add(new_reservation)
@@ -296,10 +209,8 @@ async def create_restaurant_reservation(
         await db.refresh(new_reservation)
 
         return {
-            "message": "Reserva confirmada exitosamente",
+            "message": "Reserva creada exitosamente",
             "reservation_id": new_reservation.id,
-            "payment_confirmed": payment_success,
-            "total_price": total_price,
         }
 
     except HTTPException:

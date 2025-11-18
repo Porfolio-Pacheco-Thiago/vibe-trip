@@ -74,16 +74,8 @@ async def test_reject_reservation_with_minutes(
     db_session.add(opening_hours)
     await db_session.commit()
 
-    # Create slot at 14:00
-    slot = RestaurantSlot(
-        restaurant_id=restaurant.id,
-        slot_date=date(2025, 12, 15),
-        start_time=time(14, 0),  # 14:00 exactly
-        current_capacity=20,
-        duration=2,
-    )
-    db_session.add(slot)
-    await db_session.commit()
+    # Slots are auto-generated based on opening hours
+    # Valid slots with duration=2: 9:00, 11:00, 13:00, 15:00, 17:00, 19:00, 21:00
 
     # Create tourist
     tourist = Tourist(
@@ -99,17 +91,17 @@ async def test_reject_reservation_with_minutes(
 
     token = create_access_token(sub=str(tourist.id), role=ROLES.TOURIST)
 
-    # Try to book at 14:30 (should fail)
+    # Try to book at 13:30 (should fail - has minutes)
+    # Note: 13:00 is a valid slot, but 13:30 has minutes so should be rejected
     reservation_data = {
         "restaurant_id": restaurant.id,
         "reservation_date": "2025-12-15",
-        "reservation_time": "14:30:00",  # Invalid - has minutes
+        "reservation_time": "13:30:00",  # Invalid - has minutes
         "attendees": 2,
         "first_name": "John",
         "last_name": "Doe",
         "email": "john@test.com",
         "phone": "+123456789",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -158,16 +150,32 @@ async def test_reject_reservation_with_seconds(
     await db_session.commit()
     await db_session.refresh(restaurant)
 
-    # Create slot at 16:00
-    slot = RestaurantSlot(
+    # Create opening hours configuration (required for reservations)
+    opening_hours = RestaurantOpeningHours(
         restaurant_id=restaurant.id,
-        slot_date=date(2025, 12, 15),
-        start_time=time(16, 0),  # 16:00 exactly
-        current_capacity=20,
+        capacity=50,
         duration=2,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(22, 0),
+        tuesday_open_hour=time(9, 0),
+        tuesday_close_hour=time(22, 0),
+        wednesday_open_hour=time(9, 0),
+        wednesday_close_hour=time(22, 0),
+        thursday_open_hour=time(9, 0),
+        thursday_close_hour=time(22, 0),
+        friday_open_hour=time(9, 0),
+        friday_close_hour=time(22, 0),
+        saturday_open_hour=time(9, 0),
+        saturday_close_hour=time(22, 0),
+        sunday_open_hour=time(9, 0),
+        sunday_close_hour=time(22, 0),
     )
-    db_session.add(slot)
+    db_session.add(opening_hours)
     await db_session.commit()
+
+    # Create slot at 16:00 (not needed as slots are auto-created)
+    # Slots are auto-generated based on opening hours
+    # Valid slots with duration=2: 9:00, 11:00, 13:00, 15:00, 17:00, 19:00, 21:00
 
     # Create tourist
     tourist = Tourist(
@@ -183,17 +191,18 @@ async def test_reject_reservation_with_seconds(
 
     token = create_access_token(sub=str(tourist.id), role=ROLES.TOURIST)
 
-    # Try to book at 16:00:30 (should fail)
+    # Try to book at 15:00:30 (should fail - has seconds)
+    # Note: 15:00 is a valid slot (9, 11, 13, 15, 17, 19, 21 with duration=2)
+    # But 15:00:30 has seconds so should be rejected
     reservation_data = {
         "restaurant_id": restaurant.id,
         "reservation_date": "2025-12-15",
-        "reservation_time": "16:00:30",  # Invalid - has seconds
+        "reservation_time": "15:00:30",  # Invalid - has seconds
         "attendees": 2,
         "first_name": "John",
         "last_name": "Doe",
         "email": "john@test.com",
         "phone": "+123456789",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -265,16 +274,9 @@ async def test_accept_reservation_on_exact_hour(
     db_session.add(opening_hours)
     await db_session.commit()
 
-    # Create slot at 14:00
-    slot = RestaurantSlot(
-        restaurant_id=restaurant.id,
-        slot_date=date(2025, 12, 15),
-        start_time=time(14, 0),  # 14:00 exactly
-        current_capacity=20,
-        duration=2,
-    )
-    db_session.add(slot)
-    await db_session.commit()
+    # Slots are auto-generated based on opening hours
+    # Valid slots with duration=2: 9:00, 11:00, 13:00, 15:00, 17:00, 19:00, 21:00
+    # We'll test with 13:00 which is a valid slot
 
     # Create tourist
     tourist = Tourist(
@@ -290,17 +292,16 @@ async def test_accept_reservation_on_exact_hour(
 
     token = create_access_token(sub=str(tourist.id), role=ROLES.TOURIST)
 
-    # Book at 14:00 (should succeed)
+    # Book at 13:00 (should succeed - valid slot with duration=2: 9, 11, 13, 15, 17, 19, 21)
     reservation_data = {
         "restaurant_id": restaurant.id,
         "reservation_date": "2025-12-15",
-        "reservation_time": "14:00:00",  # Valid - exact hour
+        "reservation_time": "13:00:00",  # Valid - exact hour and valid slot
         "attendees": 2,
         "first_name": "John",
         "last_name": "Doe",
         "email": "john@test.com",
         "phone": "+123456789",
-        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -310,4 +311,4 @@ async def test_accept_reservation_on_exact_hour(
     )
 
     assert response.status_code == 201
-    assert response.json()["message"] == "Reserva confirmada exitosamente"
+    assert response.json()["message"] == "Reserva creada exitosamente"

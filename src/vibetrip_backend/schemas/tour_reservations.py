@@ -1,9 +1,7 @@
 from datetime import date, time
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
-
-from vibetrip_backend.models.payment_method import PaymentMethod
+from pydantic import BaseModel, EmailStr, Field
 
 
 class TourReservationBase(BaseModel):
@@ -20,21 +18,6 @@ class TourReservationBase(BaseModel):
     email: EmailStr
     phone: str = Field(min_length=1, max_length=50)
     special_requests: Optional[str] = None
-
-    # Payment information
-    payment_method: PaymentMethod
-    card_number: Optional[str] = Field(None, min_length=13, max_length=19, description="Full card number (will be encrypted)")
-    card_name: Optional[str] = Field(None, max_length=255)
-    expiry_date: Optional[str] = Field(None, pattern=r"^\d{2}/\d{2}$", description="MM/YY format")
-    cvv: Optional[str] = Field(None, min_length=3, max_length=4, description="Card CVV (will not be stored)")
-
-    @field_validator("card_number", "card_name", "expiry_date", "cvv")
-    @classmethod
-    def validate_card_fields(cls, v: Optional[str], info) -> Optional[str]:
-        """Validate that card fields are provided when payment method is 'tarjeta'."""
-        # We can't access other fields in field_validator for cross-field validation
-        # This will be handled in the endpoint
-        return v
 
     class Config:
         from_attributes = True
@@ -55,11 +38,6 @@ class TourReservationBaseOut(BaseModel):
     reservation_duration: int
     attendees: int
     special_requests: Optional[str] = None
-    payment_method: PaymentMethod
-    card_number_last4: Optional[str] = None
-    card_name: Optional[str] = None
-    payment_confirmed: bool
-    total_price: float
     review_id: Optional[int] = None
 
     class Config:
