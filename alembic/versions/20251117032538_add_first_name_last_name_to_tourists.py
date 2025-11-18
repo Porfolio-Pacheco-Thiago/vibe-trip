@@ -20,17 +20,11 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Add first_name and last_name columns to tourists table."""
-    # Add columns as nullable first to handle existing rows
-    op.add_column('tourists', sa.Column('first_name', sa.String(length=100), nullable=True))
-    op.add_column('tourists', sa.Column('last_name', sa.String(length=100), nullable=True))
-    
-    # Update existing rows with default values
-    op.execute("UPDATE tourists SET first_name = '' WHERE first_name IS NULL")
-    op.execute("UPDATE tourists SET last_name = '' WHERE last_name IS NULL")
-    
-    # Now make the columns non-nullable
-    op.alter_column('tourists', 'first_name', nullable=False)
-    op.alter_column('tourists', 'last_name', nullable=False)
+    # For SQLite compatibility, add columns with server_default and nullable=False
+    # SQLite doesn't support ALTER COLUMN, so we can't remove the default later
+    # Keeping server_default='' is fine for this use case
+    op.add_column('tourists', sa.Column('first_name', sa.String(length=100), nullable=False, server_default=''))
+    op.add_column('tourists', sa.Column('last_name', sa.String(length=100), nullable=False, server_default=''))
 
 
 def downgrade() -> None:

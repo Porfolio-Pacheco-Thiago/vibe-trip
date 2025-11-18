@@ -20,6 +20,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Add payment and booking fields to reservation tables."""
+    # For SQLite compatibility, keep server defaults
+    # SQLite doesn't support ALTER COLUMN to drop defaults
+
     # Add columns to restaurant_reservation table
     op.add_column('restaurant_reservation', sa.Column('first_name', sa.String(length=100), nullable=False, server_default=''))
     op.add_column('restaurant_reservation', sa.Column('last_name', sa.String(length=100), nullable=False, server_default=''))
@@ -30,15 +33,6 @@ def upgrade() -> None:
     op.add_column('restaurant_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default='0'))
     op.add_column('restaurant_reservation', sa.Column('total_price', sa.Float(), nullable=False, server_default='0.0'))
 
-    # Remove server defaults after adding columns
-    op.alter_column('restaurant_reservation', 'first_name', server_default=None)
-    op.alter_column('restaurant_reservation', 'last_name', server_default=None)
-    op.alter_column('restaurant_reservation', 'email', server_default=None)
-    op.alter_column('restaurant_reservation', 'phone', server_default=None)
-    op.alter_column('restaurant_reservation', 'payment_method', server_default=None)
-    op.alter_column('restaurant_reservation', 'payment_confirmed', server_default=None)
-    op.alter_column('restaurant_reservation', 'total_price', server_default=None)
-
     # Add columns to tour_reservation table
     op.add_column('tour_reservation', sa.Column('first_name', sa.String(length=100), nullable=False, server_default=''))
     op.add_column('tour_reservation', sa.Column('last_name', sa.String(length=100), nullable=False, server_default=''))
@@ -48,15 +42,6 @@ def upgrade() -> None:
     op.add_column('tour_reservation', sa.Column('payment_method', sa.Enum('TARJETA', 'TRANSFERENCIA', 'EFECTIVO', 'MERCADOPAGO', name='paymentmethod'), nullable=False, server_default='TARJETA'))
     op.add_column('tour_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default='0'))
     op.add_column('tour_reservation', sa.Column('total_price', sa.Float(), nullable=False, server_default='0.0'))
-
-    # Remove server defaults after adding columns
-    op.alter_column('tour_reservation', 'first_name', server_default=None)
-    op.alter_column('tour_reservation', 'last_name', server_default=None)
-    op.alter_column('tour_reservation', 'email', server_default=None)
-    op.alter_column('tour_reservation', 'phone', server_default=None)
-    op.alter_column('tour_reservation', 'payment_method', server_default=None)
-    op.alter_column('tour_reservation', 'payment_confirmed', server_default=None)
-    op.alter_column('tour_reservation', 'total_price', server_default=None)
 
 
 def downgrade() -> None:

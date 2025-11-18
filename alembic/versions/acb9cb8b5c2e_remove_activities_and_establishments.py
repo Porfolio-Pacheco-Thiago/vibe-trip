@@ -35,19 +35,18 @@ def upgrade() -> None:
     connection = op.get_bind()
 
     # Drop in correct order: child tables first, then parent tables
-    # Using CASCADE to automatically drop dependent foreign keys and indexes
+    # CASCADE removed for SQLite compatibility
 
     # 1. Drop activity table first (has FK to establishments)
-    connection.execute(text("DROP TABLE IF EXISTS activity CASCADE"))
+    connection.execute(text("DROP TABLE IF EXISTS activity"))
 
     # 2. Drop establishment-related child tables (all have FK to establishments)
-    connection.execute(text("DROP TABLE IF EXISTS establishment_opening_hours CASCADE"))
-    connection.execute(text("DROP TABLE IF EXISTS establishment_images CASCADE"))
-    connection.execute(text("DROP TABLE IF EXISTS establishment_videos CASCADE"))
+    connection.execute(text("DROP TABLE IF EXISTS establishment_opening_hours"))
+    connection.execute(text("DROP TABLE IF EXISTS establishment_images"))
+    connection.execute(text("DROP TABLE IF EXISTS establishment_videos"))
 
     # 3. Finally drop establishments table (parent table)
-    # CASCADE will handle any remaining indexes (idx_establishments_lat_lng, ix_establishments_email)
-    connection.execute(text("DROP TABLE IF EXISTS establishments CASCADE"))
+    connection.execute(text("DROP TABLE IF EXISTS establishments"))
 
     # ### end Alembic commands ###
 
