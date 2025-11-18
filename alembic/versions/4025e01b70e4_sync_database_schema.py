@@ -42,12 +42,20 @@ def upgrade() -> None:
                    existing_type=sa.INTEGER(),
                    server_default=None,
                    existing_nullable=False)
+    # Create unique indexes on reviews table if they don't exist
+    # The constraints/indexes may not exist, so we skip dropping them
+    conn = op.get_bind()
+    inspector = sa.inspect(conn)
+    existing_indexes = [idx['name'] for idx in inspector.get_indexes('reviews')]
+    
     with op.batch_alter_table('reviews', schema=None) as batch_op:
-        batch_op.drop_constraint(op.f('uq_review_restaurant_reservation'), type_='unique')
-        batch_op.drop_constraint(op.f('uq_review_tour_reservation'), type_='unique')
-        batch_op.drop_index(op.f('ix_reviews_restaurant_reservation_id'))
+        # Only drop indexes if they exist
+        if 'ix_reviews_restaurant_reservation_id' in existing_indexes:
+            batch_op.drop_index(op.f('ix_reviews_restaurant_reservation_id'))
         batch_op.create_index(op.f('ix_reviews_restaurant_reservation_id'), ['restaurant_reservation_id'], unique=True)
-        batch_op.drop_index(op.f('ix_reviews_tour_reservation_id'))
+        
+        if 'ix_reviews_tour_reservation_id' in existing_indexes:
+            batch_op.drop_index(op.f('ix_reviews_tour_reservation_id'))
         batch_op.create_index(op.f('ix_reviews_tour_reservation_id'), ['tour_reservation_id'], unique=True)
     with op.batch_alter_table('tour_reservation', schema=None) as batch_op:
         batch_op.alter_column('reservation_duration',

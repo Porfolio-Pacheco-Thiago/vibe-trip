@@ -415,9 +415,28 @@ async def create_restaurant_review(
     )
     
     db.add(review)
-    await db.flush()  # Make review.id available
-    await _update_restaurant_scores(db, restaurant_id, review=review, action="create")
-    await db.commit()
+    
+    try:
+        await db.flush()  # Make review.id available
+        await _update_restaurant_scores(db, restaurant_id, review=review, action="create")
+        await db.commit()
+    except IntegrityError as e:
+        await db.rollback()
+        error_msg = str(e.orig) if hasattr(e, 'orig') else str(e)
+        if "FOREIGN KEY constraint failed" in error_msg or "foreign key constraint" in error_msg.lower():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="La reserva especificada no existe",
+            )
+        elif "UNIQUE constraint failed" in error_msg or "unique constraint" in error_msg.lower():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ya existe una reseña para esta reserva",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Error al crear la reseña. Verifica los datos proporcionados.",
+        )
     
     # Reload review with relationships
     result = await db.execute(
@@ -495,9 +514,28 @@ async def create_tour_review(
     )
     
     db.add(review)
-    await db.flush()  # Make review.id available if needed
-    await _update_tour_scores(db, tour_id, review=review, action="create")
-    await db.commit()
+    
+    try:
+        await db.flush()  # Make review.id available if needed
+        await _update_tour_scores(db, tour_id, review=review, action="create")
+        await db.commit()
+    except IntegrityError as e:
+        await db.rollback()
+        error_msg = str(e.orig) if hasattr(e, 'orig') else str(e)
+        if "FOREIGN KEY constraint failed" in error_msg or "foreign key constraint" in error_msg.lower():
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="La reserva especificada no existe",
+            )
+        elif "UNIQUE constraint failed" in error_msg or "unique constraint" in error_msg.lower():
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ya existe una reseña para esta reserva",
+            )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Error al crear la reseña. Verifica los datos proporcionados.",
+        )
     
     # Reload review with relationships
     result = await db.execute(
