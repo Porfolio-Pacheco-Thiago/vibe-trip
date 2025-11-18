@@ -165,6 +165,8 @@ export default function BusinessProfileEditor() {
     twitter: "",
   });
 
+  const [horarioErrors, setHorarioErrors] = useState<Record<number, string>>({});
+
   // Validación de URL: debe empezar con http:// o https:// y ser válida
   function isValidUrl(url: string) {
     if (!url) return true; // Campo vacío es válido (no obligatorio)
@@ -190,6 +192,12 @@ export default function BusinessProfileEditor() {
     "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"
   ];
 
+  // Helper function to check if a day is already used in other blocks
+  const isDayUsedInOtherBlock = (dia: string, currentBlockIdx: number): boolean => {
+    const horarios = profile.horarios || [];
+    return horarios.some((h, idx) => idx !== currentBlockIdx && h.dias.includes(dia));
+  };
+
   // Funciones para gestionar horarios
   const addHorario = () => {
     setProfile(prev => ({
@@ -207,6 +215,21 @@ export default function BusinessProfileEditor() {
       ...prev,
       horarios: (prev.horarios || []).filter((_, idx) => idx !== index)
     }));
+    setHorarioErrors(prev => {
+      const newErrors = { ...prev };
+      delete newErrors[index];
+      // Reindex errors for remaining horarios
+      const reindexed: Record<number, string> = {};
+      Object.entries(newErrors).forEach(([key, value]) => {
+        const idx = parseInt(key);
+        if (idx > index) {
+          reindexed[idx - 1] = value;
+        } else if (idx < index) {
+          reindexed[idx] = value;
+        }
+      });
+      return reindexed;
+    });
     setHasChanges(true);
   };
 
@@ -229,7 +252,28 @@ export default function BusinessProfileEditor() {
   const handleHorarioChange = (horarioIdx: number, field: "inicio" | "fin", value: string) => {
     setProfile(prev => {
       const newHorarios = [...(prev.horarios || [])];
-      newHorarios[horarioIdx][field] = value;
+      // Extract only the hour part (00-23), ignore minutes
+      const hour = parseInt(value.split(':')[0], 10);
+      if (isNaN(hour) || hour < 0 || hour > 23) {
+        return prev; // Invalid hour, don't update
+      }
+      // Store as HH:00 format (only full hours)
+      newHorarios[horarioIdx][field] = `${hour.toString().padStart(2, '0')}:00`;
+      
+      // Validate closing hour > opening hour
+      const inicioHour = parseInt(newHorarios[horarioIdx].inicio.split(':')[0], 10);
+      const finHour = parseInt(newHorarios[horarioIdx].fin.split(':')[0], 10);
+      
+      setHorarioErrors(prevErrors => {
+        const newErrors = { ...prevErrors };
+        if (finHour <= inicioHour) {
+          newErrors[horarioIdx] = 'La hora de cierre debe ser mayor que la hora de apertura';
+        } else {
+          delete newErrors[horarioIdx];
+        }
+        return newErrors;
+      });
+      
       return { ...prev, horarios: newHorarios };
     });
     setHasChanges(true);
@@ -816,6 +860,58 @@ export default function BusinessProfileEditor() {
         description: 'La URL de Twitter debe ser completa. Ejemplo: https://twitter.com/tunegocio',
       });
       return;
+    }
+    
+    // Validate horarios if they exist
+    if (profile.horarios && profile.horarios.length > 0) {
+      // Check for existing horario errors (e.g., closing hour <= opening hour)
+      if (Object.keys(horarioErrors).length > 0) {
+        showAlert({
+          variant: 'destructive',
+          appearance: 'light',
+          title: 'Horarios inválidos',
+          description: 'Corrige los errores en los horarios antes de guardar',
+        });
+        return;
+      }
+      
+      // Validate each horario block
+      for (let i = 0; i < profile.horarios.length; i++) {
+        const horario = profile.horarios[i];
+        
+        // Extract hour values
+        const inicioHour = parseInt(horario.inicio.split(':')[0], 10);
+        const finHour = parseInt(horario.fin.split(':')[0], 10);
+        
+        // Check that closing hour is not smaller than opening hour
+        if (finHour <= inicioHour) {
+          showAlert({
+            variant: 'destructive',
+            appearance: 'light',
+            title: 'Horario inválido',
+            description: `Horario ${i + 1}: La hora de cierre debe ser mayor que la hora de apertura`,
+          });
+          return;
+        }
+      }
+      
+      // Check for duplicate days across different blocks
+      const allDaysUsed: string[] = [];
+      for (let i = 0; i < profile.horarios.length; i++) {
+        const horario = profile.horarios[i];
+        for (const dia of horario.dias) {
+          if (allDaysUsed.includes(dia)) {
+            showAlert({
+              variant: 'destructive',
+              appearance: 'light',
+              title: 'Días duplicados',
+              description: `El día ${dia} está configurado en más de un bloque de horario`,
+            });
+            return;
+          }
+          allDaysUsed.push(dia);
+        }
+      }
     }
     
     // NO resetear hasChanges aquí, solo al final si todo sale bien
@@ -1960,21 +2056,29 @@ export default function BusinessProfileEditor() {
                           <div className="flex flex-wrap gap-2">
                             {diasSemana.map((dia) => {
                               const seleccionado = horario.dias.includes(dia);
+                              const yaUsadoEnOtroBloque = isDayUsedInOtherBlock(dia, idx);
+                              const deshabilitado = yaUsadoEnOtroBloque && !seleccionado;
                               return (
                                 <button
                                   type="button"
                                   key={dia}
+                                  disabled={deshabilitado}
                                   className={[
                                     "px-3 py-1.5 rounded-md text-xs font-medium border transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-1",
                                     seleccionado
                                       ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                                      : deshabilitado
+                                      ? "bg-muted border-muted text-muted-foreground/40 cursor-not-allowed opacity-50"
                                       : "bg-background border-border text-muted-foreground hover:bg-primary/10 hover:border-primary/50"
                                   ].join(" ")}
                                   onClick={function(e) {
                                     e.preventDefault();
-                                    handleDiasChange(idx, dia);
+                                    if (!deshabilitado) {
+                                      handleDiasChange(idx, dia);
+                                    }
                                   }}
                                   aria-pressed={seleccionado}
+                                  title={deshabilitado ? `${dia} ya está configurado en otro bloque` : ''}
                                 >
                                   {dia.slice(0, 3)}
                                 </button>
@@ -1991,8 +2095,10 @@ export default function BusinessProfileEditor() {
                               type="time"
                               value={horario.inicio}
                               onChange={(e) => handleHorarioChange(idx, "inicio", e.target.value)}
+                              step="3600"
                               className="w-full"
                             />
+                            <p className="text-xs text-muted-foreground mt-1">Solo horas completas (00-23)</p>
                           </div>
                           <div className="flex-1">
                             <Label htmlFor={`fin-${idx}`} className="text-xs text-muted-foreground mb-1.5 block">Hasta:</Label>
@@ -2001,10 +2107,18 @@ export default function BusinessProfileEditor() {
                               type="time"
                               value={horario.fin}
                               onChange={(e) => handleHorarioChange(idx, "fin", e.target.value)}
-                              className="w-full"
+                              step="3600"
+                              className={horarioErrors[idx] ? 'border-destructive' : 'w-full'}
                             />
+                            <p className="text-xs text-muted-foreground mt-1">Solo horas completas (00-23)</p>
                           </div>
                         </div>
+                        {horarioErrors[idx] && (
+                          <div className="flex items-center gap-2 p-2 bg-destructive/10 border border-destructive/20 rounded-md">
+                            <CircleAlert className="h-4 w-4 text-destructive flex-shrink-0" />
+                            <p className="text-sm text-destructive">{horarioErrors[idx]}</p>
+                          </div>
+                        )}
                       </div>
                     ))}
                     
