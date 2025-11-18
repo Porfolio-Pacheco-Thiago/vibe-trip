@@ -150,8 +150,6 @@ async def test_create_reservation_with_card_payment_success(
     assert reservation.phone == "+1234567890"
     assert reservation.special_requests == "Window seat please"
     assert reservation.payment_method == PaymentMethod.TARJETA
-    assert reservation.card_number_last4 == "1111"
-    assert reservation.card_name == "JOHN DOE"
     assert reservation.payment_confirmed is True
     assert reservation.total_price == 4000.0
 
@@ -381,8 +379,6 @@ async def test_get_reservations_includes_payment_fields(
         phone="+1234567890",
         special_requests="Window seat",
         payment_method=PaymentMethod.TARJETA,
-        card_number_last4="1111",
-        card_name="JOHN DOE",
         payment_confirmed=True,
         total_price=4000.0,
     )
@@ -407,7 +403,5 @@ async def test_get_reservations_includes_payment_fields(
     assert res["phone"] == "+1234567890"
     assert res["special_requests"] == "Window seat"
     assert res["payment_method"] == "tarjeta"
-    assert res["card_number_last4"] == "1111"
-    assert res["card_name"] == "JOHN DOE"
     assert res["payment_confirmed"] is True
     assert res["total_price"] == 4000.0

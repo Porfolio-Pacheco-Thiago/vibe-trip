@@ -59,8 +59,6 @@ class RestaurantReservationOut(BaseModel):
     attendees: int
     special_requests: Optional[str] = None
     payment_method: PaymentMethod
-    card_number_last4: Optional[str] = None
-    card_name: Optional[str] = None
     payment_confirmed: bool
     total_price: float
     review_id: Optional[int] = None

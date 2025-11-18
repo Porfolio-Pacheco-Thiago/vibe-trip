@@ -27,8 +27,6 @@ def upgrade() -> None:
     op.add_column('restaurant_reservation', sa.Column('phone', sa.String(length=50), nullable=False, server_default=''))
     op.add_column('restaurant_reservation', sa.Column('special_requests', sa.Text(), nullable=True))
     op.add_column('restaurant_reservation', sa.Column('payment_method', sa.Enum('TARJETA', 'TRANSFERENCIA', 'EFECTIVO', 'MERCADOPAGO', name='paymentmethod'), nullable=False, server_default='TARJETA'))
-    op.add_column('restaurant_reservation', sa.Column('card_number_last4', sa.String(length=4), nullable=True))
-    op.add_column('restaurant_reservation', sa.Column('card_name', sa.String(length=255), nullable=True))
     op.add_column('restaurant_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default='0'))
     op.add_column('restaurant_reservation', sa.Column('total_price', sa.Float(), nullable=False, server_default='0.0'))
 
@@ -48,8 +46,6 @@ def upgrade() -> None:
     op.add_column('tour_reservation', sa.Column('phone', sa.String(length=50), nullable=False, server_default=''))
     op.add_column('tour_reservation', sa.Column('special_requests', sa.Text(), nullable=True))
     op.add_column('tour_reservation', sa.Column('payment_method', sa.Enum('TARJETA', 'TRANSFERENCIA', 'EFECTIVO', 'MERCADOPAGO', name='paymentmethod'), nullable=False, server_default='TARJETA'))
-    op.add_column('tour_reservation', sa.Column('card_number_last4', sa.String(length=4), nullable=True))
-    op.add_column('tour_reservation', sa.Column('card_name', sa.String(length=255), nullable=True))
     op.add_column('tour_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default='0'))
     op.add_column('tour_reservation', sa.Column('total_price', sa.Float(), nullable=False, server_default='0.0'))
 
@@ -68,8 +64,6 @@ def downgrade() -> None:
     # Remove columns from tour_reservation table
     op.drop_column('tour_reservation', 'total_price')
     op.drop_column('tour_reservation', 'payment_confirmed')
-    op.drop_column('tour_reservation', 'card_name')
-    op.drop_column('tour_reservation', 'card_number_last4')
     op.drop_column('tour_reservation', 'payment_method')
     op.drop_column('tour_reservation', 'special_requests')
     op.drop_column('tour_reservation', 'phone')
@@ -80,8 +74,6 @@ def downgrade() -> None:
     # Remove columns from restaurant_reservation table
     op.drop_column('restaurant_reservation', 'total_price')
     op.drop_column('restaurant_reservation', 'payment_confirmed')
-    op.drop_column('restaurant_reservation', 'card_name')
-    op.drop_column('restaurant_reservation', 'card_number_last4')
     op.drop_column('restaurant_reservation', 'payment_method')
     op.drop_column('restaurant_reservation', 'special_requests')
     op.drop_column('restaurant_reservation', 'phone')

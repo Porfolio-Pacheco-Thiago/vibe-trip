@@ -30,8 +30,6 @@ class RestaurantReservation(Base):
 
     # Payment information fields
     payment_method: Mapped[PaymentMethod] = mapped_column(SQLEnum(PaymentMethod), nullable=False)
-    card_number_last4: Mapped[Optional[str]] = mapped_column(String(4), nullable=True)  # Only store last 4 digits
-    card_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     payment_confirmed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     total_price: Mapped[float] = mapped_column(Float, nullable=False)
 

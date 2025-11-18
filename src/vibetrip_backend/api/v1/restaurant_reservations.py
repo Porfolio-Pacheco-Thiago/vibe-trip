@@ -196,12 +196,6 @@ async def create_restaurant_reservation(
                 detail=f"Error procesando el pago: {error_message}"
             )
 
-        # Extract last 4 digits of card number if provided
-        card_number_last4 = None
-        if reservation_in.card_number:
-            card_digits = reservation_in.card_number.replace(" ", "")
-            card_number_last4 = card_digits[-4:]
-
         # Only update slot capacity if payment is successful
         slot.current_capacity -= reservation_in.attendees
 
@@ -221,8 +215,6 @@ async def create_restaurant_reservation(
             special_requests=reservation_in.special_requests,
             # Payment information
             payment_method=reservation_in.payment_method,
-            card_number_last4=card_number_last4,
-            card_name=reservation_in.card_name,
             payment_confirmed=payment_success,
             total_price=total_price,
         )
