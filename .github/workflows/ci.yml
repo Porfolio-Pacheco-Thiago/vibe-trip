@@ -2,9 +2,18 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [main, develop, copilot/*, fix/*, refactor, feature/*]
+    branches:
+      [
+        main,
+        develop,
+        copilot/*,
+        fix/*,
+        refactor,
+        feature/*,
+        improve-tourist-reservations-get-response,
+      ]
   pull_request:
-    branches: [ main ]
+    branches: [main]
 
 jobs:
   test:
