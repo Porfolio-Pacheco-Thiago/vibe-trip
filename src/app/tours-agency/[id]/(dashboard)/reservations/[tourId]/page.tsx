@@ -13,6 +13,7 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { AlertCircle } from 'lucide-react';
 import { reservationService, TourReservationOut } from '@/services/reservationService';
 import { tourService } from '@/services/tourService';
+import { establishmentService } from '@/services/establishmentService';
 import { toast } from '@/hooks/use-toast';
 import ReservationCard from '@/components/booking/booking-card';
 import BookingFilter, { BookingFilterType } from '@/components/booking/booking-filter';
@@ -28,10 +29,62 @@ export default function TourReservationsDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
+  const [ownershipVerified, setOwnershipVerified] = useState(false);
+
+  // Verify ownership
+  useEffect(() => {
+    const verifyOwnership = async () => {
+      if (!token || !agencyId || !tourId) {
+        return;
+      }
+
+      try {
+        // Get current user (owner)
+        const currentUser = await establishmentService.getCurrentUser(token);
+        if (!currentUser?.id) {
+          setError('No se pudo identificar el usuario.');
+          setOwnershipVerified(false);
+          setLoading(false);
+          return;
+        }
+
+        // Get all tours agencies owned by this user
+        const ownedAgencies = await establishmentService.getOwnerToursAgencies(currentUser.id);
+        
+        // Verify that the agency belongs to this owner
+        const ownsAgency = ownedAgencies.some(agency => agency.id === agencyId);
+        
+        if (!ownsAgency) {
+          setError('No tienes permiso para acceder a las reservas de esta agencia.');
+          setOwnershipVerified(false);
+          setLoading(false);
+          return;
+        }
+
+        // Verify that the tour belongs to this agency
+        const tour = await tourService.getTourById(tourId);
+        if (tour.agency_id !== agencyId) {
+          setError('Este tour no pertenece a la agencia especificada.');
+          setOwnershipVerified(false);
+          setLoading(false);
+          return;
+        }
+
+        setOwnershipVerified(true);
+      } catch (err) {
+        console.error('Error verifying ownership:', err);
+        setError('Error al verificar permisos.');
+        setOwnershipVerified(false);
+        setLoading(false);
+      }
+    };
+
+    verifyOwnership();
+  }, [token, agencyId, tourId]);
 
   const fetchData = useCallback(async () => {
-    if (!token) {
-      setError('No authentication token available');
+    if (!token || !ownershipVerified) {
+      setError('No authentication token available or ownership not verified');
       setLoading(false);
       return;
     }
@@ -56,7 +109,7 @@ export default function TourReservationsDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [token, tourId]);
+  }, [token, tourId, ownershipVerified]);
 
   useEffect(() => {
     fetchData();

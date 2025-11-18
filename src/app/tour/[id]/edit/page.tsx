@@ -55,15 +55,26 @@ export default function EditTourPage({ params }: EditTourPageProps) {
         const tourData = await tourService.fetchAppTourById(tourId);
         setTour(tourData);
 
-        // Fetch establishment ID to verify ownership
+        // Get current user (owner)
         const profile = await establishmentService.getCurrentUser(token);
-        setEstablishmentId(profile?.id || null);
+        if (!profile?.id) {
+          setError('No se pudo identificar el usuario.');
+          setOwnershipVerified(false);
+          return;
+        }
 
-        // Verify that this establishment owns the tour (through the agency)
-        if (tourData.agency_id !== profile.id) {
+        // Get all tours agencies owned by this user
+        const ownedAgencies = await establishmentService.getOwnerToursAgencies(profile.id);
+        
+        // Verify that the tour's agency belongs to this owner
+        const ownsAgency = ownedAgencies.some(agency => agency.id === tourData.agency_id);
+        
+        if (!ownsAgency) {
           setError('No tienes permiso para editar este tour. Solo el propietario de la agencia puede modificarlo.');
           setOwnershipVerified(false);
         } else {
+          // Set the agency ID for navigation purposes
+          setEstablishmentId(tourData.agency_id);
           setOwnershipVerified(true);
         }
       } catch (err) {

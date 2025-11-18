@@ -4,6 +4,7 @@ import { useAuthToken } from '@/hooks/use-auth-token';
 import TourForm from '@/components/tour/tour-form';
 import TourFormPageLayout from '@/components/tour/tour-form-page-layout';
 import { PageLoading } from '@/components/shared/loading-wrappers';
+import { useSearchParams } from 'next/navigation';
 
 /**
  * Create Tour Page
@@ -14,6 +15,9 @@ export default function CreateTourPage() {
     redirectTo: '/auth/login',
     required: true,
   });
+  
+  const searchParams = useSearchParams();
+  const agencyId = searchParams.get('agencyId');
 
   if (loading) {
     return <PageLoading message="Verificando autenticación..." size="md" />;
@@ -29,7 +33,10 @@ export default function CreateTourPage() {
       subtitle="Completa el formulario para agregar un nuevo tour a VibeTrip"
       showBackButton={false}
     >
-      <TourForm token={token} />
+      <TourForm 
+        token={token} 
+        agencyId={agencyId ? Number(agencyId) : undefined}
+      />
     </TourFormPageLayout>
   );
 }
