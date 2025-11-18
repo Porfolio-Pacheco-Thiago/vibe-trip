@@ -160,6 +160,13 @@ async def create_restaurant_reservation(
         else:
             reservation_time = reservation_in.reservation_time
 
+        # Validate that reservation time is on exact hour (minutes and seconds must be 00)
+        if reservation_time.minute != 0 or reservation_time.second != 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Hora de reserva inválida: {reservation_time}. Solo se permiten horas exactas (ej: 14:00, 16:00)"
+            )
+
         # --- Buscar coincidencia exacta ---
         matching_slot = next((s for s in slots if s.start_time == reservation_time), None)
 
