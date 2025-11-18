@@ -50,13 +50,13 @@ export interface TourBasic {
  * This interface combines the common fields from both reservation types for the tourist view
  */
 export interface TouristReservation {
-  id: number;
+  reservation_id: number;
   place_name: string;
-  reservation_date: string;
   reservation_time: string;
+  reservation_date: string;
   attendees: number;
-  restaurant_id?: number;
   tour_id?: number;
+  restaurant_id?: number;
 }
 
 // Helper para normalizar errores de red
