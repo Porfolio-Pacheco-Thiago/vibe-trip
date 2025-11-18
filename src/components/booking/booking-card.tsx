@@ -29,7 +29,8 @@ import ReviewInput from '@/components/reviews/review-input';
 import type { ReviewCreate } from '@/types/review';
 
 export interface Reservation {
-  id?: number; // Reservation ID from backend
+  id?: number; // Reservation ID from backend (for owner view)
+  reservation_id?: number; // Reservation ID from backend (for tourist view)
   user_id?: number;
   tourist_id?: number;
   restaurant_id?: number;
@@ -61,6 +62,9 @@ export default function ReservationCard({
   const [hasReview, setHasReview] = useState(false);
   const [checkingReview, setCheckingReview] = useState(false);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+
+  // Helper to get reservation ID (supports both formats)
+  const getReservationId = () => reservation.reservation_id || reservation.id;
 
   const reservationDate = new Date(`${reservation.reservation_date}T${reservation.reservation_time}`);
   const isPastReservation = reservationDate < new Date(); // Check if reservation is in the past
@@ -120,7 +124,7 @@ export default function ReservationCard({
         title: reviewData.title,
         description: reviewData.description,
         ...(isTour ? { tour_id: entityId } : { restaurant_id: entityId }),
-        reservation_id: reservation.id, // Link to reservation
+        reservation_id: getReservationId(), // Link to reservation
       };
 
       await reviewService.createReview(
@@ -196,8 +200,10 @@ export default function ReservationCard({
   // Check if review already exists for this reservation
   useEffect(() => {
     async function checkReview() {
+      const reservationId = getReservationId();
+      
       // Only check for tourists with a valid reservation ID
-      if (!isTourist || !reservation.id || !token || !user || user.role !== 'tourist') {
+      if (!isTourist || !reservationId || !token || !user || user.role !== 'tourist') {
         return;
       }
 
@@ -214,7 +220,7 @@ export default function ReservationCard({
         }
         
         const reviewExists = await reviewService.checkReservationReview(
-          reservation.id,
+          reservationId,
           isTour,
           token,
           activityId
@@ -230,7 +236,7 @@ export default function ReservationCard({
     }
 
     checkReview();
-  }, [reservation.id, reservation.tour_id, isTourist, token, user]);
+  }, [reservation.reservation_id, reservation.id, reservation.tour_id, isTourist, token, user]);
   
   return (
     <Card className="hover:shadow-lg transition-shadow">
@@ -323,7 +329,7 @@ export default function ReservationCard({
         )}
 
         {/* Leave Review Button - only show for tourists with past reservations */}
-        {isTourist && user?.role === 'tourist' && reservation.id && isPastReservation && (
+        {isTourist && user?.role === 'tourist' && getReservationId() && isPastReservation && (
           <div className={onCancel ? 'pt-2' : 'pt-2 border-t'}>
             {checkingReview ? (
               <Button
