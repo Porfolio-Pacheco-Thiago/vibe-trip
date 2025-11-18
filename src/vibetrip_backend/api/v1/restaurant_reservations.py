@@ -372,3 +372,94 @@ async def cancel_restaurant_reservation(
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail=f"Error al cancelar reserva: {str(e)}")
+
+
+@router.post("/reservations/{restaurant_id}/{reservation_id}/cancel", status_code=status.HTTP_200_OK)
+async def cancel_restaurant_reservation_by_owner(
+    restaurant_id: int,
+    reservation_id: int,
+    current_owner: Owner = Depends(get_current_owner),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Cancel a restaurant reservation (owner perspective).
+
+    Rules:
+    - Only the owner of the restaurant can cancel
+    - No 24-hour restriction (owners can cancel anytime)
+    - Reservation must be in 'confirmed' status
+    - Once cancelled, a reservation cannot be reactivated
+    - Slot capacity is restored when reservation is cancelled
+    """
+    try:
+        # Get the restaurant and verify it exists
+        result = await db.execute(select(Restaurant).where(Restaurant.id == restaurant_id))
+        restaurant = result.scalar_one_or_none()
+
+        if not restaurant:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Restaurante no encontrado"
+            )
+
+        # Verify owner owns the restaurant
+        if restaurant.owner_id != current_owner.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para cancelar reservas de este restaurante"
+            )
+
+        # Get the reservation
+        result = await db.execute(
+            select(RestaurantReservation).where(
+                RestaurantReservation.id == reservation_id,
+                RestaurantReservation.restaurant_id == restaurant_id
+            )
+        )
+        reservation = result.scalar_one_or_none()
+
+        if not reservation:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Reserva no encontrada"
+            )
+
+        # Check if already cancelled
+        if reservation.status == ReservationStatus.CANCELLED:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="La reserva ya está cancelada"
+            )
+
+        # Cancel the reservation (no 24-hour rule for owners)
+        reservation.status = ReservationStatus.CANCELLED
+        reservation.cancelled_at = datetime.utcnow()
+
+        # Restore slot capacity only if slot exists and matches reservation duration
+        slot_result = await db.execute(
+            select(RestaurantSlot).where(
+                RestaurantSlot.restaurant_id == reservation.restaurant_id,
+                RestaurantSlot.slot_date == reservation.reservation_date,
+                RestaurantSlot.start_time == reservation.reservation_time,
+                RestaurantSlot.duration == reservation.reservation_duration
+            )
+        )
+        slot = slot_result.scalar_one_or_none()
+
+        if slot:
+            slot.current_capacity += reservation.attendees
+
+        await db.commit()
+        await db.refresh(reservation)
+
+        return {
+            "message": "Reserva cancelada exitosamente",
+            "reservation_id": reservation.id,
+            "cancelled_at": reservation.cancelled_at
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al cancelar reserva: {str(e)}")
