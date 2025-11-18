@@ -215,16 +215,16 @@ async def test_create_restaurant_reservation_as_owner_fails(
 
 @pytest.mark.asyncio
 async def test_create_restaurant_reservation_slot_not_found(
-    client: AsyncClient, tourist_user, restaurant_with_slot
+    client: AsyncClient, tourist_user, restaurant_with_slot, db_session: AsyncSession
 ):
-    """Test creating a reservation for a non-existent slot fails."""
+    """Test creating a reservation for a valid time auto-creates the slot."""
     restaurant = restaurant_with_slot["restaurant"]
     token = tourist_user["token"]
 
     reservation_data = {
         "restaurant_id": restaurant.id,
-        "reservation_date": "2025-12-20",  # Different date, slot doesn't exist
-        "reservation_time": "19:00:00",
+        "reservation_date": "2025-12-20",  # Different date, slot doesn't exist yet
+        "reservation_time": "19:00:00",  # Valid time within opening hours
         "attendees": 4,
         "first_name": "John",
         "last_name": "Doe",
@@ -239,8 +239,10 @@ async def test_create_restaurant_reservation_slot_not_found(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 404
-    assert "slot not found" in response.json()["detail"].lower()
+    # Should succeed and auto-create the slot
+    assert response.status_code == 201
+    data = response.json()
+    assert data["message"] == "Reserva confirmada exitosamente"
 
 
 @pytest.mark.asyncio
@@ -270,7 +272,8 @@ async def test_create_restaurant_reservation_insufficient_capacity(
     )
 
     assert response.status_code == 400
-    assert "capacity" in response.json()["detail"].lower()
+    detail = response.json()["detail"].lower()
+    assert "capacidad" in detail or "capacity" in detail
 
 
 @pytest.mark.asyncio

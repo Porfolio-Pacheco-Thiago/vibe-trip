@@ -8,7 +8,7 @@ from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
-from vibetrip_backend.schemas.restaurant_resevations import RestaurantReservationBase, RestaurantReservationOut
+from vibetrip_backend.schemas.restaurant_resevations import RestaurantReservationBase, RestaurantReservationOut, ReservationConfirmationOut
 from vibetrip_backend.core.security import get_current_tourist, get_current_owner
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.owner import Owner
@@ -64,7 +64,7 @@ async def get_restaurant_reservations(
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error creating looking for reservation: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error retrieving reservation: {str(e)}")
     
 
 def process_payment(
@@ -76,6 +76,14 @@ def process_payment(
 ) -> tuple[bool, str | None]:
     """
     Process payment for the reservation.
+    
+    SECURITY NOTE: This is a mock implementation for MVP/demo purposes.
+    In production, card data must be:
+    1. Transmitted over HTTPS only
+    2. Never logged or stored in plain text
+    3. Sent directly to a PCI-compliant payment gateway (Stripe, MercadoPago, etc.)
+    4. Handled with proper encryption and tokenization
+    5. Subject to 3D Secure authentication where applicable
 
     Returns:
         tuple: (payment_success, error_message)
@@ -98,6 +106,32 @@ def process_payment(
         # Validate CVV (3-4 digits)
         if not cvv.isdigit() or len(cvv) < 3 or len(cvv) > 4:
             return False, "CVV inválido"
+
+        # Validate expiry date (MM/YY format, not in the past)
+        try:
+            exp_month, exp_year = expiry_date.split("/")
+            exp_month = int(exp_month)
+            exp_year = int(exp_year)
+            # Assume years 00-99 are 2000-2099
+            if exp_year < 100:
+                exp_year += 2000
+            # Validate month range
+            if exp_month < 1 or exp_month > 12:
+                return False, "Mes de expiración inválido"
+            # Card expires at the end of the month
+            from datetime import datetime
+            # Get last day of expiry month
+            if exp_month == 12:
+                exp_last_day = datetime(exp_year + 1, 1, 1)
+            else:
+                exp_last_day = datetime(exp_year, exp_month + 1, 1)
+            # Subtract one second to get the last moment of the expiry month
+            from datetime import timedelta
+            exp_last_day = exp_last_day - timedelta(seconds=1)
+            if datetime.now() > exp_last_day:
+                return False, "La tarjeta está expirada"
+        except ValueError:
+            return False, "Fecha de expiración inválida"
 
         # In a real implementation, here we would:
         # 1. Call a payment gateway API (Stripe, MercadoPago, etc.)
@@ -132,7 +166,7 @@ def calculate_total_price(attendees: int, base_price_per_person: float = 1000.0)
     return attendees * base_price_per_person
 
 
-@router.post("/reservations", status_code=status.HTTP_201_CREATED)
+@router.post("/reservations", response_model=ReservationConfirmationOut, status_code=status.HTTP_201_CREATED)
 async def create_restaurant_reservation(
     reservation_in: RestaurantReservationBase,
     current_tourist: Tourist = Depends(get_current_tourist),
@@ -295,12 +329,14 @@ async def create_restaurant_reservation(
         await db.commit()
         await db.refresh(new_reservation)
 
-        return {
-            "message": "Reserva confirmada exitosamente",
-            "reservation_id": new_reservation.id,
-            "payment_confirmed": payment_success,
-            "total_price": total_price,
-        }
+        # Return complete reservation details
+        return ReservationConfirmationOut(
+            message="Reserva confirmada exitosamente",
+            reservation_id=new_reservation.id,
+            payment_confirmed=payment_success,
+            total_price=total_price,
+            reservation_details=RestaurantReservationOut.model_validate(new_reservation)
+        )
 
     except HTTPException:
         raise

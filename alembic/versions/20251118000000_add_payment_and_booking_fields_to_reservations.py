@@ -9,7 +9,6 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.dialects import postgresql
 
 
 # revision identifiers, used by Alembic.
@@ -31,7 +30,7 @@ def upgrade() -> None:
         # Create ENUM type if it doesn't exist
         conn.execute(text(
             "DO $$ BEGIN "
-            "CREATE TYPE paymentmethod AS ENUM ('TARJETA', 'TRANSFERENCIA', 'EFECTIVO', 'MERCADOPAGO'); "
+            "CREATE TYPE paymentmethod AS ENUM ('tarjeta', 'transferencia', 'efectivo', 'mercadopago'); "
             "EXCEPTION WHEN duplicate_object THEN null; "
             "END $$;"
         ))
@@ -42,8 +41,8 @@ def upgrade() -> None:
     op.add_column('restaurant_reservation', sa.Column('email', sa.String(length=255), nullable=False, server_default=''))
     op.add_column('restaurant_reservation', sa.Column('phone', sa.String(length=50), nullable=False, server_default=''))
     op.add_column('restaurant_reservation', sa.Column('special_requests', sa.Text(), nullable=True))
-    op.add_column('restaurant_reservation', sa.Column('payment_method', sa.Enum('TARJETA', 'TRANSFERENCIA', 'EFECTIVO', 'MERCADOPAGO', name='paymentmethod'), nullable=False, server_default='TARJETA'))
-    op.add_column('restaurant_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default='0'))
+    op.add_column('restaurant_reservation', sa.Column('payment_method', sa.Enum('tarjeta', 'transferencia', 'efectivo', 'mercadopago', name='paymentmethod'), nullable=False, server_default='tarjeta'))
+    op.add_column('restaurant_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default=sa.false()))
     op.add_column('restaurant_reservation', sa.Column('total_price', sa.Float(), nullable=False, server_default='0.0'))
 
     # Add columns to tour_reservation table
@@ -52,8 +51,8 @@ def upgrade() -> None:
     op.add_column('tour_reservation', sa.Column('email', sa.String(length=255), nullable=False, server_default=''))
     op.add_column('tour_reservation', sa.Column('phone', sa.String(length=50), nullable=False, server_default=''))
     op.add_column('tour_reservation', sa.Column('special_requests', sa.Text(), nullable=True))
-    op.add_column('tour_reservation', sa.Column('payment_method', sa.Enum('TARJETA', 'TRANSFERENCIA', 'EFECTIVO', 'MERCADOPAGO', name='paymentmethod'), nullable=False, server_default='TARJETA'))
-    op.add_column('tour_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default='0'))
+    op.add_column('tour_reservation', sa.Column('payment_method', sa.Enum('tarjeta', 'transferencia', 'efectivo', 'mercadopago', name='paymentmethod'), nullable=False, server_default='tarjeta'))
+    op.add_column('tour_reservation', sa.Column('payment_confirmed', sa.Boolean(), nullable=False, server_default=sa.false()))
     op.add_column('tour_reservation', sa.Column('total_price', sa.Float(), nullable=False, server_default='0.0'))
 
 

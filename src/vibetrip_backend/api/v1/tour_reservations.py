@@ -64,30 +64,8 @@ async def get_tour_reservations(
                 detail="No hay reservas para este tour"
             )
         
-        formated_list = []
-        for reservation in reservations:
-            tourist = reservation.tourist
-            
-            if not tourist:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail="Turista no encontrado",
-                )
-            a_reservation = TourReservationBaseOut(
-                id=reservation.id,
-                tour_id=reservation.tour_id,
-                tourist_id=reservation.tourist_id,
-                first_name=tourist.first_name,
-                last_name=tourist.last_name,
-                reservation_date=reservation.reservation_date,
-                reservation_time=reservation.reservation_time,
-                reservation_duration=reservation.reservation_duration,
-                attendees=reservation.attendees,
-                review_id=reservation.review.id if reservation.review else None
-            )
-            formated_list.append(a_reservation)
-        
-        return formated_list
+        # Return reservations directly using model_validate
+        return [TourReservationBaseOut.model_validate(reservation) for reservation in reservations]
 
 
     except HTTPException:
@@ -103,11 +81,22 @@ async def create_tour_reservation(
     db: AsyncSession = Depends(get_session),
 ):
     try:
+        # Validate that tour exists
+        result = await db.execute(
+            select(Tour).where(Tour.id == reservation_in.tour_id)
+        )
+        tour = result.scalar_one_or_none()
+        if not tour:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Tour no encontrado"
+            )
+
         print(
-    "📅 Debug filters:",
-    reservation_in.tour_id,
-    reservation_in.reservation_date,
-)
+            "📅 Debug filters:",
+            reservation_in.tour_id,
+            reservation_in.reservation_date,
+        )
         result = await db.execute(
             select(TourSlot)
             .where(
@@ -127,6 +116,28 @@ async def create_tour_reservation(
         if slot.current_capacity < reservation_in.attendees:
             raise HTTPException(status_code=400, detail="Not enough capacity for this slot")
 
+        # Calculate total price
+        # In a real implementation, fetch from tour pricing
+        total_price = reservation_in.attendees * 1000.0
+
+        # Process payment using the same function as restaurant reservations
+        from vibetrip_backend.api.v1.restaurant_reservations import process_payment
+        
+        payment_success, error_message = process_payment(
+            reservation_in.payment_method,
+            reservation_in.card_number,
+            reservation_in.card_name,
+            reservation_in.expiry_date,
+            reservation_in.cvv,
+        )
+
+        if not payment_success:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Error procesando el pago: {error_message}"
+            )
+
+        # Only update slot capacity if payment is successful
         slot.current_capacity -= reservation_in.attendees
 
         new_reservation = TourReservation(
@@ -134,8 +145,18 @@ async def create_tour_reservation(
             tourist_id=current_tourist.id,
             reservation_date=reservation_in.reservation_date,
             reservation_time=reservation_in.reservation_time,
-            reservation_duration = slot.duration,
-            attendees=reservation_in.attendees
+            reservation_duration=slot.duration,
+            attendees=reservation_in.attendees,
+            # Booking information
+            first_name=reservation_in.first_name,
+            last_name=reservation_in.last_name,
+            email=reservation_in.email,
+            phone=reservation_in.phone,
+            special_requests=reservation_in.special_requests,
+            # Payment information
+            payment_method=reservation_in.payment_method,
+            payment_confirmed=payment_success,
+            total_price=total_price,
         )
 
         db.add(new_reservation)
@@ -144,7 +165,12 @@ async def create_tour_reservation(
         await db.commit()
         await db.refresh(new_reservation)
 
-        return {"message": "Reservation created successfully"}
+        return {
+            "message": "Reserva confirmada exitosamente",
+            "reservation_id": new_reservation.id,
+            "payment_confirmed": payment_success,
+            "total_price": total_price,
+        }
 
     except HTTPException:
         raise
