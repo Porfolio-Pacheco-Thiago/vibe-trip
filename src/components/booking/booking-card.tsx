@@ -203,6 +203,14 @@ export default function ReservationCard({
       
       // Only check for tourists with a valid reservation ID
       if (!isTourist || !reservationId || !token || !user || user.role !== 'tourist') {
+        setCheckingReview(false);
+        return;
+      }
+
+      // Only check for past reservations
+      if (!isPastReservation) {
+        setCheckingReview(false);
+        setHasReview(false);
         return;
       }
 
@@ -228,6 +236,7 @@ export default function ReservationCard({
       } catch (err) {
         console.error('Error checking review:', err);
         // On error, assume no review (allow user to try)
+        // Don't show error to user, just default to allowing review attempt
         setHasReview(false);
       } finally {
         setCheckingReview(false);
@@ -235,7 +244,7 @@ export default function ReservationCard({
     }
 
     checkReview();
-  }, [reservation.reservation_id, reservation.id, reservation.tour_id, isTourist, token, user]);
+  }, [reservation.reservation_id, reservation.id, reservation.tour_id, isTourist, token, user, isPastReservation]);
   
   return (
     <Card className="hover:shadow-lg transition-shadow">

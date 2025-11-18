@@ -365,7 +365,15 @@ export const reviewService = {
         'Authorization': `Bearer ${token}`
       };
       
-      const res = await safeFetch(url, { headers });
+      // Use regular fetch here to handle network errors gracefully
+      let res;
+      try {
+        res = await fetch(url, { headers });
+      } catch (networkError) {
+        // Network error - server not responding
+        console.warn('Network error while checking review, assuming no review exists:', networkError);
+        return false; // Assume no review, allow user to try
+      }
       
       if (res.status === 404) {
         return false; // No reviews found, so no review for this reservation
