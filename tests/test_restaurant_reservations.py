@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
+from vibetrip_backend.models.payment_method import PaymentMethod
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
@@ -104,6 +105,17 @@ async def test_create_restaurant_reservation_success(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 4,
+        # Booking information
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        # Payment information
+        "payment_method": "tarjeta",
+        "card_number": "4111111111111111",
+        "card_name": "JOHN DOE",
+        "expiry_date": "12/25",
+        "cvv": "123",
     }
 
     response = await client.post(
@@ -113,7 +125,7 @@ async def test_create_restaurant_reservation_success(
     )
 
     assert response.status_code == 201
-    assert response.json()["message"] == "Reservation created successfully"
+    assert response.json()["message"] == "Reserva confirmada exitosamente"
 
     # Verify slot capacity was updated
     await db_session.refresh(slot)
@@ -132,6 +144,11 @@ async def test_create_restaurant_reservation_without_token(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 4,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -155,6 +172,11 @@ async def test_create_restaurant_reservation_as_owner_fails(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 4,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -180,6 +202,11 @@ async def test_create_restaurant_reservation_slot_not_found(
         "reservation_date": "2025-12-20",  # Different date, slot doesn't exist
         "reservation_time": "19:00:00",
         "attendees": 4,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -205,6 +232,11 @@ async def test_create_restaurant_reservation_insufficient_capacity(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 25,  # More than available capacity (20)
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "payment_method": "efectivo",
     }
 
     response = await client.post(
@@ -232,6 +264,11 @@ async def test_multiple_restaurant_reservations_update_capacity(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 4,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "payment_method": "efectivo",
     }
 
     response1 = await client.post(
@@ -250,6 +287,11 @@ async def test_multiple_restaurant_reservations_update_capacity(
         "reservation_date": "2025-12-15",
         "reservation_time": "19:00:00",
         "attendees": 6,
+        "first_name": "Jane",
+        "last_name": "Smith",
+        "email": "jane.smith@example.com",
+        "phone": "+0987654321",
+        "payment_method": "transferencia",
     }
 
     response2 = await client.post(
@@ -280,6 +322,13 @@ async def test_get_restaurant_reservations_success(
         reservation_time=time(19, 0),
         attendees=4,
         reservation_duration=1,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        payment_method=PaymentMethod.EFECTIVO,
+        payment_confirmed=True,
+        total_price=4000.0,
     )
     db_session.add(reservation)
     await db_session.commit()
