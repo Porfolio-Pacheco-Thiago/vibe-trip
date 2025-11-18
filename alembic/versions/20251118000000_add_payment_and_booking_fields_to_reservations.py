@@ -21,14 +21,21 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Add payment and booking fields to reservation tables."""
-    # For SQLite compatibility, keep server defaults
-    # SQLite doesn't support ALTER COLUMN to drop defaults
-
-    # Create PaymentMethod enum type for PostgreSQL (SQLite will store as string)
-    # Use checkfirst=True to make it idempotent
-    payment_method_enum = postgresql.ENUM('TARJETA', 'TRANSFERENCIA', 'EFECTIVO', 'MERCADOPAGO', name='paymentmethod', create_type=False)
-    payment_method_enum.create(op.get_bind(), checkfirst=True)
-
+    from sqlalchemy import text
+    
+    # Create ENUM type first (PostgreSQL requirement)
+    conn = op.get_bind()
+    
+    # Check if we're on PostgreSQL
+    if conn.dialect.name == 'postgresql':
+        # Create ENUM type if it doesn't exist
+        conn.execute(text(
+            "DO $$ BEGIN "
+            "CREATE TYPE paymentmethod AS ENUM ('TARJETA', 'TRANSFERENCIA', 'EFECTIVO', 'MERCADOPAGO'); "
+            "EXCEPTION WHEN duplicate_object THEN null; "
+            "END $$;"
+        ))
+    
     # Add columns to restaurant_reservation table
     op.add_column('restaurant_reservation', sa.Column('first_name', sa.String(length=100), nullable=False, server_default=''))
     op.add_column('restaurant_reservation', sa.Column('last_name', sa.String(length=100), nullable=False, server_default=''))
@@ -52,6 +59,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Remove payment and booking fields from reservation tables."""
+    from sqlalchemy import text
+    
     # Remove columns from tour_reservation table
     op.drop_column('tour_reservation', 'total_price')
     op.drop_column('tour_reservation', 'payment_confirmed')
@@ -72,5 +81,7 @@ def downgrade() -> None:
     op.drop_column('restaurant_reservation', 'last_name')
     op.drop_column('restaurant_reservation', 'first_name')
 
-    # Drop the enum type
-    op.execute('DROP TYPE IF EXISTS paymentmethod')
+    # Drop the enum type (PostgreSQL only)
+    conn = op.get_bind()
+    if conn.dialect.name == 'postgresql':
+        conn.execute(text('DROP TYPE IF EXISTS paymentmethod'))
