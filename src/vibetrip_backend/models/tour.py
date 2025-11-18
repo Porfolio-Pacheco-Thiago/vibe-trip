@@ -24,6 +24,8 @@ class Tour(Base):
     score: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
     verified_score: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
     total_score: Mapped[Optional[Decimal]] = mapped_column(Numeric(3, 2), nullable=True)
+    verified_reviews_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    unverified_reviews_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
     country: Mapped[str] = mapped_column(String(100))
     locality: Mapped[str] = mapped_column(String(100))

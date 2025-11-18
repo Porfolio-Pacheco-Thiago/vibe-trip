@@ -39,6 +39,8 @@ class Restaurant(Base):
     review_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     verified_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     total_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    verified_reviews_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    unverified_reviews_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
 
     menu_pdf_url: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
     menu_pdf_filename: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)

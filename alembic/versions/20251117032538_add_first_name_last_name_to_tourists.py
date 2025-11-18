@@ -29,5 +29,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Remove first_name and last_name columns from tourists table."""
-    op.drop_column('tourists', 'last_name')
-    op.drop_column('tourists', 'first_name')
+    with op.batch_alter_table('tourists', schema=None) as batch_op:
+        batch_op.drop_column('last_name')
+        batch_op.drop_column('first_name')

@@ -14,6 +14,8 @@ class TourOut(BaseModel):
     score: Optional[float] = None
     verified_score: Optional[float] = None
     total_score: Optional[float] = None
+    verified_reviews_count: int = 0
+    unverified_reviews_count: int = 0
 
     country: str
     locality: str

@@ -1,10 +1,14 @@
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
 from vibetrip_backend.db.base import Base
+
+if TYPE_CHECKING:
+    from vibetrip_backend.models.review import Review
 
 
 class ReviewImage(Base):
@@ -21,3 +25,6 @@ class ReviewImage(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+    # Relationship
+    review: Mapped["Review"] = relationship("Review", back_populates="images")

@@ -22,15 +22,21 @@ def upgrade() -> None:
     """Upgrade schema - PostgreSQL compatible version."""
     from sqlalchemy import text
 
-    # PostgreSQL requires CASCADE or correct order when dropping tables with FK constraints
+    # Drop tables if they exist (SQLite doesn't support CASCADE)
     # Use raw SQL for better control and IF EXISTS for idempotency
     connection = op.get_bind()
 
     # Drop tables and their indexes
     # IF EXISTS makes it idempotent (safe to run multiple times)
-    # CASCADE removed for SQLite compatibility
-    connection.execute(text("DROP TABLE IF EXISTS activity_images"))
-    connection.execute(text("DROP TABLE IF EXISTS activity_videos"))
+    # Handle CASCADE for PostgreSQL compatibility (SQLite doesn't support it)
+    dialect_name = connection.dialect.name
+    drop_images_sql = "DROP TABLE IF EXISTS activity_images"
+    drop_videos_sql = "DROP TABLE IF EXISTS activity_videos"
+    if dialect_name == "postgresql":
+        drop_images_sql += " CASCADE"
+        drop_videos_sql += " CASCADE"
+    connection.execute(text(drop_images_sql))
+    connection.execute(text(drop_videos_sql))
 
 
 def downgrade() -> None:

@@ -35,18 +35,22 @@ def upgrade() -> None:
     connection = op.get_bind()
 
     # Drop in correct order: child tables first, then parent tables
-    # CASCADE removed for SQLite compatibility
 
+    # Handle CASCADE for PostgreSQL compatibility (SQLite doesn't support it)
+    dialect_name = connection.dialect.name
+    cascade_suffix = " CASCADE" if dialect_name == "postgresql" else ""
+    
     # 1. Drop activity table first (has FK to establishments)
-    connection.execute(text("DROP TABLE IF EXISTS activity"))
+    connection.execute(text(f"DROP TABLE IF EXISTS activity{cascade_suffix}"))
 
     # 2. Drop establishment-related child tables (all have FK to establishments)
-    connection.execute(text("DROP TABLE IF EXISTS establishment_opening_hours"))
-    connection.execute(text("DROP TABLE IF EXISTS establishment_images"))
-    connection.execute(text("DROP TABLE IF EXISTS establishment_videos"))
+    connection.execute(text(f"DROP TABLE IF EXISTS establishment_opening_hours{cascade_suffix}"))
+    connection.execute(text(f"DROP TABLE IF EXISTS establishment_images{cascade_suffix}"))
+    connection.execute(text(f"DROP TABLE IF EXISTS establishment_videos{cascade_suffix}"))
 
     # 3. Finally drop establishments table (parent table)
-    connection.execute(text("DROP TABLE IF EXISTS establishments"))
+    # CASCADE will handle any remaining indexes (idx_establishments_lat_lng, ix_establishments_email)
+    connection.execute(text(f"DROP TABLE IF EXISTS establishments{cascade_suffix}"))
 
     # ### end Alembic commands ###
 
