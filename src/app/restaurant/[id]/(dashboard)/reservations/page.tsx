@@ -27,9 +27,11 @@ export default function RestaurantReservationsPage() {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
       
       if (selectedFilter === 'active') {
-        return resDate >= now;
+        return resDate >= now && res.status === 'confirmed';
       } else if (selectedFilter === 'past') {
-        return resDate < now;
+        return resDate < now && res.status === 'confirmed';
+      } else if (selectedFilter === 'cancelled') {
+        return res.status === 'cancelled';
       }
       return true; // 'all'
     });
@@ -40,17 +42,19 @@ export default function RestaurantReservationsPage() {
     const now = new Date();
     const active = reservations.filter(res => {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-      return resDate >= now;
+      return resDate >= now && res.status === 'confirmed';
     }).length;
     const past = reservations.filter(res => {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-      return resDate < now;
+      return resDate < now && res.status === 'confirmed';
     }).length;
+    const cancelled = reservations.filter(res => res.status === 'cancelled').length;
     
     return {
       all: reservations.length,
       active,
       past,
+      cancelled,
     };
   }, [reservations]);
 
@@ -93,7 +97,11 @@ export default function RestaurantReservationsPage() {
           <p className="text-muted-foreground">
             {filteredReservations.length}{' '}
             {filteredReservations.length === 1 ? 'reserva' : 'reservas'}
-            {selectedFilter !== 'all' && ` ${selectedFilter === 'active' ? 'activa' : 'pasada'}${filteredReservations.length !== 1 ? 's' : ''}`}
+            {selectedFilter !== 'all' && ` ${
+              selectedFilter === 'active' ? 'activa' : 
+              selectedFilter === 'past' ? 'pasada' : 
+              selectedFilter === 'cancelled' ? 'cancelada' : ''
+            }${filteredReservations.length !== 1 ? 's' : ''}`}
           </p>
         </div>
 
@@ -108,13 +116,19 @@ export default function RestaurantReservationsPage() {
             <CardContent className="text-center">
               <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">
-                No hay reservas {selectedFilter === 'active' ? 'activas' : selectedFilter === 'past' ? 'pasadas' : ''}
+                No hay reservas {
+                  selectedFilter === 'active' ? 'activas' : 
+                  selectedFilter === 'past' ? 'pasadas' : 
+                  selectedFilter === 'cancelled' ? 'canceladas' : ''
+                }
               </h3>
               <p className="text-muted-foreground">
                 {selectedFilter === 'active' 
                   ? 'Las nuevas reservas aparecerán aquí' 
                   : selectedFilter === 'past'
                   ? 'No hay reservas pasadas'
+                  : selectedFilter === 'cancelled'
+                  ? 'No hay reservas canceladas'
                   : 'No hay reservas'}
               </p>
             </CardContent>
