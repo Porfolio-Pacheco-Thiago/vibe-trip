@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Calendar, Clock, List, X } from 'lucide-react';
 
-export type BookingFilterType = 'all' | 'active' | 'past' | 'cancelled';
+export type BookingFilterType = 'all' | 'active' | 'past';
 
 interface BookingFilterProps {
   selectedFilter: BookingFilterType;

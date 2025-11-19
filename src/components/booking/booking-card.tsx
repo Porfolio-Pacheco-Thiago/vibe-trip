@@ -251,24 +251,22 @@ export default function ReservationCard({
   return (
     <Card className="hover:shadow-lg transition-shadow">
       {isTourist ? (
-        <>
-          <CardHeader className="flex flex-row items-start gap-2 px-6">
-            <div className="flex-1 min-w-0 space-y-1">
-              <div className="flex items-center gap-2 min-w-0">
-                {reservation.restaurant_id || reservation.type === 'restaurant' ? (
-                  <Utensils className="h-5 w-5 text-primary shrink-0" />
+        <CardHeader className="flex flex-row items-start gap-2 px-6">
+          <div className="flex-1 min-w-0 space-y-1">
+            <div className="flex items-center gap-2 min-w-0">
+              {reservation.restaurant_id || reservation.type === 'restaurant' ? (
+                <Utensils className="h-5 w-5 text-primary shrink-0" />
+              ) : (
+                <Compass className="h-5 w-5 text-primary shrink-0" />
+              )}
+              <div className="text-lg font-semibold leading-none min-w-0 flex-1">
+                {loading ? (
+                  <LoadingSpinner size="sm" />
+                ) : error ? (
+                  <div className="text-destructive text-sm truncate">{error}</div>
                 ) : (
-                  <Compass className="h-5 w-5 text-primary shrink-0" />
+                  <div className="truncate" title={title}>{title}</div>
                 )}
-                <div className="text-lg font-semibold leading-none min-w-0 flex-1">
-                  {loading ? (
-                    <LoadingSpinner size="sm" />
-                  ) : error ? (
-                    <div className="text-destructive text-sm truncate">{error}</div>
-                  ) : (
-                    <div className="truncate" title={title}>{title}</div>
-                  )}
-                </div>
               </div>
               {isCancelledReservation && (
                 <Badge variant="destructive" className="ml-2 shrink-0">
@@ -276,21 +274,13 @@ export default function ReservationCard({
                 </Badge>
               )}
             </div>
-          </CardHeader>
-          {reservation.status === 'cancelled' && (
-            <div className="px-6 pt-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                <AlertCircle className="h-3 w-3" />
-                Cancelada
-                {reservation.cancelled_at && (
-                  <span className="ml-1">
-                    {new Date(reservation.cancelled_at).toLocaleDateString('es-ES')}
-                  </span>
-                )}
-              </span>
-            </div>
-          )}
-        </>
+            <p className="text-sm text-muted-foreground">
+              {reservation.restaurant_id || reservation.type === 'restaurant' 
+                ? 'Restaurante' 
+                : 'Tour'}
+            </p>
+          </div>
+        </CardHeader>
       ) : (
         <CardHeader>
           <div className="flex items-start justify-between gap-2">

@@ -12,7 +12,7 @@ import { useTouristReservations } from '@/hooks/use-reservations';
 
 export default function TouristReservationsPage() {
   const { token } = useAuth();
-  const { reservations, loading, error, cancelReservation } = useTouristReservations();
+  const { reservations, loading, error } = useTouristReservations();
   const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
 
   // Filter reservations based on selected filter
@@ -22,7 +22,6 @@ export default function TouristReservationsPage() {
     return reservations.filter((res) => {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
       
-      // Filter by status first
       if (selectedFilter === 'active') {
         return resDate >= now && res.status === 'confirmed';
       } else if (selectedFilter === 'past') {
@@ -30,7 +29,7 @@ export default function TouristReservationsPage() {
       } else if (selectedFilter === 'cancelled') {
         return res.status === 'cancelled';
       }
-      return true; // 'all' - show everything
+      return true; // 'all'
     });
   }, [reservations, selectedFilter]);
 
@@ -45,13 +44,11 @@ export default function TouristReservationsPage() {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
       return resDate < now && res.status === 'confirmed';
     }).length;
-    const cancelled = reservations.filter(res => res.status === 'cancelled').length;
     
     return {
       all: reservations.length,
       active,
       past,
-      cancelled,
     };
   }, [reservations]);
 
@@ -124,8 +121,6 @@ export default function TouristReservationsPage() {
                   ? 'Las nuevas reservas aparecerán aquí' 
                   : selectedFilter === 'past'
                   ? 'No tienes reservas pasadas'
-                  : selectedFilter === 'cancelled'
-                  ? 'No tienes reservas canceladas'
                   : 'No tienes reservas'}
               </p>
             </CardContent>
@@ -134,14 +129,8 @@ export default function TouristReservationsPage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {filteredReservations.map((reservation, index) => (
               <ReservationCard
-                key={`${reservation.reservation_id}-${index}`}
-                reservation={{
-                  ...reservation,
-                  reservation_id: reservation.reservation_id,
-                  type: reservation.tour_id ? 'tour' : 'restaurant',
-                  status: reservation.status,
-                  cancelled_at: reservation.cancelled_at,
-                }}
+                key={`${reservation.reservation_date}-${reservation.reservation_time}-${index}`}
+                reservation={reservation}
                 isTourist={true}
                 token={token || undefined}
                 onCancel={async () => {
