@@ -2,14 +2,11 @@ import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
 export interface RestaurantReservationOut {
-  id?: number;
   user_id: number,
   restaurant_id: number,
   reservation_date: string,
   reservation_time: string,
   attendees: number,
-  status?: 'confirmed' | 'cancelled';
-  cancelled_at?: string | null;
 }
 
 export interface RestaurantReservation {
@@ -22,14 +19,11 @@ export interface RestaurantReservation {
 }
 
 export interface TourReservationOut {
-  id?: number;
   tourist_id: number,
   tour_id: number,
   reservation_date: string,
   reservation_time: string,
   attendees: number,
-  status?: 'confirmed' | 'cancelled';
-  cancelled_at?: string | null;
 }
 
 export interface TourReservation {
@@ -63,8 +57,6 @@ export interface TouristReservation {
   attendees: number;
   tour_id?: number;
   restaurant_id?: number;
-  status: 'confirmed' | 'cancelled';
-  cancelled_at: string | null;
 }
 
 // Helper para normalizar errores de red
@@ -158,21 +150,32 @@ export async function getTourReservations(
 
 /**
  * Cancel a restaurant reservation
- * POST /api/v1/restaurants/reservations/{reservation_id}/cancel
+ * DELETE /restaurants/reservations/{restaurant_id}/{reservation_id}
+ * 
+ * MOCKED IMPLEMENTATION - Backend endpoint not yet implemented
+ * This simulates the cancellation and updates UI state locally
  */
 export async function cancelRestaurantReservation(
-  reservationId: number,
+  restaurantId: number,
+  reservationDate: string,
+  reservationTime: string,
   token: string
-): Promise<{ message: string; reservation_id: number; cancelled_at: string }> {
+): Promise<void> {
+  // TODO: Uncomment when backend endpoint is ready
+  /*
   try {
     const res = await safeFetch(
-      buildApiUrl(`/restaurants/reservations/${reservationId}/cancel`),
+      buildApiUrl(`/restaurants/reservations/${restaurantId}`), 
       {
-        method: 'POST',
-        headers: {
+        method: 'DELETE',
+        headers: { 
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          reservation_date: reservationDate,
+          reservation_time: reservationTime,
+        }),
       }
     );
 
@@ -192,25 +195,48 @@ export async function cancelRestaurantReservation(
     }
     throw error;
   }
+  */
+
+  // MOCKED IMPLEMENTATION
+  // Simulate success - in real implementation, backend would:
+  // 1. Mark reservation as cancelled
+  // 2. Free up the time slot
+  // 3. Return gamification points if applicable
+  console.log(`[MOCKED] Cancelled restaurant reservation: ${restaurantId} on ${reservationDate} at ${reservationTime}`);
+  console.log('[MOCKED] Time slot is now available again');
+  console.log('[MOCKED] Gamification points returned to user (if applicable)');
+  
+  return Promise.resolve();
 }
 
 /**
  * Cancel a tour reservation
- * POST /api/v1/tours/reservations/{reservation_id}/cancel
+ * DELETE /tours/reservations/{tour_id}/{reservation_id}
+ * 
+ * MOCKED IMPLEMENTATION - Backend endpoint not yet implemented
+ * This simulates the cancellation and updates UI state locally
  */
 export async function cancelTourReservation(
-  reservationId: number,
+  tourId: number,
+  reservationDate: string,
+  reservationTime: string,
   token: string
-): Promise<{ message: string; reservation_id: number; cancelled_at: string }> {
+): Promise<void> {
+  // TODO: Uncomment when backend endpoint is ready
+  /*
   try {
     const res = await safeFetch(
-      buildApiUrl(`/tours/reservations/${reservationId}/cancel`),
+      buildApiUrl(`/tours/reservations/${tourId}`), 
       {
-        method: 'POST',
-        headers: {
+        method: 'DELETE',
+        headers: { 
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          reservation_date: reservationDate,
+          reservation_time: reservationTime,
+        }),
       }
     );
 
@@ -230,37 +256,42 @@ export async function cancelTourReservation(
     }
     throw error;
   }
+  */
+
+  // MOCKED IMPLEMENTATION
+  // Simulate success - in real implementation, backend would:
+  // 1. Mark reservation as cancelled
+  // 2. Free up the time slot
+  // 3. Return gamification points if applicable
+  console.log(`[MOCKED] Cancelled tour reservation: ${tourId} on ${reservationDate} at ${reservationTime}`);
+  console.log('[MOCKED] Time slot is now available again');
+  console.log('[MOCKED] Gamification points returned to user (if applicable)');
+  
+  return Promise.resolve();
 }
 
 /**
  * Get all reservations for the authenticated tourist
- * GET /api/v1/tourists/reservations/{tourist_id}?reservation_status=confirmed|cancelled
+ * GET /tourists/reservations/{tourist_id}
  * 
- * This function fetches all reservations (both restaurant and tour) for the current tourist.
+ * This function fetches all active reservations (both restaurant and tour) for the current tourist.
  * The backend returns a combined list of reservations from both sources.
  * 
  * @param touristId - ID of the tourist user
  * @param token - Authentication token for the current user
- * @param reservationStatus - Optional filter by status ('confirmed' | 'cancelled')
  * @returns Promise<TouristReservation[]> - Array of all tourist reservations
  * @throws Error if the request fails or the user is not authenticated
  */
 export async function getTouristReservations(
   touristId: number,
-  token: string,
-  reservationStatus?: 'confirmed' | 'cancelled'
+  token: string
 ): Promise<TouristReservation[]> {
   try {
-    const params = new URLSearchParams();
-    if (reservationStatus) {
-      params.append('reservation_status', reservationStatus);
-    }
-    const queryString = params.toString();
-    const url = buildApiUrl(`/tourists/reservations/${touristId}${queryString ? `?${queryString}` : ''}`);
-    
-    const res = await safeFetch(url, {
+    const res = await safeFetch(
+      buildApiUrl(`/tourists/reservations/${touristId}`), 
+      {
       method: 'GET',
-      headers: {
+      headers: { 
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
       },

@@ -9,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogFooter,
 } from '@/components/ui/dialog';
 import {
   Calendar,
@@ -19,7 +18,6 @@ import {
   Utensils,
   Trash2,
   MessageSquare,
-  AlertCircle,
 } from 'lucide-react';
 import { establishmentService } from '@/services/establishmentService';
 import { tourService } from '@/services/tourService';
@@ -41,8 +39,6 @@ export interface Reservation {
   reservation_time: string;
   attendees: number;
   type?: 'restaurant' | 'tour';
-  status?: 'confirmed' | 'cancelled';
-  cancelled_at?: string | null;
 }
 
 export default function ReservationCard({
@@ -58,7 +54,7 @@ export default function ReservationCard({
 }) {
   const { user } = useAuth();
   const [isCancelling, setIsCancelling] = useState(false);
-  const [showCancelDialog, setShowCancelDialog] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [title, setTitle] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,21 +69,28 @@ export default function ReservationCard({
   const reservationDate = new Date(`${reservation.reservation_date}T${reservation.reservation_time}`);
   const isPastReservation = reservationDate < new Date(); // Check if reservation is in the past
 
-  const handleCancelClick = () => {
-    if (!onCancel || isCancelling) return;
-    setShowCancelDialog(true);
-  };
-
-  const handleConfirmCancel = async () => {
+  const handleCancelClick = async () => {
     if (!onCancel || isCancelling) return;
     
+    if (!showConfirm) {
+      // First click: show warning toast
+      setShowConfirm(true);
+      toast({
+        title: 'Confirmación requerida',
+        description: '¿Estás seguro que deseas cancelar esta reserva? Esta acción no se puede deshacer. Haz clic en "Cancelar reserva" nuevamente para confirmar.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    
+    // Second click: proceed with cancellation
     setIsCancelling(true);
     try {
       await onCancel(reservation);
-      setShowCancelDialog(false);
     } catch (error) {
       // Error handling is done in parent component
       setIsCancelling(false);
+      setShowConfirm(false);
     }
   };
 
@@ -246,46 +249,31 @@ export default function ReservationCard({
   return (
     <Card className="hover:shadow-lg transition-shadow">
       {isTourist ? (
-        <>
-          <CardHeader className="flex flex-row items-start gap-2 px-6">
-            <div className="flex-1 min-w-0 space-y-1">
-              <div className="flex items-center gap-2 min-w-0">
-                {reservation.restaurant_id || reservation.type === 'restaurant' ? (
-                  <Utensils className="h-5 w-5 text-primary shrink-0" />
+        <CardHeader className="flex flex-row items-start gap-2 px-6">
+          <div className="flex-1 min-w-0 space-y-1">
+            <div className="flex items-center gap-2 min-w-0">
+              {reservation.restaurant_id || reservation.type === 'restaurant' ? (
+                <Utensils className="h-5 w-5 text-primary flex-shrink-0" />
+              ) : (
+                <Compass className="h-5 w-5 text-primary flex-shrink-0" />
+              )}
+              <div className="text-lg font-semibold leading-none min-w-0 flex-1">
+                {loading ? (
+                  <LoadingSpinner size="sm" />
+                ) : error ? (
+                  <div className="text-destructive text-sm truncate">{error}</div>
                 ) : (
-                  <Compass className="h-5 w-5 text-primary shrink-0" />
+                  <div className="truncate" title={title}>{title}</div>
                 )}
-                <div className="text-lg font-semibold leading-none min-w-0 flex-1">
-                  {loading ? (
-                    <LoadingSpinner size="sm" />
-                  ) : error ? (
-                    <div className="text-destructive text-sm truncate">{error}</div>
-                  ) : (
-                    <div className="truncate" title={title}>{title}</div>
-                  )}
-                </div>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {reservation.restaurant_id || reservation.type === 'restaurant' 
-                  ? 'Restaurante' 
-                  : 'Tour'}
-              </p>
             </div>
-          </CardHeader>
-          {reservation.status === 'cancelled' && (
-            <div className="px-6 pt-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
-                <AlertCircle className="h-3 w-3" />
-                Cancelada
-                {reservation.cancelled_at && (
-                  <span className="ml-1">
-                    {new Date(reservation.cancelled_at).toLocaleDateString('es-ES')}
-                  </span>
-                )}
-              </span>
-            </div>
-          )}
-        </>
+            <p className="text-sm text-muted-foreground">
+              {reservation.restaurant_id || reservation.type === 'restaurant' 
+                ? 'Restaurante' 
+                : 'Tour'}
+            </p>
+          </div>
+        </CardHeader>
       ) : (
         <CardHeader>
           <div className="flex items-start justify-between gap-2">
@@ -331,8 +319,8 @@ export default function ReservationCard({
           </span>
         </div>
 
-        {/* Cancel Button - only show for tourists if onCancel is provided and reservation is confirmed */}
-        {isTourist && onCancel && reservation.status !== 'cancelled' && (
+        {/* Cancel Button - only show if onCancel is provided */}
+        {onCancel && (
           <div className="pt-2 border-t">
             <Button
               size="sm"
@@ -386,70 +374,6 @@ export default function ReservationCard({
           </div>
         )}
       </CardContent>
-
-      {/* Cancellation Confirmation Dialog */}
-      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Confirmar cancelación</DialogTitle>
-            <DialogDescription>
-              ¿Estás seguro que deseas cancelar esta reserva? Esta acción no se puede deshacer.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-2 text-sm">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-muted-foreground" />
-              <span>
-                {reservationDate.toLocaleDateString('es-ES', {
-                  weekday: 'long',
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric',
-                })}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Clock className="h-4 w-4 text-muted-foreground" />
-              <span>
-                {reservationDate.toLocaleTimeString('es-ES', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-muted-foreground" />
-              <span>
-                {reservation.attendees}{' '}
-                {reservation.attendees === 1 ? 'asistente' : 'asistentes'}
-              </span>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowCancelDialog(false)}
-              disabled={isCancelling}
-            >
-              Mantener reserva
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={handleConfirmCancel}
-              disabled={isCancelling}
-            >
-              {isCancelling ? (
-                <span className="flex items-center gap-2">
-                  <LoadingSpinner size="sm" />
-                  Cancelando...
-                </span>
-              ) : (
-                'Confirmar cancelación'
-              )}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Review Dialog */}
       <Dialog open={showReviewDialog} onOpenChange={setShowReviewDialog}>
