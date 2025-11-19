@@ -157,6 +157,91 @@ For pages that display the details of a single item.
 - **Interactivity**: Clicking a thumbnail updates the index and changes the main media view. Previous/Next buttons provide another way to navigate. The active thumbnail is highlighted (e.g., with `ring-2 ring-cyan-500`).
 - **Media Types**: The carousel should handle both images (`<Image>`) and videos (`<video>`) gracefully.
 
+### Confirmation Dialogs for Destructive Actions (Pattern: `ReservationCard`)
+
+For actions that cannot be undone (e.g., canceling a reservation, deleting an item), use a `Dialog` component for confirmation.
+
+- **Location**: Use `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, and `DialogFooter` from `src/components/ui/dialog.tsx`.
+- **Pattern**: 
+  ```typescript
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
+
+  const handleActionClick = () => {
+    setShowConfirmDialog(true);
+  };
+
+  const handleConfirm = async () => {
+    setIsProcessing(true);
+    try {
+      await performDestructiveAction();
+      setShowConfirmDialog(false);
+    } catch (error) {
+      // Error handling
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  // In JSX:
+  <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
+    <DialogContent>
+      <DialogHeader>
+        <DialogTitle>Confirm Action</DialogTitle>
+        <DialogDescription>
+          Are you sure? This action cannot be undone.
+        </DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button variant="outline" onClick={() => setShowConfirmDialog(false)}>
+          Cancel
+        </Button>
+        <Button variant="destructive" onClick={handleConfirm} disabled={isProcessing}>
+          {isProcessing ? 'Processing...' : 'Confirm'}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
+  ```
+- **Best Practices**:
+  - Always show a clear description of what will happen
+  - Use `variant="destructive"` for the confirm button on destructive actions
+  - Disable buttons during processing to prevent double-clicks
+  - Show loading state in the button during async operations
+  - **DO NOT** use two-click patterns or toast-only confirmations for destructive actions
+
+### Status-Based Filtering (Pattern: `TouristReservationsPage`)
+
+When filtering data by status (e.g., confirmed, cancelled, active, past), combine status checks with date/time logic.
+
+- **Pattern**:
+  ```typescript
+  const filteredItems = useMemo(() => {
+    const now = new Date();
+    return items.filter((item) => {
+      const itemDate = new Date(`${item.date}T${item.time}`);
+      
+      if (selectedFilter === 'active') {
+        return item.status === 'confirmed' && itemDate >= now;
+      } else if (selectedFilter === 'past') {
+        return item.status === 'confirmed' && itemDate < now;
+      } else if (selectedFilter === 'cancelled') {
+        return item.status === 'cancelled';
+      }
+      return true; // 'all'
+    });
+  }, [items, selectedFilter]);
+  ```
+- **Status Badges**: Display status visually using badges:
+  ```typescript
+  {item.status === 'cancelled' && (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
+      <AlertCircle className="h-3 w-3" />
+      Cancelada
+    </span>
+  )}
+  ```
+
 ## 10. Project Structure & Directory Organization
 
 Understanding the project structure is essential for maintaining code organization and finding the right place for new features.
@@ -206,6 +291,7 @@ src/
 │   ├── use-alert.tsx       # Alert hook
 │   ├── use-auth-token.ts   # Auth token hook
 │   ├── use-mobile.ts       # Mobile detection hook
+│   ├── use-reservations.ts # Reservation management hooks
 │   └── use-toast.ts        # Toast hook
 ├── lib/                    # Utility libraries
 │   ├── api-config.ts      # API configuration
@@ -216,7 +302,8 @@ src/
 │   ├── activityMediaService.ts
 │   ├── authService.ts
 │   ├── establishmentService.ts
-│   └── establishmentMediaService.ts
+│   ├── establishmentMediaService.ts
+│   └── reservationService.ts
 ├── types/                  # TypeScript type definitions (currently empty, types defined inline)
 └── utils/                  # Additional utilities
     └── geocode-helper.ts   # Geocoding utilities
@@ -291,6 +378,37 @@ export const activityService = {
 - `authService`: Authentication (login, register, token management)
 - `establishmentService`: CRUD operations for establishments
 - `establishmentMediaService`: Media management for establishments
+- `reservationService`: Reservation management (get, cancel for restaurants and tours)
+
+### Optimistic State Updates
+
+When performing mutations (create, update, delete, cancel), update local state optimistically after a successful API call:
+
+```typescript
+// In a hook or component
+const cancelReservation = useCallback(async (reservation: Reservation) => {
+  try {
+    await reservationService.cancelReservation(reservation.id, token);
+    
+    // Optimistically update local state
+    setReservations((prev) =>
+      prev.map((r) =>
+        r.id === reservation.id
+          ? { ...r, status: 'cancelled' as const, cancelled_at: new Date().toISOString() }
+          : r
+      )
+    );
+    
+    toast({ title: 'Success', description: 'Reservation cancelled' });
+  } catch (err) {
+    // Error handling - state will remain unchanged
+    toast({ title: 'Error', description: 'Failed to cancel', variant: 'destructive' });
+    throw err;
+  }
+}, [token]);
+```
+
+**Benefits**: Immediate UI feedback, better UX. If the API call fails, the error handler can revert the change or show an error message.
 
 ## 12. Authentication Patterns
 
@@ -605,8 +723,10 @@ This section provides quick access to common patterns and file locations for age
 | Booking Context | `src/contexts/booking-context.tsx` |
 | Toast Hook | `src/hooks/use-toast.ts` |
 | Alert Hook | `src/hooks/use-alert.tsx` |
+| Reservations Hook | `src/hooks/use-reservations.ts` |
 | Activity Service | `src/services/activityService.ts` |
 | Auth Service | `src/services/authService.ts` |
+| Reservation Service | `src/services/reservationService.ts` |
 | UI Components | `src/components/ui/` |
 | Global Styles | `src/app/globals.css` |
 | Tailwind Config | `tailwind.config.ts` |
@@ -655,6 +775,38 @@ import { useAlert } from '@/hooks/use-alert';
 
 const { showAlert } = useAlert();
 showAlert({ title: "Confirm", description: "Are you sure?" });
+```
+
+**Confirmation Dialog for Destructive Actions**:
+```typescript
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+
+const [showDialog, setShowDialog] = useState(false);
+
+<Dialog open={showDialog} onOpenChange={setShowDialog}>
+  <DialogContent>
+    <DialogHeader>
+      <DialogTitle>Confirm Action</DialogTitle>
+      <DialogDescription>This action cannot be undone.</DialogDescription>
+    </DialogHeader>
+    <DialogFooter>
+      <Button variant="outline" onClick={() => setShowDialog(false)}>Cancel</Button>
+      <Button variant="destructive" onClick={handleConfirm}>Confirm</Button>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>
+```
+
+**Status-Based Filtering**:
+```typescript
+const filtered = useMemo(() => {
+  return items.filter(item => {
+    if (filter === 'active') return item.status === 'confirmed' && isFuture(item);
+    if (filter === 'cancelled') return item.status === 'cancelled';
+    return true; // 'all'
+  });
+}, [items, filter]);
 ```
 
 ### Code Quality Checklist
