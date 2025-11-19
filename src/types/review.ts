@@ -12,6 +12,16 @@ export interface ReviewLike {
 }
 
 /**
+ * Review image - represents an image attached to a review
+ */
+export interface ReviewImageOut {
+  id: number;
+  review_id: number;
+  image_url: string;
+  uploaded_at: string;
+}
+
+/**
  * Review - represents a single review for a restaurant or tour
  */
 export interface Review {
@@ -24,7 +34,9 @@ export interface Review {
   rating: number; // 1-5 stars
   title: string; // Max 200 characters
   description: string; // Review text content
-  image_urls?: string[]; // URLs of uploaded review photos
+  images?: ReviewImageOut[]; // Array of review images (replaces image_urls)
+  image_urls?: string[]; // Deprecated: Use images array instead. Kept for backward compatibility
+  is_verified: boolean; // TRUE if review is linked to a reservation
   created_at: string; // ISO date string
   updated_at?: string; // ISO date string
   likes_count: number; // Total number of likes
@@ -73,5 +85,7 @@ export interface ReviewFilterOptions {
   min_rating?: number; // Filter by minimum rating (1-5)
   max_rating?: number; // Filter by maximum rating (1-5)
   sort_by?: 'newest' | 'oldest' | 'highest_rating' | 'lowest_rating' | 'most_liked';
+  page?: number; // Page number for pagination (1-based)
+  page_size?: number; // Number of reviews per page
 }
 
