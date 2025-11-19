@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { RouteGuard } from '@/components/auth/route-guard';
+import { useAuth } from '@/contexts/auth-context';
 import {
   Card,
   CardContent,
@@ -16,7 +17,8 @@ import BookingFilter, { BookingFilterType } from '@/components/booking/booking-f
 export default function RestaurantReservationsPage() {
   const params = useParams();
   const restaurantId = Number(params.id);
-  const { reservations, loading, error } = useRestaurantReservations(restaurantId);
+  const { token } = useAuth();
+  const { reservations, loading, error, cancelReservation } = useRestaurantReservations(restaurantId);
   const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
 
   // Filter reservations based on selected filter
@@ -140,6 +142,10 @@ export default function RestaurantReservationsPage() {
                 key={`${reservation.reservation_date}-${reservation.reservation_time}-${index}`}
                 reservation={reservation}
                 isTourist={false}
+                token={token || undefined}
+                onCancel={async (res) => {
+                  await cancelReservation(reservation);
+                }}
               />
             ))}
           </div>

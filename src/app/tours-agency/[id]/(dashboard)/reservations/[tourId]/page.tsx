@@ -284,6 +284,8 @@ export default function TourReservationsDetailPage() {
               <ReservationCard
                 key={index}
                 reservation={reservation}
+                isTourist={false}
+                token={token || undefined}
                 onCancel={async (res) => {
                   // Cast back to TourReservationOut for the cancelReservation function
                   await cancelReservation(res as any);

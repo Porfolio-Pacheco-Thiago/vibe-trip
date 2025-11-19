@@ -340,6 +340,7 @@ export default function ReservationCard({
         </div>
 
         {/* Cancel Button - only show if onCancel is provided and reservation is not cancelled */}
+        {/* Owners can cancel past reservations, but tourists cannot */}
         {onCancel && !isCancelledReservation && (
           <div className="pt-2 border-t">
             <Button
@@ -347,8 +348,8 @@ export default function ReservationCard({
               variant="outline"
               className="w-full gap-2 text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-50 disabled:cursor-not-allowed"
               onClick={handleCancelClick}
-              disabled={isCancelling || isPastReservation}
-              title={isPastReservation ? 'No se pueden cancelar reservas pasadas' : ''}
+              disabled={isCancelling || (isTourist && isPastReservation)}
+              title={isTourist && isPastReservation ? 'No se pueden cancelar reservas pasadas' : ''}
             >
               <Trash2 className="h-4 w-4" />
               {isCancelling ? 'Cancelando...' : 'Cancelar reserva'}
