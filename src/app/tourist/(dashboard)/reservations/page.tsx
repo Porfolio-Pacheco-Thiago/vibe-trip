@@ -22,6 +22,7 @@ export default function TouristReservationsPage() {
     return reservations.filter((res) => {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
       
+      // Filter by status first
       if (selectedFilter === 'active') {
         return resDate >= now && res.status === 'confirmed';
       } else if (selectedFilter === 'past') {
@@ -29,7 +30,7 @@ export default function TouristReservationsPage() {
       } else if (selectedFilter === 'cancelled') {
         return res.status === 'cancelled';
       }
-      return true; // 'all'
+      return true; // 'all' - show everything
     });
   }, [reservations, selectedFilter]);
 
@@ -133,11 +134,17 @@ export default function TouristReservationsPage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {filteredReservations.map((reservation, index) => (
               <ReservationCard
-                key={`${reservation.reservation_date}-${reservation.reservation_time}-${index}`}
-                reservation={reservation}
+                key={`${reservation.reservation_id}-${index}`}
+                reservation={{
+                  ...reservation,
+                  reservation_id: reservation.reservation_id,
+                  type: reservation.tour_id ? 'tour' : 'restaurant',
+                  status: reservation.status,
+                  cancelled_at: reservation.cancelled_at,
+                }}
                 isTourist={true}
                 token={token || undefined}
-                onCancel={async (res) => {
+                onCancel={async () => {
                   await cancelReservation(reservation);
                 }}
               />

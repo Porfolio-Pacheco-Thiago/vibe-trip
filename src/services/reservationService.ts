@@ -452,26 +452,33 @@ export async function cancelTourReservationByTourist(
 
 /**
  * Get all reservations for the authenticated tourist
- * GET /tourists/reservations/{tourist_id}
+ * GET /api/v1/tourists/reservations/{tourist_id}?reservation_status=confirmed|cancelled
  * 
- * This function fetches all active reservations (both restaurant and tour) for the current tourist.
+ * This function fetches all reservations (both restaurant and tour) for the current tourist.
  * The backend returns a combined list of reservations from both sources.
  * 
  * @param touristId - ID of the tourist user
  * @param token - Authentication token for the current user
+ * @param reservationStatus - Optional filter by status ('confirmed' | 'cancelled')
  * @returns Promise<TouristReservation[]> - Array of all tourist reservations
  * @throws Error if the request fails or the user is not authenticated
  */
 export async function getTouristReservations(
   touristId: number,
-  token: string
+  token: string,
+  reservationStatus?: 'confirmed' | 'cancelled'
 ): Promise<TouristReservation[]> {
   try {
-    const res = await safeFetch(
-      buildApiUrl(`/tourists/reservations/${touristId}`), 
-      {
+    const params = new URLSearchParams();
+    if (reservationStatus) {
+      params.append('reservation_status', reservationStatus);
+    }
+    const queryString = params.toString();
+    const url = buildApiUrl(`/tourists/reservations/${touristId}${queryString ? `?${queryString}` : ''}`);
+    
+    const res = await safeFetch(url, {
       method: 'GET',
-      headers: { 
+      headers: {
         'Authorization': `Bearer ${token}`,
         'Content-Type': 'application/json',
       },
