@@ -34,6 +34,7 @@ interface UseTourReservationsResult {
   error: string | null;
   selectTour: (tour: TourBasic | null) => void;
   refresh: () => Promise<void>;
+  cancelReservation: (reservation: TourReservationOut) => Promise<void>;
 }
 
 interface UseTouristReservationsResult {
@@ -41,6 +42,7 @@ interface UseTouristReservationsResult {
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
+  cancelReservation: (reservation: TouristReservation) => Promise<void>;
 }
 
 /**
@@ -96,20 +98,19 @@ export function useRestaurantReservations(
       }
 
       try {
-        // Call mocked cancellation service
+        // Call cancellation service with reservation ID
         await reservationService.cancelRestaurantReservation(
           reservation.restaurant_id,
-          reservation.reservation_date,
-          reservation.reservation_time,
+          reservation.id,
           token
         );
 
-        // Remove from local state
+        // Update local state - mark as cancelled instead of removing
         setReservations((prev) =>
-          prev.filter(
-            (r) =>
-              r.reservation_date !== reservation.reservation_date ||
-              r.reservation_time !== reservation.reservation_time
+          prev.map((r) =>
+            r.id === reservation.id
+              ? { ...r, status: 'cancelled', cancelled_at: new Date().toISOString() }
+              : r
           )
         );
 
@@ -245,6 +246,63 @@ export function useTourReservations(
     }
   }, [fetchTours, fetchTourReservations, selectedTour]);
 
+  const cancelReservation = useCallback(
+    async (reservation: TourReservationOut) => {
+      if (!token) {
+        toast({
+          title: 'Error',
+          description: 'No hay token de autenticación disponible',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      if (!selectedTour) {
+        toast({
+          title: 'Error',
+          description: 'No hay tour seleccionado',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      try {
+        // Call cancellation service with reservation ID
+        await reservationService.cancelTourReservation(
+          reservation.tour_id,
+          reservation.id,
+          token
+        );
+
+        // Update local state - mark as cancelled instead of removing
+        setReservations((prev) =>
+          prev.map((r) =>
+            r.id === reservation.id
+              ? { ...r, status: 'cancelled', cancelled_at: new Date().toISOString() }
+              : r
+          )
+        );
+
+        // Show success toast
+        toast({
+          title: 'Reserva cancelada',
+          description:
+            'La reserva ha sido cancelada exitosamente. El horario está disponible nuevamente.',
+          variant: 'default',
+        });
+      } catch (err) {
+        toast({
+          title: 'Error al cancelar',
+          description:
+            err instanceof Error ? err.message : 'No se pudo cancelar la reserva',
+          variant: 'destructive',
+        });
+        throw err; // Re-throw to allow component to handle it
+      }
+    },
+    [token, selectedTour]
+  );
+
   return {
     tours,
     selectedTour,
@@ -253,6 +311,7 @@ export function useTourReservations(
     error,
     selectTour,
     refresh,
+    cancelReservation,
   };
 }
 
@@ -327,10 +386,70 @@ export function useTouristReservations(): UseTouristReservationsResult {
     }
   }, [fetchReservations, touristId]);
 
+  const cancelReservation = useCallback(
+    async (reservation: TouristReservation) => {
+      if (!token) {
+        toast({
+          title: 'Error',
+          description: 'No hay token de autenticación disponible',
+          variant: 'destructive',
+        });
+        return;
+      }
+
+      try {
+        // Determine if it's a restaurant or tour reservation
+        const isRestaurant = !!reservation.restaurant_id;
+        
+        // Call appropriate cancellation service
+        if (isRestaurant) {
+          await reservationService.cancelRestaurantReservationByTourist(
+            reservation.reservation_id,
+            token
+          );
+        } else if (reservation.tour_id) {
+          await reservationService.cancelTourReservationByTourist(
+            reservation.reservation_id,
+            token
+          );
+        } else {
+          throw new Error('Tipo de reserva desconocido');
+        }
+
+        // Update local state - mark as cancelled instead of removing
+        setReservations((prev) =>
+          prev.map((r) =>
+            r.reservation_id === reservation.reservation_id
+              ? { ...r, status: 'cancelled', cancelled_at: new Date().toISOString() }
+              : r
+          )
+        );
+
+        // Show success toast
+        toast({
+          title: 'Reserva cancelada',
+          description:
+            'La reserva ha sido cancelada exitosamente. El horario está disponible nuevamente.',
+          variant: 'default',
+        });
+      } catch (err) {
+        toast({
+          title: 'Error al cancelar',
+          description:
+            err instanceof Error ? err.message : 'No se pudo cancelar la reserva',
+          variant: 'destructive',
+        });
+        throw err; // Re-throw to allow component to handle it
+      }
+    },
+    [token]
+  );
+
   return {
     reservations,
     loading,
     error,
     refresh: fetchReservations,
+    cancelReservation,
   };
 }
