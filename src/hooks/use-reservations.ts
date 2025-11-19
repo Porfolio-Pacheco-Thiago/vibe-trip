@@ -486,5 +486,6 @@ export function useTouristReservations(): UseTouristReservationsResult {
     loading,
     error,
     refresh: fetchReservations,
+    cancelReservation,
   };
 }
