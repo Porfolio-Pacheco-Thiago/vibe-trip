@@ -1,15 +1,24 @@
 import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
+export type ReservationStatus = 'confirmed' | 'cancelled';
+
 export interface RestaurantReservationOut {
-  id?: number;
-  user_id: number,
-  restaurant_id: number,
-  reservation_date: string,
-  reservation_time: string,
-  attendees: number,
-  status?: 'confirmed' | 'cancelled';
-  cancelled_at?: string | null;
+  id: number;
+  user_id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  restaurant_id: number;
+  reservation_date: string;
+  reservation_time: string;
+  reservation_duration: number;
+  attendees: number;
+  special_requests?: string;
+  review_id?: number;
+  status: ReservationStatus;
+  cancelled_at?: string;
 }
 
 export interface RestaurantReservation {
@@ -22,14 +31,21 @@ export interface RestaurantReservation {
 }
 
 export interface TourReservationOut {
-  id?: number;
-  tourist_id: number,
-  tour_id: number,
-  reservation_date: string,
-  reservation_time: string,
-  attendees: number,
-  status?: 'confirmed' | 'cancelled';
-  cancelled_at?: string | null;
+  id: number;
+  tourist_id: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  tour_id: number;
+  reservation_date: string;
+  reservation_time: string;
+  reservation_duration: number;
+  attendees: number;
+  special_requests?: string;
+  review_id?: number;
+  status: ReservationStatus;
+  cancelled_at?: string;
 }
 
 export interface TourReservation {
@@ -63,8 +79,8 @@ export interface TouristReservation {
   attendees: number;
   tour_id?: number;
   restaurant_id?: number;
-  status: 'confirmed' | 'cancelled';
-  cancelled_at: string | null;
+  status: ReservationStatus;
+  cancelled_at?: string;
 }
 
 // Helper para normalizar errores de red
@@ -77,10 +93,10 @@ async function safeFetch(input: RequestInfo, init?: RequestInit) {
 }
 
 /**
- * Get reservations for a restaurant
+ * Get confirmed reservations for a restaurant
  * GET /restaurants/reservations/{restaurant_id}
  */
-export async function getRestaurantReservations(
+async function getRestaurantConfirmedReservations(
   restaurantId: number,
   token: string
 ): Promise<RestaurantReservationOut[]> {
@@ -117,10 +133,70 @@ export async function getRestaurantReservations(
 }
 
 /**
- * Get reservations for a specific tour
+ * Get cancelled reservations for a restaurant
+ * GET /restaurants/reservations/{restaurant_id}/cancelled
+ */
+async function getRestaurantCancelledReservations(
+  restaurantId: number,
+  token: string
+): Promise<RestaurantReservationOut[]> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/reservations/${restaurantId}/cancelled`), 
+      {
+      method: 'GET',
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        return [];
+      }
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al obtener las reservas canceladas (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Get all reservations for a restaurant (confirmed + cancelled)
+ * Combines results from both endpoints
+ */
+export async function getRestaurantReservations(
+  restaurantId: number,
+  token: string
+): Promise<RestaurantReservationOut[]> {
+  try {
+    const [confirmed, cancelled] = await Promise.all([
+      getRestaurantConfirmedReservations(restaurantId, token),
+      getRestaurantCancelledReservations(restaurantId, token),
+    ]);
+    
+    return [...confirmed, ...cancelled];
+  } catch (error) {
+    throw error;
+  }
+}
+
+/**
+ * Get confirmed reservations for a specific tour
  * GET /tours/reservations/{tour_id}
  */
-export async function getTourReservations(
+async function getTourConfirmedReservations(
   tourId: number,
   token: string
 ): Promise<TourReservationOut[]> {
@@ -157,30 +233,32 @@ export async function getTourReservations(
 }
 
 /**
- * Cancel a restaurant reservation
- * POST /api/v1/restaurants/reservations/{reservation_id}/cancel
+ * Get cancelled reservations for a specific tour
+ * GET /tours/reservations/{tour_id}/cancelled
  */
-export async function cancelRestaurantReservation(
-  reservationId: number,
+async function getTourCancelledReservations(
+  tourId: number,
   token: string
-): Promise<{ message: string; reservation_id: number; cancelled_at: string }> {
+): Promise<TourReservationOut[]> {
   try {
     const res = await safeFetch(
-      buildApiUrl(`/restaurants/reservations/${reservationId}/cancel`),
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-      }
-    );
+      buildApiUrl(`/tours/reservations/${tourId}/cancelled`), 
+    {
+      method: 'GET',
+      headers: { 
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+    });
 
     if (!res.ok) {
+      if (res.status === 404) {
+        return [];
+      }
       const errorData = await res.json().catch(() => null);
       const errorMessage = extractErrorMessageFromResponse(
         errorData,
-        `Error al cancelar la reserva (${res.status})`
+        `Error al obtener las reservas canceladas del tour (${res.status})`
       );
       throw new Error(errorMessage);
     }
@@ -195,19 +273,81 @@ export async function cancelRestaurantReservation(
 }
 
 /**
- * Cancel a tour reservation
- * POST /api/v1/tours/reservations/{reservation_id}/cancel
+ * Get all reservations for a specific tour (confirmed + cancelled)
+ * Combines results from both endpoints
  */
-export async function cancelTourReservation(
+export async function getTourReservations(
+  tourId: number,
+  token: string
+): Promise<TourReservationOut[]> {
+  try {
+    const [confirmed, cancelled] = await Promise.all([
+      getTourConfirmedReservations(tourId, token),
+      getTourCancelledReservations(tourId, token),
+    ]);
+    
+    return [...confirmed, ...cancelled];
+  } catch (error) {
+    throw error;
+  }
+}
+
+/**
+ * Cancel a restaurant reservation
+ * POST /restaurants/reservations/{restaurant_id}/{reservation_id}/cancel (for owners)
+ * 
+ * Marks the reservation as cancelled without deleting it
+ */
+export async function cancelRestaurantReservation(
+  restaurantId: number,
   reservationId: number,
   token: string
-): Promise<{ message: string; reservation_id: number; cancelled_at: string }> {
+): Promise<void> {
   try {
     const res = await safeFetch(
-      buildApiUrl(`/tours/reservations/${reservationId}/cancel`),
+      buildApiUrl(`/restaurants/reservations/${restaurantId}/${reservationId}/cancel`), 
       {
         method: 'POST',
-        headers: {
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al cancelar la reserva (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Cancel a tour reservation
+ * POST /tours/reservations/{tour_id}/{reservation_id}/cancel (for owners)
+ * 
+ * Marks the reservation as cancelled without deleting it
+ */
+export async function cancelTourReservation(
+  tourId: number,
+  reservationId: number,
+  token: string
+): Promise<void> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/tours/reservations/${tourId}/${reservationId}/cancel`), 
+      {
+        method: 'POST',
+        headers: { 
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
@@ -222,8 +362,86 @@ export async function cancelTourReservation(
       );
       throw new Error(errorMessage);
     }
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
 
-    return await res.json();
+/**
+ * Cancel a restaurant reservation (tourist perspective)
+ * POST /restaurants/reservations/{reservation_id}/cancel
+ * 
+ * Marks the reservation as cancelled without deleting it
+ * Only the tourist who made the reservation can cancel it
+ * Reservation must be at least 24 hours in the future
+ */
+export async function cancelRestaurantReservationByTourist(
+  reservationId: number,
+  token: string
+): Promise<void> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/reservations/${reservationId}/cancel`), 
+      {
+        method: 'POST',
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al cancelar la reserva (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Cancel a tour reservation (tourist perspective)
+ * POST /tours/reservations/{reservation_id}/cancel
+ * 
+ * Marks the reservation as cancelled without deleting it
+ * Only the tourist who made the reservation can cancel it
+ * Reservation must be at least 24 hours in the future
+ */
+export async function cancelTourReservationByTourist(
+  reservationId: number,
+  token: string
+): Promise<void> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/tours/reservations/${reservationId}/cancel`), 
+      {
+        method: 'POST',
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al cancelar la reserva del tour (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
   } catch (error) {
     if (error instanceof TypeError) {
       throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
@@ -292,5 +510,7 @@ export const reservationService = {
   getTourReservations,
   cancelRestaurantReservation,
   cancelTourReservation,
+  cancelRestaurantReservationByTourist,
+  cancelTourReservationByTourist,
   getTouristReservations,
 };

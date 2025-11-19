@@ -2,6 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import {
   Dialog,
@@ -29,6 +30,7 @@ import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
 import ReviewInput from '@/components/reviews/review-input';
 import type { ReviewCreate } from '@/types/review';
+import type { ReservationStatus } from '@/services/reservationService';
 
 export interface Reservation {
   id?: number; // Reservation ID from backend (for owner view)
@@ -41,8 +43,8 @@ export interface Reservation {
   reservation_time: string;
   attendees: number;
   type?: 'restaurant' | 'tour';
-  status?: 'confirmed' | 'cancelled';
-  cancelled_at?: string | null;
+  status?: ReservationStatus;
+  cancelled_at?: string;
 }
 
 export default function ReservationCard({
@@ -72,6 +74,7 @@ export default function ReservationCard({
 
   const reservationDate = new Date(`${reservation.reservation_date}T${reservation.reservation_time}`);
   const isPastReservation = reservationDate < new Date(); // Check if reservation is in the past
+  const isCancelledReservation = reservation.status === 'cancelled'; // Check if reservation is cancelled
 
   const handleCancelClick = () => {
     if (!onCancel || isCancelling) return;
@@ -265,11 +268,11 @@ export default function ReservationCard({
                   )}
                 </div>
               </div>
-              <p className="text-sm text-muted-foreground">
-                {reservation.restaurant_id || reservation.type === 'restaurant' 
-                  ? 'Restaurante' 
-                  : 'Tour'}
-              </p>
+              {isCancelledReservation && (
+                <Badge variant="destructive" className="ml-2 flex-shrink-0">
+                  Cancelada
+                </Badge>
+              )}
             </div>
           </CardHeader>
           {reservation.status === 'cancelled' && (
@@ -293,6 +296,11 @@ export default function ReservationCard({
               <CardTitle className="text-lg">
                 Reserva de usuario con id: #{reservation.user_id || reservation.tourist_id}
               </CardTitle>
+              {isCancelledReservation && (
+                <Badge variant="destructive" className="mt-1">
+                  Cancelada
+                </Badge>
+              )}
             </div>
           </div>
         </CardHeader>
@@ -331,8 +339,8 @@ export default function ReservationCard({
           </span>
         </div>
 
-        {/* Cancel Button - only show for tourists if onCancel is provided and reservation is confirmed */}
-        {isTourist && onCancel && reservation.status !== 'cancelled' && (
+        {/* Cancel Button - only show if onCancel is provided and reservation is not cancelled */}
+        {onCancel && !isCancelledReservation && (
           <div className="pt-2 border-t">
             <Button
               size="sm"
@@ -349,7 +357,7 @@ export default function ReservationCard({
         )}
 
         {/* Leave Review Button - only show for tourists with past reservations */}
-        {isTourist && user?.role === 'tourist' && getReservationId() && isPastReservation && (
+        {isTourist && user?.role === 'tourist' && getReservationId() && isPastReservation && !isCancelledReservation && (
           <div className={onCancel ? 'pt-2' : 'pt-2 border-t'}>
             {checkingReview ? (
               <Button
