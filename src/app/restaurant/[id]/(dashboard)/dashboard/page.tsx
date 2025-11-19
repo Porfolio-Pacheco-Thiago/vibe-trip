@@ -2,6 +2,7 @@
 
 import { useParams } from 'next/navigation';
 import { useAuth } from '@/contexts/auth-context';
+import { useEffect, useState, useMemo } from 'react';
 import Link from 'next/link';
 import {
   DollarSign,
@@ -17,14 +18,47 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { useRestaurantReservations } from '@/hooks/use-reservations';
+import { reviewService } from '@/services/reviewService';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
 export default function RestaurantDashboard() {
   const params = useParams();
   const establishmentId = Number(params.id);
-  const { user } = useAuth();
+  const { user, token } = useAuth();
 
   // Check if user is a company
   const isCompanyUser = user?.role === 'company';
+
+  // Get real reservation data
+  const { reservations, loading: reservationsLoading } = useRestaurantReservations(establishmentId);
+  
+  // State for reviews
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [averageRating, setAverageRating] = useState<number>(0);
+
+  // Fetch reviews to calculate average rating
+  useEffect(() => {
+    async function fetchReviews() {
+      if (!token || !establishmentId) {
+        setReviewsLoading(false);
+        return;
+      }
+
+      try {
+        setReviewsLoading(true);
+        const response = await reviewService.getRestaurantReviews(establishmentId, undefined, token);
+        setAverageRating(response.summary.average_rating);
+      } catch (error) {
+        console.error('Error fetching reviews:', error);
+        setAverageRating(0);
+      } finally {
+        setReviewsLoading(false);
+      }
+    }
+
+    fetchReviews();
+  }, [establishmentId, token]);
 
   const renderMockBadge = (label = 'Maquetado') => (
     <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
@@ -32,15 +66,28 @@ export default function RestaurantDashboard() {
     </Badge>
   );
 
-  // Mock data - reemplazar con llamada a API
-  const dashboardStats = {
-    totalRevenue: 12500.0,
-    totalBookings: 145,
-    averageRating: 4.7,
-    activeActivities: 8,
-    pendingReservations: 12,
-    upcomingBookings: 24,
-  };
+  // Calculate real stats from reservations
+  const dashboardStats = useMemo(() => {
+    const now = new Date();
+    
+    // Total bookings (all reservations)
+    const totalBookings = reservations.length;
+    
+    // Pending reservations (confirmed and future)
+    const pendingReservations = reservations.filter((res) => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return res.status === 'confirmed' && resDate >= now;
+    }).length;
+
+    return {
+      totalRevenue: 12500.0, // Keep mock for now - revenue calculation would need payment data
+      totalBookings,
+      averageRating,
+      activeActivities: 8, // Keep mock for now
+      pendingReservations,
+      upcomingBookings: 24, // Keep mock for now
+    };
+  }, [reservations, averageRating]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -86,13 +133,20 @@ export default function RestaurantDashboard() {
           <CardContent>
             <div className="flex items-center gap-2">
               <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                {dashboardStats.totalBookings}
+                {reservationsLoading ? (
+                  <LoadingSpinner size="sm" />
+                ) : (
+                  dashboardStats.totalBookings
+                )}
               </div>
-              {renderMockBadge()}
             </div>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
-              {dashboardStats.pendingReservations} pendientes {renderMockBadge()}
-            </p>
+            <div className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+              {reservationsLoading ? (
+                <LoadingSpinner size="sm" />
+              ) : (
+                `${dashboardStats.pendingReservations} pendientes`
+              )}
+            </div>
           </CardContent>
         </Card>
 
@@ -111,16 +165,31 @@ export default function RestaurantDashboard() {
             <CardContent>
               <div className="flex items-end gap-2">
                 <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                  {dashboardStats.averageRating}
+                  {reviewsLoading ? (
+                    <LoadingSpinner size="sm" />
+                  ) : (
+                    dashboardStats.averageRating.toFixed(1)
+                  )}
                 </div>
                 <div className="text-sm text-gray-500 dark:text-gray-400 mb-1">
                   / 5.0
                 </div>
-                {renderMockBadge()}
               </div>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
-                Excelente desempeño {renderMockBadge()}
-              </p>
+              <div className="text-sm text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-2">
+                {reviewsLoading ? (
+                  <span className="text-muted-foreground">Cargando...</span>
+                ) : dashboardStats.averageRating >= 4.5 ? (
+                  'Excelente desempeño'
+                ) : dashboardStats.averageRating >= 4.0 ? (
+                  'Buen desempeño'
+                ) : dashboardStats.averageRating >= 3.0 ? (
+                  'Desempeño regular'
+                ) : dashboardStats.averageRating > 0 ? (
+                  'Necesita mejorar'
+                ) : (
+                  'Sin calificaciones aún'
+                )}
+              </div>
             </CardContent>
           </Card>
         </div>

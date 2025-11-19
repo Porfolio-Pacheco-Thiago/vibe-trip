@@ -1,3 +1,6 @@
+'use client';
+
+import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 
 interface LoadingSpinnerProps {
@@ -17,6 +20,12 @@ export function LoadingSpinner({
   showText = false,
   text = 'Cargando...',
 }: LoadingSpinnerProps) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
   const sizeMap = {
     xs: 16,
     sm: 24,
@@ -33,13 +42,26 @@ export function LoadingSpinner({
 
   const size_px = sizeMap[size];
 
+  // Prevent hydration mismatch by only rendering on client
+  if (!mounted) {
+    return (
+      <div className={cn('flex flex-col items-center justify-center gap-3', className)}>
+        <div 
+          className="animate-spin rounded-full border-2 border-current border-t-transparent"
+          style={{ width: size_px, height: size_px }}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-3', className)}>
+    <div className={cn('flex flex-col items-center justify-center gap-3', className)} suppressHydrationWarning>
       <svg
         className="spinner-container"
         viewBox="0 0 40 40"
         height={size_px}
         width={size_px}
+        suppressHydrationWarning
         style={
           {
             '--uib-size': `${size_px}px`,
@@ -69,9 +91,9 @@ export function LoadingSpinner({
         />
       </svg>
       {showText && (
-        <p className="text-sm text-muted-foreground font-medium">{text}</p>
+        <p className="text-sm text-muted-foreground font-medium" suppressHydrationWarning>{text}</p>
       )}
-      <style>{`
+      <style suppressHydrationWarning>{`
         .spinner-container {
           --uib-size: 40px;
           --uib-color: black;

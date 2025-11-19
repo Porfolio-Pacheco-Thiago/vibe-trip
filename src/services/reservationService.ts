@@ -312,10 +312,6 @@ export async function cancelRestaurantReservation(
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          reservation_date: reservationDate,
-          reservation_time: reservationTime,
-        }),
       }
     );
 
@@ -333,18 +329,6 @@ export async function cancelRestaurantReservation(
     }
     throw error;
   }
-  */
-
-  // MOCKED IMPLEMENTATION
-  // Simulate success - in real implementation, backend would:
-  // 1. Mark reservation as cancelled
-  // 2. Free up the time slot
-  // 3. Return gamification points if applicable
-  console.log(`[MOCKED] Cancelled restaurant reservation: ${restaurantId} on ${reservationDate} at ${reservationTime}`);
-  console.log('[MOCKED] Time slot is now available again');
-  console.log('[MOCKED] Gamification points returned to user (if applicable)');
-  
-  return Promise.resolve();
 }
 
 /**
@@ -367,10 +351,6 @@ export async function cancelTourReservation(
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          reservation_date: reservationDate,
-          reservation_time: reservationTime,
-        }),
       }
     );
 
@@ -468,18 +448,6 @@ export async function cancelTourReservationByTourist(
     }
     throw error;
   }
-  */
-
-  // MOCKED IMPLEMENTATION
-  // Simulate success - in real implementation, backend would:
-  // 1. Mark reservation as cancelled
-  // 2. Free up the time slot
-  // 3. Return gamification points if applicable
-  console.log(`[MOCKED] Cancelled tour reservation: ${tourId} on ${reservationDate} at ${reservationTime}`);
-  console.log('[MOCKED] Time slot is now available again');
-  console.log('[MOCKED] Gamification points returned to user (if applicable)');
-  
-  return Promise.resolve();
 }
 
 /**
