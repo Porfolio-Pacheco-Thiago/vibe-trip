@@ -81,21 +81,24 @@ export default function ReservationCard({
     setShowCancelDialog(true);
   };
 
-  const handleConfirmCancel = async (e?: React.MouseEvent) => {
-    e?.preventDefault();
-    e?.stopPropagation();
+  const handleConfirmCancel = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
     
     if (!onCancel || isCancelling) {
-      console.warn('Cannot cancel: onCancel missing or already cancelling');
+      console.warn('Cannot cancel: onCancel missing or already cancelling', { onCancel: !!onCancel, isCancelling });
       return;
     }
     
+    console.log('Starting cancellation...', { reservationId: reservation.id || reservation.reservation_id });
     setIsCancelling(true);
     try {
       await onCancel(reservation);
+      console.log('Cancellation successful');
       setShowCancelDialog(false);
       setIsCancelling(false);
     } catch (error) {
+      console.error('Cancellation error:', error);
       // Error handling is done in parent component
       // Keep dialog open so user can see the error and try again
       setIsCancelling(false);
@@ -395,8 +398,26 @@ export default function ReservationCard({
       </CardContent>
 
       {/* Cancellation Confirmation Dialog */}
-      <Dialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
-        <DialogContent>
+      <Dialog 
+        open={showCancelDialog} 
+        onOpenChange={(open) => {
+          if (!isCancelling) {
+            setShowCancelDialog(open);
+          }
+        }}
+      >
+        <DialogContent 
+          onPointerDownOutside={(e) => {
+            if (isCancelling) {
+              e.preventDefault();
+            }
+          }}
+          onInteractOutside={(e) => {
+            if (isCancelling) {
+              e.preventDefault();
+            }
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Confirmar cancelación</DialogTitle>
             <DialogDescription>
@@ -442,9 +463,10 @@ export default function ReservationCard({
             </Button>
             <Button
               variant="destructive"
-              onClick={(e) => handleConfirmCancel(e)}
+              onClick={handleConfirmCancel}
               disabled={isCancelling}
               type="button"
+              className="cursor-pointer"
             >
               {isCancelling ? (
                 <span className="flex items-center gap-2">
