@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Calendar, Clock, List, X } from 'lucide-react';
 
-export type BookingFilterType = 'all' | 'active' | 'past';
+export type BookingFilterType = 'all' | 'active' | 'past' | 'cancelled';
 
 interface BookingFilterProps {
   selectedFilter: BookingFilterType;
@@ -51,10 +51,11 @@ export default function BookingFilter({
         return (
           <Button
             key={filter.value}
+            type="button"
             variant={isSelected ? 'default' : 'outline'}
             size="sm"
             onClick={() => onFilterChange(filter.value)}
-            className="gap-2"
+            className="gap-2 cursor-pointer"
           >
             {filter.icon}
             {filter.label}
