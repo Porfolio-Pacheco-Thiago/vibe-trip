@@ -14,7 +14,6 @@ import { establishmentService, type ToursAgencyOut } from '@/services/establishm
 import { ownerService, type OwnerOut } from '@/services/ownerService';
 import dynamic from 'next/dynamic';
 import ReviewList from '@/components/reviews/review-list';
-import { getMockTourReviews } from '@/data/mock-reviews';
 import { buildImageUrl } from '@/lib/api-config';
 
 const ReadOnlyMap = dynamic(() => import('@/components/business/read-only-map'), { ssr: false });
@@ -307,7 +306,6 @@ export default function TourDetails({ tour }: TourDetailsProps) {
               <ReviewList
                 entityId={tour.id}
                 isTour={true}
-                initialData={getMockTourReviews(tour.id)}
                 showDeleteButton={false}
               />
             </section>

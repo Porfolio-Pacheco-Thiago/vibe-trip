@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Star, MessageSquare, Filter, X } from 'lucide-react';
+import { Star, MessageSquare, Filter, X, ShieldCheck, Loader2 } from 'lucide-react';
 import ReviewCard from './review-card';
 import ReviewInput from './review-input';
 import type { Review, ReviewListResponse, ReviewFilterOptions } from '@/types/review';
@@ -18,11 +18,11 @@ import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
 import { reviewService } from '@/services/reviewService';
 import { reviewMediaService } from '@/services/reviewMediaService';
+import { getErrorMessage } from '@/lib/error-handler';
 
 interface ReviewListProps {
   entityId: number; // Restaurant or tour ID
   isTour?: boolean;
-  initialData?: ReviewListResponse; // Mock data for now
   showDeleteButton?: boolean;
 }
 
@@ -31,13 +31,95 @@ type SortOption = 'newest' | 'oldest' | 'highest_rating' | 'lowest_rating' | 'mo
 export default function ReviewList({
   entityId,
   isTour = false,
-  initialData,
   showDeleteButton = false,
 }: ReviewListProps) {
   const { token, user, isLoggedIn } = useAuth();
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [selectedRating, setSelectedRating] = useState<number | undefined>(undefined);
-  const [reviews, setReviews] = useState<Review[]>(initialData?.reviews || []);
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const PAGE_SIZE = 10;
+
+  // Fetch reviews on mount and when filters change
+  useEffect(() => {
+    const fetchReviews = async () => {
+      setIsLoading(true);
+      setError(null);
+      setPage(1);
+      setHasMore(true);
+
+      try {
+        const filters: ReviewFilterOptions = {
+          sort_by: sortBy,
+          page: 1,
+          page_size: PAGE_SIZE,
+        };
+        if (selectedRating !== undefined) {
+          filters.min_rating = selectedRating;
+          filters.max_rating = selectedRating;
+        }
+
+        const response = isTour
+          ? await reviewService.getTourReviews(entityId, filters, token || undefined)
+          : await reviewService.getRestaurantReviews(entityId, filters, token || undefined);
+
+        setReviews(response.reviews);
+        setHasMore(response.reviews.length >= PAGE_SIZE && (response.total || 0) > response.reviews.length);
+      } catch (err) {
+        const message = getErrorMessage(err);
+        setError(message);
+        toast({
+          title: 'Error',
+          description: message,
+          variant: 'destructive',
+        });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchReviews();
+  }, [entityId, isTour, sortBy, selectedRating, token]);
+
+  // Load more reviews
+  const handleLoadMore = async () => {
+    if (isLoadingMore || !hasMore) return;
+
+    setIsLoadingMore(true);
+    try {
+      const nextPage = page + 1;
+      const filters: ReviewFilterOptions = {
+        sort_by: sortBy,
+        page: nextPage,
+        page_size: PAGE_SIZE,
+      };
+      if (selectedRating !== undefined) {
+        filters.min_rating = selectedRating;
+        filters.max_rating = selectedRating;
+      }
+
+      const response = isTour
+        ? await reviewService.getTourReviews(entityId, filters, token || undefined)
+        : await reviewService.getRestaurantReviews(entityId, filters, token || undefined);
+
+      setReviews((prev) => [...prev, ...response.reviews]);
+      setPage(nextPage);
+      setHasMore(response.reviews.length >= PAGE_SIZE && (response.total || 0) > reviews.length + response.reviews.length);
+    } catch (err) {
+      const message = getErrorMessage(err);
+      toast({
+        title: 'Error',
+        description: message,
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
 
   // Calculate summary from reviews (always derived from data, never hardcoded)
   const summary = useMemo(() => {
@@ -65,16 +147,41 @@ export default function ReviewList({
     };
   }, [reviews]);
 
-  // Filter and sort reviews
+  // Calculate verified/non-verified statistics
+  const verifiedStats = useMemo(() => {
+    const verified = reviews.filter((r) => r.is_verified);
+    const nonVerified = reviews.filter((r) => !r.is_verified);
+
+    const verifiedAvg = verified.length > 0
+      ? verified.reduce((sum, r) => sum + r.rating, 0) / verified.length
+      : 0;
+
+    const nonVerifiedAvg = nonVerified.length > 0
+      ? nonVerified.reduce((sum, r) => sum + r.rating, 0) / nonVerified.length
+      : 0;
+
+    return {
+      verified: {
+        count: verified.length,
+        average: Math.round(verifiedAvg * 10) / 10,
+      },
+      nonVerified: {
+        count: nonVerified.length,
+        average: Math.round(nonVerifiedAvg * 10) / 10,
+      },
+    };
+  }, [reviews]);
+
+  // Filter and sort reviews (client-side filtering is now handled by API, but keep for compatibility)
   const filteredAndSortedReviews = useMemo(() => {
     let filtered = [...reviews];
 
-    // Filter by exact rating
+    // Filter by exact rating (already filtered by API, but keep for client-side consistency)
     if (selectedRating !== undefined) {
       filtered = filtered.filter((r) => r.rating === selectedRating);
     }
 
-    // Sort
+    // Sort (already sorted by API, but keep for client-side consistency)
     filtered.sort((a, b) => {
       switch (sortBy) {
         case 'newest':
@@ -239,6 +346,7 @@ export default function ReviewList({
     }
 
     // Step 3: Add the review to the list (with or without photos)
+    // The backend already sets is_verified correctly based on reservation_id
     setReviews((prev) => [newReview, ...prev]);
   };
 
@@ -284,22 +392,72 @@ export default function ReviewList({
       <Card className="bg-gradient-to-br from-primary/5 via-background to-secondary/5 border-primary/20">
         <CardHeader>
           <div className="flex items-start justify-between gap-4 flex-wrap">
-            <div>
+            <div className="flex-1">
               <CardTitle className="text-2xl font-bold mb-2 flex items-center gap-2">
                 <MessageSquare className="w-6 h-6 text-primary" />
                 Reseñas
               </CardTitle>
-              {summary.total_reviews > 0 ? (
-                <div className="flex items-center gap-3 mt-2">
-                  <div className="flex items-center gap-1">
-                    {renderStars(Math.round(summary.average_rating))}
-                    <span className="ml-2 text-xl font-bold text-foreground">
-                      {summary.average_rating.toFixed(1)}
+              {isLoading ? (
+                <div className="flex items-center gap-2 mt-2">
+                  <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                  <span className="text-muted-foreground">Cargando reseñas...</span>
+                </div>
+              ) : error ? (
+                <div className="mt-2">
+                  <p className="text-destructive mb-2">{error}</p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setError(null);
+                      setIsLoading(true);
+                      // Trigger refetch via useEffect
+                      setPage(1);
+                    }}
+                  >
+                    Reintentar
+                  </Button>
+                </div>
+              ) : summary.total_reviews > 0 ? (
+                <div className="space-y-3 mt-2">
+                  {/* Overall Statistics */}
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <div className="flex items-center gap-1">
+                      {renderStars(Math.round(summary.average_rating))}
+                      <span className="ml-2 text-xl font-bold text-foreground">
+                        {summary.average_rating.toFixed(1)}
+                      </span>
+                    </div>
+                    <span className="text-muted-foreground">
+                      ({summary.total_reviews} {summary.total_reviews === 1 ? 'reseña' : 'reseñas'})
                     </span>
                   </div>
-                  <span className="text-muted-foreground">
-                    ({summary.total_reviews} {summary.total_reviews === 1 ? 'reseña' : 'reseñas'})
-                  </span>
+
+                  {/* Verified/Non-Verified Breakdown */}
+                  {verifiedStats.verified.count > 0 && (
+                    <div className="flex items-center gap-4 flex-wrap pt-2 border-t border-border/50">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-5 h-5 text-primary" />
+                        <div>
+                          <div className="text-sm text-muted-foreground">Reseñas verificadas</div>
+                          <div className="text-lg font-bold text-primary">
+                            {verifiedStats.verified.average.toFixed(1)} ⭐ ({verifiedStats.verified.count})
+                          </div>
+                        </div>
+                      </div>
+                      {verifiedStats.nonVerified.count > 0 && (
+                        <div className="flex items-center gap-2">
+                          <Star className="w-5 h-5 text-muted-foreground" />
+                          <div>
+                            <div className="text-sm text-muted-foreground">No verificadas</div>
+                            <div className="text-lg font-bold text-foreground">
+                              {verifiedStats.nonVerified.average.toFixed(1)} ⭐ ({verifiedStats.nonVerified.count})
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-muted-foreground mt-2">Aún no hay reseñas</p>
@@ -377,7 +535,30 @@ export default function ReviewList({
       )}
 
       {/* Reviews List */}
-      {filteredAndSortedReviews.length > 0 ? (
+      {isLoading ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <Loader2 className="w-8 h-8 animate-spin text-muted-foreground mx-auto mb-4" />
+            <p className="text-muted-foreground">Cargando reseñas...</p>
+          </CardContent>
+        </Card>
+      ) : error ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <p className="text-destructive mb-4">{error}</p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setError(null);
+                setIsLoading(true);
+                setPage(1);
+              }}
+            >
+              Reintentar
+            </Button>
+          </CardContent>
+        </Card>
+      ) : filteredAndSortedReviews.length > 0 ? (
         <div className="space-y-4">
           {filteredAndSortedReviews.map((review, index) => (
             <div
@@ -396,6 +577,27 @@ export default function ReviewList({
               />
             </div>
           ))}
+
+          {/* Load More Button */}
+          {hasMore && (
+            <div className="flex justify-center pt-4">
+              <Button
+                variant="outline"
+                onClick={handleLoadMore}
+                disabled={isLoadingMore}
+                className="gap-2"
+              >
+                {isLoadingMore ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Cargando...
+                  </>
+                ) : (
+                  'Cargar más reseñas'
+                )}
+              </Button>
+            </div>
+          )}
         </div>
       ) : summary.total_reviews === 0 ? (
         <Card>
