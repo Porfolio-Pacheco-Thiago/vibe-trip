@@ -15,7 +15,6 @@ This is a summary of the main development guide. Refer to the full document for 
 3.  **Use Centralized Notification Systems (CRITICAL)**:
     - **Toasts**: For brief, non-blocking notifications (e.g., "Success!"), use the `toast()` function from the `src/hooks/use-toast.ts` hook.
     - **Alerts**: For confirmation dialogs that require user interaction, use the `showAlert()` function from the `src/hooks/use-alert.tsx` hook.
-    - **Confirmation Dialogs**: For destructive actions (delete, cancel), use the `Dialog` component from `src/components/ui/dialog.tsx` with proper confirmation flow.
     - **DO NOT create new alert or toast components.**
 
 ## 3. Key Architectural Patterns
@@ -34,15 +33,12 @@ This is a summary of the main development guide. Refer to the full document for 
 - **Composite Components**:
     - **Cards (`ActivityCardList`)**: Composed of smaller parts (image carousel, content, buttons). Use props to control variants (e.g., `showEditButton`).
     - **Filters (`PriceFilter`)**: Are "controlled components." They receive their state and update functions via props from the parent page.
-    - **Confirmation Dialogs (`ReservationCard`)**: For destructive actions, use `Dialog` component with clear title, description, and action buttons. Always disable buttons during processing.
-    - **Status-Based Filtering**: Combine status checks (confirmed/cancelled) with date/time logic when filtering items. Use status badges to visually indicate state.
 
 ## 4. Quick Reference Locations
 
 - **UI Components**: `src/components/ui/`
 - **Global Styles & Colors**: `src/app/globals.css`
 - **Notification Hooks**: `src/hooks/use-toast.ts` & `src/hooks/use-alert.tsx`
-- **Reservation Hooks**: `src/hooks/use-reservations.ts`
-- **API Services**: `src/services/` (includes `reservationService.ts`)
+- **API Services**: `src/services/`
 - **Page-level Components**: `src/components/{feature-name}/`
-- **Full Guide**: `.github/instructions/agent.instructions.md`
+- **Full Guide**: `.github/instructions/VibeTripInstrucciones.instructions.md`

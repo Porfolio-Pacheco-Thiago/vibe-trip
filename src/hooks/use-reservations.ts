@@ -42,7 +42,6 @@ interface UseTouristReservationsResult {
   loading: boolean;
   error: string | null;
   refresh: () => Promise<void>;
-  cancelReservation: (reservation: TouristReservation) => Promise<void>;
 }
 
 /**
@@ -450,6 +449,5 @@ export function useTouristReservations(): UseTouristReservationsResult {
     loading,
     error,
     refresh: fetchReservations,
-    cancelReservation,
   };
 }
