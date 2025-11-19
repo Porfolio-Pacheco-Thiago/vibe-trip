@@ -96,7 +96,7 @@ interface BusinessProfile {
     videos: File[];
   };
   capacity?: number;
-  duration?: number; // in minutes
+  duration?: number; // in hours
   menuPdf?: File | null;
   menuPdfUrl?: string;
   horarios?: HorarioBloque[];
@@ -1776,10 +1776,10 @@ export default function BusinessProfileEditor() {
                   
                   <div className="w-full">
                     <div className="flex items-center justify-between mb-1.5">
-                      <Label htmlFor="duration">Duración promedio de la visita (minutos)</Label>
+                      <Label htmlFor="duration">Duración promedio de la visita (horas)</Label>
                       {profile.duration && profile.duration > 0 && (
                         <Badge variant="outline" className="text-blue-600 border-blue-300 bg-blue-50">
-                          ✓ {profile.duration} minutos
+                          ✓ {profile.duration} horas
                         </Badge>
                       )}
                     </div>
@@ -1788,14 +1788,15 @@ export default function BusinessProfileEditor() {
                       <Input
                         id="duration"
                         type="number"
-                        min="10"
-                        max="480"
+                        min="1"
+                        max="8"
+                        step="1"
                         value={profile.duration || ''}
                         onChange={(e) => handleInputChange("duration", e.target.value ? Number(e.target.value) : undefined)}
-                        placeholder="Ej: 90"
+                        placeholder="Ej: 1"
                         className="mt-1.5 w-full"
                       />
-                      <p className="mt-1 text-xs text-muted-foreground">Duración promedio de la visita de un cliente en tu restaurante</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Duración promedio de la visita de un cliente en tu restaurante (en horas)</p>
                     </div>
                   </div>
 
