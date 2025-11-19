@@ -3,6 +3,7 @@
 
 import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
+import type { Review } from '@/types/review';
 
 // Helper for safe fetch
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -18,49 +19,52 @@ export interface ReviewImageOut {
   id: number;
   review_id: number;
   image_url: string;
-  filename: string;
+  original_filename: string;
   file_size: number;
   mime_type: string;
   uploaded_at: string;
 }
 
-export interface ReviewImageUploadResponse {
-  id: number;
-  review_id: number;
-  image_url: string;
-  filename: string;
-}
-
 export interface PhotoUploadResult {
   success: boolean;
-  imageUrl?: string;
-  filename: string;
+  imageUrls?: string[];
+  filenames: string[];
   error?: string;
 }
 
 export const reviewMediaService = {
   /**
-   * Upload a single photo for a review
+   * Upload multiple photos for a review in a single batch request
    * POST /api/v1/reviews/{review_id}/images
    * 
+   * Backend accepts multiple files in one request using the 'files' parameter (plural).
+   * Returns the complete updated Review object with all images.
+   * 
    * @param reviewId - Review ID
-   * @param file - Image file to upload
+   * @param files - Array of image files to upload
    * @param token - Auth token (required)
-   * @param isTour - Whether this is a tour review
-   * @returns Promise with upload response
+   * @returns Promise with the updated review object
    */
-  uploadImage: async (
+  uploadMultipleImages: async (
     reviewId: number,
-    file: File,
+    files: File[],
     token: string,
-    isTour: boolean = false
-  ): Promise<ReviewImageUploadResponse> => {
+  ): Promise<PhotoUploadResult> => {
+    if (files.length === 0) {
+      return {
+        success: true,
+        imageUrls: [],
+        filenames: [],
+      };
+    }
+
     const formData = new FormData();
-    formData.append('file', file);
     
-    // Endpoint pattern: /restaurants/{restaurant_id}/reviews/{review_id}/images
-    // or /tours/{tour_id}/reviews/{review_id}/images
-    // For now, we'll use a generic endpoint until backend is ready
+    // Backend expects 'files' (plural) parameter with multiple files
+    files.forEach((file) => {
+      formData.append('files', file);
+    });
+    
     const endpoint = `/reviews/${reviewId}/images`;
     
     const res = await safeFetch(
@@ -84,61 +88,21 @@ export const reviewMediaService = {
     if (!res.ok) {
       const msg = extractErrorMessageFromResponse(
         responseData,
-        res.statusText || 'Error al subir imagen'
+        res.statusText || 'Error al subir imágenes'
       );
       throw new Error(msg);
     }
     
-    return responseData as ReviewImageUploadResponse;
-  },
-
-  /**
-   * Upload multiple photos for a review
-   * Handles partial failures gracefully
-   * 
-   * @param reviewId - Review ID
-   * @param files - Array of image files to upload
-   * @param token - Auth token (required)
-   * @param isTour - Whether this is a tour review
-   * @returns Promise with array of upload results (success/failure for each)
-   */
-  uploadMultipleImages: async (
-    reviewId: number,
-    files: File[],
-    token: string,
-    isTour: boolean = false
-  ): Promise<PhotoUploadResult[]> => {
-    const results: PhotoUploadResult[] = [];
+    // Backend returns the complete Review object (ReviewOut) with 'images' array
+    // We need to extract image URLs from the images array
+    const backendReview = responseData as any;
+    const imageUrls = backendReview.images?.map((img: ReviewImageOut) => img.image_url) || [];
     
-    // Upload images sequentially to avoid overwhelming the server
-    for (const file of files) {
-      try {
-        const response = await reviewMediaService.uploadImage(
-          reviewId,
-          file,
-          token,
-          isTour
-        );
-        
-        results.push({
-          success: true,
-          imageUrl: response.image_url,
-          filename: file.name,
-        });
-      } catch (error) {
-        const errorMessage = error instanceof Error 
-          ? error.message 
-          : 'Error desconocido al subir la imagen';
-        
-        results.push({
-          success: false,
-          filename: file.name,
-          error: errorMessage,
-        });
-      }
-    }
-    
-    return results;
+    return {
+      success: true,
+      imageUrls: imageUrls,
+      filenames: files.map(f => f.name),
+    };
   },
 
   /**

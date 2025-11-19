@@ -261,10 +261,37 @@ export function useTourReservations(
  * Fetches all reservations (both restaurant and tour) for the authenticated tourist
  */
 export function useTouristReservations(): UseTouristReservationsResult {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [reservations, setReservations] = useState<TouristReservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [touristId, setTouristId] = useState<number | null>(null);
+
+  // Fetch tourist ID from auth/me endpoint
+  useEffect(() => {
+    async function fetchTouristId() {
+      if (!token || user?.role !== 'tourist') {
+        setTouristId(null);
+        return;
+      }
+
+      try {
+        // Import authService dynamically to avoid circular dependencies
+        const { authService } = await import('@/services/authService');
+        const profile = await authService.getCurrentProfile(token);
+        if (profile && typeof profile === 'object') {
+          const profileData = profile as Record<string, unknown>;
+          const id = profileData.id as number;
+          setTouristId(id);
+        }
+      } catch (err) {
+        console.error('Error fetching tourist ID:', err);
+        setError('Error al obtener ID de turista');
+      }
+    }
+
+    fetchTouristId();
+  }, [token, user]);
 
   const fetchReservations = useCallback(async () => {
     if (!token) {
@@ -273,10 +300,15 @@ export function useTouristReservations(): UseTouristReservationsResult {
       return;
     }
 
+    if (!touristId) {
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
-      const response = await reservationService.getTouristReservations(token);
+      const response = await reservationService.getTouristReservations(touristId, token);
 
       // Return all reservations - let component handle filtering
       setReservations(response);
@@ -287,11 +319,13 @@ export function useTouristReservations(): UseTouristReservationsResult {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [touristId, token]);
 
   useEffect(() => {
-    fetchReservations();
-  }, [fetchReservations]);
+    if (touristId) {
+      fetchReservations();
+    }
+  }, [fetchReservations, touristId]);
 
   return {
     reservations,

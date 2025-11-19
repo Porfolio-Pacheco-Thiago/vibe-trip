@@ -2,6 +2,15 @@
 import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
 
+// Helper for safe fetch with error handling
+async function safeFetch(input: RequestInfo, init?: RequestInit) {
+  try {
+    return await fetch(input, init);
+  } catch (err) {
+    throw new Error('El servidor no responde. Intente más tarde.');
+  }
+}
+
 export interface TourIn {
   title: string;
   description?: string;
@@ -146,7 +155,7 @@ export const tourService = {
       
       console.log('🔍 Fetching tours from:', url.toString());
       
-      const res = await fetch(url.toString(), {
+      const res = await safeFetch(url.toString(), {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
       });
@@ -198,7 +207,7 @@ export const tourService = {
       const listUrl = buildApiUrl(`/tours/agency/${agencyId}`);
       console.log('🔍 Fetching agency tours from:', listUrl);
       
-      const res = await fetch(listUrl, {
+      const res = await safeFetch(listUrl, {
         method: 'GET',
         headers: { 
           'Content-Type': 'application/json',
@@ -242,7 +251,7 @@ export const tourService = {
 
   // GET /api/v1/tours/{id} - Obtiene un tour por ID
   getTourById: async (id: number): Promise<TourOut> => {
-    const res = await fetch(buildApiUrl(`/tours/${id}`), {
+    const res = await safeFetch(buildApiUrl(`/tours/${id}`), {
       method: 'GET',
       headers: { 'Content-Type': 'application/json' },
     });
@@ -277,7 +286,7 @@ export const tourService = {
     
     console.log('🔵 Creating tour:', { tour, agencyId, url: url.toString() });
     
-    const res = await fetch(url.toString(), {
+    const res = await safeFetch(url.toString(), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -327,7 +336,7 @@ export const tourService = {
     tour: Partial<TourIn>,
     token: string
   ): Promise<TourOut> => {
-    const res = await fetch(buildApiUrl(`/tours/${id}`), {
+    const res = await safeFetch(buildApiUrl(`/tours/${id}`), {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -505,7 +514,7 @@ export const tourService = {
       // First try to get existing availability to determine if we should POST or PUT
       let method = 'POST';
       try {
-        const getRes = await fetch(buildApiUrl(`/tours/${tourId}/availability`), {
+        const getRes = await safeFetch(buildApiUrl(`/tours/${tourId}/availability`), {
           method: 'GET',
           headers: {
             'Content-Type': 'application/json',
@@ -522,7 +531,7 @@ export const tourService = {
         method = 'POST';
       }
 
-      const res = await fetch(buildApiUrl(`/tours/${tourId}/availability`), {
+      const res = await safeFetch(buildApiUrl(`/tours/${tourId}/availability`), {
         method: method,
         headers: {
           'Content-Type': 'application/json',
@@ -560,7 +569,7 @@ export const tourService = {
         headers['Authorization'] = `Bearer ${token}`;
       }
       
-      const res = await fetch(buildApiUrl(`/tours/${tourId}/availability`), {
+      const res = await safeFetch(buildApiUrl(`/tours/${tourId}/availability`), {
         method: 'GET',
         headers,
       });
