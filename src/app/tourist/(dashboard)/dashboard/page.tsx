@@ -1,5 +1,6 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import {
   DollarSign,
@@ -14,9 +15,12 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { useTouristReservations } from '@/hooks/use-reservations';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
 export default function TouristDashboard() {
   const { user } = useAuth();
+  const { reservations, loading } = useTouristReservations();
 
   const renderMockBadge = (label = 'Maquetado') => (
     <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
@@ -24,12 +28,26 @@ export default function TouristDashboard() {
     </Badge>
   );
 
-  // Mock data - reemplazar con llamada a API
-  const dashboardStats = {
-    upcomingReservations: 3,
-    totalExperiences: 12,
-    accumulatedPoints: 450,
-  };
+  // Calculate real stats from reservations
+  const dashboardStats = useMemo(() => {
+    const now = new Date();
+    
+    const upcomingReservations = reservations.filter((res) => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return res.status === 'confirmed' && resDate >= now;
+    }).length;
+
+    const totalExperiences = reservations.filter((res) => {
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return res.status === 'confirmed' && resDate < now;
+    }).length;
+
+    return {
+      upcomingReservations,
+      totalExperiences,
+      accumulatedPoints: 450, // Keep mock for now
+    };
+  }, [reservations]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -50,12 +68,15 @@ export default function TouristDashboard() {
           <CardContent>
             <div className="flex items-center gap-2">
               <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                {dashboardStats.upcomingReservations}
+                {loading ? (
+                  <LoadingSpinner size="sm" />
+                ) : (
+                  dashboardStats.upcomingReservations
+                )}
               </div>
-              {renderMockBadge()}
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Experiencias confirmadas {renderMockBadge()}
+              Experiencias confirmadas
             </p>
           </CardContent>
         </Card>
@@ -75,12 +96,15 @@ export default function TouristDashboard() {
           <CardContent>
             <div className="flex items-center gap-2">
               <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                {dashboardStats.totalExperiences}
+                {loading ? (
+                  <LoadingSpinner size="sm" />
+                ) : (
+                  dashboardStats.totalExperiences
+                )}
               </div>
-              {renderMockBadge()}
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Experiencias completadas {renderMockBadge()}
+              Experiencias completadas
             </p>
           </CardContent>
         </Card>
