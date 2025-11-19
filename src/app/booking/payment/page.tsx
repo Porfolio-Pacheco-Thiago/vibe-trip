@@ -236,7 +236,12 @@ function PaymentContent() {
           tour_id: bookingData.tour.id,
           reservation_date: formattedDate, // formato "YYYY-MM-DD"
           reservation_time: bookingData.time, // formato "HH:mm:ss"
-          attendees: bookingData.participants || 1
+          attendees: bookingData.participants || 1,
+          first_name: bookingData.firstName,
+          last_name: bookingData.lastName,
+          email: bookingData.email,
+          phone: bookingData.phone,
+          special_requests: bookingData.specialRequests || ''
         };
 
         console.log('[Payment] 📤 Request final a enviar (tour):', JSON.stringify(reservationRequest, null, 2));
@@ -258,7 +263,12 @@ function PaymentContent() {
           restaurant_id: bookingData.restaurant.id,
           reservation_date: formattedDate, // formato "YYYY-MM-DD"
           reservation_time: bookingData.time, // formato "HH:mm:ss"
-          attendees: bookingData.guests || 1
+          attendees: bookingData.guests || 1,
+          first_name: bookingData.firstName,
+          last_name: bookingData.lastName,
+          email: bookingData.email,
+          phone: bookingData.phone,
+          special_requests: bookingData.specialRequests || ''
         };
 
         console.log('[Payment] 📤 Request final a enviar:', JSON.stringify(reservationRequest, null, 2));

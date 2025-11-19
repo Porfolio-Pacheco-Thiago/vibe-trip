@@ -30,6 +30,11 @@ export interface RestaurantReservationRequest {
   reservation_date: string; // formato: "YYYY-MM-DD"
   reservation_time: string; // formato: "HH:mm:ss"
   attendees: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  special_requests?: string;
 }
 
 export interface RestaurantReservationResponse {
@@ -39,6 +44,11 @@ export interface RestaurantReservationResponse {
   reservation_date: string;
   reservation_time: string;
   attendees: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  special_requests?: string;
   created_at?: string;
   status?: string;
 }
@@ -48,6 +58,11 @@ export interface TourReservationRequest {
   reservation_date: string; // formato: "YYYY-MM-DD"
   reservation_time: string; // formato: "HH:mm:ss" o "HH:mm:ss.SSSZ"
   attendees: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  special_requests?: string;
 }
 
 export interface TourReservationResponse {
@@ -57,6 +72,11 @@ export interface TourReservationResponse {
   reservation_date: string;
   reservation_time: string;
   attendees: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+  special_requests?: string;
   created_at?: string;
   status?: string;
 }
