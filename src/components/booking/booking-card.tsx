@@ -81,8 +81,14 @@ export default function ReservationCard({
     setShowCancelDialog(true);
   };
 
-  const handleConfirmCancel = async () => {
-    if (!onCancel || isCancelling) return;
+  const handleConfirmCancel = async (e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
+    
+    if (!onCancel || isCancelling) {
+      console.warn('Cannot cancel: onCancel missing or already cancelling');
+      return;
+    }
     
     setIsCancelling(true);
     try {
@@ -436,8 +442,9 @@ export default function ReservationCard({
             </Button>
             <Button
               variant="destructive"
-              onClick={handleConfirmCancel}
+              onClick={(e) => handleConfirmCancel(e)}
               disabled={isCancelling}
+              type="button"
             >
               {isCancelling ? (
                 <span className="flex items-center gap-2">
