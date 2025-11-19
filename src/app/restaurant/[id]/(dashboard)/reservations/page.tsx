@@ -16,7 +16,7 @@ import BookingFilter, { BookingFilterType } from '@/components/booking/booking-f
 export default function RestaurantReservationsPage() {
   const params = useParams();
   const restaurantId = Number(params.id);
-  const { reservations, loading, error, cancelReservation } = useRestaurantReservations(restaurantId);
+  const { reservations, loading, error } = useRestaurantReservations(restaurantId);
   const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
 
   // Filter reservations based on selected filter
@@ -125,10 +125,7 @@ export default function RestaurantReservationsPage() {
               <ReservationCard
                 key={`${reservation.reservation_date}-${reservation.reservation_time}-${index}`}
                 reservation={reservation}
-                onCancel={async (res) => {
-                  // Cast back to RestaurantReservationOut for the cancelReservation function
-                  await cancelReservation(res as any);
-                }}
+                isTourist={false}
               />
             ))}
           </div>

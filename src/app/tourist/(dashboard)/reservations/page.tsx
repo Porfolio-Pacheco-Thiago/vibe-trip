@@ -12,7 +12,7 @@ import { useTouristReservations } from '@/hooks/use-reservations';
 
 export default function TouristReservationsPage() {
   const { token } = useAuth();
-  const { reservations, loading, error } = useTouristReservations();
+  const { reservations, loading, error, cancelReservation } = useTouristReservations();
   const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
 
   // Filter reservations based on selected filter
@@ -22,12 +22,18 @@ export default function TouristReservationsPage() {
     return reservations.filter((res) => {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
       
+      // Filter by status first
       if (selectedFilter === 'active') {
-        return resDate >= now;
+        // Active = confirmed and future
+        return res.status === 'confirmed' && resDate >= now;
       } else if (selectedFilter === 'past') {
-        return resDate < now;
+        // Past = confirmed and past date
+        return res.status === 'confirmed' && resDate < now;
+      } else if (selectedFilter === 'cancelled') {
+        // Show only cancelled
+        return res.status === 'cancelled';
       }
-      return true; // 'all'
+      return true; // 'all' - show everything
     });
   }, [reservations, selectedFilter]);
 
@@ -36,17 +42,19 @@ export default function TouristReservationsPage() {
     const now = new Date();
     const active = reservations.filter(res => {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-      return resDate >= now;
+      return res.status === 'confirmed' && resDate >= now;
     }).length;
     const past = reservations.filter(res => {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-      return resDate < now;
+      return res.status === 'confirmed' && resDate < now;
     }).length;
+    const cancelled = reservations.filter(res => res.status === 'cancelled').length;
     
     return {
       all: reservations.length,
       active,
       past,
+      cancelled,
     };
   }, [reservations]);
 
@@ -104,13 +112,15 @@ export default function TouristReservationsPage() {
             <CardContent className="text-center">
               <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">
-                No hay reservas {selectedFilter === 'active' ? 'activas' : selectedFilter === 'past' ? 'pasadas' : ''}
+                No hay reservas {selectedFilter === 'active' ? 'activas' : selectedFilter === 'past' ? 'pasadas' : selectedFilter === 'cancelled' ? 'canceladas' : ''}
               </h3>
               <p className="text-muted-foreground">
                 {selectedFilter === 'active' 
                   ? 'Las nuevas reservas aparecerán aquí' 
                   : selectedFilter === 'past'
                   ? 'No tienes reservas pasadas'
+                  : selectedFilter === 'cancelled'
+                  ? 'No tienes reservas canceladas'
                   : 'No tienes reservas'}
               </p>
             </CardContent>
@@ -119,10 +129,17 @@ export default function TouristReservationsPage() {
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {filteredReservations.map((reservation, index) => (
               <ReservationCard
-                key={`${reservation.reservation_date}-${reservation.reservation_time}-${index}`}
-                reservation={reservation}
+                key={`${reservation.reservation_id}-${index}`}
+                reservation={{
+                  ...reservation,
+                  reservation_id: reservation.reservation_id,
+                  type: reservation.tour_id ? 'tour' : 'restaurant',
+                  status: reservation.status,
+                  cancelled_at: reservation.cancelled_at,
+                }}
                 isTourist={true}
                 token={token || undefined}
+                onCancel={cancelReservation}
               />
             ))}
           </div>
