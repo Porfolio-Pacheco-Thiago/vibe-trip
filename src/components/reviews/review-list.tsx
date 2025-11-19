@@ -60,7 +60,6 @@ export default function ReviewList({
         };
         if (selectedRating !== undefined) {
           filters.min_rating = selectedRating;
-          filters.max_rating = selectedRating;
         }
 
         const response = isTour
@@ -99,7 +98,6 @@ export default function ReviewList({
       };
       if (selectedRating !== undefined) {
         filters.min_rating = selectedRating;
-        filters.max_rating = selectedRating;
       }
 
       const response = isTour

@@ -41,13 +41,43 @@ export const reviewService = {
     token?: string
   ): Promise<ReviewListResponse> => {
     const params = new URLSearchParams();
-    if (filters?.min_rating) params.append('min_rating', filters.min_rating.toString());
-    if (filters?.max_rating) params.append('max_rating', filters.max_rating.toString());
-    if (filters?.sort_by) params.append('sort_by', filters.sort_by);
-    if (filters?.page) params.append('page', filters.page.toString());
-    if (filters?.page_size) params.append('page_size', filters.page_size.toString());
     
-    const url = buildApiUrl(`/api/v1/restaurants/${restaurantId}/reviews?${params.toString()}`);
+    // Pagination
+    if (filters?.page) params.append('page', filters.page.toString());
+    if (filters?.page_size) params.append('per_page', filters.page_size.toString());
+    
+    // Sorting - map frontend sort options to backend format
+    if (filters?.sort_by) {
+      switch (filters.sort_by) {
+        case 'newest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'desc');
+          break;
+        case 'oldest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'asc');
+          break;
+        case 'highest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'desc');
+          break;
+        case 'lowest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'asc');
+          break;
+        case 'most_liked':
+          params.append('sort_by', 'likes');
+          params.append('order', 'desc');
+          break;
+      }
+    }
+    
+    // Rating filter - use min_rating when filtering by exact rating
+    if (filters?.min_rating !== undefined) {
+      params.append('min_rating', filters.min_rating.toString());
+    }
+    
+    const url = buildApiUrl(`/restaurants/${restaurantId}/reviews?${params.toString()}`);
     const headers: HeadersInit = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
     
@@ -134,13 +164,43 @@ export const reviewService = {
     token?: string
   ): Promise<ReviewListResponse> => {
     const params = new URLSearchParams();
-    if (filters?.min_rating) params.append('min_rating', filters.min_rating.toString());
-    if (filters?.max_rating) params.append('max_rating', filters.max_rating.toString());
-    if (filters?.sort_by) params.append('sort_by', filters.sort_by);
-    if (filters?.page) params.append('page', filters.page.toString());
-    if (filters?.page_size) params.append('page_size', filters.page_size.toString());
     
-    const url = buildApiUrl(`/api/v1/tours/${tourId}/reviews?${params.toString()}`);
+    // Pagination
+    if (filters?.page) params.append('page', filters.page.toString());
+    if (filters?.page_size) params.append('per_page', filters.page_size.toString());
+    
+    // Sorting - map frontend sort options to backend format
+    if (filters?.sort_by) {
+      switch (filters.sort_by) {
+        case 'newest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'desc');
+          break;
+        case 'oldest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'asc');
+          break;
+        case 'highest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'desc');
+          break;
+        case 'lowest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'asc');
+          break;
+        case 'most_liked':
+          params.append('sort_by', 'likes');
+          params.append('order', 'desc');
+          break;
+      }
+    }
+    
+    // Rating filter - use min_rating when filtering by exact rating
+    if (filters?.min_rating !== undefined) {
+      params.append('min_rating', filters.min_rating.toString());
+    }
+    
+    const url = buildApiUrl(`/tours/${tourId}/reviews?${params.toString()}`);
     const headers: HeadersInit = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
     
