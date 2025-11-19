@@ -12,7 +12,7 @@ import { useTouristReservations } from '@/hooks/use-reservations';
 
 export default function TouristReservationsPage() {
   const { token } = useAuth();
-  const { reservations, loading, error } = useTouristReservations();
+  const { reservations, loading, error, cancelReservation } = useTouristReservations();
   const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
 
   // Filter reservations based on selected filter
@@ -45,10 +45,13 @@ export default function TouristReservationsPage() {
       return resDate < now && res.status === 'confirmed';
     }).length;
     
+    const cancelled = reservations.filter(res => res.status === 'cancelled').length;
+    
     return {
       all: reservations.length,
       active,
       past,
+      cancelled,
     };
   }, [reservations]);
 
