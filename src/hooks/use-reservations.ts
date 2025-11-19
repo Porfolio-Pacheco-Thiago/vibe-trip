@@ -122,10 +122,28 @@ export function useRestaurantReservations(
           variant: 'default',
         });
       } catch (err) {
+        let errorMessage = 'No se pudo cancelar la reserva';
+        
+        if (err instanceof Error) {
+          const message = err.message.toLowerCase();
+          if (message.includes('24 horas') || message.includes('24 hours')) {
+            errorMessage = 'No se puede cancelar una reserva con menos de 24 horas de anticipación';
+          } else if (message.includes('ya está cancelada') || message.includes('already cancelled')) {
+            errorMessage = 'Esta reserva ya está cancelada';
+          } else if (message.includes('permiso') || message.includes('permission')) {
+            errorMessage = 'No tienes permiso para cancelar esta reserva';
+          } else if (message.includes('no encontrada') || message.includes('not found')) {
+            errorMessage = 'La reserva no existe o ya fue eliminada';
+            // Remove from list
+            setReservations((prev) => prev.filter((r) => r.id !== reservation.id));
+          } else {
+            errorMessage = err.message;
+          }
+        }
+        
         toast({
           title: 'Error al cancelar',
-          description:
-            err instanceof Error ? err.message : 'No se pudo cancelar la reserva',
+          description: errorMessage,
           variant: 'destructive',
         });
         throw err; // Re-throw to allow component to handle it
@@ -291,10 +309,28 @@ export function useTourReservations(
           variant: 'default',
         });
       } catch (err) {
+        let errorMessage = 'No se pudo cancelar la reserva';
+        
+        if (err instanceof Error) {
+          const message = err.message.toLowerCase();
+          if (message.includes('24 horas') || message.includes('24 hours')) {
+            errorMessage = 'No se puede cancelar una reserva con menos de 24 horas de anticipación';
+          } else if (message.includes('ya está cancelada') || message.includes('already cancelled')) {
+            errorMessage = 'Esta reserva ya está cancelada';
+          } else if (message.includes('permiso') || message.includes('permission')) {
+            errorMessage = 'No tienes permiso para cancelar esta reserva';
+          } else if (message.includes('no encontrada') || message.includes('not found')) {
+            errorMessage = 'La reserva no existe o ya fue eliminada';
+            // Remove from list
+            setReservations((prev) => prev.filter((r) => r.id !== reservation.id));
+          } else {
+            errorMessage = err.message;
+          }
+        }
+        
         toast({
           title: 'Error al cancelar',
-          description:
-            err instanceof Error ? err.message : 'No se pudo cancelar la reserva',
+          description: errorMessage,
           variant: 'destructive',
         });
         throw err; // Re-throw to allow component to handle it

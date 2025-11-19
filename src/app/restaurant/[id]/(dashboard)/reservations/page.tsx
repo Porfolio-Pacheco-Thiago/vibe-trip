@@ -143,7 +143,7 @@ export default function RestaurantReservationsPage() {
                 reservation={reservation}
                 isTourist={false}
                 token={token || undefined}
-                onCancel={async (res) => {
+                onCancel={async () => {
                   await cancelReservation(reservation);
                 }}
               />

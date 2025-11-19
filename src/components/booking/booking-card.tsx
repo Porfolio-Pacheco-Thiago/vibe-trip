@@ -88,8 +88,10 @@ export default function ReservationCard({
     try {
       await onCancel(reservation);
       setShowCancelDialog(false);
+      setIsCancelling(false);
     } catch (error) {
       // Error handling is done in parent component
+      // Keep dialog open so user can see the error and try again
       setIsCancelling(false);
     }
   };
@@ -269,7 +271,7 @@ export default function ReservationCard({
                 </div>
               </div>
               {isCancelledReservation && (
-                <Badge variant="destructive" className="ml-2 flex-shrink-0">
+                <Badge variant="destructive" className="ml-2 shrink-0">
                   Cancelada
                 </Badge>
               )}
