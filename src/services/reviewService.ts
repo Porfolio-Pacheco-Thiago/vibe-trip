@@ -3,7 +3,7 @@
 
 import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
-import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewCreate } from '@/types/review';
+import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewCreate, ReviewImageOut } from '@/types/review';
 
 // Helper for safe fetch
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -40,25 +40,115 @@ export const reviewService = {
     filters?: ReviewFilterOptions,
     token?: string
   ): Promise<ReviewListResponse> => {
-    // TODO: Replace with actual API call
-    // const params = new URLSearchParams();
-    // if (filters?.min_rating) params.append('min_rating', filters.min_rating.toString());
-    // if (filters?.max_rating) params.append('max_rating', filters.max_rating.toString());
-    // if (filters?.sort_by) params.append('sort_by', filters.sort_by);
-    // 
-    // const url = buildApiUrl(`/restaurants/${restaurantId}/reviews?${params.toString()}`);
-    // const headers: HeadersInit = { 'Content-Type': 'application/json' };
-    // if (token) headers['Authorization'] = `Bearer ${token}`;
-    // 
-    // const res = await safeFetch(url, { headers });
-    // if (!res.ok) {
-    //   const errorData = await res.json();
-    //   throw new Error(extractErrorMessageFromResponse(errorData, 'Failed to fetch reviews'));
-    // }
-    // return res.json();
+    const params = new URLSearchParams();
     
-    // Mock implementation for now
-    throw new Error('Mock data should be used via getMockRestaurantReviews');
+    // Pagination
+    if (filters?.page) params.append('page', filters.page.toString());
+    if (filters?.page_size) params.append('per_page', filters.page_size.toString());
+    
+    // Sorting - map frontend sort options to backend format
+    if (filters?.sort_by) {
+      switch (filters.sort_by) {
+        case 'newest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'desc');
+          break;
+        case 'oldest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'asc');
+          break;
+        case 'highest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'desc');
+          break;
+        case 'lowest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'asc');
+          break;
+        case 'most_liked':
+          params.append('sort_by', 'likes');
+          params.append('order', 'desc');
+          break;
+      }
+    }
+    
+    // Rating filter - use min_rating when filtering by exact rating
+    if (filters?.min_rating !== undefined) {
+      params.append('min_rating', filters.min_rating.toString());
+    }
+    
+    const url = buildApiUrl(`/restaurants/${restaurantId}/reviews?${params.toString()}`);
+    const headers: HeadersInit = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    
+    const res = await safeFetch(url, { headers });
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessageFromResponse(errorData, 'No se pudieron cargar las reseñas'));
+    }
+    
+    // Backend may return array of reviews or paginated response
+    const data = await res.json();
+    
+    // Handle different response formats
+    let backendReviews: any[] = [];
+    let total = 0;
+    
+    if (Array.isArray(data)) {
+      // Simple array response
+      backendReviews = data;
+      total = data.length;
+    } else if (data.reviews && Array.isArray(data.reviews)) {
+      // Paginated response with reviews array
+      backendReviews = data.reviews;
+      total = data.total || data.reviews.length;
+    } else {
+      // Fallback: try to extract reviews from response
+      backendReviews = [];
+      total = 0;
+    }
+    
+    // Map backend reviews to frontend Review type
+    const reviews: Review[] = backendReviews.map((backendReview: any) => ({
+      id: backendReview.id,
+      restaurant_id: backendReview.restaurant_id,
+      user_id: backendReview.tourist_id,
+      user_name: backendReview.user_name || null,
+      user_email: undefined, // Not provided by backend
+      rating: backendReview.rating,
+      title: backendReview.title,
+      description: backendReview.description,
+      images: backendReview.images || [],
+      is_verified: !!(backendReview.restaurant_reservation_id || backendReview.tour_reservation_id),
+      created_at: backendReview.created_at,
+      updated_at: backendReview.updated_at || null,
+      likes_count: backendReview.likes_count || backendReview.likes || 0,
+      user_liked: backendReview.user_liked || false,
+      like_id: backendReview.like_id || null,
+    }));
+    
+    // Calculate summary from reviews
+    const total_reviews = reviews.length;
+    const average_rating = total_reviews > 0
+      ? reviews.reduce((sum, r) => sum + r.rating, 0) / total_reviews
+      : 0;
+    
+    const rating_distribution: { [key: number]: number } = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    reviews.forEach((review) => {
+      rating_distribution[review.rating] = (rating_distribution[review.rating] || 0) + 1;
+    });
+    
+    return {
+      reviews,
+      summary: {
+        total_reviews,
+        average_rating: Math.round(average_rating * 10) / 10,
+        rating_distribution,
+      },
+      total,
+      page: filters?.page || 1,
+      page_size: filters?.page_size || reviews.length,
+    };
   },
 
   /**
@@ -73,9 +163,115 @@ export const reviewService = {
     filters?: ReviewFilterOptions,
     token?: string
   ): Promise<ReviewListResponse> => {
-    // TODO: Replace with actual API call
-    // Similar to getRestaurantReviews but for tours
-    throw new Error('Mock data should be used via getMockTourReviews');
+    const params = new URLSearchParams();
+    
+    // Pagination
+    if (filters?.page) params.append('page', filters.page.toString());
+    if (filters?.page_size) params.append('per_page', filters.page_size.toString());
+    
+    // Sorting - map frontend sort options to backend format
+    if (filters?.sort_by) {
+      switch (filters.sort_by) {
+        case 'newest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'desc');
+          break;
+        case 'oldest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'asc');
+          break;
+        case 'highest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'desc');
+          break;
+        case 'lowest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'asc');
+          break;
+        case 'most_liked':
+          params.append('sort_by', 'likes');
+          params.append('order', 'desc');
+          break;
+      }
+    }
+    
+    // Rating filter - use min_rating when filtering by exact rating
+    if (filters?.min_rating !== undefined) {
+      params.append('min_rating', filters.min_rating.toString());
+    }
+    
+    const url = buildApiUrl(`/tours/${tourId}/reviews?${params.toString()}`);
+    const headers: HeadersInit = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    
+    const res = await safeFetch(url, { headers });
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessageFromResponse(errorData, 'No se pudieron cargar las reseñas'));
+    }
+    
+    // Backend may return array of reviews or paginated response
+    const data = await res.json();
+    
+    // Handle different response formats
+    let backendReviews: any[] = [];
+    let total = 0;
+    
+    if (Array.isArray(data)) {
+      // Simple array response
+      backendReviews = data;
+      total = data.length;
+    } else if (data.reviews && Array.isArray(data.reviews)) {
+      // Paginated response with reviews array
+      backendReviews = data.reviews;
+      total = data.total || data.reviews.length;
+    } else {
+      // Fallback: try to extract reviews from response
+      backendReviews = [];
+      total = 0;
+    }
+    
+    // Map backend reviews to frontend Review type
+    const reviews: Review[] = backendReviews.map((backendReview: any) => ({
+      id: backendReview.id,
+      tour_id: backendReview.tour_id,
+      user_id: backendReview.tourist_id,
+      user_name: backendReview.user_name || null,
+      user_email: undefined, // Not provided by backend
+      rating: backendReview.rating,
+      title: backendReview.title,
+      description: backendReview.description,
+      images: backendReview.images || [],
+      is_verified: !!(backendReview.restaurant_reservation_id || backendReview.tour_reservation_id),
+      created_at: backendReview.created_at,
+      updated_at: backendReview.updated_at || null,
+      likes_count: backendReview.likes_count || backendReview.likes || 0,
+      user_liked: backendReview.user_liked || false,
+      like_id: backendReview.like_id || null,
+    }));
+    
+    // Calculate summary from reviews
+    const total_reviews = reviews.length;
+    const average_rating = total_reviews > 0
+      ? reviews.reduce((sum, r) => sum + r.rating, 0) / total_reviews
+      : 0;
+    
+    const rating_distribution: { [key: number]: number } = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    reviews.forEach((review) => {
+      rating_distribution[review.rating] = (rating_distribution[review.rating] || 0) + 1;
+    });
+    
+    return {
+      reviews,
+      summary: {
+        total_reviews,
+        average_rating: Math.round(average_rating * 10) / 10,
+        rating_distribution,
+      },
+      total,
+      page: filters?.page || 1,
+      page_size: filters?.page_size || reviews.length,
+    };
   },
 
   /**
@@ -322,9 +518,11 @@ export const reviewService = {
       description: backendReview.description,
       created_at: backendReview.created_at,
       updated_at: backendReview.updated_at,
-      likes_count: backendReview.likes,
-      user_liked: false,
-      image_urls: backendReview.images?.map((img: { image_url: string }) => img.image_url) || [],
+      likes_count: backendReview.likes_count || backendReview.likes || 0,
+      user_liked: backendReview.user_liked || false,
+      like_id: backendReview.like_id || null,
+      images: backendReview.images || [],
+      is_verified: !!(backendReview.restaurant_reservation_id || backendReview.tour_reservation_id),
     };
     
     return review;

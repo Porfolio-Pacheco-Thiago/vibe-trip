@@ -81,6 +81,25 @@ export interface TourReservationResponse {
   status?: string;
 }
 
+// Helper function to get authentication token from localStorage or cookies
+const getAuthToken = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  
+  // First, try localStorage (for users who clicked "remember me")
+  const localToken = localStorage.getItem('access_token');
+  if (localToken) {
+    return localToken;
+  }
+  
+  // If not in localStorage, check cookies (for users who didn't click "remember me")
+  const match = document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/);
+  if (match) {
+    return match[1];
+  }
+  
+  return null;
+};
+
 export const bookingService = {
   // Determinar el tipo de entidad basado en los parámetros de URL
   getBookingType: (searchParams: URLSearchParams): { type: BookingType; id: number } | null => {
@@ -236,8 +255,8 @@ export const bookingService = {
     try {
       console.log('[createRestaurantReservation] 📤 Enviando reserva:', reservationData);
       
-      // Obtener token del localStorage
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      // Obtener token del localStorage o cookies
+      const token = getAuthToken();
       
       if (!token) {
         throw new Error('No se encontró token de autenticación. Por favor, inicia sesión.');
@@ -292,8 +311,8 @@ export const bookingService = {
     try {
       console.log('[createTourReservation] 📤 Enviando reserva de tour:', reservationData);
       
-      // Obtener token del localStorage
-      const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+      // Obtener token del localStorage o cookies
+      const token = getAuthToken();
       
       if (!token) {
         throw new Error('No se encontró token de autenticación. Por favor, inicia sesión.');

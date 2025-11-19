@@ -1,16 +1,24 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Star, ThumbsUp, Trash2, MoreVertical } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Star, ThumbsUp, Trash2, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Review } from '@/types/review';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useAuth } from '@/contexts/auth-context';
 import { toast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { buildImageUrl } from '@/lib/api-config';
 
 interface ReviewCardProps {
   review: Review;
@@ -42,6 +50,7 @@ export default function ReviewCard({
   const [isLiking, setIsLiking] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
+  const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
 
   // Check if current user is the review owner
   // Note: In real implementation, this should compare user IDs from the API
@@ -63,6 +72,38 @@ export default function ReviewCard({
   const displayDescription = showFullDescription || !shouldTruncate
     ? review.description
     : review.description.substring(0, MAX_DESCRIPTION_LENGTH) + '...';
+
+  // Get images array (support both new images format and legacy image_urls)
+  const reviewImages = review.images && review.images.length > 0
+    ? review.images
+    : (review.image_urls && review.image_urls.length > 0
+      ? review.image_urls.map((url, idx) => ({
+          id: idx,
+          review_id: review.id,
+          image_url: url,
+          uploaded_at: review.created_at,
+        }))
+      : []);
+
+  const handleImageClick = (index: number) => {
+    setSelectedImageIndex(index);
+  };
+
+  const handleCloseLightbox = () => {
+    setSelectedImageIndex(null);
+  };
+
+  const handlePreviousImage = () => {
+    if (selectedImageIndex !== null && selectedImageIndex > 0) {
+      setSelectedImageIndex(selectedImageIndex - 1);
+    }
+  };
+
+  const handleNextImage = () => {
+    if (selectedImageIndex !== null && selectedImageIndex < reviewImages.length - 1) {
+      setSelectedImageIndex(selectedImageIndex + 1);
+    }
+  };
 
   const handleLikeToggle = async () => {
     if (!isLoggedIn) {
@@ -209,6 +250,18 @@ export default function ReviewCard({
                 <span>•</span>
                 <span>{timeAgo}</span>
               </div>
+
+              {/* Verification Badge */}
+              {review.is_verified && (
+                <Badge 
+                  variant="outline" 
+                  className="gap-1 bg-primary/10 text-primary border-primary/20"
+                  title="Reseña verificada - De una reserva confirmada"
+                >
+                  <ShieldCheck className="w-3 h-3" />
+                  Verificada
+                </Badge>
+              )}
             </div>
           </div>
 
@@ -246,6 +299,27 @@ export default function ReviewCard({
           )}
         </div>
 
+        {/* Review Images Gallery */}
+        {reviewImages.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mt-4">
+            {reviewImages.map((img, idx) => (
+              <div
+                key={img.id || idx}
+                className="relative aspect-square rounded-lg overflow-hidden cursor-pointer hover:opacity-90 transition-opacity bg-muted"
+                onClick={() => handleImageClick(idx)}
+              >
+                <Image
+                  src={buildImageUrl(img.image_url)}
+                  alt={`Review image ${idx + 1}`}
+                  fill
+                  className="object-cover"
+                  sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 25vw"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Like Button */}
         <div className="flex items-center gap-2 pt-2 border-t border-border">
           <Button
@@ -277,6 +351,57 @@ export default function ReviewCard({
           )}
         </div>
       </CardContent>
+
+      {/* Image Lightbox Modal */}
+      <Dialog open={selectedImageIndex !== null} onOpenChange={(open) => !open && handleCloseLightbox()}>
+        <DialogContent className="max-w-4xl w-full p-0 bg-black/95">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Imagen de reseña</DialogTitle>
+          </DialogHeader>
+          {selectedImageIndex !== null && reviewImages[selectedImageIndex] && (
+            <div className="relative w-full aspect-video bg-black">
+              <Image
+                src={buildImageUrl(reviewImages[selectedImageIndex].image_url)}
+                alt={`Review image ${selectedImageIndex + 1}`}
+                fill
+                className="object-contain"
+                sizes="100vw"
+              />
+              
+              {/* Navigation buttons */}
+              {reviewImages.length > 1 && (
+                <>
+                  {selectedImageIndex > 0 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={handlePreviousImage}
+                      className="absolute left-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white"
+                    >
+                      <ChevronLeft className="w-6 h-6" />
+                    </Button>
+                  )}
+                  {selectedImageIndex < reviewImages.length - 1 && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={handleNextImage}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 bg-black/50 hover:bg-black/70 text-white"
+                    >
+                      <ChevronRight className="w-6 h-6" />
+                    </Button>
+                  )}
+                  
+                  {/* Image counter */}
+                  <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-black/50 text-white px-3 py-1 rounded-full text-sm">
+                    {selectedImageIndex + 1} / {reviewImages.length}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

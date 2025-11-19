@@ -398,7 +398,7 @@ export default function EstablishmentProfilePage() {
                         <DataField
                           icon={Clock}
                           label="Duración Estimada de Visita"
-                          value={`${profile.openingHours.duration} minutos`}
+                          value={`${profile.openingHours.duration} horas`}
                         />
                       )}
                     </div>

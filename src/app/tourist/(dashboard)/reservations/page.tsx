@@ -23,9 +23,11 @@ export default function TouristReservationsPage() {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
       
       if (selectedFilter === 'active') {
-        return resDate >= now;
+        return resDate >= now && res.status === 'confirmed';
       } else if (selectedFilter === 'past') {
-        return resDate < now;
+        return resDate < now && res.status === 'confirmed';
+      } else if (selectedFilter === 'cancelled') {
+        return res.status === 'cancelled';
       }
       return true; // 'all'
     });
@@ -36,11 +38,11 @@ export default function TouristReservationsPage() {
     const now = new Date();
     const active = reservations.filter(res => {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-      return resDate >= now;
+      return resDate >= now && res.status === 'confirmed';
     }).length;
     const past = reservations.filter(res => {
       const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
-      return resDate < now;
+      return resDate < now && res.status === 'confirmed';
     }).length;
     
     return {
@@ -89,7 +91,11 @@ export default function TouristReservationsPage() {
           <p className="text-gray-600 dark:text-gray-400 mt-1">
             {filteredReservations.length}{' '}
             {filteredReservations.length === 1 ? 'reserva' : 'reservas'}
-            {selectedFilter !== 'all' && ` ${selectedFilter === 'active' ? 'activa' : 'pasada'}${filteredReservations.length !== 1 ? 's' : ''}`}
+            {selectedFilter !== 'all' && ` ${
+              selectedFilter === 'active' ? 'activa' : 
+              selectedFilter === 'past' ? 'pasada' : 
+              selectedFilter === 'cancelled' ? 'cancelada' : ''
+            }${filteredReservations.length !== 1 ? 's' : ''}`}
           </p>
         </div>
 
@@ -104,7 +110,11 @@ export default function TouristReservationsPage() {
             <CardContent className="text-center">
               <AlertCircle className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
               <h3 className="text-lg font-semibold mb-2">
-                No hay reservas {selectedFilter === 'active' ? 'activas' : selectedFilter === 'past' ? 'pasadas' : ''}
+                No hay reservas {
+                  selectedFilter === 'active' ? 'activas' : 
+                  selectedFilter === 'past' ? 'pasadas' : 
+                  selectedFilter === 'cancelled' ? 'canceladas' : ''
+                }
               </h3>
               <p className="text-muted-foreground">
                 {selectedFilter === 'active' 
@@ -123,6 +133,9 @@ export default function TouristReservationsPage() {
                 reservation={reservation}
                 isTourist={true}
                 token={token || undefined}
+                onCancel={async () => {
+                  await cancelReservation(reservation);
+                }}
               />
             ))}
           </div>
