@@ -5,7 +5,6 @@ import pytest_asyncio
 from datetime import date, time, timedelta
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 from decimal import Decimal
 
 from vibetrip_backend.core.roles import ROLES
