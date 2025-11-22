@@ -42,15 +42,98 @@ router = APIRouter()
 def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Calculate the great circle distance between two points on earth in kilometers."""
     lat1_rad, lon1_rad, lat2_rad, lon2_rad = map(math.radians, [lat1, lon1, lat2, lon2])
-    
+
     dlat = lat2_rad - lat1_rad
     dlon = lon2_rad - lon1_rad
     a = math.sin(dlat / 2) ** 2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(dlon / 2) ** 2
     c = 2 * math.asin(math.sqrt(a))
-    
+
     r = 6371  # Radius of earth in kilometers
-    
+
     return c * r
+
+
+async def _check_restaurant_availability(
+    restaurant_id: int,
+    availability_date: date,
+    availability_time: Optional[time],
+    db: AsyncSession,
+) -> bool:
+    """
+    Check if a restaurant has availability on the given date (and optionally at a specific time).
+
+    Returns True if the restaurant has at least one slot with capacity > 0.
+    """
+    # Get opening hours for the restaurant
+    result = await db.execute(
+        select(RestaurantOpeningHours).where(
+            RestaurantOpeningHours.restaurant_id == restaurant_id
+        )
+    )
+    availability = result.scalar_one_or_none()
+
+    if not availability:
+        return False
+
+    # Check if the restaurant is open on this day of week
+    day_of_week = availability_date.weekday()
+    day_fields = {
+        0: ("monday_open_hour", "monday_close_hour"),
+        1: ("tuesday_open_hour", "tuesday_close_hour"),
+        2: ("wednesday_open_hour", "wednesday_close_hour"),
+        3: ("thursday_open_hour", "thursday_close_hour"),
+        4: ("friday_open_hour", "friday_close_hour"),
+        5: ("saturday_open_hour", "saturday_close_hour"),
+        6: ("sunday_open_hour", "sunday_close_hour"),
+    }
+
+    open_field, close_field = day_fields[day_of_week]
+    open_hour = getattr(availability, open_field)
+    close_hour = getattr(availability, close_field)
+
+    # Restaurant is closed on this day
+    if open_hour is None or close_hour is None:
+        return False
+
+    # If specific time is requested, check only that slot
+    if availability_time is not None:
+        # Check if the requested time falls within opening hours
+        if availability_time < open_hour or availability_time >= close_hour:
+            return False
+
+        # Query the specific slot
+        result = await db.execute(
+            select(RestaurantSlot).where(
+                RestaurantSlot.restaurant_id == restaurant_id,
+                RestaurantSlot.slot_date == availability_date,
+                RestaurantSlot.start_time == availability_time,
+            )
+        )
+        slot = result.scalar_one_or_none()
+
+        # If slot exists in DB, check its capacity
+        # If slot doesn't exist, it means it has default capacity (available)
+        if slot:
+            return slot.current_capacity > 0
+        else:
+            # Slot not in DB means default capacity (available)
+            return True
+
+    # No specific time requested - check if ANY slot on this date has availability
+    result = await db.execute(
+        select(RestaurantSlot).where(
+            RestaurantSlot.restaurant_id == restaurant_id,
+            RestaurantSlot.slot_date == availability_date,
+        )
+    )
+    slots = result.scalars().all()
+
+    # If no slots exist in DB, restaurant has default capacity (available)
+    if not slots:
+        return True
+
+    # Check if at least one slot has capacity
+    return any(slot.current_capacity > 0 for slot in slots)
 
 
 @router.get("/", response_model=List[RestaurantOut])
@@ -69,18 +152,45 @@ async def list_restaurants(
     # Radius filter parameters
     lat: Optional[float] = Query(None, ge=-90, le=90, description="Latitud del centro para filtro de radio"),
     lng: Optional[float] = Query(None, ge=-180, le=180, description="Longitud del centro para filtro de radio"),
-    radius: Optional[float] = Query(None, ge=0, description="Radio en kilómetros (por defecto 5)")
+    radius: Optional[float] = Query(None, ge=0, description="Radio en kilómetros (por defecto 5)"),
+    # Availability filter parameters
+    available_on: Optional[date] = Query(None, description="Fecha para filtrar por disponibilidad (formato: YYYY-MM-DD). Solo muestra restaurantes con cupos disponibles en esta fecha."),
+    available_at: Optional[str] = Query(None, description="Hora específica para filtrar disponibilidad (formato: HH:00, ej: 13:00, 14:00). Requiere available_on."),
 ):
     """
     List restaurants with pagination and filters.
-    
+
     - **skip**: Number of restaurants to skip (default: 0)
     - **limit**: Maximum number of restaurants to return (default: 20, max: 100)
     - **search**: Search restaurants by name (partial match)
     - **min_score/max_score**: Filter by review score range
     - **Bounding box**: min_lat, max_lat, min_lng, max_lng
     - **Radius**: lat, lng, radius (km, default: 5)
+    - **available_on**: Filter by availability on a specific date (YYYY-MM-DD)
+    - **available_at**: Filter by availability at a specific hour (HH:00, requires available_on)
     """
+    # Validate availability parameters
+    if available_at is not None and available_on is None:
+        raise HTTPException(
+            status_code=400,
+            detail="El parámetro 'available_at' requiere que se proporcione 'available_on'"
+        )
+
+    # Parse and validate time if provided
+    availability_time: Optional[time] = None
+    if available_at is not None:
+        try:
+            # Validate format HH:00 (only whole hours)
+            parsed_time = datetime.strptime(available_at, "%H:%M").time()
+            if parsed_time.minute != 0:
+                raise ValueError("Only whole hours are allowed (minutes must be 00)")
+            availability_time = parsed_time
+        except ValueError:
+            raise HTTPException(
+                status_code=400,
+                detail="El formato de 'available_at' debe ser HH:00 (ej: 13:00, 14:00). Solo se permiten horas enteras."
+            )
+
     # Check if both location filter types are provided (not allowed)
     has_bbox = any([min_lat is not None, max_lat is not None, min_lng is not None, max_lng is not None])
     has_radius = lat is not None or lng is not None
@@ -165,11 +275,21 @@ async def list_restaurants(
             r for r in restaurants
             if haversine_distance(lat, lng, r.latitude, r.longitude) <= radius
         ]
-    
+
+    # Apply availability filter if requested
+    if available_on is not None:
+        available_restaurants = []
+        for restaurant in restaurants:
+            is_available = await _check_restaurant_availability(
+                restaurant.id, available_on, availability_time, db
+            )
+            if is_available:
+                available_restaurants.append(restaurant)
+        restaurants = available_restaurants
+
     # Apply pagination after filtering
-    total = len(restaurants)
     restaurants = restaurants[skip:skip + limit]
-    
+
     return list(restaurants)
 
 
