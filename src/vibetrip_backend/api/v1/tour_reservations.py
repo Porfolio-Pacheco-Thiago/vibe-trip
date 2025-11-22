@@ -410,3 +410,57 @@ async def cancel_tour_reservation_by_owner(
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail=f"Error al cancelar reserva: {str(e)}")
+
+
+@router.get("/{tour_id}/reservations/me", response_model=List[TourReservationBaseOut], status_code=status.HTTP_200_OK)
+async def get_my_tour_reservations(
+    tour_id: int,
+    current_tourist: Tourist = Depends(get_current_tourist),
+    db: AsyncSession = Depends(get_session)
+):
+    """
+    Get the current tourist's reservations for a specific tour.
+
+    This endpoint allows tourists to view their own reservations for a tour,
+    which is useful when they want to create a review and need to select which
+    reservation corresponds to their experience.
+
+    Returns only confirmed reservations ordered by date and time.
+    """
+    try:
+        # Verify that tour exists
+        result = await db.execute(select(Tour).where(Tour.id == tour_id))
+        tour = result.scalar_one_or_none()
+
+        if not tour:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Tour no encontrado"
+            )
+
+        # Get tourist's reservations for this tour
+        reservations = await db.execute(
+            select(TourReservation)
+            .options(selectinload(TourReservation.review))
+            .options(selectinload(TourReservation.tourist))
+            .where(
+                TourReservation.tour_id == tour_id,
+                TourReservation.tourist_id == current_tourist.id,
+                TourReservation.status == ReservationStatus.CONFIRMED
+            )
+            .order_by(
+                asc(TourReservation.reservation_date),
+                asc(TourReservation.reservation_time)
+            )
+        )
+
+        list_reservations = reservations.scalars().all()
+
+        # Return empty list if no reservations found (not an error - tourist just hasn't made any)
+        return [TourReservationBaseOut.model_validate(reservation) for reservation in list_reservations]
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al obtener reservas: {str(e)}")
