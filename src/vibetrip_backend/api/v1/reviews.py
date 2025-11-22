@@ -5,7 +5,7 @@ import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
-from sqlalchemy import desc, func, select, and_
+from sqlalchemy import desc, func, select, and_, or_, cast, String
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -37,6 +37,32 @@ router = APIRouter()
 
 # Set up logger for this module
 logger = logging.getLogger(__name__)
+
+
+def _reservation_datetime_passed(reservation_date_col, reservation_time_col):
+    """
+    Create a cross-database compatible expression to check if a reservation datetime has passed.
+
+    Works with both SQLite (tests) and PostgreSQL (production).
+
+    Args:
+        reservation_date_col: SQLAlchemy column for reservation date
+        reservation_time_col: SQLAlchemy column for reservation time
+
+    Returns:
+        SQLAlchemy expression that evaluates to True if the reservation datetime has passed
+    """
+    # For cross-database compatibility, we compare date and time separately:
+    # 1. If the date is before today, reservation has passed
+    # 2. If the date is today AND the time has passed, reservation has passed
+    now_func = func.now()
+    return or_(
+        reservation_date_col < func.date(now_func),
+        and_(
+            reservation_date_col == func.date(now_func),
+            reservation_time_col < func.time(now_func)
+        )
+    )
 
 
 class MissingReservationError(ValueError):
@@ -196,7 +222,10 @@ async def _update_restaurant_scores(
         .join(Review.restaurant_reservation)
         .where(
             Review.restaurant_id == restaurant_id,
-            (RestaurantReservation.reservation_date + RestaurantReservation.reservation_time) < func.now()
+            _reservation_datetime_passed(
+                RestaurantReservation.reservation_date,
+                RestaurantReservation.reservation_time
+            )
         )
     )
     verified_score, verified_count = verified_result.one()
@@ -244,7 +273,10 @@ async def _update_tour_scores(
         .join(Review.tour_reservation)
         .where(
             Review.tour_id == tour_id,
-            (TourReservation.reservation_date + TourReservation.reservation_time) < func.now()
+            _reservation_datetime_passed(
+                TourReservation.reservation_date,
+                TourReservation.reservation_time
+            )
         )
     )
     verified_score, verified_count = verified_result.one()
@@ -602,7 +634,10 @@ async def list_restaurant_reviews(
     if verified_only:
         # Filter for verified reviews (where reservation date has passed)
         query = query.join(Review.restaurant_reservation).where(
-            (RestaurantReservation.reservation_date + RestaurantReservation.reservation_time) < func.now()
+            _reservation_datetime_passed(
+                RestaurantReservation.reservation_date,
+                RestaurantReservation.reservation_time
+            )
         )
     
     # Apply sorting
@@ -678,7 +713,10 @@ async def list_tour_reviews(
     if verified_only:
         # Filter for verified reviews (where reservation date has passed)
         query = query.join(Review.tour_reservation).where(
-            (TourReservation.reservation_date + TourReservation.reservation_time) < func.now()
+            _reservation_datetime_passed(
+                TourReservation.reservation_date,
+                TourReservation.reservation_time
+            )
         )
 
     # Apply sorting
@@ -744,7 +782,10 @@ async def get_restaurant_reviews_summary(
         .join(Review.restaurant_reservation)
         .where(
             Review.restaurant_id == restaurant_id,
-            (RestaurantReservation.reservation_date + RestaurantReservation.reservation_time) < func.now()
+            _reservation_datetime_passed(
+                RestaurantReservation.reservation_date,
+                RestaurantReservation.reservation_time
+            )
         )
     )
     verified_avg, verified_count = verified_result.one()
@@ -806,7 +847,10 @@ async def get_tour_reviews_summary(
         .join(Review.tour_reservation)
         .where(
             Review.tour_id == tour_id,
-            (TourReservation.reservation_date + TourReservation.reservation_time) < func.now()
+            _reservation_datetime_passed(
+                TourReservation.reservation_date,
+                TourReservation.reservation_time
+            )
         )
     )
     verified_avg, verified_count = verified_result.one()

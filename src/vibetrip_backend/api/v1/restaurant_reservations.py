@@ -463,3 +463,58 @@ async def cancel_restaurant_reservation_by_owner(
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail=f"Error al cancelar reserva: {str(e)}")
+
+
+@router.get("/{restaurant_id}/reservations/me", response_model=List[RestaurantReservationOut], status_code=status.HTTP_200_OK)
+async def get_my_restaurant_reservations(
+    restaurant_id: int,
+    current_tourist: Tourist = Depends(get_current_tourist),
+    db: AsyncSession = Depends(get_session)
+):
+    """
+    Get the current tourist's reservations for a specific restaurant.
+
+    This endpoint allows tourists to view their own reservations for a restaurant,
+    which is useful when they want to create a review and need to select which
+    reservation corresponds to their experience.
+
+    Returns only confirmed reservations ordered by date and time.
+    """
+    try:
+        # Verify that restaurant exists
+        result = await db.execute(
+            select(Restaurant).where(Restaurant.id == restaurant_id)
+        )
+        restaurant = result.scalar_one_or_none()
+        if not restaurant:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Restaurante no encontrado",
+            )
+
+        # Get tourist's reservations for this restaurant
+        reservations = await db.execute(
+            select(RestaurantReservation)
+            .options(selectinload(RestaurantReservation.review))
+            .options(selectinload(RestaurantReservation.user))
+            .where(
+                RestaurantReservation.restaurant_id == restaurant_id,
+                RestaurantReservation.user_id == current_tourist.id,
+                RestaurantReservation.status == ReservationStatus.CONFIRMED
+            )
+            .order_by(
+                asc(RestaurantReservation.reservation_date),
+                asc(RestaurantReservation.reservation_time)
+            )
+        )
+
+        list_reservations = reservations.scalars().all()
+
+        # Return empty list if no reservations found (not an error - tourist just hasn't made any)
+        return [RestaurantReservationOut.model_validate(reservation) for reservation in list_reservations]
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(status_code=500, detail=f"Error al obtener reservas: {str(e)}")
