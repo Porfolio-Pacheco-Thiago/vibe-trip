@@ -1,19 +1,9 @@
 'use client';
 
-import { useAuth } from '@/contexts/auth-context';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { RouteGuard } from '@/components/auth/route-guard';
+import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Star, ThumbsUp, ThumbsDown, Filter, ArrowUpDown } from 'lucide-react';
-import { LoadingSpinner } from '@/components/ui/loading-spinner';
-import { Button } from '@/components/ui/button';
+import { Alert, AlertIcon, AlertTitle, AlertContent } from '@/components/ui/alert-1';
 import {
   Select,
   SelectContent,
@@ -21,382 +11,320 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+  PaginationEllipsis,
+} from '@/components/ui/pagination';
+import { CircleAlert, Star, ThumbsUp, CheckCircle2, XCircle, MessageSquare } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useParams } from 'next/navigation';
+import { useAuth } from '@/contexts/auth-context';
+import { reviewService } from '@/services/reviewService';
+import { establishmentService } from '@/services/establishmentService';
+import { type Review } from '@/types/review';
+import { getErrorMessage } from '@/lib/error-handler';
+import { ActivityListLoading, EmptyState } from '@/components/activities/shared/activity-loading-states';
 
-// Componente helper para badge de maquetado
-const renderMockBadge = (label = 'Maquetado') => (
-  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-    {label}
-  </Badge>
-);
+type VerificationFilter = 'all' | 'verified' | 'unverified';
 
-interface Review {
-  id: number;
-  author: string;
-  rating: number;
-  activity: string;
-  date: string;
-  comment: string;
-  helpful: number;
-  unhelpful: number;
-  avatar?: string;
-}
-
-export default function ReviewsPage() {
-  const { user, isLoggedIn, loading } = useAuth();
-  const router = useRouter();
-  const [mounted, setMounted] = useState(false);
-  const [sortBy, setSortBy] = useState<'recent' | 'rating' | 'helpful'>(
-    'recent'
-  );
-  const [filterRating, setFilterRating] = useState<
-    'all' | '5' | '4' | '3' | '2' | '1'
-  >('all');
+export default function RestaurantReviewsPage() {
+  const params = useParams();
+  const restaurantId = Number(params.id);
+  const { user, isLoggedIn, token } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [filteredReviews, setFilteredReviews] = useState<Review[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [restaurantName, setRestaurantName] = useState<string>('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [verificationFilter, setVerificationFilter] = useState<VerificationFilter>('all');
+  const [ownershipVerified, setOwnershipVerified] = useState(false);
+  const reviewsPerPage = 10;
 
-  // Verificar autenticación
   useEffect(() => {
-    setMounted(true);
-    if (!loading && (!isLoggedIn || user?.role !== 'company')) {
-      router.push('/auth/login');
+    const verifyOwnership = async () => {
+      if (!isLoggedIn || user?.role !== 'company' || !token || !restaurantId) {
+        return;
+      }
+
+      try {
+        const currentUser = await establishmentService.getCurrentUser(token);
+        if (!currentUser?.id) {
+          setError('No se pudo identificar el usuario.');
+          setOwnershipVerified(false);
+          return;
+        }
+
+        const ownedRestaurants = await establishmentService.getOwnerRestaurants(currentUser.id);
+        const ownsRestaurant = ownedRestaurants.some(restaurant => restaurant.id === restaurantId);
+        
+        if (!ownsRestaurant) {
+          setError('No tienes permiso para acceder a este restaurante. Solo el propietario puede ver las reseñas.');
+          setOwnershipVerified(false);
+        } else {
+          setOwnershipVerified(true);
+        }
+      } catch (err) {
+        console.error('Error verifying ownership:', err);
+        setError('Error al verificar permisos.');
+        setOwnershipVerified(false);
+      }
+    };
+
+    verifyOwnership();
+  }, [isLoggedIn, user?.role, token, restaurantId]);
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!restaurantId || !token || !ownershipVerified) {
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError(null);
+
+        const [reviewsResponse, restaurantData] = await Promise.all([
+          reviewService.getRestaurantReviews(restaurantId, { sort_by: 'newest' }, token),
+          establishmentService.getRestaurant(restaurantId, token),
+        ]);
+
+        setReviews(reviewsResponse.reviews);
+        setRestaurantName(restaurantData.title || 'Restaurante');
+      } catch (err) {
+        console.error('Error fetching reviews:', err);
+        setError(getErrorMessage(err));
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [restaurantId, token, ownershipVerified]);
+
+  useEffect(() => {
+    let filtered = [...reviews];
+
+    if (verificationFilter === 'verified') {
+      filtered = filtered.filter((r) => r.is_verified);
+    } else if (verificationFilter === 'unverified') {
+      filtered = filtered.filter((r) => !r.is_verified);
     }
-  }, [isLoggedIn, user, loading, router]);
 
-  // Mock data - reemplazar con API 🏷️ MAQUETADO
-  useEffect(() => {
-    const mockReviews: Review[] = [ // 🏷️ MAQUETADO
-      {
-        id: 1,
-        author: 'María González',
-        rating: 5,
-        activity: 'City Tour Guiado',
-        date: '25/10/2025',
-        comment:
-          'Excelente experiencia, muy profesional y atento el guía. Lo recomiendo totalmente.',
-        helpful: 24,
-        unhelpful: 1,
-      },
-      {
-        id: 2,
-        author: 'Juan Pérez',
-        rating: 4,
-        activity: 'Degustación de Vinos',
-        date: '24/10/2025',
-        comment: 'Muy bueno, solo le faltó un poco más de tiempo en la bodega.',
-        helpful: 15,
-        unhelpful: 0,
-      },
-      {
-        id: 3,
-        author: 'Laura Martínez',
-        rating: 5,
-        activity: 'Tour Gastronómico',
-        date: '23/10/2025',
-        comment:
-          'Increíble, la comida estaba deliciosa y la compañía fue perfecta.',
-        helpful: 18,
-        unhelpful: 2,
-      },
-      {
-        id: 4,
-        author: 'Carlos López',
-        rating: 4,
-        activity: 'Senderismo en la Montaña',
-        date: '22/10/2025',
-        comment: 'Buen recorrido, pero hubiese preferido más descansos.',
-        helpful: 8,
-        unhelpful: 1,
-      },
-      {
-        id: 5,
-        author: 'Ana Silva',
-        rating: 3,
-        activity: 'City Tour Guiado',
-        date: '20/10/2025',
-        comment: 'Bien, pero el grupo era muy grande.',
-        helpful: 5,
-        unhelpful: 3,
-      },
-    ];
-    setReviews(mockReviews);
-  }, []);
+    setFilteredReviews(filtered);
+    setCurrentPage(1);
+  }, [reviews, verificationFilter]);
 
-  if (!mounted || loading) {
+  const totalPages = Math.ceil(filteredReviews.length / reviewsPerPage);
+  const startIndex = (currentPage - 1) * reviewsPerPage;
+  const endIndex = startIndex + reviewsPerPage;
+  const currentReviews = filteredReviews.slice(startIndex, endIndex);
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleDateString('es-AR', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  };
+
+  const renderStars = (rating: number) => {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <LoadingSpinner size="lg" color="#30CFCF" />
+      <div className="flex gap-0.5">
+        {[...Array(5)].map((_, i) => (
+          <Star
+            key={i}
+            className={`w-4 h-4 ${
+              i < rating
+                ? 'fill-yellow-400 text-yellow-400'
+                : 'text-gray-300'
+            }`}
+          />
+        ))}
       </div>
     );
-  }
+  };
 
-  if (!isLoggedIn || user?.role !== 'company') {
-    return null;
-  }
+  const renderPagination = () => {
+    if (totalPages <= 1) return null;
 
-  // Filtrar y ordenar reseñas
-  let filteredReviews = [...reviews];
-
-  if (filterRating !== 'all') {
-    filteredReviews = filteredReviews.filter(
-      (r) => r.rating === parseInt(filterRating)
-    );
-  }
-
-  filteredReviews.sort((a, b) => {
-    if (sortBy === 'recent') {
-      return new Date(b.date).getTime() - new Date(a.date).getTime();
-    } else if (sortBy === 'rating') {
-      return b.rating - a.rating;
-    } else if (sortBy === 'helpful') {
-      return b.helpful - a.helpful;
+    const pages: (number | 'ellipsis')[] = [];
+    
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) {
+        pages.push(i);
+      }
+    } else {
+      if (currentPage <= 3) {
+        pages.push(1, 2, 3, 4, 'ellipsis', totalPages);
+      } else if (currentPage >= totalPages - 2) {
+        pages.push(1, 'ellipsis', totalPages - 3, totalPages - 2, totalPages - 1, totalPages);
+      } else {
+        pages.push(1, 'ellipsis', currentPage - 1, currentPage, currentPage + 1, 'ellipsis', totalPages);
+      }
     }
-    return 0;
-  });
 
-  const averageRating = (
-    reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length
-  ).toFixed(1);
-  const ratingDistribution = {
-    5: reviews.filter((r) => r.rating === 5).length,
-    4: reviews.filter((r) => r.rating === 4).length,
-    3: reviews.filter((r) => r.rating === 3).length,
-    2: reviews.filter((r) => r.rating === 2).length,
-    1: reviews.filter((r) => r.rating === 1).length,
+    return (
+      <Pagination className="mt-8">
+        <PaginationContent>
+          <PaginationItem>
+            <PaginationPrevious
+              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+              className={currentPage === 1 ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+            />
+          </PaginationItem>
+          
+          {pages.map((page, idx) =>
+            page === 'ellipsis' ? (
+              <PaginationItem key={`ellipsis-${idx}`}>
+                <PaginationEllipsis />
+              </PaginationItem>
+            ) : (
+              <PaginationItem key={page}>
+                <PaginationLink
+                  onClick={() => setCurrentPage(page)}
+                  isActive={currentPage === page}
+                  className="cursor-pointer"
+                >
+                  {page}
+                </PaginationLink>
+              </PaginationItem>
+            )
+          )}
+          
+          <PaginationItem>
+            <PaginationNext
+              onClick={() => setCurrentPage((prev) => Math.min(totalPages, prev + 1))}
+              className={currentPage === totalPages ? 'pointer-events-none opacity-50' : 'cursor-pointer'}
+            />
+          </PaginationItem>
+        </PaginationContent>
+      </Pagination>
+    );
   };
 
   return (
-    <main className="min-h-screen bg-background py-8">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="mb-4 text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">Nota:</span> las secciones etiquetadas como{' '}
-          <span className="uppercase tracking-wider">maquetado</span> todavía muestran datos de ejemplo hasta conectar la API.
-        </div>
-        {/* Header */}
+    <RouteGuard requiredRole="company">
+      <div className="container mx-auto py-8 px-4">
+        {error && (
+          <div className="mb-6">
+            <Alert variant="destructive" appearance="light" close={true} onClose={() => setError(null)}>
+              <AlertIcon>
+                <CircleAlert />
+              </AlertIcon>
+              <AlertContent>
+                <AlertTitle>Error al cargar reseñas</AlertTitle>
+                <p className="text-sm mt-1">{error}</p>
+              </AlertContent>
+            </Alert>
+          </div>
+        )}
+
         <div className="mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-2">
-            Reseñas y Calificaciones
+          <h1 className="text-3xl font-bold tracking-tight mb-2">
+            Reseñas de {restaurantName}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400">
-            Gestiona y responde a las reseñas de tus clientes
+          <p className="text-muted-foreground">
+            {filteredReviews.length} {filteredReviews.length === 1 ? 'reseña' : 'reseñas'}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
-          {/* Rating Summary */}
-          <Card className="relative">
-            <div className="absolute top-3 right-3 z-10">
-              {renderMockBadge()}
-            </div>
-            <CardHeader>
-              <CardTitle>Resumen de Calificaciones</CardTitle>
-            </CardHeader>
+        <div className="mb-6">
+          <Card>
             <CardContent>
-              <div className="space-y-4">
-                <div className="flex items-center gap-4">
-                  <div className="text-center">
-                    <div className="text-5xl font-bold text-gray-900 dark:text-white">
-                      {averageRating}
-                    </div>
-                    <div className="flex items-center gap-1 justify-center mt-1">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-4 h-4 ${
-                            i < Math.floor(parseFloat(averageRating))
-                              ? 'fill-yellow-400 text-yellow-400'
-                              : 'text-gray-300'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                      de {reviews.length} reseñas
-                    </p>
-                  </div>
+              <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
+                <div>
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300 block mb-2">
+                    Filtrar por verificación
+                  </label>
+                  <Select
+                    value={verificationFilter}
+                    onValueChange={(value: string) => setVerificationFilter(value as VerificationFilter)}
+                  >
+                    <SelectTrigger className="w-[200px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todas las reseñas</SelectItem>
+                      <SelectItem value="verified">Solo verificadas</SelectItem>
+                      <SelectItem value="unverified">Solo no verificadas</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
 
-                {/* Rating Distribution */}
-                <div className="space-y-2 border-t pt-4">
-                  {[5, 4, 3, 2, 1].map((rating) => (
-                    <div key={rating} className="flex items-center gap-2">
-                      <div className="flex items-center gap-1 w-16">
-                        {[...Array(rating)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className="w-3 h-3 fill-yellow-400 text-yellow-400"
-                          />
-                        ))}
-                      </div>
-                      <div className="flex-1 bg-gray-200 dark:bg-gray-700 rounded-full h-2 overflow-hidden">
-                        <div
-                          className="bg-yellow-400 h-full"
-                          style={{
-                            width: `${(ratingDistribution[rating as keyof typeof ratingDistribution] / reviews.length) * 100}%`,
-                          }}
-                        />
-                      </div>
-                      <div className="w-12 text-right text-sm text-gray-600 dark:text-gray-400">
-                        {
-                          ratingDistribution[
-                            rating as keyof typeof ratingDistribution
-                          ]
-                        }
-                      </div>
-                    </div>
-                  ))}
+                <div className="flex gap-4 text-sm">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-green-600" />
+                    <span>Verificadas: {reviews.filter((r) => r.is_verified).length}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <XCircle className="w-4 h-4 text-gray-400" />
+                    <span>No verificadas: {reviews.filter((r) => !r.is_verified).length}</span>
+                  </div>
                 </div>
               </div>
             </CardContent>
           </Card>
-
-          {/* Filters */}
-          <div className="lg:col-span-2 space-y-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">
-                  Filtros y Ordenamiento
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                      <Filter className="w-4 h-4" />
-                      Calificación
-                    </label>
-                    <Select
-                      value={filterRating}
-                      onValueChange={(value: string) =>
-                        setFilterRating(
-                          value as 'all' | '5' | '4' | '3' | '2' | '1'
-                        )
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">
-                          Todas las calificaciones
-                        </SelectItem>
-                        <SelectItem value="5">
-                          ⭐⭐⭐⭐⭐ 5 estrellas
-                        </SelectItem>
-                        <SelectItem value="4">⭐⭐⭐⭐ 4 estrellas</SelectItem>
-                        <SelectItem value="3">⭐⭐⭐ 3 estrellas</SelectItem>
-                        <SelectItem value="2">⭐⭐ 2 estrellas</SelectItem>
-                        <SelectItem value="1">⭐ 1 estrella</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300 flex items-center gap-2">
-                      <ArrowUpDown className="w-4 h-4" />
-                      Ordenar por
-                    </label>
-                    <Select
-                      value={sortBy}
-                      onValueChange={(value: string) =>
-                        setSortBy(value as 'recent' | 'rating' | 'helpful')
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="recent">Más recientes</SelectItem>
-                        <SelectItem value="rating">
-                          Mayor calificación
-                        </SelectItem>
-                        <SelectItem value="helpful">Más útiles</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
         </div>
 
-        {/* Reviews List */}
-        <Card className="relative">
-          <div className="absolute top-4 right-4 z-10">
-            {renderMockBadge()}
-          </div>
-          <CardHeader>
-            <CardTitle>Reseñas ({filteredReviews.length})</CardTitle>
-            <CardDescription>
-              {filteredReviews.length === reviews.length
-                ? 'Todas las reseñas de tus actividades'
-                : `${filteredReviews.length} reseña(s) con los filtros aplicados`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+        {loading ? (
+          <ActivityListLoading viewMode="list" count={5} />
+        ) : currentReviews.length === 0 ? (
+          <EmptyState
+            title={verificationFilter === 'all' ? 'Aún no hay reseñas' : 'No hay reseñas con este filtro'}
+            description={verificationFilter === 'all' ? 'Las reseñas aparecerán aquí cuando los turistas las publiquen' : 'Prueba seleccionando un filtro diferente'}
+            icon={<MessageSquare className="w-6 h-6 text-gray-400" />}
+          />
+        ) : (
+          <>
             <div className="space-y-4">
-              {filteredReviews.length > 0 ? (
-                filteredReviews.map((review) => (
-                  <div
-                    key={review.id}
-                    className="border border-gray-200 dark:border-gray-700 rounded-lg p-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors"
-                  >
-                    <div className="flex items-start justify-between mb-3">
-                      <div>
-                        <h3 className="font-semibold text-gray-900 dark:text-white">
-                          {review.author}
-                        </h3>
-                        <div className="flex items-center gap-2 mt-1">
-                          <div className="flex gap-0.5">
-                            {[...Array(5)].map((_, i) => (
-                              <Star
-                                key={i}
-                                className={`w-4 h-4 ${
-                                  i < review.rating
-                                    ? 'fill-yellow-400 text-yellow-400'
-                                    : 'text-gray-300'
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          <span className="text-sm text-gray-500 dark:text-gray-400">
-                            {review.date}
+              {currentReviews.map((review) => (
+                <Card key={review.id} className="hover:shadow-lg transition-shadow">
+                  <CardContent className="pt-6">
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2 mb-2">
+                          <span className="font-semibold text-foreground">
+                            Tourist ID: {review.user_id}
                           </span>
+                          {review.is_verified && (
+                            <Badge className="bg-green-100 text-green-800 border-green-200">
+                              <CheckCircle2 className="w-3 h-3 mr-1" />
+                              Verificada
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                          {renderStars(review.rating)}
+                          <span>{formatDate(review.created_at)}</span>
                         </div>
                       </div>
-                      <div className="text-right text-sm text-gray-500 dark:text-gray-400">
-                        {review.activity}
+                    </div>
+
+                    <h3 className="font-semibold text-lg mb-2">{review.title}</h3>
+                    <p className="text-foreground mb-4 whitespace-pre-wrap">{review.description}</p>
+
+                    <div className="flex items-center gap-4 pt-4 border-t border-border">
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <ThumbsUp className="w-4 h-4" />
+                        <span>{review.likes_count} {review.likes_count === 1 ? 'like' : 'likes'}</span>
                       </div>
                     </div>
-
-                    <p className="text-gray-700 dark:text-gray-300 mb-4">
-                      {review.comment}
-                    </p>
-
-                    <div className="flex items-center gap-4 pt-3 border-t border-gray-200 dark:border-gray-700">
-                      <button className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">
-                        <ThumbsUp className="w-4 h-4" />
-                        <span>Útil ({review.helpful})</span>
-                      </button>
-                      <button className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors">
-                        <ThumbsDown className="w-4 h-4" />
-                        <span>No útil ({review.unhelpful})</span>
-                      </button>
-                      <Button variant="outline" size="sm" className="ml-auto">
-                        Responder
-                      </Button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="text-center py-12">
-                  <p className="text-gray-600 dark:text-gray-400">
-                    No hay reseñas con los filtros aplicados
-                  </p>
-                </div>
-              )}
+                  </CardContent>
+                </Card>
+              ))}
             </div>
-          </CardContent>
-        </Card>
+
+            {renderPagination()}
+          </>
+        )}
       </div>
-    </main>
+    </RouteGuard>
   );
 }
