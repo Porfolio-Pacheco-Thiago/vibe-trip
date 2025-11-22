@@ -196,10 +196,7 @@ async def _update_restaurant_scores(
         .join(Review.restaurant_reservation)
         .where(
             Review.restaurant_id == restaurant_id,
-            func.datetime(
-                RestaurantReservation.reservation_date,
-                RestaurantReservation.reservation_time
-            ) < func.now()
+            (RestaurantReservation.reservation_date + RestaurantReservation.reservation_time) < func.now()
         )
     )
     verified_score, verified_count = verified_result.one()
@@ -247,10 +244,7 @@ async def _update_tour_scores(
         .join(Review.tour_reservation)
         .where(
             Review.tour_id == tour_id,
-            func.datetime(
-                TourReservation.reservation_date,
-                TourReservation.reservation_time
-            ) < func.datetime('now')
+            (TourReservation.reservation_date + TourReservation.reservation_time) < func.now()
         )
     )
     verified_score, verified_count = verified_result.one()
@@ -608,10 +602,7 @@ async def list_restaurant_reviews(
     if verified_only:
         # Filter for verified reviews (where reservation date has passed)
         query = query.join(Review.restaurant_reservation).where(
-            func.datetime(
-                RestaurantReservation.reservation_date,
-                RestaurantReservation.reservation_time
-            ) < func.datetime('now')
+            (RestaurantReservation.reservation_date + RestaurantReservation.reservation_time) < func.now()
         )
     
     # Apply sorting
@@ -687,10 +678,7 @@ async def list_tour_reviews(
     if verified_only:
         # Filter for verified reviews (where reservation date has passed)
         query = query.join(Review.tour_reservation).where(
-            func.datetime(
-                TourReservation.reservation_date,
-                TourReservation.reservation_time
-            ) < func.datetime('now')
+            (TourReservation.reservation_date + TourReservation.reservation_time) < func.now()
         )
 
     # Apply sorting
@@ -756,10 +744,7 @@ async def get_restaurant_reviews_summary(
         .join(Review.restaurant_reservation)
         .where(
             Review.restaurant_id == restaurant_id,
-            func.datetime(
-                RestaurantReservation.reservation_date,
-                RestaurantReservation.reservation_time
-            ) < func.datetime('now')
+            (RestaurantReservation.reservation_date + RestaurantReservation.reservation_time) < func.now()
         )
     )
     verified_avg, verified_count = verified_result.one()
@@ -821,10 +806,7 @@ async def get_tour_reviews_summary(
         .join(Review.tour_reservation)
         .where(
             Review.tour_id == tour_id,
-            func.datetime(
-                TourReservation.reservation_date,
-                TourReservation.reservation_time
-            ) < func.datetime('now')
+            (TourReservation.reservation_date + TourReservation.reservation_time) < func.now()
         )
     )
     verified_avg, verified_count = verified_result.one()
