@@ -517,4 +517,4 @@ async def get_my_restaurant_reservations(
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error retrieving reservations: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Error al obtener reservas: {str(e)}")
