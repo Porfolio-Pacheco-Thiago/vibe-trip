@@ -40,6 +40,7 @@ class ReviewUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=200)
     description: Optional[str] = Field(None, min_length=1, max_length=10000)
     rating: Optional[int] = Field(None, ge=1, le=5)
+    is_verified: Optional[bool] = None  # Allow toggling verified status
 
     @field_validator("title", "description")
     @classmethod
@@ -74,6 +75,33 @@ class ReviewOut(BaseModel):
     created_at: datetime
     updated_at: Optional[datetime] = None
     images: List[ReviewImageOut] = []
+
+    class Config:
+        from_attributes = True
+
+
+class ReviewSummary(BaseModel):
+    """Summary statistics for reviews."""
+    verified_average_rating: Optional[float] = Field(
+        None,
+        description="Average rating from verified reviews only"
+    )
+    total_average_rating: Optional[float] = Field(
+        None,
+        description="Average rating from all reviews"
+    )
+    verified_reviews_count: int = Field(
+        0,
+        description="Total number of verified reviews"
+    )
+    unverified_reviews_count: int = Field(
+        0,
+        description="Total number of unverified reviews"
+    )
+    total_reviews_count: int = Field(
+        0,
+        description="Total number of all reviews"
+    )
 
     class Config:
         from_attributes = True

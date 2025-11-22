@@ -29,6 +29,7 @@ from vibetrip_backend.schemas.review import (
     ReviewOut,
     ReviewUpdate,
     ReviewImageOut,
+    ReviewSummary,
 )
 
 router = APIRouter()
@@ -97,10 +98,7 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
         "tour_id": review.tour_id,
         "restaurant_reservation_id": review.restaurant_reservation_id,
         "tour_reservation_id": review.tour_reservation_id,
-        "is_verified": (
-            review.restaurant_reservation_id is not None
-            or review.tour_reservation_id is not None
-        ),
+        "is_verified": review.is_verified,
         "likes": likes_count,  # Keep for backwards compatibility
         "likes_count": likes_count,
         "user_liked": user_liked,
@@ -127,12 +125,12 @@ async def _update_restaurant_scores(
     # Update counts
     if review:
         if action == "create":
-            if review.restaurant_reservation_id:
+            if review.is_verified:
                 restaurant.verified_reviews_count += 1
             else:
                 restaurant.unverified_reviews_count += 1
         elif action == "delete":
-            if review.restaurant_reservation_id:
+            if review.is_verified:
                 restaurant.verified_reviews_count = max(
                     0, restaurant.verified_reviews_count - 1
                 )
@@ -146,7 +144,7 @@ async def _update_restaurant_scores(
             select(func.count(Review.id)).where(
                 and_(
                     Review.restaurant_id == restaurant_id,
-                    Review.restaurant_reservation_id.isnot(None),
+                    Review.is_verified == True,
                 )
             )
         )
@@ -167,7 +165,7 @@ async def _update_restaurant_scores(
         select(func.avg(Review.rating)).where(
             and_(
                 Review.restaurant_id == restaurant_id,
-                Review.restaurant_reservation_id.isnot(None),
+                Review.is_verified == True,
             )
         )
     )
@@ -201,12 +199,12 @@ async def _update_tour_scores(
     # Update counts
     if review:
         if action == "create":
-            if review.tour_reservation_id:
+            if review.is_verified:
                 tour.verified_reviews_count += 1
             else:
                 tour.unverified_reviews_count += 1
         elif action == "delete":
-            if review.tour_reservation_id:
+            if review.is_verified:
                 tour.verified_reviews_count = max(0, tour.verified_reviews_count - 1)
             else:
                 tour.unverified_reviews_count = max(0, tour.unverified_reviews_count - 1)
@@ -216,7 +214,7 @@ async def _update_tour_scores(
             select(func.count(Review.id)).where(
                 and_(
                     Review.tour_id == tour_id,
-                    Review.tour_reservation_id.isnot(None),
+                    Review.is_verified == True,
                 )
             )
         )
@@ -233,7 +231,7 @@ async def _update_tour_scores(
         select(func.avg(Review.rating)).where(
             and_(
                 Review.tour_id == tour_id,
-                Review.tour_reservation_id.isnot(None),
+                Review.is_verified == True,
             )
         )
     )
@@ -429,10 +427,17 @@ async def create_restaurant_review(
                 detail="La reserva especificada no existe",
             )
         elif "UNIQUE constraint failed" in error_msg or "unique constraint" in error_msg.lower():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Ya existe una reseña para esta reserva",
-            )
+            # Check if it's the reservation constraint or the tourist-restaurant constraint
+            if "uq_tourist_restaurant_review" in error_msg or ("tourist_id" in error_msg and "restaurant_id" in error_msg):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ya has creado una reseña para este restaurante",
+                )
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ya existe una reseña para esta reserva",
+                )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Error al crear la reseña. Verifica los datos proporcionados.",
@@ -528,10 +533,17 @@ async def create_tour_review(
                 detail="La reserva especificada no existe",
             )
         elif "UNIQUE constraint failed" in error_msg or "unique constraint" in error_msg.lower():
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Ya existe una reseña para esta reserva",
-            )
+            # Check if it's the reservation constraint or the tourist-tour constraint
+            if "uq_tourist_tour_review" in error_msg or ("tourist_id" in error_msg and "tour_id" in error_msg):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ya has creado una reseña para este tour",
+                )
+            else:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Ya existe una reseña para esta reserva",
+                )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Error al crear la reseña. Verifica los datos proporcionados.",
@@ -595,9 +607,9 @@ async def list_restaurant_reviews(
     # Apply filters
     if min_rating is not None:
         query = query.where(Review.rating >= min_rating)
-    
+
     if verified_only:
-        query = query.where(Review.restaurant_reservation_id.isnot(None))
+        query = query.where(Review.is_verified == True)
     
     # Apply sorting
     if sort_by == SortBy.rating:
@@ -638,7 +650,7 @@ async def list_tour_reviews(
 ):
     """
     Get reviews for a tour with pagination, sorting, and filtering.
-    
+
     - **page**: Page number (default: 1)
     - **per_page**: Results per page (default: 10, max: 100)
     - **sort_by**: Sort by 'rating', 'created_at', or 'likes' (default: most recent)
@@ -649,27 +661,27 @@ async def list_tour_reviews(
     # Check if tour exists
     result = await db.execute(select(Tour).where(Tour.id == tour_id))
     tour = result.scalar_one_or_none()
-    
+
     if not tour:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Tour no encontrado",
         )
-    
+
     # Build query with eager loading to avoid N+1 queries
     query = select(Review).where(Review.tour_id == tour_id).options(
-        selectinload(Review.tourist), 
+        selectinload(Review.tourist),
         selectinload(Review.images),
         selectinload(Review.review_likes)
     )
-    
+
     # Apply filters
     if min_rating is not None:
         query = query.where(Review.rating >= min_rating)
-    
+
     if verified_only:
-        query = query.where(Review.tour_reservation_id.isnot(None))
-    
+        query = query.where(Review.is_verified == True)
+
     # Apply sorting
     if sort_by == SortBy.rating:
         query = query.order_by(desc(Review.rating) if order == SortOrder.desc else Review.rating)
@@ -678,18 +690,172 @@ async def list_tour_reviews(
         query = query.order_by(desc(Review.likes) if order == SortOrder.desc else Review.likes)
     else:  # Default to created_at
         query = query.order_by(desc(Review.created_at) if order == SortOrder.desc else Review.created_at)
-    
+
     # Apply pagination
     offset = (page - 1) * per_page
     query = query.offset(offset).limit(per_page)
-    
+
     # Get reviews
     result = await db.execute(query)
     reviews = result.scalars().all()
-    
+
     # Convert to response
     current_tourist_id = current_tourist.id if current_tourist else None
     return [ReviewOut(**await _review_to_dict(review, db, current_tourist_id)) for review in reviews]
+
+
+@router.get(
+    "/restaurants/{restaurant_id}/reviews/summary",
+    response_model=ReviewSummary,
+)
+async def get_restaurant_reviews_summary(
+    restaurant_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get summary statistics for restaurant reviews.
+
+    Returns aggregated metrics including:
+    - Average rating from verified reviews
+    - Average rating from all reviews
+    - Counts of verified and unverified reviews
+
+    This endpoint is optimized for performance by calculating statistics
+    on the database side rather than fetching all reviews.
+    """
+    # Check if restaurant exists
+    result = await db.execute(
+        select(Restaurant).where(Restaurant.id == restaurant_id)
+    )
+    restaurant = result.scalar_one_or_none()
+
+    if not restaurant:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Restaurante no encontrado",
+        )
+
+    # Calculate verified average rating
+    verified_avg_result = await db.execute(
+        select(func.avg(Review.rating)).where(
+            and_(
+                Review.restaurant_id == restaurant_id,
+                Review.is_verified == True,
+            )
+        )
+    )
+    verified_avg = verified_avg_result.scalar()
+
+    # Calculate total average rating
+    total_avg_result = await db.execute(
+        select(func.avg(Review.rating)).where(
+            Review.restaurant_id == restaurant_id
+        )
+    )
+    total_avg = total_avg_result.scalar()
+
+    # Get verified reviews count
+    verified_count_result = await db.execute(
+        select(func.count(Review.id)).where(
+            and_(
+                Review.restaurant_id == restaurant_id,
+                Review.is_verified == True,
+            )
+        )
+    )
+    verified_count = verified_count_result.scalar() or 0
+
+    # Get total reviews count
+    total_count_result = await db.execute(
+        select(func.count(Review.id)).where(
+            Review.restaurant_id == restaurant_id
+        )
+    )
+    total_count = total_count_result.scalar() or 0
+
+    return ReviewSummary(
+        verified_average_rating=float(verified_avg) if verified_avg else None,
+        total_average_rating=float(total_avg) if total_avg else None,
+        verified_reviews_count=verified_count,
+        unverified_reviews_count=total_count - verified_count,
+        total_reviews_count=total_count,
+    )
+
+
+@router.get(
+    "/tours/{tour_id}/reviews/summary",
+    response_model=ReviewSummary,
+)
+async def get_tour_reviews_summary(
+    tour_id: int,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get summary statistics for tour reviews.
+
+    Returns aggregated metrics including:
+    - Average rating from verified reviews
+    - Average rating from all reviews
+    - Counts of verified and unverified reviews
+
+    This endpoint is optimized for performance by calculating statistics
+    on the database side rather than fetching all reviews.
+    """
+    # Check if tour exists
+    result = await db.execute(select(Tour).where(Tour.id == tour_id))
+    tour = result.scalar_one_or_none()
+
+    if not tour:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Tour no encontrado",
+        )
+
+    # Calculate verified average rating
+    verified_avg_result = await db.execute(
+        select(func.avg(Review.rating)).where(
+            and_(
+                Review.tour_id == tour_id,
+                Review.is_verified == True,
+            )
+        )
+    )
+    verified_avg = verified_avg_result.scalar()
+
+    # Calculate total average rating
+    total_avg_result = await db.execute(
+        select(func.avg(Review.rating)).where(
+            Review.tour_id == tour_id
+        )
+    )
+    total_avg = total_avg_result.scalar()
+
+    # Get verified reviews count
+    verified_count_result = await db.execute(
+        select(func.count(Review.id)).where(
+            and_(
+                Review.tour_id == tour_id,
+                Review.is_verified == True,
+            )
+        )
+    )
+    verified_count = verified_count_result.scalar() or 0
+
+    # Get total reviews count
+    total_count_result = await db.execute(
+        select(func.count(Review.id)).where(
+            Review.tour_id == tour_id
+        )
+    )
+    total_count = total_count_result.scalar() or 0
+
+    return ReviewSummary(
+        verified_average_rating=float(verified_avg) if verified_avg else None,
+        total_average_rating=float(total_avg) if total_avg else None,
+        verified_reviews_count=verified_count,
+        unverified_reviews_count=total_count - verified_count,
+        total_reviews_count=total_count,
+    )
 
 
 @router.put(
@@ -786,30 +952,29 @@ async def delete_review(
     # Capture all needed values before deletion to avoid detached instance issues
     restaurant_id = review.restaurant_id
     tour_id = review.tour_id
-    restaurant_reservation_id = review.restaurant_reservation_id
-    tour_reservation_id = review.tour_reservation_id
+    is_verified = review.is_verified
 
     # Delete the review
     await db.delete(review)
     await db.flush()
 
-    # Update scores - pass the reservation IDs since review is now detached
+    # Update scores - pass the is_verified status since review is now detached
     if restaurant_id:
         # Create a temporary object with the needed attributes
         class ReviewInfo:
-            def __init__(self, res_id):
-                self.restaurant_reservation_id = res_id
-        
+            def __init__(self, verified):
+                self.is_verified = verified
+
         await _update_restaurant_scores(
-            db, restaurant_id, review=ReviewInfo(restaurant_reservation_id), action="delete"
+            db, restaurant_id, review=ReviewInfo(is_verified), action="delete"
         )
     if tour_id:
         # Create a temporary object with the needed attributes
         class ReviewInfo:
-            def __init__(self, res_id):
-                self.tour_reservation_id = res_id
-        
-        await _update_tour_scores(db, tour_id, review=ReviewInfo(tour_reservation_id), action="delete")
+            def __init__(self, verified):
+                self.is_verified = verified
+
+        await _update_tour_scores(db, tour_id, review=ReviewInfo(is_verified), action="delete")
     
     await db.commit()
 
