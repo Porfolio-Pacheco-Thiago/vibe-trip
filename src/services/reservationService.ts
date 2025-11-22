@@ -19,6 +19,7 @@ export interface RestaurantReservationOut {
   review_id?: number;
   status: ReservationStatus;
   cancelled_at?: string;
+  reservation_code?: string; // 4-letter reservation code
 }
 
 export interface RestaurantReservation {
@@ -46,6 +47,7 @@ export interface TourReservationOut {
   review_id?: number;
   status: ReservationStatus;
   cancelled_at?: string;
+  reservation_code?: string; // 4-letter reservation code
 }
 
 export interface TourReservation {
@@ -81,6 +83,7 @@ export interface TouristReservation {
   restaurant_id?: number;
   status: ReservationStatus;
   cancelled_at?: string;
+  reservation_code?: string; // 4-letter reservation code
 }
 
 // Helper para normalizar errores de red
