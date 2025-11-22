@@ -45,6 +45,8 @@ export interface Reservation {
   type?: 'restaurant' | 'tour';
   status?: ReservationStatus;
   cancelled_at?: string;
+  first_name?: string;
+  last_name?: string;
 }
 
 export default function ReservationCard({
@@ -295,7 +297,9 @@ export default function ReservationCard({
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-1 flex-1">
               <CardTitle className="text-lg">
-                Reserva de usuario con id: #{reservation.user_id || reservation.tourist_id}
+                {reservation.first_name && reservation.last_name
+                  ? `${reservation.first_name} ${reservation.last_name}`
+                  : `Reserva de usuario con id: #${reservation.user_id || reservation.tourist_id}`}
               </CardTitle>
               {isCancelledReservation && (
                 <Badge variant="destructive" className="mt-1">
