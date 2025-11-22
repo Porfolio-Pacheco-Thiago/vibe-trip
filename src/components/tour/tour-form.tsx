@@ -326,7 +326,7 @@ export default function TourForm({ token, initialData, tourId, onSuccess, agency
       newErrors.capacity = 'La capacidad debe ser al menos 1';
     }
     if (formData.duration !== undefined && formData.duration < 1) {
-      newErrors.duration = 'La duración debe ser al menos 1 minuto';
+      newErrors.duration = 'La duración debe ser al menos 1 hora';
     }
     // Validate location
     if (!formData.formatted_address || !formData.formatted_address.trim()) {
@@ -574,7 +574,7 @@ export default function TourForm({ token, initialData, tourId, onSuccess, agency
           {errors.capacity && <p className="text-sm text-destructive">{errors.capacity}</p>}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="duration">Duración (minutos)</Label>
+          <Label htmlFor="duration">Duración (horas)</Label>
           <Input
             id="duration"
             type="number"
@@ -582,7 +582,7 @@ export default function TourForm({ token, initialData, tourId, onSuccess, agency
             step="1"
             value={formData.duration ?? ''}
             onChange={(e) => setFormData({ ...formData, duration: e.target.value ? parseInt(e.target.value) : undefined })}
-            placeholder="Ej: 120"
+            placeholder="Ej: 2"
             className={errors.duration ? 'border-destructive' : ''}
           />
           {errors.duration && <p className="text-sm text-destructive">{errors.duration}</p>}
