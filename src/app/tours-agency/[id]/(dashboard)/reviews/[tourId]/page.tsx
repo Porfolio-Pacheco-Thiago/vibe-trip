@@ -33,6 +33,34 @@ import { ActivityListLoading, EmptyState } from '@/components/activities/shared/
 
 type VerificationFilter = 'all' | 'verified' | 'unverified';
 
+const MAX_DESCRIPTION_LENGTH = 200;
+
+function ReviewDescription({ description }: { description: string }) {
+  const [isExpanded, setIsExpanded] = useState(false);
+  const shouldTruncate = description.length > MAX_DESCRIPTION_LENGTH;
+
+  if (!shouldTruncate) {
+    return <p className="text-foreground mb-4 whitespace-pre-wrap">{description}</p>;
+  }
+
+  const displayText = isExpanded 
+    ? description 
+    : description.slice(0, MAX_DESCRIPTION_LENGTH) + '...';
+
+  return (
+    <div className="mb-4">
+      <p className="text-foreground whitespace-pre-wrap inline">{displayText}</p>
+      {' '}
+      <button
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="text-primary hover:underline font-medium inline-block"
+      >
+        {isExpanded ? 'Leer menos' : 'Leer más'}
+      </button>
+    </div>
+  );
+}
+
 export default function TourReviewsDetailPage() {
   const params = useParams();
   const tourId = Number(params.tourId);
@@ -275,7 +303,7 @@ export default function TourReviewsDetailPage() {
                     </div>
 
                     <h3 className="font-semibold text-lg mb-2">{review.title}</h3>
-                    <p className="text-foreground mb-4 whitespace-pre-wrap">{review.description}</p>
+                    <ReviewDescription description={review.description} />
 
                     <div className="flex items-center gap-4 pt-4 border-t border-border">
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
