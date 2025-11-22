@@ -39,6 +39,11 @@ router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
+class MissingReservationError(ValueError):
+    """Raised when a review has no associated reservation, indicating data inconsistency."""
+    pass
+
+
 def _compute_is_verified(review: Review) -> bool:
     """
     Compute if a review should be verified based on reservation date.
@@ -52,7 +57,7 @@ def _compute_is_verified(review: Review) -> bool:
         bool: True if the review is verified (reservation date has passed), False otherwise.
     
     Raises:
-        ValueError: When the review has no associated reservation, indicating data inconsistency.
+        MissingReservationError: When the review has no associated reservation, indicating data inconsistency.
     """
     if review.restaurant_reservation:
         reservation_datetime = datetime.combine(
@@ -72,10 +77,11 @@ def _compute_is_verified(review: Review) -> bool:
     # According to business logic, all reviews must have a reservation
     # If we reach here, it indicates data inconsistency
     logger.warning(
-        f"Review {review.id} has no associated reservation. "
-        "This indicates data inconsistency as all reviews must have a reservation."
+        "Review %s has no associated reservation. "
+        "This indicates data inconsistency as all reviews must have a reservation.",
+        review.id
     )
-    raise ValueError(
+    raise MissingReservationError(
         f"Review {review.id} has no associated reservation. "
         "All reviews must have either a restaurant_reservation or tour_reservation."
     )
@@ -137,7 +143,7 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
     # Handle the edge case where a review has no reservation (data inconsistency)
     try:
         is_verified = _compute_is_verified(review)
-    except ValueError:
+    except MissingReservationError:
         # This should never happen with current validation, but handle gracefully
         # Data inconsistency is already logged in _compute_is_verified
         is_verified = False  # Default to unverified for safety
