@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +22,9 @@ import {
   Trash2,
   MessageSquare,
   AlertCircle,
+  Code,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { establishmentService } from '@/services/establishmentService';
 import { tourService } from '@/services/tourService';
@@ -45,6 +49,9 @@ export interface Reservation {
   type?: 'restaurant' | 'tour';
   status?: ReservationStatus;
   cancelled_at?: string;
+  first_name?: string;
+  last_name?: string;
+  reservation_code?: string; // 4-letter reservation code
 }
 
 export default function ReservationCard({
@@ -68,6 +75,7 @@ export default function ReservationCard({
   const [hasReview, setHasReview] = useState(false);
   const [checkingReview, setCheckingReview] = useState(false);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [showReservationCode, setShowReservationCode] = useState(false);
 
   // Helper to get reservation ID (supports both formats)
   const getReservationId = () => reservation.reservation_id || reservation.id;
@@ -257,89 +265,354 @@ export default function ReservationCard({
     checkReview();
   }, [reservation.reservation_id, reservation.id, reservation.tour_id, isTourist, token, user, isPastReservation]);
   
+  // Determine the detail page URL
+  const detailUrl = reservation.restaurant_id || reservation.type === 'restaurant'
+    ? `/restaurant/${reservation.restaurant_id}`
+    : reservation.tour_id
+    ? `/tour/${reservation.tour_id}`
+    : null;
+  
+  // Determine if it's a restaurant or tour (for tourist view styling)
+  const isRestaurant = reservation.restaurant_id || reservation.type === 'restaurant';
+  const isTour = reservation.tour_id || reservation.type === 'tour';
+  
   return (
-    <Card className="hover:shadow-lg transition-shadow">
+    <Card>
       {isTourist ? (
-        <CardHeader className="flex flex-row items-start gap-2 px-6">
-          <div className="flex-1 min-w-0 space-y-1">
-            <div className="flex items-center gap-2 min-w-0">
-              {reservation.restaurant_id || reservation.type === 'restaurant' ? (
-                <Utensils className="h-5 w-5 text-primary shrink-0" />
-              ) : (
-                <Compass className="h-5 w-5 text-primary shrink-0" />
-              )}
-              <div className="text-lg font-semibold leading-none min-w-0 flex-1">
-                {loading ? (
-                  <LoadingSpinner size="sm" />
-                ) : error ? (
-                  <div className="text-destructive text-sm truncate">{error}</div>
-                ) : (
-                  <div className="truncate" title={title}>{title}</div>
-                )}
-              </div>
-              {isCancelledReservation && (
-                <Badge variant="destructive" className="ml-2 shrink-0">
-                  Cancelada
-                </Badge>
-              )}
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {reservation.restaurant_id || reservation.type === 'restaurant' 
-                ? 'Restaurante' 
-                : 'Tour'}
-            </p>
-          </div>
-        </CardHeader>
+        <>
+          {detailUrl ? (
+            <Link href={detailUrl} className="block">
+              <CardHeader className="flex flex-row items-start gap-2 px-6 cursor-pointer">
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isRestaurant ? (
+                      <Utensils className="h-5 w-5 text-primary shrink-0" />
+                    ) : (
+                      <Compass className="h-5 w-5 text-primary shrink-0" />
+                    )}
+                    <div className="text-lg font-semibold leading-none min-w-0 flex-1">
+                      {loading ? (
+                        <LoadingSpinner size="sm" />
+                      ) : error ? (
+                        <div className="text-destructive text-sm truncate">{error}</div>
+                      ) : (
+                        <div className="truncate" title={title}>{title}</div>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0 shrink-0"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setShowReservationCode(!showReservationCode);
+                      }}
+                      title="Ver código de reserva"
+                    >
+                      <Code className="h-4 w-4" />
+                    </Button>
+                    {isCancelledReservation && (
+                      <Badge variant="destructive" className="ml-2 shrink-0">
+                        Cancelada
+                      </Badge>
+                    )}
+                  </div>
+                  {showReservationCode && (
+                    <div className="mt-2 p-2 bg-muted rounded-md border">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Code className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-mono font-semibold text-lg tracking-wider">
+                          {reservation.reservation_code || 'ABCD'}
+                        </span>
+                        <Badge variant="outline" className="text-xs border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground">
+                          MAQUETADO
+                        </Badge>
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {isRestaurant ? 'Restaurante' : 'Tour'}
+                  </p>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-2 cursor-pointer">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleDateString('es-ES', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleTimeString('es-ES', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>
+                    {reservation.attendees}{' '}
+                    {reservation.attendees === 1
+                      ? 'asistente'
+                      : 'asistentes'}
+                  </span>
+                </div>
+              </CardContent>
+            </Link>
+          ) : (
+            <>
+              <CardHeader className="flex flex-row items-start gap-2 px-6">
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isRestaurant ? (
+                      <Utensils className="h-5 w-5 text-primary shrink-0" />
+                    ) : (
+                      <Compass className="h-5 w-5 text-primary shrink-0" />
+                    )}
+                    <div className="text-lg font-semibold leading-none min-w-0 flex-1">
+                      {loading ? (
+                        <LoadingSpinner size="sm" />
+                      ) : error ? (
+                        <div className="text-destructive text-sm truncate">{error}</div>
+                      ) : (
+                        <div className="truncate" title={title}>{title}</div>
+                      )}
+                    </div>
+                    {isCancelledReservation && (
+                      <Badge variant="destructive" className="ml-2 shrink-0">
+                        Cancelada
+                      </Badge>
+                    )}
+                  </div>
+                  {showReservationCode && (
+                    <div className="mt-2 p-2 bg-muted rounded-md border">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Code className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-mono font-semibold text-lg tracking-wider">
+                          {reservation.reservation_code || 'ABCD'}
+                        </span>
+                        <Badge variant="outline" className="text-xs border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground">
+                          MAQUETADO
+                        </Badge>
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {isRestaurant ? 'Restaurante' : 'Tour'}
+                  </p>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-2">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleDateString('es-ES', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleTimeString('es-ES', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>
+                    {reservation.attendees}{' '}
+                    {reservation.attendees === 1
+                      ? 'asistente'
+                      : 'asistentes'}
+                  </span>
+                </div>
+              </CardContent>
+            </>
+          )}
+        </>
       ) : (
-        <CardHeader>
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1 flex-1">
-              <CardTitle className="text-lg">
-                Reserva de usuario con id: #{reservation.user_id || reservation.tourist_id}
-              </CardTitle>
-              {isCancelledReservation && (
-                <Badge variant="destructive" className="mt-1">
-                  Cancelada
-                </Badge>
-              )}
-            </div>
-          </div>
-        </CardHeader>
+        <>
+          {detailUrl ? (
+            <Link href={detailUrl} className="block">
+              <CardHeader className="cursor-pointer">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1 flex-1">
+                    <CardTitle className="text-lg">
+                      {reservation.first_name && reservation.last_name
+                        ? `${reservation.first_name} ${reservation.last_name}`
+                        : `Reserva de usuario con id: #${reservation.user_id || reservation.tourist_id}`}
+                    </CardTitle>
+                    {isCancelledReservation && (
+                      <Badge variant="destructive" className="mt-1">
+                        Cancelada
+                      </Badge>
+                    )}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 shrink-0"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setShowReservationCode(!showReservationCode);
+                    }}
+                    title="Ver código de reserva"
+                  >
+                    <Code className="h-4 w-4" />
+                  </Button>
+                </div>
+                {showReservationCode && (
+                  <div className="mt-2 p-2 bg-muted rounded-md border">
+                    <div className="flex items-center gap-2 text-sm">
+                      <Code className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-mono font-semibold text-lg tracking-wider">
+                        {reservation.reservation_code || 'ABCD'}
+                      </span>
+                      <Badge variant="outline" className="text-xs border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground">
+                        MAQUETADO
+                      </Badge>
+                    </div>
+                  </div>
+                )}
+              </CardHeader>
+
+              <CardContent className="space-y-2 cursor-pointer">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleDateString('es-ES', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleTimeString('es-ES', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>
+                    {reservation.attendees}{' '}
+                    {reservation.attendees === 1
+                      ? 'asistente'
+                      : 'asistentes'}
+                  </span>
+                </div>
+              </CardContent>
+            </Link>
+          ) : (
+            <>
+              <CardHeader>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1 flex-1">
+                    <CardTitle className="text-lg">
+                      {reservation.first_name && reservation.last_name
+                        ? `${reservation.first_name} ${reservation.last_name}`
+                        : `Reserva de usuario con id: #${reservation.user_id || reservation.tourist_id}`}
+                    </CardTitle>
+                    {isCancelledReservation && (
+                      <Badge variant="destructive" className="mt-1">
+                        Cancelada
+                      </Badge>
+                    )}
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 w-8 p-0 shrink-0"
+                    onClick={() => setShowReservationCode(!showReservationCode)}
+                    title="Ver código de reserva"
+                  >
+                    <Code className="h-4 w-4" />
+                  </Button>
+                </div>
+                {showReservationCode && (
+                  <div className="mt-2 p-2 bg-muted rounded-md border">
+                    <div className="flex items-center gap-2 text-sm">
+                      <Code className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-mono font-semibold text-lg tracking-wider">
+                        {reservation.reservation_code || 'ABCD'}
+                      </span>
+                      <Badge variant="outline" className="text-xs border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground">
+                        MAQUETADO
+                      </Badge>
+                    </div>
+                  </div>
+                )}
+              </CardHeader>
+
+              <CardContent className="space-y-2">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleDateString('es-ES', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleTimeString('es-ES', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>
+                    {reservation.attendees}{' '}
+                    {reservation.attendees === 1
+                      ? 'asistente'
+                      : 'asistentes'}
+                  </span>
+                </div>
+              </CardContent>
+            </>
+          )}
+        </>
       )}
 
+      {/* Action buttons - outside the clickable link area */}
       <CardContent className="space-y-2">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Calendar className="h-4 w-4" />
-          <span>
-            {reservationDate.toLocaleDateString('es-ES', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Clock className="h-4 w-4" />
-          <span>
-            {reservationDate.toLocaleTimeString('es-ES', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Users className="h-4 w-4" />
-          <span>
-            {reservation.attendees}{' '}
-            {reservation.attendees === 1
-              ? 'asistente'
-              : 'asistentes'}
-          </span>
-        </div>
-
         {/* Cancel Button - only show if onCancel is provided and reservation is not cancelled */}
         {/* Owners can cancel past reservations, but tourists cannot */}
         {onCancel && !isCancelledReservation && (
