@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -27,9 +27,8 @@ class Review(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)  # max 10k chars validated in schema
     rating: Mapped[int] = mapped_column(Integer, nullable=False)  # 1-5
 
-    # Verification status - automatically set based on reservation date AND confirmation
-    # Reviews are verified when: (1) reservation date has passed AND (2) reservation is confirmed
-    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false", default=False)
+    # Note: is_verified is computed dynamically based on reservation date (not stored)
+    # A review is verified when the reservation date has passed
 
     # Foreign keys - one of restaurant_id or tour_id must be set
     tourist_id: Mapped[int] = mapped_column(ForeignKey("tourists.id", ondelete="CASCADE"), nullable=False, index=True)

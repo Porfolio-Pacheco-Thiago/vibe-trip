@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional, List
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -40,7 +40,7 @@ class ReviewUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=200)
     description: Optional[str] = Field(None, min_length=1, max_length=10000)
     rating: Optional[int] = Field(None, ge=1, le=5)
-    is_verified: Optional[bool] = None  # Allow toggling verified status
+    # Note: is_verified is computed, cannot be manually set
 
     @field_validator("title", "description")
     @classmethod

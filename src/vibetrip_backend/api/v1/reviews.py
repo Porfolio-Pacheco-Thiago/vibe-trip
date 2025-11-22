@@ -35,6 +35,29 @@ from vibetrip_backend.schemas.review import (
 router = APIRouter()
 
 
+def _compute_is_verified(review: Review) -> bool:
+    """
+    Compute if a review should be verified based on reservation date.
+
+    A review is verified when the reservation date has passed.
+    """
+    if review.restaurant_reservation:
+        reservation_datetime = datetime.combine(
+            review.restaurant_reservation.reservation_date,
+            review.restaurant_reservation.reservation_time,
+            tzinfo=timezone.utc
+        )
+        return reservation_datetime < datetime.now(timezone.utc)
+    elif review.tour_reservation:
+        reservation_datetime = datetime.combine(
+            review.tour_reservation.reservation_date,
+            review.tour_reservation.reservation_time,
+            tzinfo=timezone.utc
+        )
+        return reservation_datetime < datetime.now(timezone.utc)
+    return False
+
+
 class SortBy(str, Enum):
     """Valid sort fields for reviews."""
     rating = "rating"
@@ -98,7 +121,7 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
         "tour_id": review.tour_id,
         "restaurant_reservation_id": review.restaurant_reservation_id,
         "tour_reservation_id": review.tour_reservation_id,
-        "is_verified": review.is_verified,
+        "is_verified": _compute_is_verified(review),
         "likes": likes_count,  # Keep for backwards compatibility
         "likes_count": likes_count,
         "user_liked": user_liked,
@@ -122,62 +145,39 @@ async def _update_restaurant_scores(
     )
     restaurant = restaurant_result.scalar_one()
 
-    # Update counts
-    if review:
-        if action == "create":
-            if review.is_verified:
-                restaurant.verified_reviews_count += 1
-            else:
-                restaurant.unverified_reviews_count += 1
-        elif action == "delete":
-            if review.is_verified:
-                restaurant.verified_reviews_count = max(
-                    0, restaurant.verified_reviews_count - 1
-                )
-            else:
-                restaurant.unverified_reviews_count = max(
-                    0, restaurant.unverified_reviews_count - 1
-                )
-    else:
-        # Recalculate counts from scratch
-        verified_count_result = await db.execute(
-            select(func.count(Review.id)).where(
-                and_(
-                    Review.restaurant_id == restaurant_id,
-                    Review.is_verified == True,
-                )
-            )
-        )
-        restaurant.verified_reviews_count = verified_count_result.scalar() or 0
+    # Always recalculate counts and scores from scratch by checking reservation dates
+    # This ensures accuracy when reviews transition from unverified to verified
 
-        total_count_result = await db.execute(
-            select(func.count(Review.id)).where(
-                Review.restaurant_id == restaurant_id
-            )
-        )
-        total_count = total_count_result.scalar() or 0
-        restaurant.unverified_reviews_count = (
-            total_count - restaurant.verified_reviews_count
-        )
-
-    # Calculate verified score
+    # Calculate verified score and count (where reservation date has passed)
     verified_result = await db.execute(
-        select(func.avg(Review.rating)).where(
-            and_(
-                Review.restaurant_id == restaurant_id,
-                Review.is_verified == True,
-            )
+        select(
+            func.avg(Review.rating),
+            func.count(Review.id)
+        )
+        .select_from(Review)
+        .join(Review.restaurant_reservation)
+        .where(
+            Review.restaurant_id == restaurant_id,
+            func.datetime(
+                RestaurantReservation.reservation_date,
+                RestaurantReservation.reservation_time
+            ) < func.datetime('now')
         )
     )
-    verified_score = verified_result.scalar()
+    verified_score, verified_count = verified_result.one()
 
-    # Calculate total score
+    # Calculate total score and count
     total_result = await db.execute(
-        select(func.avg(Review.rating)).where(
-            Review.restaurant_id == restaurant_id
-        )
+        select(
+            func.avg(Review.rating),
+            func.count(Review.id)
+        ).where(Review.restaurant_id == restaurant_id)
     )
-    total_score = total_result.scalar()
+    total_score, total_count = total_result.one()
+
+    # Update counts
+    restaurant.verified_reviews_count = verified_count or 0
+    restaurant.unverified_reviews_count = (total_count or 0) - (verified_count or 0)
 
     # Update scores
     restaurant.verified_score = float(verified_score) if verified_score else None
@@ -196,52 +196,39 @@ async def _update_tour_scores(
     tour_result = await db.execute(select(Tour).where(Tour.id == tour_id))
     tour = tour_result.scalar_one()
 
-    # Update counts
-    if review:
-        if action == "create":
-            if review.is_verified:
-                tour.verified_reviews_count += 1
-            else:
-                tour.unverified_reviews_count += 1
-        elif action == "delete":
-            if review.is_verified:
-                tour.verified_reviews_count = max(0, tour.verified_reviews_count - 1)
-            else:
-                tour.unverified_reviews_count = max(0, tour.unverified_reviews_count - 1)
-    else:
-        # Recalculate counts from scratch
-        verified_count_result = await db.execute(
-            select(func.count(Review.id)).where(
-                and_(
-                    Review.tour_id == tour_id,
-                    Review.is_verified == True,
-                )
-            )
-        )
-        tour.verified_reviews_count = verified_count_result.scalar() or 0
+    # Always recalculate counts and scores from scratch by checking reservation dates
+    # This ensures accuracy when reviews transition from unverified to verified
 
-        total_count_result = await db.execute(
-            select(func.count(Review.id)).where(Review.tour_id == tour_id)
-        )
-        total_count = total_count_result.scalar() or 0
-        tour.unverified_reviews_count = total_count - tour.verified_reviews_count
-
-    # Calculate verified score and count
+    # Calculate verified score and count (where reservation date has passed)
     verified_result = await db.execute(
-        select(func.avg(Review.rating)).where(
-            and_(
-                Review.tour_id == tour_id,
-                Review.is_verified == True,
-            )
+        select(
+            func.avg(Review.rating),
+            func.count(Review.id)
+        )
+        .select_from(Review)
+        .join(Review.tour_reservation)
+        .where(
+            Review.tour_id == tour_id,
+            func.datetime(
+                TourReservation.reservation_date,
+                TourReservation.reservation_time
+            ) < func.datetime('now')
         )
     )
-    verified_score = verified_result.scalar()
+    verified_score, verified_count = verified_result.one()
 
     # Calculate total score and count
     total_result = await db.execute(
-        select(func.avg(Review.rating)).where(Review.tour_id == tour_id)
+        select(
+            func.avg(Review.rating),
+            func.count(Review.id)
+        ).where(Review.tour_id == tour_id)
     )
-    total_score = total_result.scalar()
+    total_score, total_count = total_result.one()
+
+    # Update counts
+    tour.verified_reviews_count = verified_count or 0
+    tour.unverified_reviews_count = (total_count or 0) - (verified_count or 0)
 
     # Update scores
     tour.verified_score = Decimal(str(verified_score)) if verified_score else None
@@ -383,13 +370,7 @@ async def create_restaurant_review(
             detail="La reserva no corresponde a este restaurante",
         )
 
-    # Determine if review should be verified based on reservation date
-    reservation_datetime = datetime.combine(
-        reservation.reservation_date, reservation.reservation_time, tzinfo=timezone.utc
-    )
-    is_verified = reservation_datetime < datetime.now(timezone.utc)
-
-    # Create review
+    # Create review (is_verified will be computed dynamically based on reservation date)
     review = Review(
         title=payload.title,
         description=payload.description,
@@ -397,7 +378,6 @@ async def create_restaurant_review(
         tourist_id=current_tourist.id,
         restaurant_id=restaurant_id,
         restaurant_reservation_id=payload.restaurant_reservation_id,
-        is_verified=is_verified,
     )
     
     db.add(review)
@@ -491,13 +471,7 @@ async def create_tour_review(
             detail="La reserva no corresponde a este tour",
         )
 
-    # Determine if review should be verified based on reservation date
-    reservation_datetime = datetime.combine(
-        reservation.reservation_date, reservation.reservation_time, tzinfo=timezone.utc
-    )
-    is_verified = reservation_datetime < datetime.now(timezone.utc)
-
-    # Create review
+    # Create review (is_verified will be computed dynamically based on reservation date)
     review = Review(
         title=payload.title,
         description=payload.description,
@@ -505,7 +479,6 @@ async def create_tour_review(
         tourist_id=current_tourist.id,
         tour_id=tour_id,
         tour_reservation_id=payload.tour_reservation_id,
-        is_verified=is_verified,
     )
     
     db.add(review)
@@ -582,18 +555,26 @@ async def list_restaurant_reviews(
         )
     
     # Build query with eager loading to avoid N+1 queries
+    # Always load restaurant_reservation for is_verified calculation
     query = select(Review).where(Review.restaurant_id == restaurant_id).options(
-        selectinload(Review.tourist), 
+        selectinload(Review.tourist),
         selectinload(Review.images),
-        selectinload(Review.review_likes)
+        selectinload(Review.review_likes),
+        selectinload(Review.restaurant_reservation)
     )
-    
+
     # Apply filters
     if min_rating is not None:
         query = query.where(Review.rating >= min_rating)
 
     if verified_only:
-        query = query.where(Review.is_verified == True)
+        # Filter for verified reviews (where reservation date has passed)
+        query = query.join(Review.restaurant_reservation).where(
+            func.datetime(
+                RestaurantReservation.reservation_date,
+                RestaurantReservation.reservation_time
+            ) < func.datetime('now')
+        )
     
     # Apply sorting
     if sort_by == SortBy.rating:
@@ -653,10 +634,12 @@ async def list_tour_reviews(
         )
 
     # Build query with eager loading to avoid N+1 queries
+    # Always load tour_reservation for is_verified calculation
     query = select(Review).where(Review.tour_id == tour_id).options(
         selectinload(Review.tourist),
         selectinload(Review.images),
-        selectinload(Review.review_likes)
+        selectinload(Review.review_likes),
+        selectinload(Review.tour_reservation)
     )
 
     # Apply filters
@@ -664,7 +647,13 @@ async def list_tour_reviews(
         query = query.where(Review.rating >= min_rating)
 
     if verified_only:
-        query = query.where(Review.is_verified == True)
+        # Filter for verified reviews (where reservation date has passed)
+        query = query.join(Review.tour_reservation).where(
+            func.datetime(
+                TourReservation.reservation_date,
+                TourReservation.reservation_time
+            ) < func.datetime('now')
+        )
 
     # Apply sorting
     if sort_by == SortBy.rating:
@@ -719,50 +708,39 @@ async def get_restaurant_reviews_summary(
             detail="Restaurante no encontrado",
         )
 
-    # Calculate verified average rating
-    verified_avg_result = await db.execute(
-        select(func.avg(Review.rating)).where(
-            and_(
-                Review.restaurant_id == restaurant_id,
-                Review.is_verified == True,
-            )
+    # Calculate verified average rating and count (where reservation date has passed)
+    verified_result = await db.execute(
+        select(
+            func.avg(Review.rating),
+            func.count(Review.id)
+        )
+        .select_from(Review)
+        .join(Review.restaurant_reservation)
+        .where(
+            Review.restaurant_id == restaurant_id,
+            func.datetime(
+                RestaurantReservation.reservation_date,
+                RestaurantReservation.reservation_time
+            ) < func.datetime('now')
         )
     )
-    verified_avg = verified_avg_result.scalar()
+    verified_avg, verified_count = verified_result.one()
 
-    # Calculate total average rating
-    total_avg_result = await db.execute(
-        select(func.avg(Review.rating)).where(
-            Review.restaurant_id == restaurant_id
-        )
+    # Calculate total average rating and count
+    total_result = await db.execute(
+        select(
+            func.avg(Review.rating),
+            func.count(Review.id)
+        ).where(Review.restaurant_id == restaurant_id)
     )
-    total_avg = total_avg_result.scalar()
-
-    # Get verified reviews count
-    verified_count_result = await db.execute(
-        select(func.count(Review.id)).where(
-            and_(
-                Review.restaurant_id == restaurant_id,
-                Review.is_verified == True,
-            )
-        )
-    )
-    verified_count = verified_count_result.scalar() or 0
-
-    # Get total reviews count
-    total_count_result = await db.execute(
-        select(func.count(Review.id)).where(
-            Review.restaurant_id == restaurant_id
-        )
-    )
-    total_count = total_count_result.scalar() or 0
+    total_avg, total_count = total_result.one()
 
     return ReviewSummary(
         verified_average_rating=float(verified_avg) if verified_avg else None,
         total_average_rating=float(total_avg) if total_avg else None,
-        verified_reviews_count=verified_count,
-        unverified_reviews_count=total_count - verified_count,
-        total_reviews_count=total_count,
+        verified_reviews_count=verified_count or 0,
+        unverified_reviews_count=(total_count or 0) - (verified_count or 0),
+        total_reviews_count=total_count or 0,
     )
 
 
@@ -795,50 +773,39 @@ async def get_tour_reviews_summary(
             detail="Tour no encontrado",
         )
 
-    # Calculate verified average rating
-    verified_avg_result = await db.execute(
-        select(func.avg(Review.rating)).where(
-            and_(
-                Review.tour_id == tour_id,
-                Review.is_verified == True,
-            )
+    # Calculate verified average rating and count (where reservation date has passed)
+    verified_result = await db.execute(
+        select(
+            func.avg(Review.rating),
+            func.count(Review.id)
+        )
+        .select_from(Review)
+        .join(Review.tour_reservation)
+        .where(
+            Review.tour_id == tour_id,
+            func.datetime(
+                TourReservation.reservation_date,
+                TourReservation.reservation_time
+            ) < func.datetime('now')
         )
     )
-    verified_avg = verified_avg_result.scalar()
+    verified_avg, verified_count = verified_result.one()
 
-    # Calculate total average rating
-    total_avg_result = await db.execute(
-        select(func.avg(Review.rating)).where(
-            Review.tour_id == tour_id
-        )
+    # Calculate total average rating and count
+    total_result = await db.execute(
+        select(
+            func.avg(Review.rating),
+            func.count(Review.id)
+        ).where(Review.tour_id == tour_id)
     )
-    total_avg = total_avg_result.scalar()
-
-    # Get verified reviews count
-    verified_count_result = await db.execute(
-        select(func.count(Review.id)).where(
-            and_(
-                Review.tour_id == tour_id,
-                Review.is_verified == True,
-            )
-        )
-    )
-    verified_count = verified_count_result.scalar() or 0
-
-    # Get total reviews count
-    total_count_result = await db.execute(
-        select(func.count(Review.id)).where(
-            Review.tour_id == tour_id
-        )
-    )
-    total_count = total_count_result.scalar() or 0
+    total_avg, total_count = total_result.one()
 
     return ReviewSummary(
         verified_average_rating=float(verified_avg) if verified_avg else None,
         total_average_rating=float(total_avg) if total_avg else None,
-        verified_reviews_count=verified_count,
-        unverified_reviews_count=total_count - verified_count,
-        total_reviews_count=total_count,
+        verified_reviews_count=verified_count or 0,
+        unverified_reviews_count=(total_count or 0) - (verified_count or 0),
+        total_reviews_count=total_count or 0,
     )
 
 
@@ -933,32 +900,19 @@ async def delete_review(
             detail="No tienes permiso para eliminar esta reseña",
         )
 
-    # Capture all needed values before deletion to avoid detached instance issues
+    # Capture establishment IDs before deletion
     restaurant_id = review.restaurant_id
     tour_id = review.tour_id
-    is_verified = review.is_verified
 
     # Delete the review
     await db.delete(review)
     await db.flush()
 
-    # Update scores - pass the is_verified status since review is now detached
+    # Update scores - scores are recalculated from scratch so no review info needed
     if restaurant_id:
-        # Create a temporary object with the needed attributes
-        class ReviewInfo:
-            def __init__(self, verified):
-                self.is_verified = verified
-
-        await _update_restaurant_scores(
-            db, restaurant_id, review=ReviewInfo(is_verified), action="delete"
-        )
+        await _update_restaurant_scores(db, restaurant_id, review=None, action="delete")
     if tour_id:
-        # Create a temporary object with the needed attributes
-        class ReviewInfo:
-            def __init__(self, verified):
-                self.is_verified = verified
-
-        await _update_tour_scores(db, tour_id, review=ReviewInfo(is_verified), action="delete")
+        await _update_tour_scores(db, tour_id, review=None, action="delete")
     
     await db.commit()
 
