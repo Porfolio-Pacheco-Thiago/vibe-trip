@@ -55,12 +55,11 @@ def _reservation_datetime_passed(reservation_date_col, reservation_time_col):
     # For cross-database compatibility, we compare date and time separately:
     # 1. If the date is before today, reservation has passed
     # 2. If the date is today AND the time has passed, reservation has passed
-    now_func = func.now()
     return or_(
-        reservation_date_col < func.date(now_func),
+        reservation_date_col < func.current_date(),
         and_(
-            reservation_date_col == func.date(now_func),
-            reservation_time_col < func.time(now_func)
+            reservation_date_col == func.current_date(),
+            reservation_time_col < func.current_time()
         )
     )
 
