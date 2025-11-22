@@ -161,7 +161,7 @@ async def _update_restaurant_scores(
             func.datetime(
                 RestaurantReservation.reservation_date,
                 RestaurantReservation.reservation_time
-            ) < func.datetime('now')
+            ) < func.now()
         )
     )
     verified_score, verified_count = verified_result.one()
