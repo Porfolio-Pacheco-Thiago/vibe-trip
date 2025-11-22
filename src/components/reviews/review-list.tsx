@@ -13,7 +13,7 @@ import {
 import { Star, MessageSquare, Filter, X, ShieldCheck, Loader2 } from 'lucide-react';
 import ReviewCard from './review-card';
 import ReviewInput from './review-input';
-import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewSummary } from '@/types/review';
+import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewSummary, ReviewCreate } from '@/types/review';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
 import { reviewService } from '@/services/reviewService';
@@ -352,6 +352,7 @@ export default function ReviewList({
     title: string;
     description: string;
     images: File[];
+    reservation_id?: number;
   }) => {
     if (!isLoggedIn || !token || !user) {
       toast({
@@ -363,9 +364,17 @@ export default function ReviewList({
     }
 
     // Step 1: Create the review first (this ensures the review text is submitted)
+    const reviewCreateData: ReviewCreate = {
+      rating: reviewData.rating,
+      title: reviewData.title,
+      description: reviewData.description,
+      ...(isTour ? { tour_id: entityId } : { restaurant_id: entityId }),
+      ...(reviewData.reservation_id && { reservation_id: reviewData.reservation_id }),
+    };
+
     const newReview = await reviewService.createReview(
       entityId,
-      reviewData,
+      reviewCreateData,
       isTour,
       token,
       user.name || user.first_name || 'Usuario',
