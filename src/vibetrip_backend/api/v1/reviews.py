@@ -415,17 +415,11 @@ async def create_restaurant_review(
                 detail="La reserva especificada no existe",
             )
         elif "UNIQUE constraint failed" in error_msg or "unique constraint" in error_msg.lower():
-            # Check if it's the reservation constraint or the tourist-restaurant constraint
-            if "uq_tourist_restaurant_review" in error_msg or ("tourist_id" in error_msg and "restaurant_id" in error_msg):
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Ya has creado una reseña para este restaurante",
-                )
-            else:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Ya existe una reseña para esta reserva",
-                )
+            # Only one review per reservation is allowed
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ya existe una reseña para esta reserva",
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Error al crear la reseña. Verifica los datos proporcionados.",
@@ -529,17 +523,11 @@ async def create_tour_review(
                 detail="La reserva especificada no existe",
             )
         elif "UNIQUE constraint failed" in error_msg or "unique constraint" in error_msg.lower():
-            # Check if it's the reservation constraint or the tourist-tour constraint
-            if "uq_tourist_tour_review" in error_msg or ("tourist_id" in error_msg and "tour_id" in error_msg):
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Ya has creado una reseña para este tour",
-                )
-            else:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail="Ya existe una reseña para esta reserva",
-                )
+            # Only one review per reservation is allowed
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Ya existe una reseña para esta reserva",
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Error al crear la reseña. Verifica los datos proporcionados.",

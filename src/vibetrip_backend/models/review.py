@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -19,20 +19,6 @@ if TYPE_CHECKING:
 
 class Review(Base):
     __tablename__ = "reviews"
-    __table_args__ = (
-        # Ensure one review per tourist per restaurant
-        UniqueConstraint(
-            'tourist_id', 'restaurant_id',
-            name='uq_tourist_restaurant_review',
-            # Note: This will allow multiple NULL restaurant_id values per tourist
-        ),
-        # Ensure one review per tourist per tour
-        UniqueConstraint(
-            'tourist_id', 'tour_id',
-            name='uq_tourist_tour_review',
-            # Note: This will allow multiple NULL tour_id values per tourist
-        ),
-    )
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
 
@@ -41,8 +27,8 @@ class Review(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)  # max 10k chars validated in schema
     rating: Mapped[int] = mapped_column(Integer, nullable=False)  # 1-5
 
-    # Verification status - automatically set based on reservation date
-    # Reviews are verified when the reservation date has passed
+    # Verification status - automatically set based on reservation date AND confirmation
+    # Reviews are verified when: (1) reservation date has passed AND (2) reservation is confirmed
     is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false", default=False)
 
     # Foreign keys - one of restaurant_id or tour_id must be set

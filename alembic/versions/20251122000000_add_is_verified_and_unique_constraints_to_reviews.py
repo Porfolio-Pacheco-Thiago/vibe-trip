@@ -1,4 +1,4 @@
-"""add is_verified and unique constraints to reviews
+"""add is_verified field to reviews
 
 Revision ID: 20251122000000
 Revises: 20251118000001
@@ -19,14 +19,14 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    """Add is_verified column and unique constraints to reviews table."""
+    """Add is_verified column to reviews table."""
     bind = op.get_bind()
 
     if bind.dialect.name == 'sqlite':
-        # For SQLite, we need to recreate the table to add constraints
+        # For SQLite, we need to recreate the table to add the column
         op.execute('PRAGMA foreign_keys=OFF')
 
-        # Create new reviews table with is_verified and unique constraints
+        # Create new reviews table with is_verified field
         op.execute('''
             CREATE TABLE reviews_new (
                 id INTEGER NOT NULL,
@@ -47,9 +47,7 @@ def upgrade() -> None:
                 FOREIGN KEY(restaurant_id) REFERENCES restaurants (id) ON DELETE CASCADE,
                 FOREIGN KEY(tour_id) REFERENCES tours (id) ON DELETE CASCADE,
                 FOREIGN KEY(restaurant_reservation_id) REFERENCES restaurant_reservation (id) ON DELETE SET NULL,
-                FOREIGN KEY(tour_reservation_id) REFERENCES tour_reservation (id) ON DELETE SET NULL,
-                UNIQUE (tourist_id, restaurant_id),
-                UNIQUE (tourist_id, tour_id)
+                FOREIGN KEY(tour_reservation_id) REFERENCES tour_reservation (id) ON DELETE SET NULL
             )
         ''')
 
@@ -85,19 +83,15 @@ def upgrade() -> None:
         # Add is_verified column (default false - reviews start unverified)
         op.add_column('reviews', sa.Column('is_verified', sa.Boolean(), nullable=False, server_default='false'))
 
-        # Add unique constraints
-        op.create_unique_constraint('uq_tourist_restaurant_review', 'reviews', ['tourist_id', 'restaurant_id'])
-        op.create_unique_constraint('uq_tourist_tour_review', 'reviews', ['tourist_id', 'tour_id'])
-
 
 def downgrade() -> None:
-    """Remove is_verified column and unique constraints from reviews table."""
+    """Remove is_verified column from reviews table."""
     bind = op.get_bind()
 
     if bind.dialect.name == 'sqlite':
         op.execute('PRAGMA foreign_keys=OFF')
 
-        # Recreate old reviews table structure without is_verified and unique constraints
+        # Recreate old reviews table structure without is_verified
         op.execute('''
             CREATE TABLE reviews_old (
                 id INTEGER NOT NULL,
@@ -139,7 +133,7 @@ def downgrade() -> None:
         op.execute('DROP TABLE reviews')
         op.execute('ALTER TABLE reviews_old RENAME TO reviews')
 
-        # Recreate indexes (without unique constraints on tourist_id combinations)
+        # Recreate indexes
         op.execute('CREATE INDEX ix_reviews_tourist_id ON reviews (tourist_id)')
         op.execute('CREATE INDEX ix_reviews_restaurant_id ON reviews (restaurant_id)')
         op.execute('CREATE INDEX ix_reviews_tour_id ON reviews (tour_id)')
@@ -150,9 +144,5 @@ def downgrade() -> None:
 
     else:
         # For PostgreSQL
-        # Drop unique constraints
-        op.drop_constraint('uq_tourist_restaurant_review', 'reviews', type_='unique')
-        op.drop_constraint('uq_tourist_tour_review', 'reviews', type_='unique')
-
         # Drop is_verified column
         op.drop_column('reviews', 'is_verified')
