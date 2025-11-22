@@ -45,6 +45,12 @@ def _compute_is_verified(review: Review) -> bool:
 
     A review is verified when the reservation date has passed.
     
+    Args:
+        review: The Review object to check.
+    
+    Returns:
+        bool: True if the review is verified (reservation date has passed), False otherwise.
+    
     Raises:
         ValueError: When the review has no associated reservation, indicating data inconsistency.
     """
@@ -131,10 +137,9 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
     # Handle the edge case where a review has no reservation (data inconsistency)
     try:
         is_verified = _compute_is_verified(review)
-    except ValueError as e:
+    except ValueError:
         # This should never happen with current validation, but handle gracefully
-        # The warning is already logged in _compute_is_verified
-        logger.error(f"Data inconsistency detected for review {review.id}: {e}")
+        # Data inconsistency is already logged in _compute_is_verified
         is_verified = False  # Default to unverified for safety
 
     return {
