@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import List, Optional, TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
 
@@ -21,12 +21,15 @@ class Review(Base):
     __tablename__ = "reviews"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    
+
     # Core fields
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False)  # max 10k chars validated in schema
     rating: Mapped[int] = mapped_column(Integer, nullable=False)  # 1-5
-    
+
+    # Note: is_verified is computed dynamically based on reservation date (not stored)
+    # A review is verified when the reservation date has passed
+
     # Foreign keys - one of restaurant_id or tour_id must be set
     tourist_id: Mapped[int] = mapped_column(ForeignKey("tourists.id", ondelete="CASCADE"), nullable=False, index=True)
     restaurant_id: Mapped[Optional[int]] = mapped_column(
@@ -35,8 +38,8 @@ class Review(Base):
     tour_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("tours.id", ondelete="CASCADE"), nullable=True, index=True
     )
-    
-    # Optional link to reservation for verified reviews
+
+    # Optional link to reservation (for historical tracking, not verification)
     restaurant_reservation_id: Mapped[Optional[int]] = mapped_column(
         ForeignKey("restaurant_reservation.id", ondelete="SET NULL"),
         nullable=True,
@@ -49,10 +52,10 @@ class Review(Base):
         unique=True,  # Only one review per reservation
         index=True
     )
-    
+
     # Engagement field
     likes: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
-    
+
     # Timestamps
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

@@ -10,6 +10,7 @@ from vibetrip_backend.core.roles import ROLES
 from vibetrip_backend.core.security import create_access_token, hash_password
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
+from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.tourist import Tourist
 
 
@@ -94,23 +95,75 @@ async def restaurant(owner_with_token, db_session: AsyncSession):
     return restaurant
 
 
+@pytest_asyncio.fixture
+async def past_restaurant_reservation(
+    tourist_with_token, restaurant, db_session: AsyncSession
+):
+    """Create a past restaurant reservation."""
+    tourist = tourist_with_token["tourist"]
+    yesterday = date.today() - timedelta(days=1)
+    reservation = RestaurantReservation(
+        user_id=tourist.id,
+        restaurant_id=restaurant.id,
+        reservation_date=yesterday,
+        reservation_time=time(12, 0, 0),
+        reservation_duration=60,
+        attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    await db_session.refresh(reservation)
+    return reservation
+
+
+@pytest_asyncio.fixture
+async def another_tourist_reservation(
+    another_tourist_with_token, restaurant, db_session: AsyncSession
+):
+    """Create a past restaurant reservation for another tourist."""
+    tourist = another_tourist_with_token["tourist"]
+    yesterday = date.today() - timedelta(days=1)
+    reservation = RestaurantReservation(
+        user_id=tourist.id,
+        restaurant_id=restaurant.id,
+        reservation_date=yesterday,
+        reservation_time=time(12, 0, 0),
+        reservation_duration=60,
+        attendees=2,
+        first_name="Another",
+        last_name="Tourist",
+        email="another_tourist@example.com",
+        phone="+1234567890",
+    )
+    db_session.add(reservation)
+    await db_session.commit()
+    await db_session.refresh(reservation)
+    return reservation
+
+
 @pytest.mark.asyncio
 async def test_like_review(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test liking a review."""
     token = tourist_with_token["token"]
-    
+
     # Create a review first
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing and the service was excellent.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
@@ -136,18 +189,20 @@ async def test_like_review_twice(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test that liking a review twice returns the same like."""
     token = tourist_with_token["token"]
-    
+
     # Create a review
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
@@ -181,18 +236,20 @@ async def test_unlike_review(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test unliking a review."""
     token = tourist_with_token["token"]
-    
+
     # Create a review
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
@@ -221,18 +278,20 @@ async def test_unlike_review_without_liking(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test that unliking a review that wasn't liked returns 404."""
     token = tourist_with_token["token"]
-    
+
     # Create a review
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
@@ -254,18 +313,20 @@ async def test_review_shows_like_info_when_authenticated(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test that review GET shows like info when user is authenticated."""
     token = tourist_with_token["token"]
-    
+
     # Create a review
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
@@ -300,18 +361,20 @@ async def test_review_shows_like_count_without_authentication(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test that review GET shows like count even without authentication."""
     token = tourist_with_token["token"]
-    
+
     # Create a review
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
@@ -346,19 +409,21 @@ async def test_multiple_users_can_like_same_review(
     tourist_with_token,
     another_tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test that multiple users can like the same review."""
     token1 = tourist_with_token["token"]
     token2 = another_tourist_with_token["token"]
-    
+
     # Create a review with first tourist
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
