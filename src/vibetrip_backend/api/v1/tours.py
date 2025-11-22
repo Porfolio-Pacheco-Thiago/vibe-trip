@@ -31,14 +31,14 @@ router = APIRouter()
 def haversine_distance(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Calculate the great circle distance between two points on earth in kilometers."""
     lat1_rad, lon1_rad, lat2_rad, lon2_rad = map(math.radians, [lat1, lon1, lat2, lon2])
-    
+
     dlat = lat2_rad - lat1_rad
     dlon = lon2_rad - lon1_rad
     a = math.sin(dlat / 2) ** 2 + math.cos(lat1_rad) * math.cos(lat2_rad) * math.sin(dlon / 2) ** 2
     c = 2 * math.asin(math.sqrt(a))
-    
+
     r = 6371  # Radius of earth in kilometers
-    
+
     return c * r
 
 
@@ -60,11 +60,13 @@ async def list_tours(
     # Radius filter parameters
     lat: Optional[float] = Query(None, ge=-90, le=90, description="Latitud del centro para filtro de radio"),
     lng: Optional[float] = Query(None, ge=-180, le=180, description="Longitud del centro para filtro de radio"),
-    radius: Optional[float] = Query(None, ge=0, description="Radio en kilómetros (por defecto 5)")
+    radius: Optional[float] = Query(None, ge=0, description="Radio en kilómetros (por defecto 5)"),
+    # Availability filter parameters
+    available_on: Optional[date] = Query(None, description="Fecha para filtrar por disponibilidad (formato: YYYY-MM-DD). Solo muestra tours abiertos en esta fecha."),
 ):
     """
     List tours with pagination and filters.
-    
+
     - **skip**: Number of tours to skip (default: 0)
     - **limit**: Maximum number of tours to return (default: 20, max: 100)
     - **search**: Search tours by name (partial match)
@@ -72,6 +74,7 @@ async def list_tours(
     - **min_score/max_score**: Filter by review score range
     - **Bounding box**: min_lat, max_lat, min_lng, max_lng
     - **Radius**: lat, lng, radius (km, default: 5)
+    - **available_on**: Filter by date - shows only tours open on that day of week (YYYY-MM-DD)
     """
     # Check if both location filter types are provided (not allowed)
     has_bbox = any([min_lat is not None, max_lat is not None, min_lng is not None, max_lng is not None])
@@ -152,22 +155,47 @@ async def list_tours(
         query = query.where(Tour.score >= min_score)
     if max_score is not None:
         query = query.where(Tour.score <= max_score)
-    
+
+    # Apply availability filter if requested (filter by day of week opening hours)
+    if available_on is not None:
+        # Determine day of week (0 = Monday, 6 = Sunday)
+        day_of_week = available_on.weekday()
+
+        # Map day of week to opening hours column names
+        day_field_map = {
+            0: (TourOpeningHours.monday_open_hour, TourOpeningHours.monday_close_hour),
+            1: (TourOpeningHours.tuesday_open_hour, TourOpeningHours.tuesday_close_hour),
+            2: (TourOpeningHours.wednesday_open_hour, TourOpeningHours.wednesday_close_hour),
+            3: (TourOpeningHours.thursday_open_hour, TourOpeningHours.thursday_close_hour),
+            4: (TourOpeningHours.friday_open_hour, TourOpeningHours.friday_close_hour),
+            5: (TourOpeningHours.saturday_open_hour, TourOpeningHours.saturday_close_hour),
+            6: (TourOpeningHours.sunday_open_hour, TourOpeningHours.sunday_close_hour),
+        }
+
+        open_hour_col, close_hour_col = day_field_map[day_of_week]
+
+        # Join with opening hours and filter where the tour is open on this day
+        query = query.join(TourOpeningHours, Tour.id == TourOpeningHours.tour_id).where(
+            and_(
+                open_hour_col.isnot(None),
+                close_hour_col.isnot(None)
+            )
+        )
+
     # Execute query
     result = await db.execute(query)
     tours = result.scalars().all()
-    
+
     # Apply radius filter in Python if needed
     if has_radius:
         tours = [
             t for t in tours
             if haversine_distance(lat, lng, t.latitude, t.longitude) <= radius
         ]
-    
+
     # Apply pagination after filtering
-    total = len(tours)
     tours = tours[skip:skip + limit]
-    
+
     return list(tours)
 
 
