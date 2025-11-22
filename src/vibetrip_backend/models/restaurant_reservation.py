@@ -37,6 +37,9 @@ class RestaurantReservation(Base):
     )
     cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
+    # Verification code for reservation confirmation
+    verification_code: Mapped[Optional[str]] = mapped_column(String(4), unique=True, index=True, nullable=True)
+
     # Relaciones ORM (no crean columnas)
     user = relationship("Tourist", back_populates="restaurant_reservations")
     restaurant = relationship("Restaurant", back_populates="reservations")

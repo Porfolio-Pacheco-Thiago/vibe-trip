@@ -14,6 +14,8 @@ from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tours_agency import ToursAgency
+from vibetrip_backend.core.code_generator import generate_unique_verification_code
+from vibetrip_backend.core.email import send_reservation_email
 router = APIRouter()
 
 @router.get(
@@ -198,6 +200,9 @@ async def create_tour_reservation(
         # Update slot capacity
         slot.current_capacity -= reservation_in.attendees
 
+        # Generate unique verification code
+        verification_code = await generate_unique_verification_code(db)
+
         new_reservation = TourReservation(
             tour_id=reservation_in.tour_id,
             tourist_id=current_tourist.id,
@@ -211,6 +216,8 @@ async def create_tour_reservation(
             email=reservation_in.email,
             phone=reservation_in.phone,
             special_requests=reservation_in.special_requests,
+            # Verification code
+            verification_code=verification_code,
         )
 
         db.add(new_reservation)
@@ -219,9 +226,30 @@ async def create_tour_reservation(
         await db.commit()
         await db.refresh(new_reservation)
 
+        # Send confirmation email with verification code (async, non-blocking)
+        # We don't await to avoid blocking the response
+        # Email failures are logged but don't fail the reservation
+        try:
+            await send_reservation_email(
+                to_email=reservation_in.email,
+                first_name=reservation_in.first_name,
+                last_name=reservation_in.last_name,
+                verification_code=verification_code,
+                reservation_type="tour",
+                establishment_name=tour.name,
+                reservation_date=reservation_in.reservation_date,
+                reservation_time=reservation_in.reservation_time,
+                attendees=reservation_in.attendees,
+                special_requests=reservation_in.special_requests,
+            )
+        except Exception as e:
+            # Log the error but don't fail the reservation
+            print(f"Warning: Failed to send confirmation email: {str(e)}")
+
         return {
             "message": "Reserva creada exitosamente",
             "reservation_id": new_reservation.id,
+            "verification_code": verification_code,
         }
 
     except HTTPException:

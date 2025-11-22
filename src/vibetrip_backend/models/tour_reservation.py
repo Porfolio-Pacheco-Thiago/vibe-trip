@@ -36,6 +36,9 @@ class TourReservation(Base):
     )
     cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
+    # Verification code for reservation confirmation
+    verification_code: Mapped[Optional[str]] = mapped_column(String(4), unique=True, index=True, nullable=True)
+
     tourist = relationship("Tourist", back_populates="tour_reservation")
     tour = relationship("Tour", back_populates="reservations")
     review: Mapped[Optional["Review"]] = relationship("Review", back_populates="tour_reservation", uselist=False)
