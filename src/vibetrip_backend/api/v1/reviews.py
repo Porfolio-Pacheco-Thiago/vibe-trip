@@ -127,6 +127,16 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
     # Get images
     images = [ReviewImageOut.model_validate(img) for img in review.images]
 
+    # Compute verification status
+    # Handle the edge case where a review has no reservation (data inconsistency)
+    try:
+        is_verified = _compute_is_verified(review)
+    except ValueError as e:
+        # This should never happen with current validation, but handle gracefully
+        # The warning is already logged in _compute_is_verified
+        logger.error(f"Data inconsistency detected for review {review.id}: {e}")
+        is_verified = False  # Default to unverified for safety
+
     return {
         "id": review.id,
         "title": review.title,
@@ -138,7 +148,7 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
         "tour_id": review.tour_id,
         "restaurant_reservation_id": review.restaurant_reservation_id,
         "tour_reservation_id": review.tour_reservation_id,
-        "is_verified": _compute_is_verified(review),
+        "is_verified": is_verified,
         "likes": likes_count,  # Keep for backwards compatibility
         "likes_count": likes_count,
         "user_liked": user_liked,
