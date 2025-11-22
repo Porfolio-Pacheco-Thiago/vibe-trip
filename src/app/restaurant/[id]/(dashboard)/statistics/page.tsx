@@ -213,7 +213,7 @@ export default function RestaurantStatisticsPage() {
     return {
       tooltip: {
         position: 'top',
-        formatter: (params: any) =>
+        formatter: (params: { value: [number, number, number] }) =>
           `${weekdays[params.value[1]]} ${String(params.value[0]).padStart(2, '0')}:00<br/>${params.value[2]} comensales`,
       },
       grid: { height: '70%', top: '10%' },
