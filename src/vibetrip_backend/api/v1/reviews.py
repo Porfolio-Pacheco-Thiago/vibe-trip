@@ -262,29 +262,19 @@ async def _validate_restaurant_reservation(
         )
     )
     reservation = result.scalar_one_or_none()
-    
+
     if not reservation:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Reserva no encontrada",
         )
-    
+
     if reservation.user_id != tourist_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No tienes permiso para usar esta reserva",
         )
-    
-    # Check if reservation is in the past
-    reservation_datetime = datetime.combine(
-        reservation.reservation_date, reservation.reservation_time, tzinfo=timezone.utc
-    )
-    if reservation_datetime >= datetime.now(timezone.utc):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="La reserva debe estar en el pasado para poder reseñar",
-        )
-    
+
     # Check if a review already exists for this reservation
     existing_review = await db.execute(
         select(Review).where(
@@ -296,7 +286,7 @@ async def _validate_restaurant_reservation(
             status_code=status.HTTP_409_CONFLICT,
             detail="Ya existe una reseña para esta reserva",
         )
-    
+
     return reservation
 
 
@@ -310,29 +300,19 @@ async def _validate_tour_reservation(
         select(TourReservation).where(TourReservation.id == reservation_id)
     )
     reservation = result.scalar_one_or_none()
-    
+
     if not reservation:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Reserva no encontrada",
         )
-    
+
     if reservation.tourist_id != tourist_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No tienes permiso para usar esta reserva",
         )
-    
-    # Check if reservation is in the past
-    reservation_datetime = datetime.combine(
-        reservation.reservation_date, reservation.reservation_time, tzinfo=timezone.utc
-    )
-    if reservation_datetime >= datetime.now(timezone.utc):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="La reserva debe estar en el pasado para poder reseñar",
-        )
-    
+
     # Check if a review already exists for this reservation
     existing_review = await db.execute(
         select(Review).where(Review.tour_reservation_id == reservation_id)
@@ -342,7 +322,7 @@ async def _validate_tour_reservation(
             status_code=status.HTTP_409_CONFLICT,
             detail="Ya existe una reseña para esta reserva",
         )
-    
+
     return reservation
 
 
@@ -359,49 +339,56 @@ async def create_restaurant_review(
 ):
     """
     Create a new review for a restaurant.
-    
-    Only logged-in tourists can create reviews.
-    Reviews can optionally be linked to a reservation for verification.
+
+    Requirements:
+    - Must be a logged-in tourist
+    - Must have a reservation for the restaurant
+    - Review is automatically verified if reservation date has passed
     """
     # Check if restaurant exists
     result = await db.execute(
         select(Restaurant).where(Restaurant.id == restaurant_id)
     )
     restaurant = result.scalar_one_or_none()
-    
+
     if not restaurant:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Restaurante no encontrado",
         )
-    
-    # Validate reservation if provided
-    reservation = None
-    if payload.restaurant_reservation_id:
-        reservation = await _validate_restaurant_reservation(
-            db, payload.restaurant_reservation_id, current_tourist.id
+
+    # Reservation is REQUIRED for restaurant reviews
+    if not payload.restaurant_reservation_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Debes tener una reserva para poder reseñar este restaurante",
         )
-        
-        # Ensure reservation is for this restaurant
-        if reservation.restaurant_id != restaurant_id:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="La reserva no corresponde a este restaurante",
-            )
-    
-    # Validate tour reservation if provided (should not be used for restaurant reviews)
+
+    # Validate tour reservation should not be provided
     if payload.tour_reservation_id:
-        tour_reservation = await _validate_tour_reservation(
-            db, payload.tour_reservation_id, current_tourist.id
-        )
-        
-        # Ensure reservation is not for a different tour (if somehow provided)
-        # This is a restaurant review, so tour reservations shouldn't be used here
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No se puede usar una reserva de tour para una reseña de restaurante",
         )
-    
+
+    # Validate reservation
+    reservation = await _validate_restaurant_reservation(
+        db, payload.restaurant_reservation_id, current_tourist.id
+    )
+
+    # Ensure reservation is for this restaurant
+    if reservation.restaurant_id != restaurant_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La reserva no corresponde a este restaurante",
+        )
+
+    # Determine if review should be verified based on reservation date
+    reservation_datetime = datetime.combine(
+        reservation.reservation_date, reservation.reservation_time, tzinfo=timezone.utc
+    )
+    is_verified = reservation_datetime < datetime.now(timezone.utc)
+
     # Create review
     review = Review(
         title=payload.title,
@@ -410,6 +397,7 @@ async def create_restaurant_review(
         tourist_id=current_tourist.id,
         restaurant_id=restaurant_id,
         restaurant_reservation_id=payload.restaurant_reservation_id,
+        is_verified=is_verified,
     )
     
     db.add(review)
@@ -467,47 +455,54 @@ async def create_tour_review(
 ):
     """
     Create a new review for a tour.
-    
-    Only logged-in tourists can create reviews.
-    Reviews can optionally be linked to a reservation for verification.
+
+    Requirements:
+    - Must be a logged-in tourist
+    - Must have a reservation for the tour
+    - Review is automatically verified if reservation date has passed
     """
     # Check if tour exists
     result = await db.execute(select(Tour).where(Tour.id == tour_id))
     tour = result.scalar_one_or_none()
-    
+
     if not tour:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Tour no encontrado",
         )
-    
-    # Validate reservation if provided
-    reservation = None
-    if payload.tour_reservation_id:
-        reservation = await _validate_tour_reservation(
-            db, payload.tour_reservation_id, current_tourist.id
+
+    # Reservation is REQUIRED for tour reviews
+    if not payload.tour_reservation_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Debes tener una reserva para poder reseñar este tour",
         )
-        
-        # Ensure reservation is for this tour
-        if reservation.tour_id != tour_id:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="La reserva no corresponde a este tour",
-            )
-    
-    # Validate restaurant reservation if provided (should not be used for tour reviews)
+
+    # Validate restaurant reservation should not be provided
     if payload.restaurant_reservation_id:
-        restaurant_reservation = await _validate_restaurant_reservation(
-            db, payload.restaurant_reservation_id, current_tourist.id
-        )
-        
-        # Ensure reservation is not for a different restaurant (if somehow provided)
-        # This is a tour review, so restaurant reservations shouldn't be used here
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No se puede usar una reserva de restaurante para una reseña de tour",
         )
-    
+
+    # Validate reservation
+    reservation = await _validate_tour_reservation(
+        db, payload.tour_reservation_id, current_tourist.id
+    )
+
+    # Ensure reservation is for this tour
+    if reservation.tour_id != tour_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La reserva no corresponde a este tour",
+        )
+
+    # Determine if review should be verified based on reservation date
+    reservation_datetime = datetime.combine(
+        reservation.reservation_date, reservation.reservation_time, tzinfo=timezone.utc
+    )
+    is_verified = reservation_datetime < datetime.now(timezone.utc)
+
     # Create review
     review = Review(
         title=payload.title,
@@ -516,6 +511,7 @@ async def create_tour_review(
         tourist_id=current_tourist.id,
         tour_id=tour_id,
         tour_reservation_id=payload.tour_reservation_id,
+        is_verified=is_verified,
     )
     
     db.add(review)

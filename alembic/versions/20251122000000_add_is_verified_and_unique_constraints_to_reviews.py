@@ -33,7 +33,7 @@ def upgrade() -> None:
                 title VARCHAR(200) NOT NULL,
                 description TEXT NOT NULL,
                 rating INTEGER NOT NULL,
-                is_verified BOOLEAN NOT NULL DEFAULT 1,
+                is_verified BOOLEAN NOT NULL DEFAULT 0,
                 tourist_id INTEGER NOT NULL,
                 restaurant_id INTEGER,
                 tour_id INTEGER,
@@ -53,7 +53,7 @@ def upgrade() -> None:
             )
         ''')
 
-        # Copy data from old table (all existing reviews will be verified by default)
+        # Copy data from old table (all existing reviews will be non-verified by default)
         op.execute('''
             INSERT INTO reviews_new (
                 id, title, description, rating, is_verified, tourist_id,
@@ -61,7 +61,7 @@ def upgrade() -> None:
                 tour_reservation_id, likes, created_at, updated_at
             )
             SELECT
-                id, title, description, rating, 1, tourist_id,
+                id, title, description, rating, 0, tourist_id,
                 restaurant_id, tour_id, restaurant_reservation_id,
                 tour_reservation_id, likes, created_at, updated_at
             FROM reviews
@@ -82,8 +82,8 @@ def upgrade() -> None:
 
     else:
         # For PostgreSQL, we can use ALTER TABLE
-        # Add is_verified column
-        op.add_column('reviews', sa.Column('is_verified', sa.Boolean(), nullable=False, server_default='true'))
+        # Add is_verified column (default false - reviews start unverified)
+        op.add_column('reviews', sa.Column('is_verified', sa.Boolean(), nullable=False, server_default='false'))
 
         # Add unique constraints
         op.create_unique_constraint('uq_tourist_restaurant_review', 'reviews', ['tourist_id', 'restaurant_id'])

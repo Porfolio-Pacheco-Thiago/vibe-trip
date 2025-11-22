@@ -41,8 +41,9 @@ class Review(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)  # max 10k chars validated in schema
     rating: Mapped[int] = mapped_column(Integer, nullable=False)  # 1-5
 
-    # Verification status - can be toggled independently of reservation link
-    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="true", default=True)
+    # Verification status - automatically set based on reservation date
+    # Reviews are verified when the reservation date has passed
+    is_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false", default=False)
 
     # Foreign keys - one of restaurant_id or tour_id must be set
     tourist_id: Mapped[int] = mapped_column(ForeignKey("tourists.id", ondelete="CASCADE"), nullable=False, index=True)
