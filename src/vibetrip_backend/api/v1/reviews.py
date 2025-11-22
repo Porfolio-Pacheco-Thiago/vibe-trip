@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
+import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
@@ -34,12 +35,29 @@ from vibetrip_backend.schemas.review import (
 
 router = APIRouter()
 
+# Set up logger for this module
+logger = logging.getLogger(__name__)
+
+
+class MissingReservationError(ValueError):
+    """Raised when a review has no associated reservation, indicating data inconsistency."""
+    pass
+
 
 def _compute_is_verified(review: Review) -> bool:
     """
     Compute if a review should be verified based on reservation date.
 
     A review is verified when the reservation date has passed.
+    
+    Args:
+        review: The Review object to check.
+    
+    Returns:
+        bool: True if the review is verified (reservation date has passed), False otherwise.
+    
+    Raises:
+        MissingReservationError: When the review has no associated reservation, indicating data inconsistency.
     """
     if review.restaurant_reservation:
         reservation_datetime = datetime.combine(
@@ -55,7 +73,18 @@ def _compute_is_verified(review: Review) -> bool:
             tzinfo=timezone.utc
         )
         return reservation_datetime < datetime.now(timezone.utc)
-    return False
+    
+    # According to business logic, all reviews must have a reservation
+    # If we reach here, it indicates data inconsistency
+    logger.warning(
+        "Review %s has no associated reservation. "
+        "This indicates data inconsistency as all reviews must have a reservation.",
+        review.id
+    )
+    raise MissingReservationError(
+        f"Review {review.id} has no associated reservation. "
+        "All reviews must have either a restaurant_reservation or tour_reservation."
+    )
 
 
 class SortBy(str, Enum):
@@ -110,6 +139,15 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
     # Get images
     images = [ReviewImageOut.model_validate(img) for img in review.images]
 
+    # Compute verification status
+    # Handle the edge case where a review has no reservation (data inconsistency)
+    try:
+        is_verified = _compute_is_verified(review)
+    except MissingReservationError:
+        # This should never happen with current validation, but handle gracefully
+        # Data inconsistency is already logged in _compute_is_verified
+        is_verified = False  # Default to unverified for safety
+
     return {
         "id": review.id,
         "title": review.title,
@@ -121,7 +159,7 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
         "tour_id": review.tour_id,
         "restaurant_reservation_id": review.restaurant_reservation_id,
         "tour_reservation_id": review.tour_reservation_id,
-        "is_verified": _compute_is_verified(review),
+        "is_verified": is_verified,
         "likes": likes_count,  # Keep for backwards compatibility
         "likes_count": likes_count,
         "user_liked": user_liked,
