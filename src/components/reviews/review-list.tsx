@@ -13,7 +13,7 @@ import {
 import { Star, MessageSquare, Filter, X, ShieldCheck, Loader2 } from 'lucide-react';
 import ReviewCard from './review-card';
 import ReviewInput from './review-input';
-import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewSummary } from '@/types/review';
+import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewSummary, ReviewCreate } from '@/types/review';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
 import { reviewService } from '@/services/reviewService';
@@ -352,6 +352,7 @@ export default function ReviewList({
     title: string;
     description: string;
     images: File[];
+    reservation_id?: number;
   }) => {
     if (!isLoggedIn || !token || !user) {
       toast({
@@ -363,9 +364,17 @@ export default function ReviewList({
     }
 
     // Step 1: Create the review first (this ensures the review text is submitted)
+    const reviewCreateData: ReviewCreate = {
+      rating: reviewData.rating,
+      title: reviewData.title,
+      description: reviewData.description,
+      ...(isTour ? { tour_id: entityId } : { restaurant_id: entityId }),
+      ...(reviewData.reservation_id && { reservation_id: reviewData.reservation_id }),
+    };
+
     const newReview = await reviewService.createReview(
       entityId,
-      reviewData,
+      reviewCreateData,
       isTour,
       token,
       user.name || user.first_name || 'Usuario',
@@ -498,21 +507,35 @@ export default function ReviewList({
                 </div>
               ) : displaySummary.total_reviews > 0 ? (
                 <div className="space-y-3 mt-2">
-                  {/* Overall Statistics */}
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <div className="flex items-center gap-1">
-                      {renderStars(Math.round(displaySummary.average_rating))}
-                      <span className="ml-2 text-xl font-bold text-foreground">
-                        {displaySummary.average_rating.toFixed(1)}
-                      </span>
-                    </div>
-                    <span className="text-muted-foreground">
-                      ({displaySummary.total_reviews} {displaySummary.total_reviews === 1 ? 'reseña' : 'reseñas'})
-                    </span>
-                    {isLoadingSummary && (
-                      <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-                    )}
-                  </div>
+                  {/* Main Statistics - Based on Verified Reviews */}
+                  {(() => {
+                    const mainRating = verifiedStats.verified.count > 0 
+                      ? verifiedStats.verified.average 
+                      : displaySummary.average_rating;
+                    const mainCount = verifiedStats.verified.count > 0 
+                      ? verifiedStats.verified.count 
+                      : displaySummary.total_reviews;
+                    const mainLabel = verifiedStats.verified.count > 0 
+                      ? 'reseñas verificadas' 
+                      : (displaySummary.total_reviews === 1 ? 'reseña' : 'reseñas');
+                    
+                    return (
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <Star className="w-8 h-8 fill-yellow-400 text-yellow-400" />
+                          <span className="text-3xl font-bold text-foreground">
+                            {mainRating.toFixed(1)}
+                          </span>
+                        </div>
+                        <span className="text-muted-foreground">
+                          ({mainCount} {mainLabel})
+                        </span>
+                        {isLoadingSummary && (
+                          <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                        )}
+                      </div>
+                    );
+                  })()}
                   
                   {/* Subtle message if summary endpoint unavailable but reviews are shown */}
                   {!isLoadingSummary && !summary && reviews.length > 0 && (
@@ -521,29 +544,13 @@ export default function ReviewList({
                     </p>
                   )}
 
-                  {/* Verified/Non-Verified Breakdown */}
-                  {verifiedStats.verified.count > 0 && (
-                    <div className="flex items-center gap-4 flex-wrap pt-2 border-t border-border/50">
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-5 h-5 text-primary" />
-                        <div>
-                          <div className="text-sm text-muted-foreground">Reseñas verificadas</div>
-                          <div className="text-lg font-bold text-primary">
-                            {verifiedStats.verified.average.toFixed(1)} ⭐ ({verifiedStats.verified.count})
-                          </div>
-                        </div>
+                  {/* Non-Verified Reviews (Small Secondary Display) */}
+                  {verifiedStats.nonVerified.count > 0 && (
+                    <div className="flex items-center gap-2 pt-2 border-t border-border/50">
+                      <Star className="w-4 h-4 text-muted-foreground" />
+                      <div className="text-sm text-muted-foreground">
+                        No verificadas: {verifiedStats.nonVerified.average.toFixed(1)} ⭐ ({verifiedStats.nonVerified.count})
                       </div>
-                      {verifiedStats.nonVerified.count > 0 && (
-                        <div className="flex items-center gap-2">
-                          <Star className="w-5 h-5 text-muted-foreground" />
-                          <div>
-                            <div className="text-sm text-muted-foreground">No verificadas</div>
-                            <div className="text-lg font-bold text-foreground">
-                              {verifiedStats.nonVerified.average.toFixed(1)} ⭐ ({verifiedStats.nonVerified.count})
-                            </div>
-                          </div>
-                        </div>
-                      )}
                     </div>
                   )}
                 </div>
