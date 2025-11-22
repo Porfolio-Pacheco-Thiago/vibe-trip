@@ -1,8 +1,8 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import {
-  DollarSign,
   Calendar,
   Star,
   Gift,
@@ -14,22 +14,73 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+import { useTouristReservations } from '@/hooks/use-reservations';
 
 export default function TouristDashboard() {
   const { user } = useAuth();
+  const { reservations, loading, error } = useTouristReservations();
+
+  // Calculate stats from real API data
+  const dashboardStats = useMemo(() => {
+    if (!reservations || reservations.length === 0) {
+      return {
+        upcomingReservations: 0,
+        completedExperiences: 0,
+        accumulatedPoints: 450, // Mock data - no API endpoint available yet
+      };
+    }
+
+    const now = new Date();
+    
+    // Upcoming reservations: confirmed reservations with future date/time
+    const upcomingReservations = reservations.filter((res) => {
+      if (res.status !== 'confirmed') return false;
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate >= now;
+    }).length;
+
+    // Completed experiences: confirmed reservations that are in the past
+    const completedExperiences = reservations.filter((res) => {
+      if (res.status !== 'confirmed') return false;
+      const resDate = new Date(`${res.reservation_date}T${res.reservation_time}`);
+      return resDate < now;
+    }).length;
+
+    return {
+      upcomingReservations,
+      completedExperiences,
+      accumulatedPoints: 450, // Mock data - no API endpoint available yet
+    };
+  }, [reservations]);
+
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <LoadingSpinner />
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <Card className="border-destructive">
+          <CardContent className="pt-6">
+            <p className="text-destructive">Error al cargar los datos: {error}</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   const renderMockBadge = (label = 'Maquetado') => (
     <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
       {label}
     </Badge>
   );
-
-  // Mock data - reemplazar con llamada a API
-  const dashboardStats = {
-    upcomingReservations: 3,
-    totalExperiences: 12,
-    accumulatedPoints: 450,
-  };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
@@ -40,7 +91,7 @@ export default function TouristDashboard() {
           <CardHeader className="pb-2">
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-medium text-gray-600 dark:text-gray-400">
-                Próximas Reservaciones
+                Próximas Reservas
               </CardTitle>
               <div className="p-2 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-lg">
                 <Calendar className="w-5 h-5 text-white" />
@@ -52,10 +103,9 @@ export default function TouristDashboard() {
               <div className="text-3xl font-bold text-gray-900 dark:text-white">
                 {dashboardStats.upcomingReservations}
               </div>
-              {renderMockBadge()}
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Experiencias confirmadas {renderMockBadge()}
+              Experiencias confirmadas
             </p>
           </CardContent>
         </Card>
@@ -75,12 +125,11 @@ export default function TouristDashboard() {
           <CardContent>
             <div className="flex items-center gap-2">
               <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                {dashboardStats.totalExperiences}
+                {dashboardStats.completedExperiences}
               </div>
-              {renderMockBadge()}
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Experiencias completadas {renderMockBadge()}
+              Experiencias completadas: {dashboardStats.completedExperiences}
             </p>
           </CardContent>
         </Card>
