@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import type { EChartsOption } from 'echarts';
-import { Calendar, Gauge, Star, Users } from 'lucide-react';
+import { Calendar, Gauge, Percent, Star, Users } from 'lucide-react';
 
 import { RouteGuard } from '@/components/auth/route-guard';
 import { ChartCard } from '@/components/statistics/echart-card';
@@ -197,10 +197,10 @@ export default function EstablishmentStatisticsPage() {
     return toursData
       .map((item) => ({
         name: item.tour.title || `Tour ${item.tour.id}`,
-        bookings: item.reservations.length,
         confirmed: item.reservations.filter((r) => r.status === 'confirmed').length,
         cancelled: item.reservations.filter((r) => r.status === 'cancelled').length,
-        rating: item.reviews?.average_rating ?? item.reviews?.average ?? 0,
+        bookings: item.reservations.length,
+        rating: item.reviews?.average_rating ?? 0,
       }))
       .sort((a, b) => b.bookings - a.bookings)
       .slice(0, 8);
@@ -262,7 +262,7 @@ export default function EstablishmentStatisticsPage() {
   const topToursOption = useMemo<EChartsOption | undefined>(() => {
     if (!topTours.length) return undefined;
     return {
-      color: ['#6366f1'],
+      color: ['#22c55e', '#ef4444'],
       tooltip: { trigger: 'axis' },
       grid: { left: 120, right: 20, bottom: 20, top: 10 },
       xAxis: { type: 'value', name: 'Reservas' },
@@ -273,18 +273,50 @@ export default function EstablishmentStatisticsPage() {
       },
       series: [
         {
+          name: 'Confirmadas',
           type: 'bar',
-          data: topTours.map((t) => t.bookings),
+          stack: 'total',
+          data: topTours.map((t) => t.confirmed),
+          label: { show: true, position: 'insideRight' },
+        },
+        {
+          name: 'Canceladas',
+          type: 'bar',
+          stack: 'total',
+          data: topTours.map((t) => t.cancelled),
           label: { show: true, position: 'right' },
         },
       ],
     };
   }, [topTours]);
 
-  const heatmapOption = useMemo<EChartsOption | undefined>(() => {
+  const dayOfWeekOption = useMemo<EChartsOption | undefined>(() => {
+    if (!allReservations.length) return undefined;
+    const counts = Array(7).fill(0);
+    allReservations.forEach((res) => {
+      const dayIndex = new Date(`${res.reservation_date}T${res.reservation_time || '00:00:00'}`).getDay();
+      counts[dayIndex] += 1;
+    });
+    return {
+      color: ['#6366f1'],
+      tooltip: { trigger: 'axis' },
+      grid: { left: 40, right: 20, bottom: 24, top: 32 },
+      xAxis: { type: 'category', data: weekdays },
+      yAxis: { type: 'value', name: 'Reservas' },
+      series: [
+        {
+          type: 'bar',
+          data: counts,
+          label: { show: true, position: 'top' },
+        },
+      ],
+    };
+  }, [allReservations]);
+
+  const heatmapOption = useMemo(() => {
     if (!allReservations.length) return undefined;
     const maxValue = Math.max(...bookingHeatmap.map((item) => item[2]), 10);
-    return {
+    return ({
       tooltip: {
         position: 'top',
         formatter: (params: { value: [number, number, number] }) =>
@@ -317,7 +349,7 @@ export default function EstablishmentStatisticsPage() {
           emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0, 0, 0, 0.3)' } },
         },
       ],
-    };
+    } as unknown) as EChartsOption;
   }, [allReservations.length, bookingHeatmap]);
 
   const ratingOption = useMemo<EChartsOption | undefined>(() => {
@@ -438,6 +470,21 @@ export default function EstablishmentStatisticsPage() {
               </p>
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Tasa de cancelacion</CardTitle>
+              <Percent className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {allReservations.length ? ((cancelled.length / allReservations.length) * 100).toFixed(1) + '%' : 'N/A'}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {cancelled.length} canceladas de {allReservations.length} reservas
+              </p>
+            </CardContent>
+          </Card>
         </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
@@ -447,6 +494,13 @@ export default function EstablishmentStatisticsPage() {
             option={monthlyOption}
             isLoading={loading}
             emptyMessage="Aun no hay reservas para mostrar"
+          />
+          <ChartCard
+            title="Reservas por dia de la semana"
+            description="Carga semanal consolidada"
+            option={dayOfWeekOption}
+            isLoading={loading}
+            emptyMessage="Aun no hay reservas que graficar"
           />
           <ChartCard
             title="Estado de las reservas"

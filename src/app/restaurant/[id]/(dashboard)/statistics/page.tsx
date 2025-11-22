@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import type { EChartsOption } from 'echarts';
-import { Calendar, TrendingUp, Users, Star } from 'lucide-react';
+import { Calendar, TrendingUp, Users, Star, Percent } from 'lucide-react';
 
 import { RouteGuard } from '@/components/auth/route-guard';
 import { ChartCard } from '@/components/statistics/echart-card';
@@ -108,6 +108,29 @@ export default function RestaurantStatisticsPage() {
     ? totalAttendees / reservations.length
     : 0;
 
+  const dayOfWeekOption = useMemo<EChartsOption | undefined>(() => {
+    if (!reservations.length) return undefined;
+    const counts = Array(7).fill(0);
+    reservations.forEach((res) => {
+      const dayIndex = new Date(`${res.reservation_date}T${res.reservation_time || '00:00:00'}`).getDay();
+      counts[dayIndex] += 1;
+    });
+    return {
+      color: ['#6366f1'],
+      tooltip: { trigger: 'axis' },
+      grid: { left: 40, right: 20, bottom: 24, top: 32 },
+      xAxis: { type: 'category', data: weekdays },
+      yAxis: { type: 'value', name: 'Reservas' },
+      series: [
+        {
+          type: 'bar',
+          data: counts,
+          label: { show: true, position: 'top' },
+        },
+      ],
+    };
+  }, [reservations]);
+
   const bookingHeatmap = useMemo(() => {
     const counter: Record<number, Record<number, number>> = {};
     reservations.forEach((res) => {
@@ -207,10 +230,10 @@ export default function RestaurantStatisticsPage() {
     };
   }, [reservations.length, confirmed.length, cancelled.length]);
 
-  const heatmapOption = useMemo<EChartsOption | undefined>(() => {
+  const heatmapOption = useMemo(() => {
     if (!reservations.length) return undefined;
     const maxValue = Math.max(...bookingHeatmap.map((item) => item[2]), 10);
-    return {
+    return ({
       tooltip: {
         position: 'top',
         formatter: (params: { value: [number, number, number] }) =>
@@ -243,7 +266,7 @@ export default function RestaurantStatisticsPage() {
           emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0, 0, 0, 0.3)' } },
         },
       ],
-    };
+    } as unknown) as EChartsOption;
   }, [reservations.length, bookingHeatmap]);
 
   const ratingOption = useMemo<EChartsOption | undefined>(() => {
@@ -385,6 +408,21 @@ export default function RestaurantStatisticsPage() {
               </p>
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Tasa de cancelacion</CardTitle>
+              <Percent className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">
+                {reservations.length ? ((cancelled.length / reservations.length) * 100).toFixed(1) + '%' : 'N/A'}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {cancelled.length} canceladas de {reservations.length} reservas
+              </p>
+            </CardContent>
+          </Card>
         </div>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
@@ -394,6 +432,13 @@ export default function RestaurantStatisticsPage() {
             option={monthlyOption}
             isLoading={loading}
             emptyMessage="Aun no hay reservas para mostrar"
+          />
+          <ChartCard
+            title="Reservas por dia de la semana"
+            description="Carga semanal consolidada"
+            option={dayOfWeekOption}
+            isLoading={loading}
+            emptyMessage="Aun no hay reservas que graficar"
           />
           <ChartCard
             title="Estado de las reservas"

@@ -273,13 +273,13 @@ export default function ToursAgencyDashboard() {
                               {tour.title}
                             </p>
                             <p className="text-sm text-gray-500 dark:text-gray-400">
-                              {tour.duration || 'Duración no especificada'} • ${tour.price?.toLocaleString() || 'Precio no disponible'}
+                              {(tour as any).duration || 'Duración no especificada'} • ${tour.price?.toLocaleString() || 'Precio no disponible'}
                             </p>
                           </div>
-                          {tour.review_score && (
+                          {(tour as any).review_score && (
                             <div className="flex items-center gap-1 text-yellow-500">
                               <Star className="w-4 h-4 fill-current" />
-                              <span className="font-semibold">{tour.review_score.toFixed(1)}</span>
+                              <span className="font-semibold">{(tour as any).review_score.toFixed(1)}</span>
                             </div>
                           )}
                         </div>
