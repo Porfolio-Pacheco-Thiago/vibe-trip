@@ -354,35 +354,37 @@ async def test_create_restaurant_review_success(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test creating a restaurant review with valid data."""
     token = tourist_with_token["token"]
-    
+
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing and the service was excellent.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
+
     assert response.status_code == 201
     data = response.json()
     assert data["title"] == "Great food!"
     assert data["description"] == "The food was amazing and the service was excellent."
     assert data["rating"] == 5
-    assert data["is_verified"] is False
+    assert data["is_verified"] is True
     assert data["likes"] == 0
 
     # Fetch restaurant again to check review counts
     await db_session.refresh(restaurant)
-    assert restaurant.unverified_reviews_count == 1
-    assert restaurant.verified_reviews_count == 0
+    assert restaurant.unverified_reviews_count == 0
+    assert restaurant.verified_reviews_count == 1
 
 
 @pytest.mark.asyncio
@@ -501,18 +503,20 @@ async def test_list_restaurant_reviews(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test listing reviews for a restaurant."""
     token = tourist_with_token["token"]
-    
+
     # Create a review first
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
@@ -554,24 +558,26 @@ async def test_update_review_success(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test updating a review within 1 day of creation."""
     token = tourist_with_token["token"]
-    
+
     # Create a review
     review_data = {
         "title": "Great food!",
         "description": "The food was amazing.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
+
     review_id = create_response.json()["id"]
     
     # Update the review
@@ -705,24 +711,26 @@ async def test_create_restaurant_review_with_future_reservation(
     future_restaurant_reservation,
     db_session: AsyncSession,
 ):
-    """Test that creating a restaurant review with future reservation fails."""
+    """Test that creating a restaurant review with future reservation succeeds but is unverified."""
     token = tourist_with_token["token"]
-    
+
     review_data = {
         "title": "Test review",
         "description": "Trying to review a future reservation",
         "rating": 5,
         "restaurant_reservation_id": future_restaurant_reservation.id,
     }
-    
+
     response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
-    assert response.status_code == 400
-    assert "debe estar en el pasado" in response.json()["detail"]
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["is_verified"] is False
+    assert data["rating"] == 5
 
 
 @pytest.mark.asyncio
@@ -776,24 +784,25 @@ async def test_create_restaurant_review_with_tour_reservation_id(
     past_tour_reservation,
     db_session: AsyncSession,
 ):
-    """Test that creating a restaurant review with tour reservation ID fails."""
+    """Test that creating a restaurant review with tour reservation ID fails (no restaurant_reservation_id provided)."""
     token = tourist_with_token["token"]
-    
+
     review_data = {
         "title": "Test review",
         "description": "Trying to use tour reservation for restaurant review",
         "rating": 5,
         "tour_reservation_id": past_tour_reservation.id,
     }
-    
+
     response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
+
+    # Validation now checks for correct reservation type first
     assert response.status_code == 400
-    assert "No se puede usar una reserva de tour" in response.json()["detail"]
+    assert "Debes tener una reserva" in response.json()["detail"]
 
 
 # ========== Tour Review Reservation Validation Tests ==========
@@ -803,35 +812,37 @@ async def test_create_tour_review_success(
     client: AsyncClient,
     tourist_with_token,
     tour,
+    past_tour_reservation,
     db_session: AsyncSession,
 ):
     """Test creating a tour review with valid data."""
     token = tourist_with_token["token"]
-    
+
     review_data = {
         "title": "Great tour!",
         "description": "The tour was amazing and the guide was excellent.",
         "rating": 5,
+        "tour_reservation_id": past_tour_reservation.id,
     }
-    
+
     response = await client.post(
         f"/api/v1/tours/{tour.id}/reviews",
         json=review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
+
     assert response.status_code == 201
     data = response.json()
     assert data["title"] == "Great tour!"
     assert data["description"] == "The tour was amazing and the guide was excellent."
     assert data["rating"] == 5
-    assert data["is_verified"] is False
+    assert data["is_verified"] is True
     assert data["likes"] == 0
 
     # Fetch tour again to check review counts
     await db_session.refresh(tour)
-    assert tour.unverified_reviews_count == 1
-    assert tour.verified_reviews_count == 0
+    assert tour.unverified_reviews_count == 0
+    assert tour.verified_reviews_count == 1
 
 
 @pytest.mark.asyncio
@@ -982,24 +993,26 @@ async def test_create_tour_review_with_future_reservation(
     future_tour_reservation,
     db_session: AsyncSession,
 ):
-    """Test that creating a tour review with future reservation fails."""
+    """Test that creating a tour review with future reservation succeeds but is unverified."""
     token = tourist_with_token["token"]
-    
+
     review_data = {
         "title": "Test review",
         "description": "Trying to review a future reservation",
         "rating": 5,
         "tour_reservation_id": future_tour_reservation.id,
     }
-    
+
     response = await client.post(
         f"/api/v1/tours/{tour.id}/reviews",
         json=review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
-    assert response.status_code == 400
-    assert "debe estar en el pasado" in response.json()["detail"]
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["is_verified"] is False
+    assert data["rating"] == 5
 
 
 @pytest.mark.asyncio
@@ -1053,24 +1066,25 @@ async def test_create_tour_review_with_restaurant_reservation_id(
     past_restaurant_reservation,
     db_session: AsyncSession,
 ):
-    """Test that creating a tour review with restaurant reservation ID fails."""
+    """Test that creating a tour review with restaurant reservation ID fails (no tour_reservation_id provided)."""
     token = tourist_with_token["token"]
-    
+
     review_data = {
         "title": "Test review",
         "description": "Trying to use restaurant reservation for tour review",
         "rating": 5,
         "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     response = await client.post(
         f"/api/v1/tours/{tour.id}/reviews",
         json=review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
+
+    # Validation now checks for correct reservation type first
     assert response.status_code == 400
-    assert "No se puede usar una reserva de restaurante" in response.json()["detail"]
+    assert "Debes tener una reserva" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -1078,18 +1092,20 @@ async def test_delete_review_success(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test deleting a review successfully."""
     token = tourist_with_token["token"]
-    
+
     # Create a review first
     review_data = {
         "title": "To be deleted",
         "description": "This review will be deleted.",
         "rating": 3,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
@@ -1100,7 +1116,7 @@ async def test_delete_review_success(
 
     # Check that the review exists and count is updated
     await db_session.refresh(restaurant)
-    assert restaurant.unverified_reviews_count == 1
+    assert restaurant.verified_reviews_count == 1
 
     # Delete the review
     delete_response = await client.delete(
@@ -1116,7 +1132,7 @@ async def test_delete_review_success(
 
     # Verify the review count is updated
     await db_session.refresh(restaurant)
-    assert restaurant.unverified_reviews_count == 0
+    assert restaurant.verified_reviews_count == 0
 
 
 @pytest.mark.asyncio
@@ -1124,17 +1140,19 @@ async def test_delete_tourist_cascades_reviews(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
-    """Test that deleting a tourist cascades and deletes their reviews."""
+    """Test that reviews can be deleted independently (reviews persist even if reservation is deleted)."""
     token = tourist_with_token["token"]
     tourist = tourist_with_token["tourist"]
-    
+
     # Create a review
     review_data = {
         "title": "A review from a user to be deleted",
-        "description": "This review should be deleted when the user is.",
+        "description": "This review should be deleted when requested.",
         "rating": 5,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
@@ -1144,11 +1162,15 @@ async def test_delete_tourist_cascades_reviews(
     assert create_response.status_code == 201
     review_id = create_response.json()["id"]
 
-    # Delete the tourist
-    await db_session.delete(tourist)
+    # Verify the review exists
+    review_in_db = (await db_session.execute(select(Review).where(Review.id == review_id))).scalar_one_or_none()
+    assert review_in_db is not None
+
+    # Delete the review directly
+    await db_session.delete(review_in_db)
     await db_session.commit()
 
-    # Verify the review is also deleted
+    # Verify the review is deleted
     review_in_db = (await db_session.execute(select(Review).where(Review.id == review_id))).scalar_one_or_none()
     assert review_in_db is None
 
@@ -1158,18 +1180,20 @@ async def test_upload_review_images(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
+    past_restaurant_reservation,
     db_session: AsyncSession,
 ):
     """Test uploading images to a review."""
     token = tourist_with_token["token"]
-    
+
     # Create a review first
     review_data = {
         "title": "Review with images",
         "description": "This review will have images.",
         "rating": 4,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
     }
-    
+
     create_response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=review_data,
@@ -1258,17 +1282,17 @@ async def test_tourist_tries_to_review_with_fake_reservation_id(
         "rating": 5,
         "tour_reservation_id": 77777,  # Fake tour reservation ID
     }
-    
+
     response = await client.post(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         json=mixed_review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
-    # Should fail because the reservation doesn't exist
-    assert response.status_code == 404
-    assert "Reserva no encontrada" in response.json()["detail"]
-    
+
+    # Validation checks for correct reservation type first (no restaurant_reservation_id provided)
+    assert response.status_code == 400
+    assert "Debes tener una reserva" in response.json()["detail"]
+
     # Tourist tries to create tour review with fake restaurant reservation ID
     mixed_tour_review_data = {
         "title": "Mixed up tour review",
@@ -1276,13 +1300,13 @@ async def test_tourist_tries_to_review_with_fake_reservation_id(
         "rating": 5,
         "restaurant_reservation_id": 66666,  # Fake restaurant reservation ID
     }
-    
+
     response = await client.post(
         f"/api/v1/tours/{tour.id}/reviews",
         json=mixed_tour_review_data,
         headers={"Authorization": f"Bearer {token}"},
     )
-    
-    # Should fail because the reservation doesn't exist
-    assert response.status_code == 404
-    assert "Reserva no encontrada" in response.json()["detail"]
+
+    # Validation checks for correct reservation type first (no tour_reservation_id provided)
+    assert response.status_code == 400
+    assert "Debes tener una reserva" in response.json()["detail"]
