@@ -17,6 +17,7 @@ from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
+from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.reservation_status import ReservationStatus
 

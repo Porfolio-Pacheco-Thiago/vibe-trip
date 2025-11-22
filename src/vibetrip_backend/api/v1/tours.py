@@ -12,6 +12,7 @@ from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
+from vibetrip_backend.models.tour_slot import TourSlot
 from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.reservation_status import ReservationStatus
