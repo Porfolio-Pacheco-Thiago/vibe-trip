@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
+import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
@@ -34,12 +35,18 @@ from vibetrip_backend.schemas.review import (
 
 router = APIRouter()
 
+# Set up logger for this module
+logger = logging.getLogger(__name__)
+
 
 def _compute_is_verified(review: Review) -> bool:
     """
     Compute if a review should be verified based on reservation date.
 
     A review is verified when the reservation date has passed.
+    
+    Raises:
+        ValueError: When the review has no associated reservation, indicating data inconsistency.
     """
     if review.restaurant_reservation:
         reservation_datetime = datetime.combine(
@@ -55,7 +62,17 @@ def _compute_is_verified(review: Review) -> bool:
             tzinfo=timezone.utc
         )
         return reservation_datetime < datetime.now(timezone.utc)
-    return False
+    
+    # According to business logic, all reviews must have a reservation
+    # If we reach here, it indicates data inconsistency
+    logger.warning(
+        f"Review {review.id} has no associated reservation. "
+        "This indicates data inconsistency as all reviews must have a reservation."
+    )
+    raise ValueError(
+        f"Review {review.id} has no associated reservation. "
+        "All reviews must have either a restaurant_reservation or tour_reservation."
+    )
 
 
 class SortBy(str, Enum):
