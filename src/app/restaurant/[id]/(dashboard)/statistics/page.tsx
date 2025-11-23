@@ -1,6 +1,16 @@
 'use client';
 
+import { useEffect, useMemo, useState } from 'react';
+import { useParams } from 'next/navigation';
+import type { EChartsOption } from 'echarts';
+import { Calendar, TrendingUp, Users, Star, Percent, Clock, Gauge } from 'lucide-react';
+import type { DateRange } from 'react-day-picker';
+
 import { RouteGuard } from '@/components/auth/route-guard';
+import { ChartCard } from '@/components/statistics/echart-card';
+import { MetricCardWithTrend, MetricSkeleton } from '@/components/statistics/metric-card-with-trend';
+import { DateRangeFilter, type DateRangePreset } from '@/components/statistics/date-range-filter';
+import { exportToCSV } from '@/components/statistics/export-button';
 import {
   Card,
   CardContent,
@@ -8,328 +18,626 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAuth } from '@/contexts/auth-context';
 import {
-  Users,
-  Calendar,
-  DollarSign,
-  Star,
-  ArrowUpRight,
-  ArrowDownRight,
-} from 'lucide-react';
+  reservationService,
+  type RestaurantReservationOut,
+} from '@/services/reservationService';
+import { reviewService } from '@/services/reviewService';
+import {
+  establishmentService,
+  type RestaurantOut,
+} from '@/services/establishmentService';
+import type { ReviewSummary } from '@/types/review';
+import {
+  filterByDateRange,
+  calculatePeriodComparison,
+  getComparisonPeriod,
+  findPeakHour,
+  findPeakDay,
+  calculateCancellationRate,
+  groupByPeriod,
+  weekdayNames,
+  weekdayNamesShort,
+} from '@/lib/statistics-utils';
 
-// Componente helper para badge de maquetado
-const renderMockBadge = (label = 'Maquetado') => (
-  <Badge className="border-dashed border-muted-foreground/40 bg-transparent text-[0.65rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-    {label}
-  </Badge>
-);
+const monthLabels = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
-// Datos de ejemplo - reemplazar con llamada a API
-const stats = {
-  overview: {
-    totalRevenue: 12500.0, // 🏷️ MAQUETADO
-    revenueChange: 12.5, // 🏷️ MAQUETADO
-    totalBookings: 145, // 🏷️ MAQUETADO
-    bookingsChange: 8.3, // 🏷️ MAQUETADO
-    averageRating: 4.7, // 🏷️ MAQUETADO
-    ratingChange: 0.2, // 🏷️ MAQUETADO
-    totalCustomers: 98, // 🏷️ MAQUETADO
-    customersChange: -2.1, // 🏷️ MAQUETADO
-  },
-  topActivities: [ // 🏷️ MAQUETADO
-    { name: 'City Tour Guiado', bookings: 45, revenue: 3600, rating: 4.8 },
-    { name: 'Degustación de Vinos', bookings: 38, revenue: 4560, rating: 4.9 },
-    { name: 'Tour Gastronómico', bookings: 32, revenue: 2880, rating: 4.6 },
-    {
-      name: 'Senderismo en la Montaña',
-      bookings: 30,
-      revenue: 1800,
-      rating: 4.7,
-    },
-  ],
-  monthlyRevenue: [ // 🏷️ MAQUETADO
-    { month: 'Ene', revenue: 8200 },
-    { month: 'Feb', revenue: 9100 },
-    { month: 'Mar', revenue: 10500 },
-    { month: 'Abr', revenue: 11200 },
-    { month: 'May', revenue: 10800 },
-    { month: 'Jun', revenue: 12500 },
-  ],
+const toMonthKey = (dateStr: string) => {
+  const date = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return 'N/A';
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 };
 
-function StatCard({
-  title,
-  value,
-  change,
-  icon: Icon,
-  prefix = '',
-  suffix = '',
-}: {
-  title: string;
-  value: number | string;
-  change: number;
-  icon: React.ElementType;
-  prefix?: string;
-  suffix?: string;
-}) {
-  const isPositive = change >= 0;
+const toMonthLabel = (monthKey: string) => {
+  const [year, month] = monthKey.split('-').map((v) => Number(v));
+  if (!year || !month) return monthKey;
+  return `${monthLabels[month - 1]} ${year}`;
+};
 
-  return (
-    <Card className="relative">
-      <div className="absolute top-3 right-3">
-        {renderMockBadge()}
-      </div>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold">
-          {prefix}
-          {typeof value === 'number' ? value.toLocaleString('es-ES') : value}
-          {suffix}
-        </div>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-          {isPositive ? (
-            <ArrowUpRight className="h-3 w-3 text-green-500" />
-          ) : (
-            <ArrowDownRight className="h-3 w-3 text-red-500" />
-          )}
-          <span className={isPositive ? 'text-green-500' : 'text-red-500'}>
-            {Math.abs(change)}%
-          </span>
-          <span>vs mes anterior</span>
-        </div>
-      </CardContent>
-    </Card>
+const safeParseHour = (time?: string) => {
+  if (!time) return 0;
+  const hour = Number(time.split(':')[0]);
+  return Number.isNaN(hour) ? 0 : hour;
+};
+
+export default function RestaurantStatisticsPage() {
+  const params = useParams();
+  const restaurantId = Number(params.id);
+  const { token } = useAuth();
+
+  const [allReservations, setAllReservations] = useState<RestaurantReservationOut[]>([]);
+  const [reviews, setReviews] = useState<ReviewSummary | null>(null);
+  const [restaurant, setRestaurant] = useState<RestaurantOut | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Date range filter state
+  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
+  const [preset, setPreset] = useState<DateRangePreset>('allTime');
+
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!token || !restaurantId) return;
+
+      try {
+        setLoading(true);
+        setError(null);
+
+        const [reservationsResponse, reviewsResponse, restaurantInfo] = await Promise.all([
+          reservationService.getRestaurantReservations(restaurantId, token).catch(() => []),
+          reviewService
+            .getRestaurantReviews(restaurantId, { page_size: 200 }, token)
+            .catch(() => null),
+          establishmentService.getRestaurant(restaurantId, token).catch(() => null),
+        ]);
+
+        setAllReservations(reservationsResponse);
+        setReviews(reviewsResponse?.summary ?? null);
+        setRestaurant(restaurantInfo);
+      } catch (err) {
+        console.error('Error loading restaurant stats', err);
+        setError(
+          err instanceof Error ? err.message : 'No se pudieron cargar las estadisticas'
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchData();
+  }, [restaurantId, token]);
+
+  // Filter reservations by date range
+  const reservations = useMemo(
+    () => filterByDateRange(allReservations, dateRange),
+    [allReservations, dateRange]
   );
-}
 
-export default function EstablishmentStatisticsPage() {
+  // Get comparison period data
+  const comparisonReservations = useMemo(() => {
+    if (!dateRange?.from || !dateRange?.to) return [];
+    const comparisonPeriod = getComparisonPeriod(dateRange);
+    return filterByDateRange(allReservations, comparisonPeriod);
+  }, [allReservations, dateRange]);
+
+  // Current period metrics
+  const confirmed = useMemo(
+    () => reservations.filter((res) => res.status === 'confirmed'),
+    [reservations]
+  );
+  const cancelled = useMemo(
+    () => reservations.filter((res) => res.status === 'cancelled'),
+    [reservations]
+  );
+
+  const totalAttendees = useMemo(
+    () => reservations.reduce((sum, res) => sum + (res.attendees || 0), 0),
+    [reservations]
+  );
+
+  const averageParty = reservations.length
+    ? totalAttendees / reservations.length
+    : 0;
+
+  // Comparison period metrics
+  const comparisonConfirmed = useMemo(
+    () => comparisonReservations.filter((res) => res.status === 'confirmed').length,
+    [comparisonReservations]
+  );
+  const comparisonAttendees = useMemo(
+    () => comparisonReservations.reduce((sum, res) => sum + (res.attendees || 0), 0),
+    [comparisonReservations]
+  );
+
+  // Period-over-period trends
+  const reservationsTrend = useMemo(
+    () => calculatePeriodComparison(reservations.length, comparisonReservations.length),
+    [reservations.length, comparisonReservations.length]
+  );
+  const attendeesTrend = useMemo(
+    () => calculatePeriodComparison(totalAttendees, comparisonAttendees),
+    [totalAttendees, comparisonAttendees]
+  );
+
+  // Advanced metrics
+  const peakHour = useMemo(() => findPeakHour(reservations), [reservations]);
+  const peakDay = useMemo(() => findPeakDay(reservations), [reservations]);
+  const cancellationRate = useMemo(
+    () => calculateCancellationRate(reservations),
+    [reservations]
+  );
+  const prevCancellationRate = useMemo(
+    () => calculateCancellationRate(comparisonReservations),
+    [comparisonReservations]
+  );
+
+  const dayOfWeekOption = useMemo<EChartsOption | undefined>(() => {
+    if (!reservations.length) return undefined;
+    const counts = Array(7).fill(0);
+    reservations.forEach((res) => {
+      const dayIndex = new Date(`${res.reservation_date}T${res.reservation_time || '00:00:00'}`).getDay();
+      counts[dayIndex] += 1;
+    });
+    return {
+      color: ['#6366f1'],
+      tooltip: { trigger: 'axis' },
+      grid: { left: 40, right: 20, bottom: 24, top: 32 },
+      xAxis: { type: 'category', data: weekdayNamesShort },
+      yAxis: { type: 'value', name: 'Reservas' },
+      series: [
+        {
+          type: 'bar',
+          data: counts,
+          label: { show: true, position: 'top' },
+          animationDelay: (idx) => idx * 100,
+        },
+      ],
+      animationEasing: 'elasticOut',
+      animationDelayUpdate: (idx) => idx * 50,
+    };
+  }, [reservations]);
+
+  const bookingHeatmap = useMemo(() => {
+    const counter: Record<number, Record<number, number>> = {};
+    reservations.forEach((res) => {
+      const dayIndex = new Date(`${res.reservation_date}T${res.reservation_time || '00:00:00'}`).getDay();
+      const hour = safeParseHour(res.reservation_time);
+      if (!counter[dayIndex]) counter[dayIndex] = {};
+      counter[dayIndex][hour] = (counter[dayIndex][hour] || 0) + (res.attendees || 1);
+    });
+
+    const data: [number, number, number][] = [];
+    for (let day = 0; day < 7; day += 1) {
+      for (let hour = 0; hour < 24; hour += 1) {
+        data.push([hour, day, counter[day]?.[hour] || 0]);
+      }
+    }
+    return data;
+  }, [reservations]);
+
+  const monthlySeries = useMemo(() => {
+    const map = new Map<
+      string,
+      { confirmed: number; cancelled: number; total: number }
+    >();
+
+    reservations.forEach((res) => {
+      const key = toMonthKey(res.reservation_date);
+      if (!map.has(key)) {
+        map.set(key, { confirmed: 0, cancelled: 0, total: 0 });
+      }
+      const bucket = map.get(key)!;
+      bucket.total += 1;
+      if (res.status === 'cancelled') {
+        bucket.cancelled += 1;
+      } else {
+        bucket.confirmed += 1;
+      }
+    });
+
+    const labels = Array.from(map.keys()).sort();
+    return labels.map((key) => ({
+      key,
+      label: toMonthLabel(key),
+      ...map.get(key)!,
+    }));
+  }, [reservations]);
+
+  const monthlyOption = useMemo<EChartsOption | undefined>(() => {
+    if (!monthlySeries.length) return undefined;
+    return {
+      color: ['#2563EB', '#F59E0B'],
+      tooltip: { 
+        trigger: 'axis',
+        axisPointer: {
+          type: 'cross',
+          label: { backgroundColor: '#6a7985' }
+        }
+      },
+      legend: { data: ['Confirmadas', 'Canceladas'] },
+      grid: { left: 40, right: 20, bottom: 24, top: 32 },
+      xAxis: {
+        type: 'category',
+        data: monthlySeries.map((item) => item.label),
+        boundaryGap: false,
+      },
+      yAxis: { type: 'value', name: 'Reservas' },
+      series: [
+        {
+          name: 'Confirmadas',
+          type: 'line',
+          smooth: true,
+          areaStyle: { opacity: 0.2 },
+          data: monthlySeries.map((item) => item.confirmed),
+          animationDelay: (idx: number) => idx * 50,
+        },
+        {
+          name: 'Canceladas',
+          type: 'line',
+          smooth: true,
+          areaStyle: { opacity: 0.2 },
+          data: monthlySeries.map((item) => item.cancelled),
+          animationDelay: (idx: number) => idx * 50 + 100,
+        },
+      ],
+      animationEasing: 'cubicInOut',
+    };
+  }, [monthlySeries]);
+
+  const statusOption = useMemo<EChartsOption | undefined>(() => {
+    if (!reservations.length) return undefined;
+    return {
+      color: ['#22c55e', '#ef4444'],
+      tooltip: { 
+        trigger: 'item',
+        formatter: '{b}: {c} ({d}%)'
+      },
+      series: [
+        {
+          name: 'Estado',
+          type: 'pie',
+          radius: ['35%', '65%'],
+          avoidLabelOverlap: false,
+          itemStyle: { 
+            borderColor: '#fff', 
+            borderWidth: 2,
+            borderRadius: 8,
+          },
+          label: {
+            show: true,
+            formatter: '{b}\n{d}%'
+          },
+          emphasis: {
+            itemStyle: {
+              shadowBlur: 10,
+              shadowOffsetX: 0,
+              shadowColor: 'rgba(0, 0, 0, 0.5)'
+            }
+          },
+          data: [
+            { value: confirmed.length, name: 'Confirmadas' },
+            { value: cancelled.length, name: 'Canceladas' },
+          ],
+          animationType: 'scale',
+          animationEasing: 'elasticOut',
+          animationDelay: () => Math.random() * 200,
+        },
+      ],
+    };
+  }, [reservations.length, confirmed.length, cancelled.length]);
+
+  const heatmapOption = useMemo(() => {
+    if (!reservations.length) return undefined;
+    const maxValue = Math.max(...bookingHeatmap.map((item) => item[2]), 10);
+    return ({
+      tooltip: {
+        position: 'top',
+        formatter: (params: { value: [number, number, number] }) =>
+          `${weekdayNamesShort[params.value[1]]} ${String(params.value[0]).padStart(2, '0')}:00<br/>${params.value[2]} comensales`,
+      },
+      grid: { height: '70%', top: '10%' },
+      xAxis: {
+        type: 'category',
+        data: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`),
+        splitArea: { show: true },
+      },
+      yAxis: {
+        type: 'category',
+        data: weekdayNamesShort,
+        splitArea: { show: true },
+      },
+      visualMap: {
+        min: 0,
+        max: maxValue,
+        orient: 'horizontal',
+        left: 'center',
+        bottom: 0,
+        inRange: {
+          color: ['#e0f2fe', '#0ea5e9', '#0369a1'],
+        },
+      },
+      series: [
+        {
+          name: 'Reservas',
+          type: 'heatmap',
+          data: bookingHeatmap,
+          label: { show: false },
+          emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0, 0, 0, 0.3)' } },
+          animationDelay: (idx: number) => idx * 5,
+        },
+      ],
+    } as unknown) as EChartsOption;
+  }, [reservations.length, bookingHeatmap]);
+
+  const ratingOption = useMemo<EChartsOption | undefined>(() => {
+    if (!reviews?.total_reviews) return undefined;
+    const ratings = [5, 4, 3, 2, 1];
+    return {
+      color: ['#f59e0b'],
+      tooltip: { 
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' }
+      },
+      grid: { left: 40, right: 20, bottom: 24, top: 20 },
+      xAxis: { type: 'category', data: ratings.map((r) => `${r} ⭐`) },
+      yAxis: { type: 'value', name: 'Reseñas' },
+      series: [
+        {
+          type: 'bar',
+          data: ratings.map((r) => reviews.rating_distribution?.[r] || 0),
+          label: { show: true, position: 'top' },
+          itemStyle: {
+            borderRadius: [4, 4, 0, 0],
+          },
+          animationDelay: (idx: number) => idx * 100,
+        },
+      ],
+      animationEasing: 'elasticOut',
+    };
+  }, [reviews]);
+
+  const mockRevenueOption: EChartsOption = {
+    color: ['#2563eb', '#10b981', '#a855f7', '#f59e0b'],
+    tooltip: { trigger: 'item' },
+    legend: { top: 0 },
+    series: [
+      {
+        name: 'Maquetado',
+        type: 'pie',
+        radius: ['35%', '70%'],
+        data: [
+          { value: 3400, name: 'Ticket local' },
+          { value: 2100, name: 'Delivery' },
+          { value: 1300, name: 'Eventos' },
+          { value: 800, name: 'Afiliados' },
+        ],
+      },
+    ],
+  };
+
+  const mockConversionOption: EChartsOption = {
+    color: ['#2563EB'],
+    tooltip: { trigger: 'axis' },
+    grid: { left: 60, right: 20, bottom: 24, top: 32 },
+    xAxis: {
+      type: 'category',
+      data: ['SEO', 'Redes', 'Recomendados', 'Apps'],
+    },
+    yAxis: { type: 'value', name: 'Conversion %' },
+    series: [
+      {
+        type: 'line',
+        smooth: true,
+        data: [3.2, 4.5, 6.1, 5.2],
+        areaStyle: { opacity: 0.1 },
+      },
+    ],
+  };
+
+  // Export handlers
+  const handleExportReservationsCSV = () => {
+    const data = reservations.map((res) => ({
+      Fecha: res.reservation_date,
+      Hora: res.reservation_time || 'N/A',
+      Comensales: res.attendees,
+      Estado: res.status === 'confirmed' ? 'Confirmada' : 'Cancelada',
+      Nombre: `${res.first_name} ${res.last_name}`,
+      Email: res.email,
+      Telefono: res.phone,
+    }));
+    exportToCSV(data, `reservas_restaurante_${restaurantId}`);
+  };
+
   return (
     <RouteGuard requiredRole="company">
       <div className="container mx-auto py-8 px-4">
         <div className="mb-4 text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">Nota:</span> las secciones etiquetadas como{' '}
-          <span className="uppercase tracking-wider">maquetado</span> todavía muestran datos de ejemplo hasta conectar la API.
+          <span className="font-semibold text-foreground">Nota:</span> las secciones marcadas como{' '}
+          <span className="uppercase tracking-wider">maquetado</span> usan datos de ejemplo hasta que el backend exponga ingresos y canales.
         </div>
-        <div className="mb-8">
+
+        <div className="mb-6">
           <h1 className="text-3xl font-bold tracking-tight mb-2">
-            Estadísticas
+            Estadísticas del Restaurante
           </h1>
-          <p className="text-muted-foreground">
-            Analiza el rendimiento de tus actividades
+          <p className="text-muted-foreground mb-4">
+            Reservas reales, comportamiento horario y calidad percibida
           </p>
+          
+          <DateRangeFilter
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            preset={preset}
+            onPresetChange={setPreset}
+          />
         </div>
 
-        <Tabs defaultValue="overview" className="space-y-6">
-          <TabsList>
-            <TabsTrigger value="overview">Vista General</TabsTrigger>
-            <TabsTrigger value="activities">Actividades</TabsTrigger>
-            <TabsTrigger value="revenue">Ingresos</TabsTrigger>
-          </TabsList>
+        {error && (
+          <Card className="mb-6 border-destructive/50 bg-destructive/10">
+            <CardHeader>
+              <CardTitle>Error al cargar estadísticas</CardTitle>
+              <CardDescription>{error}</CardDescription>
+            </CardHeader>
+          </Card>
+        )}
 
-          <TabsContent value="overview" className="space-y-6">
-            {/* Key Metrics */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <StatCard
-                title="Ingresos Totales"
-                value={stats.overview.totalRevenue}
-                change={stats.overview.revenueChange}
-                icon={DollarSign}
-                prefix="$"
-              />
-              <StatCard
-                title="Reservas Totales"
-                value={stats.overview.totalBookings}
-                change={stats.overview.bookingsChange}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {loading ? (
+            <MetricSkeleton count={6} />
+          ) : (
+            <>
+              <MetricCardWithTrend
+                title="Reservas totales"
+                value={reservations.length}
+                subtitle={`${confirmed.length} confirmadas / ${cancelled.length} canceladas`}
                 icon={Calendar}
+                trend={
+                  dateRange?.from && dateRange?.to
+                    ? {
+                        value: reservationsTrend,
+                        period: 'período anterior',
+                      }
+                    : undefined
+                }
               />
-              <StatCard
-                title="Valoración Media"
-                value={stats.overview.averageRating}
-                change={stats.overview.ratingChange}
+
+              <MetricCardWithTrend
+                title="Comensales"
+                value={totalAttendees}
+                subtitle={`Promedio ${averageParty.toFixed(1)} por reserva`}
+                icon={Users}
+                trend={
+                  dateRange?.from && dateRange?.to
+                    ? {
+                        value: attendeesTrend,
+                        period: 'período anterior',
+                      }
+                    : undefined
+                }
+              />
+
+              <MetricCardWithTrend
+                title="Rating promedio"
+                value={reviews?.average_rating ? reviews.average_rating.toFixed(1) : 'N/A'}
+                subtitle={`${reviews?.total_reviews ?? 0} reseñas totales`}
                 icon={Star}
               />
-              <StatCard
-                title="Clientes Únicos"
-                value={stats.overview.totalCustomers}
-                change={stats.overview.customersChange}
-                icon={Users}
+
+              <MetricCardWithTrend
+                title="Tasa de cancelación"
+                value={`${cancellationRate.toFixed(1)}%`}
+                subtitle={`${cancelled.length} canceladas de ${reservations.length}`}
+                icon={Percent}
+                trend={
+                  dateRange?.from && dateRange?.to && comparisonReservations.length > 0
+                    ? {
+                        value: prevCancellationRate - cancellationRate,
+                        period: 'vs anterior',
+                      }
+                    : undefined
+                }
               />
-            </div>
 
-            {/* Revenue Chart */}
-            <Card className="relative">
-              <div className="absolute top-4 right-4 z-10">
-                {renderMockBadge()}
-              </div>
-              <CardHeader>
-                <CardTitle>Ingresos Mensuales</CardTitle>
-                <CardDescription>Últimos 6 meses</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="h-64 flex items-end justify-around gap-2">
-                  {stats.monthlyRevenue.map((data) => {
-                    const maxRevenue = Math.max(
-                      ...stats.monthlyRevenue.map((d) => d.revenue)
-                    );
-                    const height = (data.revenue / maxRevenue) * 100;
+              <MetricCardWithTrend
+                title="Hora pico"
+                value={
+                  peakHour
+                    ? `${String(peakHour.hour).padStart(2, '0')}:00`
+                    : 'N/D'
+                }
+                subtitle={peakHour ? `${peakHour.count} comensales` : 'Sin datos'}
+                icon={Clock}
+              />
 
-                    return (
-                      <div
-                        key={data.month}
-                        className="flex flex-col items-center flex-1 gap-2"
-                      >
-                        <div className="text-sm font-medium">
-                          ${(data.revenue / 1000).toFixed(1)}k
-                        </div>
-                        <div
-                          className="w-full bg-primary rounded-t-md transition-all hover:opacity-80 cursor-pointer"
-                          style={{ height: `${height}%` }}
-                        />
-                        <div className="text-xs text-muted-foreground">
-                          {data.month}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
+              <MetricCardWithTrend
+                title="Día más popular"
+                value={peakDay ? weekdayNames[peakDay.day] : 'N/A'}
+                subtitle={peakDay ? `${peakDay.count} comensales` : 'Sin datos'}
+                icon={Calendar}
+              />
+            </>
+          )}
+        </div>
 
-          <TabsContent value="activities" className="space-y-6">
-            <Card className="relative">
-              <div className="absolute top-4 right-4 z-10">
-                {renderMockBadge()}
-              </div>
-              <CardHeader>
-                <CardTitle>Actividades Más Populares</CardTitle>
-                <CardDescription>
-                  Ordenadas por número de reservas
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-4">
-                  {stats.topActivities.map((activity, index) => (
-                    <div
-                      key={activity.name}
-                      className="flex items-center gap-4"
-                    >
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary font-bold">
-                        {index + 1}
-                      </div>
-                      <div className="flex-1 space-y-1">
-                        <div className="flex items-center justify-between">
-                          <p className="text-sm font-medium">{activity.name}</p>
-                          <div className="flex items-center gap-1 text-sm">
-                            <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                            <span>{activity.rating}</span>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
-                          <span>{activity.bookings} reservas</span>
-                          <span>•</span>
-                          <span>
-                            ${activity.revenue.toLocaleString('es-ES')} ingresos
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="revenue" className="space-y-6">
-            <div className="grid gap-6 md:grid-cols-2">
-              <Card className="relative">
-                <div className="absolute top-4 right-4 z-10">
-                  {renderMockBadge()}
-                </div>
-                <CardHeader>
-                  <CardTitle>Ingresos por Actividad</CardTitle>
-                  <CardDescription>Distribución del mes actual</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  {stats.topActivities.map((activity) => {
-                    const totalRevenue = stats.topActivities.reduce(
-                      (sum, a) => sum + a.revenue,
-                      0
-                    );
-                    const percentage = (activity.revenue / totalRevenue) * 100;
-
-                    return (
-                      <div key={activity.name} className="space-y-2">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="font-medium">{activity.name}</span>
-                          <span className="text-muted-foreground">
-                            ${activity.revenue.toLocaleString('es-ES')}
-                          </span>
-                        </div>
-                        <div className="h-2 bg-muted rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-primary transition-all"
-                            style={{ width: `${percentage}%` }}
-                          />
-                        </div>
-                        <div className="text-xs text-muted-foreground text-right">
-                          {percentage.toFixed(1)}%
-                        </div>
-                      </div>
-                    );
-                  })}
-                </CardContent>
-              </Card>
-
-              <Card className="relative">
-                <div className="absolute top-4 right-4 z-10">
-                  {renderMockBadge()}
-                </div>
-                <CardHeader>
-                  <CardTitle>Resumen Financiero</CardTitle>
-                  <CardDescription>Mes actual</CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between pb-2 border-b">
-                    <span className="text-sm text-muted-foreground">
-                      Ingresos Brutos
-                    </span>
-                    <span className="font-bold">
-                      ${stats.overview.totalRevenue.toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pb-2 border-b">
-                    <span className="text-sm text-muted-foreground">
-                      Comisión Plataforma (10%)
-                    </span>
-                    <span className="font-medium text-red-500">
-                      -${(stats.overview.totalRevenue * 0.1).toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pb-2 border-b">
-                    <span className="text-sm text-muted-foreground">
-                      Impuestos (21%)
-                    </span>
-                    <span className="font-medium text-red-500">
-                      -${(stats.overview.totalRevenue * 0.21).toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between pt-2">
-                    <span className="font-semibold">Ingresos Netos</span>
-                    <span className="text-2xl font-bold text-green-600">
-                      ${(stats.overview.totalRevenue * 0.69).toFixed(2)}
-                    </span>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
-        </Tabs>
+        <div className="mt-8 grid gap-6 lg:grid-cols-2">
+          <ChartCard
+            title="Reservas por mes"
+            description="Confirmadas vs canceladas (datos reales)"
+            option={monthlyOption}
+            isLoading={loading}
+            emptyMessage="Aún no hay reservas para mostrar"
+            onExportCSV={() => {
+              const data = monthlySeries.map((item) => ({
+                Mes: item.label,
+                Confirmadas: item.confirmed,
+                Canceladas: item.cancelled,
+                Total: item.total,
+              }));
+              exportToCSV(data, 'reservas_mensuales');
+            }}
+          />
+          <ChartCard
+            title="Reservas por día de la semana"
+            description="Carga semanal consolidada"
+            option={dayOfWeekOption}
+            isLoading={loading}
+            emptyMessage="Aún no hay reservas que graficar"
+          />
+          <ChartCard
+            title="Estado de las reservas"
+            description="Distribución actual"
+            option={statusOption}
+            isLoading={loading}
+            emptyMessage="Aún no hay reservas para mostrar"
+            onExportCSV={() => {
+              const data = [
+                { Estado: 'Confirmadas', Cantidad: confirmed.length },
+                { Estado: 'Canceladas', Cantidad: cancelled.length },
+              ];
+              exportToCSV(data, 'estado_reservas');
+            }}
+          />
+          <ChartCard
+            title="Reservas por día y hora"
+            description="Mapa de calor por franja horaria (comensales)"
+            option={heatmapOption}
+            isLoading={loading}
+            emptyMessage="Aún no hay reservas que graficar"
+            onExportCSV={handleExportReservationsCSV}
+          />
+          <ChartCard
+            title="Distribución de rating"
+            description="Reseñas reales por estrellas"
+            option={ratingOption}
+            isLoading={loading}
+            emptyMessage="Todavía no hay reseñas"
+            onExportCSV={() => {
+              if (!reviews?.rating_distribution) return;
+              const data = [5, 4, 3, 2, 1].map((rating) => ({
+                Estrellas: rating,
+                Cantidad: reviews.rating_distribution[rating] || 0,
+              }));
+              exportToCSV(data, 'distribucion_rating');
+            }}
+          />
+          <ChartCard
+            title="Ticket y origen de ventas"
+            description="Placeholder hasta exponer ingresos en la API"
+            option={mockRevenueOption}
+            isMock
+            emptyMessage=""
+            enablePNGExport={false}
+          />
+          <ChartCard
+            title="Conversión por canal"
+            description="Maquetado para preparar embudos por origen"
+            option={mockConversionOption}
+            isMock
+            emptyMessage=""
+            enablePNGExport={false}
+          />
+        </div>
       </div>
     </RouteGuard>
   );

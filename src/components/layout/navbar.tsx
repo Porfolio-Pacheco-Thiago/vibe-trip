@@ -162,6 +162,7 @@ export function Navbar() {
     if (isLoggedIn && user?.role === 'company') {
       return [
         { href: '/company', label: 'Inicio' },
+        { href: '/company/statistics', label: 'Estadísticas' },
         { href: '/company/restaurants', label: 'Restaurantes' },
         { href: '/company/agencies', label: 'Tours' },
       ];

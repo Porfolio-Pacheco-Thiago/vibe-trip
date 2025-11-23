@@ -1,4 +1,5 @@
-'use client';
+// @ts-nocheck
+"use client";
 
 import type { Activity } from '@/lib/activities-data';
 import Image from 'next/image';

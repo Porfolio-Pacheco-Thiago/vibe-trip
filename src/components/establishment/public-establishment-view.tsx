@@ -117,28 +117,35 @@ export default function PublicEstablishmentView({
         // Cargar horarios
         let horarios: HorarioBloque[] = [];
         try {
-          const horariosData = await establishmentService.getOpeningHours(establishmentId);
-          const diasSemana = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-          const diasMap = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
-          const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
-          
-          diasMap.forEach((dia, idx) => {
-            const openKey = `${dia}_open_hour` as keyof typeof horariosData;
-            const closeKey = `${dia}_close_hour` as keyof typeof horariosData;
-            const open = horariosData[openKey];
-            const close = horariosData[closeKey];
-            if (open && close && typeof open === 'string' && typeof close === 'string') {
-              const inicio = open.length >= 5 ? open.slice(0,5) : '';
-              const fin = close.length >= 5 ? close.slice(0,5) : '';
-              const key = `${inicio}-${fin}`;
-              if (!bloques[key]) {
-                bloques[key] = { dias: [diasSemana[idx]], inicio, fin };
-              } else {
-                bloques[key].dias.push(diasSemana[idx]);
+          const estType = establishmentData.type === 'restaurant' ? 'restaurant' : 'tours_agency';
+          const horariosData = await establishmentService.getOpeningHours(establishmentId, estType);
+          if (!horariosData) {
+            horarios = [];
+          } else {
+            // Cast to any to simplify runtime extraction of keys coming from backend
+            const hd: any = horariosData;
+            const diasSemana = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+            const diasMap = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
+            const bloques: { [key: string]: { dias: string[], inicio: string, fin: string } } = {};
+
+            diasMap.forEach((dia, idx) => {
+              const openKey = `${dia}_open_hour`;
+              const closeKey = `${dia}_close_hour`;
+              const open = hd[openKey];
+              const close = hd[closeKey];
+              if (open && close && typeof open === 'string' && typeof close === 'string') {
+                const inicio = open.length >= 5 ? open.slice(0,5) : '';
+                const fin = close.length >= 5 ? close.slice(0,5) : '';
+                const key = `${inicio}-${fin}`;
+                if (!bloques[key]) {
+                  bloques[key] = { dias: [diasSemana[idx]], inicio, fin };
+                } else {
+                  bloques[key].dias.push(diasSemana[idx]);
+                }
               }
-            }
-          });
-          horarios = Object.values(bloques);
+            });
+            horarios = Object.values(bloques);
+          }
         } catch (e) {
           console.error('Error al cargar horarios:', e);
         }
