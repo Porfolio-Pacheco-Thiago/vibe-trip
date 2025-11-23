@@ -16,15 +16,17 @@ export const authService = {
   registerTourist: async (data: {
     email: string;
     password: string;
-    firstName?: string;
-    lastName?: string;
+    firstName: string;
+    lastName: string;
   }) => {
-    // POST /api/v1/tourists - El API solo espera email y password
+    // POST /api/v1/tourists - Required fields: email, first_name, last_name, password
     const res = await safeFetch(buildApiUrl('/tourists'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email: data.email,
+        first_name: data.firstName,
+        last_name: data.lastName,
         password: data.password,
       }),
     });
