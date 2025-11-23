@@ -29,6 +29,8 @@ async def send_email(to_email: str, subject: str, body: str, html: str = None):
     print(f"[EMAIL] Preparing to send email to {to_email}")
     print(f"[EMAIL] Mail server: {conf.MAIL_SERVER}:{conf.MAIL_PORT}")
     print(f"[EMAIL] Mail from: {conf.MAIL_FROM}")
+    print(f"[EMAIL] Mail username: {conf.MAIL_USERNAME}")
+    print(f"[EMAIL] STARTTLS: {conf.MAIL_STARTTLS}, SSL_TLS: {conf.MAIL_SSL_TLS}")
     
     message = MessageSchema(
         subject=subject,
@@ -36,14 +38,28 @@ async def send_email(to_email: str, subject: str, body: str, html: str = None):
         body=html if html else body,
         subtype="html" if html else "plain",
     )
+    
     fm = FastMail(conf)
     try:
+        print(f"[EMAIL] Creating FastMail instance...")
         print(f"[EMAIL] Sending email to {to_email}...")
         await fm.send_message(message)
         print(f"[EMAIL] ✓ Email sent successfully to {to_email}")
+    except aiosmtplib.errors.SMTPAuthenticationError as e:
+        error_msg = f"Error de autenticación SMTP al enviar email a {to_email}. Verifica las credenciales. Error: {str(e)}"
+        print(f"[EMAIL] ✗ SMTP Authentication Error: {error_msg}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=400,
+            detail=error_msg,
+        )
     except aiosmtplib.errors.SMTPException as e:
-        error_msg = f"No se pudo enviar el email a {to_email}. Error: {str(e)}"
+        error_msg = f"No se pudo enviar el email a {to_email}. Error SMTP: {str(e)}"
         print(f"[EMAIL] ✗ SMTP Error: {error_msg}")
+        print(f"[EMAIL] Error type: {type(e).__name__}")
+        import traceback
+        traceback.print_exc()
         raise HTTPException(
             status_code=400,
             detail=error_msg,
@@ -52,6 +68,7 @@ async def send_email(to_email: str, subject: str, body: str, html: str = None):
         error_msg = f"Error inesperado al enviar email a {to_email}: {str(e)}"
         print(f"[EMAIL] ✗ Unexpected Error: {error_msg}")
         print(f"[EMAIL] Error type: {type(e).__name__}")
+        print(f"[EMAIL] Error class: {type(e)}")
         import traceback
         traceback.print_exc()
         raise HTTPException(
