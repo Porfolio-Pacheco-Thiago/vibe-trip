@@ -94,9 +94,13 @@ export default function RegisterPage() {
 
     // Validaciones específicas según tipo de cuenta
     if (formData.accountType === 'tourist') {
-      if (formData.firstName && formData.firstName.length < 2)
+      if (!formData.firstName)
+        newErrors.firstName = 'El nombre es obligatorio';
+      else if (formData.firstName.length < 2)
         newErrors.firstName = 'El nombre es muy corto';
-      if (formData.lastName && formData.lastName.length < 2)
+      if (!formData.lastName)
+        newErrors.lastName = 'El apellido es obligatorio';
+      else if (formData.lastName.length < 2)
         newErrors.lastName = 'El apellido es muy corto';
     } else {
       // Para establecimiento, el nombre es opcional — validar solo si se completó
@@ -153,7 +157,13 @@ export default function RegisterPage() {
     formData.email &&
     formData.password &&
     validateEmail(formData.email) &&
-    validatePassword(formData.password);
+    validatePassword(formData.password) &&
+    (formData.accountType === 'company' ||
+      (formData.accountType === 'tourist' &&
+        formData.firstName &&
+        formData.lastName &&
+        formData.firstName.length >= 2 &&
+        formData.lastName.length >= 2));
 
   return (
     <div className="min-h-screen bg-background relative overflow-hidden">
