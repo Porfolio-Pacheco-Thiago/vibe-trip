@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import type { EChartsOption } from 'echarts';
-import { Calendar, Gauge, Percent, Star, Users, Clock } from 'lucide-react';
+import { Calendar, Gauge, Percent, Star, Users, Clock, ArrowRight } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
 
 import { RouteGuard } from '@/components/auth/route-guard';
@@ -90,6 +90,7 @@ const aggregateRatings = (data: TourStats[]) => {
 
 export default function EstablishmentStatisticsPage() {
   const params = useParams();
+  const router = useRouter();
   const agencyId = Number(params.id);
   const { token } = useAuth();
 
@@ -516,6 +517,11 @@ export default function EstablishmentStatisticsPage() {
     exportToCSV(data, `reservas_agencia_${agencyId}`);
   };
 
+  // Navigation handler
+  const navigateToTourStats = (tourId: number) => {
+    router.push(`/tour/${tourId}/statistics`);
+  };
+
   return (
     <RouteGuard requiredRole="company">
       <div className="container mx-auto py-8 px-4">
@@ -720,6 +726,79 @@ export default function EstablishmentStatisticsPage() {
             enablePNGExport={false}
           />
         </div>
+
+        {/* Estadísticas por Tour */}
+        <Card className="mt-8">
+          <CardHeader>
+            <CardTitle>Estadísticas por Tour</CardTitle>
+            <CardDescription>
+              Accede a las estadísticas individuales de cada tour
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {Array.from({ length: 3 }).map((_, i) => (
+                  <div key={i} className="h-32 animate-pulse bg-muted rounded-lg" />
+                ))}
+              </div>
+            ) : toursData.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">
+                No hay tours disponibles
+              </p>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {toursData.map(({ tour, reservations, reviews }) => {
+                  const confirmedCount = reservations.filter(r => r.status === 'confirmed').length;
+                  const totalAttendees = reservations.reduce((sum, r) => sum + (r.attendees || 0), 0);
+                  
+                  return (
+                    <Card
+                      key={tour.id}
+                      className="cursor-pointer transition-all hover:shadow-lg hover:scale-[1.02] group"
+                      onClick={() => navigateToTourStats(tour.id)}
+                    >
+                      <CardHeader className="pb-3">
+                        <div className="flex items-start justify-between">
+                          <CardTitle className="text-base line-clamp-2 flex-1">
+                            {tour.title}
+                          </CardTitle>
+                          <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors ml-2 flex-shrink-0" />
+                        </div>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="space-y-2 text-sm">
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Reservas:</span>
+                            <span className="font-medium">{confirmedCount}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Pasajeros:</span>
+                            <span className="font-medium">{totalAttendees}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Rating:</span>
+                            <span className="font-medium">
+                              {reviews?.average_rating 
+                                ? `${reviews.average_rating.toFixed(1)} ⭐` 
+                                : 'Sin reseñas'}
+                            </span>
+                          </div>
+                          {tour.price && (
+                            <div className="flex justify-between pt-2 border-t">
+                              <span className="text-muted-foreground">Precio:</span>
+                              <span className="font-medium text-green-600">${tour.price}</span>
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </RouteGuard>
   );
