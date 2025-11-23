@@ -1,5 +1,6 @@
 from typing import List
 from datetime import date, datetime, timedelta
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, asc
@@ -9,22 +10,33 @@ from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.models.reservation_status import ReservationStatus
-from vibetrip_backend.schemas.restaurant_resevations import RestaurantReservationBase, RestaurantReservationOut
+from vibetrip_backend.schemas.restaurant_resevations import (
+    RestaurantReservationBase,
+    RestaurantReservationOut,
+)
 from vibetrip_backend.core.security import get_current_tourist, get_current_owner
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.core.code_generator import generate_unique_verification_code
-from vibetrip_backend.core.mailer import send_email, create_reservation_email_html
+from vibetrip_backend.core.mailer import (
+    send_email,
+    create_reservation_email_html,
+    create_cancellation_email_html,
+)
 
 router = APIRouter()
 
 
-@router.get("/reservations/{restaurant_id}", response_model= List[RestaurantReservationOut],status_code=status.HTTP_200_OK)
+@router.get(
+    "/reservations/{restaurant_id}",
+    response_model=List[RestaurantReservationOut],
+    status_code=status.HTTP_200_OK,
+)
 async def get_restaurant_reservations(
-    restaurant_id:int,
+    restaurant_id: int,
     owner: Owner = Depends(get_current_owner),
-    db: AsyncSession = Depends(get_session)
+    db: AsyncSession = Depends(get_session),
 ):
     """
     Get confirmed (active) reservations for a restaurant.
@@ -42,7 +54,7 @@ async def get_restaurant_reservations(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Restaurante no encontrado",
             )
-        if (restaurant.owner_id!= owner.id):
+        if restaurant.owner_id != owner.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="No tienes permiso para ver las reservas de este restaurante",
@@ -53,11 +65,11 @@ async def get_restaurant_reservations(
             .options(selectinload(RestaurantReservation.user))
             .where(
                 RestaurantReservation.restaurant_id == restaurant_id,
-                RestaurantReservation.status == ReservationStatus.CONFIRMED
+                RestaurantReservation.status == ReservationStatus.CONFIRMED,
             )
             .order_by(
                 asc(RestaurantReservation.reservation_date),
-                asc(RestaurantReservation.reservation_time)
+                asc(RestaurantReservation.reservation_time),
             )
         )
 
@@ -68,22 +80,30 @@ async def get_restaurant_reservations(
                 detail="No hay reservas confirmadas para este restaurante",
             )
 
-
         # Return reservations directly using the model
-        return [RestaurantReservationOut.model_validate(reservation) for reservation in list_reservations]
+        return [
+            RestaurantReservationOut.model_validate(reservation)
+            for reservation in list_reservations
+        ]
 
     except HTTPException:
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error retrieving reservation: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error retrieving reservation: {str(e)}"
+        )
 
 
-@router.get("/reservations/{restaurant_id}/cancelled", response_model= List[RestaurantReservationOut],status_code=status.HTTP_200_OK)
+@router.get(
+    "/reservations/{restaurant_id}/cancelled",
+    response_model=List[RestaurantReservationOut],
+    status_code=status.HTTP_200_OK,
+)
 async def get_cancelled_restaurant_reservations(
-    restaurant_id:int,
+    restaurant_id: int,
     owner: Owner = Depends(get_current_owner),
-    db: AsyncSession = Depends(get_session)
+    db: AsyncSession = Depends(get_session),
 ):
     """
     Get cancelled reservations for a restaurant.
@@ -100,7 +120,7 @@ async def get_cancelled_restaurant_reservations(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Restaurante no encontrado",
             )
-        if (restaurant.owner_id!= owner.id):
+        if restaurant.owner_id != owner.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="No tienes permiso para ver las reservas de este restaurante",
@@ -111,11 +131,9 @@ async def get_cancelled_restaurant_reservations(
             .options(selectinload(RestaurantReservation.user))
             .where(
                 RestaurantReservation.restaurant_id == restaurant_id,
-                RestaurantReservation.status == ReservationStatus.CANCELLED
+                RestaurantReservation.status == ReservationStatus.CANCELLED,
             )
-            .order_by(
-                asc(RestaurantReservation.cancelled_at)
-            )
+            .order_by(asc(RestaurantReservation.cancelled_at))
         )
 
         list_reservations = reservations.scalars().all()
@@ -125,16 +143,20 @@ async def get_cancelled_restaurant_reservations(
                 detail="No hay reservas canceladas para este restaurante",
             )
 
-
         # Return reservations directly using the model
-        return [RestaurantReservationOut.model_validate(reservation) for reservation in list_reservations]
+        return [
+            RestaurantReservationOut.model_validate(reservation)
+            for reservation in list_reservations
+        ]
 
     except HTTPException:
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error retrieving cancelled reservations: {str(e)}")
-    
+        raise HTTPException(
+            status_code=500, detail=f"Error retrieving cancelled reservations: {str(e)}"
+        )
+
 
 @router.post("/reservations", status_code=status.HTTP_201_CREATED)
 async def create_restaurant_reservation(
@@ -153,7 +175,7 @@ async def create_restaurant_reservation(
         if not restaurant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Restaurante no encontrado"
+                detail="Restaurante no encontrado",
             )
 
         # Get the restaurant's opening hours configuration
@@ -167,7 +189,7 @@ async def create_restaurant_reservation(
         if not opening_hours:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="No se encontró configuración de horarios para este restaurante"
+                detail="No se encontró configuración de horarios para este restaurante",
             )
 
         # Convert reservation_time to time object if needed
@@ -181,7 +203,7 @@ async def create_restaurant_reservation(
         if reservation_time.minute != 0 or reservation_time.second != 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Hora de reserva inválida: {reservation_time}. Solo se permiten horas exactas (ej: 14:00, 16:00)"
+                detail=f"Hora de reserva inválida: {reservation_time}. Solo se permiten horas exactas (ej: 14:00, 16:00)",
             )
 
         # Determine day of week for the reservation date
@@ -206,7 +228,7 @@ async def create_restaurant_reservation(
         if open_hour is None or close_hour is None:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"El restaurante está cerrado el día solicitado"
+                detail="El restaurante está cerrado el día solicitado",
             )
 
         # Generate valid time slots for this day
@@ -222,15 +244,15 @@ async def create_restaurant_reservation(
         if reservation_time not in valid_slots:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Hora de reserva inválida: {reservation_time}. Los horarios disponibles son: {', '.join(str(s) for s in valid_slots)}"
+                detail=f"Hora de reserva inválida: {reservation_time}. Los horarios disponibles son: {', '.join(str(s) for s in valid_slots)}",
             )
 
         # Get or create the slot entry in the database
         result = await db.execute(
             select(RestaurantSlot).where(
-                (RestaurantSlot.restaurant_id == reservation_in.restaurant_id) &
-                (RestaurantSlot.slot_date == reservation_in.reservation_date) &
-                (RestaurantSlot.start_time == reservation_time)
+                (RestaurantSlot.restaurant_id == reservation_in.restaurant_id)
+                & (RestaurantSlot.slot_date == reservation_in.reservation_date)
+                & (RestaurantSlot.start_time == reservation_time)
             )
         )
         slot = result.scalar_one_or_none()
@@ -251,7 +273,7 @@ async def create_restaurant_reservation(
         if slot.current_capacity < reservation_in.attendees:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"No hay suficiente capacidad. Capacidad disponible: {slot.current_capacity}, solicitada: {reservation_in.attendees}"
+                detail=f"No hay suficiente capacidad. Capacidad disponible: {slot.current_capacity}, solicitada: {reservation_in.attendees}",
             )
 
         # Update slot capacity
@@ -297,7 +319,9 @@ async def create_restaurant_reservation(
                 special_requests=reservation_in.special_requests,
                 to_email=reservation_in.email,
             )
-            print(f"[EMAIL] Attempting to send confirmation email to {reservation_in.email}")
+            print(
+                f"[EMAIL] Attempting to send confirmation email to {reservation_in.email}"
+            )
             await send_email(
                 to_email=reservation_in.email,
                 subject="Confirmación de Reserva - VibeTrip",
@@ -311,6 +335,7 @@ async def create_restaurant_reservation(
             print(f"  HTTPException status: {e.status_code}")
             print(f"  Error detail: {e.detail}")
             import traceback
+
             traceback.print_exc()
         except Exception as e:
             # Log any other errors but don't fail the reservation
@@ -318,6 +343,7 @@ async def create_restaurant_reservation(
             print(f"  Error type: {type(e).__name__}")
             print(f"  Error message: {str(e)}")
             import traceback
+
             traceback.print_exc()
 
         return {
@@ -330,7 +356,9 @@ async def create_restaurant_reservation(
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error creating reservation: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error creating reservation: {str(e)}"
+        )
 
 
 @router.post("/reservations/{reservation_id}/cancel", status_code=status.HTTP_200_OK)
@@ -351,28 +379,29 @@ async def cancel_restaurant_reservation(
     try:
         # Get the reservation
         result = await db.execute(
-            select(RestaurantReservation).where(RestaurantReservation.id == reservation_id)
+            select(RestaurantReservation).where(
+                RestaurantReservation.id == reservation_id
+            )
         )
         reservation = result.scalar_one_or_none()
 
         if not reservation:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Reserva no encontrada"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Reserva no encontrada"
             )
 
         # Check authorization - only the tourist who made the reservation can cancel
         if reservation.user_id != current_tourist.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="No tienes permiso para cancelar esta reserva"
+                detail="No tienes permiso para cancelar esta reserva",
             )
 
         # Check if already cancelled
         if reservation.status == ReservationStatus.CANCELLED:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="La reserva ya está cancelada"
+                detail="La reserva ya está cancelada",
             )
 
         # Check 24-hour rule (simple date comparison)
@@ -382,8 +411,14 @@ async def cancel_restaurant_reservation(
         if reservation.reservation_date <= min_cancellation_date:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="No se puede cancelar una reserva con menos de 24 horas de anticipación"
+                detail="No se puede cancelar una reserva con menos de 24 horas de anticipación",
             )
+
+        # Get restaurant information for email
+        restaurant_result = await db.execute(
+            select(Restaurant).where(Restaurant.id == reservation.restaurant_id)
+        )
+        restaurant = restaurant_result.scalar_one_or_none()
 
         # Cancel the reservation
         reservation.status = ReservationStatus.CANCELLED
@@ -396,7 +431,7 @@ async def cancel_restaurant_reservation(
                 RestaurantSlot.restaurant_id == reservation.restaurant_id,
                 RestaurantSlot.slot_date == reservation.reservation_date,
                 RestaurantSlot.start_time == reservation.reservation_time,
-                RestaurantSlot.duration == reservation.reservation_duration
+                RestaurantSlot.duration == reservation.reservation_duration,
             )
         )
         slot = slot_result.scalar_one_or_none()
@@ -407,20 +442,63 @@ async def cancel_restaurant_reservation(
         await db.commit()
         await db.refresh(reservation)
 
+        # Send cancellation email in background (non-blocking)
+        async def send_cancellation_email_background():
+            try:
+                html_body = create_cancellation_email_html(
+                    first_name=reservation.first_name,
+                    last_name=reservation.last_name,
+                    verification_code=reservation.verification_code,
+                    reservation_type="restaurante",
+                    establishment_name=restaurant.title
+                    if restaurant
+                    else "Restaurante",
+                    reservation_date=reservation.reservation_date,
+                    reservation_time=reservation.reservation_time,
+                    attendees=reservation.attendees,
+                    cancelled_by="user",
+                    to_email=reservation.email,
+                )
+                print(
+                    f"[EMAIL] Attempting to send cancellation email to {reservation.email}"
+                )
+                await send_email(
+                    to_email=reservation.email,
+                    subject="Cancelación de Reserva - VibeTrip",
+                    body="Tu reserva ha sido cancelada.",
+                    html=html_body,
+                )
+                print(f"✓ Cancellation email sent successfully to {reservation.email}")
+            except Exception as e:
+                print(f"✗ Failed to send cancellation email to {reservation.email}")
+                print(f"  Error type: {type(e).__name__}")
+                print(f"  Error message: {str(e)}")
+                import traceback
+
+                traceback.print_exc()
+
+        # Create background task
+        asyncio.create_task(send_cancellation_email_background())
+
         return {
             "message": "Reserva cancelada exitosamente",
             "reservation_id": reservation.id,
-            "cancelled_at": reservation.cancelled_at
+            "cancelled_at": reservation.cancelled_at,
         }
 
     except HTTPException:
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error al cancelar reserva: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error al cancelar reserva: {str(e)}"
+        )
 
 
-@router.post("/reservations/{restaurant_id}/{reservation_id}/cancel", status_code=status.HTTP_200_OK)
+@router.post(
+    "/reservations/{restaurant_id}/{reservation_id}/cancel",
+    status_code=status.HTTP_200_OK,
+)
 async def cancel_restaurant_reservation_by_owner(
     restaurant_id: int,
     reservation_id: int,
@@ -439,42 +517,43 @@ async def cancel_restaurant_reservation_by_owner(
     """
     try:
         # Get the restaurant and verify it exists
-        result = await db.execute(select(Restaurant).where(Restaurant.id == restaurant_id))
+        result = await db.execute(
+            select(Restaurant).where(Restaurant.id == restaurant_id)
+        )
         restaurant = result.scalar_one_or_none()
 
         if not restaurant:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="Restaurante no encontrado"
+                detail="Restaurante no encontrado",
             )
 
         # Verify owner owns the restaurant
         if restaurant.owner_id != current_owner.id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="No tienes permiso para cancelar reservas de este restaurante"
+                detail="No tienes permiso para cancelar reservas de este restaurante",
             )
 
         # Get the reservation
         result = await db.execute(
             select(RestaurantReservation).where(
                 RestaurantReservation.id == reservation_id,
-                RestaurantReservation.restaurant_id == restaurant_id
+                RestaurantReservation.restaurant_id == restaurant_id,
             )
         )
         reservation = result.scalar_one_or_none()
 
         if not reservation:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Reserva no encontrada"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Reserva no encontrada"
             )
 
         # Check if already cancelled
         if reservation.status == ReservationStatus.CANCELLED:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="La reserva ya está cancelada"
+                detail="La reserva ya está cancelada",
             )
 
         # Cancel the reservation (no 24-hour rule for owners)
@@ -487,7 +566,7 @@ async def cancel_restaurant_reservation_by_owner(
                 RestaurantSlot.restaurant_id == reservation.restaurant_id,
                 RestaurantSlot.slot_date == reservation.reservation_date,
                 RestaurantSlot.start_time == reservation.reservation_time,
-                RestaurantSlot.duration == reservation.reservation_duration
+                RestaurantSlot.duration == reservation.reservation_duration,
             )
         )
         slot = slot_result.scalar_one_or_none()
@@ -498,24 +577,68 @@ async def cancel_restaurant_reservation_by_owner(
         await db.commit()
         await db.refresh(reservation)
 
+        # Send cancellation email in background (non-blocking)
+        async def send_cancellation_email_background():
+            try:
+                html_body = create_cancellation_email_html(
+                    first_name=reservation.first_name,
+                    last_name=reservation.last_name,
+                    verification_code=reservation.verification_code,
+                    reservation_type="restaurante",
+                    establishment_name=restaurant.title
+                    if restaurant
+                    else "Restaurante",
+                    reservation_date=reservation.reservation_date,
+                    reservation_time=reservation.reservation_time,
+                    attendees=reservation.attendees,
+                    cancelled_by="owner",
+                    to_email=reservation.email,
+                )
+                print(
+                    f"[EMAIL] Attempting to send cancellation email to {reservation.email}"
+                )
+                await send_email(
+                    to_email=reservation.email,
+                    subject="Cancelación de Reserva - VibeTrip",
+                    body="Tu reserva ha sido cancelada por el establecimiento.",
+                    html=html_body,
+                )
+                print(f"✓ Cancellation email sent successfully to {reservation.email}")
+            except Exception as e:
+                print(f"✗ Failed to send cancellation email to {reservation.email}")
+                print(f"  Error type: {type(e).__name__}")
+                print(f"  Error message: {str(e)}")
+                import traceback
+
+                traceback.print_exc()
+
+        # Create background task
+        asyncio.create_task(send_cancellation_email_background())
+
         return {
             "message": "Reserva cancelada exitosamente",
             "reservation_id": reservation.id,
-            "cancelled_at": reservation.cancelled_at
+            "cancelled_at": reservation.cancelled_at,
         }
 
     except HTTPException:
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error al cancelar reserva: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error al cancelar reserva: {str(e)}"
+        )
 
 
-@router.get("/{restaurant_id}/reservations/me", response_model=List[RestaurantReservationOut], status_code=status.HTTP_200_OK)
+@router.get(
+    "/{restaurant_id}/reservations/me",
+    response_model=List[RestaurantReservationOut],
+    status_code=status.HTTP_200_OK,
+)
 async def get_my_restaurant_reservations(
     restaurant_id: int,
     current_tourist: Tourist = Depends(get_current_tourist),
-    db: AsyncSession = Depends(get_session)
+    db: AsyncSession = Depends(get_session),
 ):
     """
     Get the current tourist's reservations for a specific restaurant.
@@ -546,21 +669,26 @@ async def get_my_restaurant_reservations(
             .where(
                 RestaurantReservation.restaurant_id == restaurant_id,
                 RestaurantReservation.user_id == current_tourist.id,
-                RestaurantReservation.status == ReservationStatus.CONFIRMED
+                RestaurantReservation.status == ReservationStatus.CONFIRMED,
             )
             .order_by(
                 asc(RestaurantReservation.reservation_date),
-                asc(RestaurantReservation.reservation_time)
+                asc(RestaurantReservation.reservation_time),
             )
         )
 
         list_reservations = reservations.scalars().all()
 
         # Return empty list if no reservations found (not an error - tourist just hasn't made any)
-        return [RestaurantReservationOut.model_validate(reservation) for reservation in list_reservations]
+        return [
+            RestaurantReservationOut.model_validate(reservation)
+            for reservation in list_reservations
+        ]
 
     except HTTPException:
         raise
     except Exception as e:
         await db.rollback()
-        raise HTTPException(status_code=500, detail=f"Error al obtener reservas: {str(e)}")
+        raise HTTPException(
+            status_code=500, detail=f"Error al obtener reservas: {str(e)}"
+        )
