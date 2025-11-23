@@ -295,6 +295,7 @@ async def create_restaurant_reservation(
                 reservation_time=reservation_in.reservation_time,
                 attendees=reservation_in.attendees,
                 special_requests=reservation_in.special_requests,
+                to_email=reservation_in.email,
             )
             await send_email(
                 to_email=reservation_in.email,
@@ -302,9 +303,14 @@ async def create_restaurant_reservation(
                 body="Tu reserva ha sido confirmada.",
                 html=html_body,
             )
+            print(f"✓ Confirmation email sent successfully to {reservation_in.email}")
         except Exception as e:
             # Log the error but don't fail the reservation
-            print(f"Warning: Failed to send confirmation email: {str(e)}")
+            print(f"✗ Failed to send confirmation email to {reservation_in.email}")
+            print(f"  Error type: {type(e).__name__}")
+            print(f"  Error message: {str(e)}")
+            import traceback
+            traceback.print_exc()
 
         return {
             "message": "Reserva creada exitosamente",
