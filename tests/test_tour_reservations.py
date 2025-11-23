@@ -96,6 +96,27 @@ async def tour_with_slot(db_session: AsyncSession, owner_user):
     await db_session.commit()
     await db_session.refresh(tour)
 
+    # Create availability configuration (Monday-Friday 10:00-18:00)
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=15,
+        duration=1,
+        monday_open_hour=time(10, 0),
+        monday_close_hour=time(18, 0),
+        tuesday_open_hour=time(10, 0),
+        tuesday_close_hour=time(18, 0),
+        wednesday_open_hour=time(10, 0),
+        wednesday_close_hour=time(18, 0),
+        thursday_open_hour=time(10, 0),
+        thursday_close_hour=time(18, 0),
+        friday_open_hour=time(10, 0),
+        friday_close_hour=time(18, 0),
+        # Saturday and Sunday are None (closed)
+    )
+    db_session.add(availability)
+    await db_session.commit()
+    await db_session.refresh(availability)
+
     # Create a slot with available capacity
     slot = TourSlot(
         tour_id=tour.id,
@@ -108,7 +129,7 @@ async def tour_with_slot(db_session: AsyncSession, owner_user):
     await db_session.commit()
     await db_session.refresh(slot)
 
-    return {"tour": tour, "slot": slot, "agency": agency}
+    return {"tour": tour, "slot": slot, "agency": agency, "availability": availability}
 
 
 @pytest.mark.asyncio
@@ -206,13 +227,13 @@ async def test_create_tour_reservation_as_owner_fails(
 async def test_create_tour_reservation_slot_not_found(
     client: AsyncClient, tourist_user, tour_with_slot
 ):
-    """Test creating a reservation for a non-existent slot fails."""
+    """Test creating a reservation for a tour on a closed day fails."""
     tour = tour_with_slot["tour"]
     token = tourist_user["token"]
 
     reservation_data = {
         "tour_id": tour.id,
-        "reservation_date": "2025-12-20",  # Different date, slot doesn't exist
+        "reservation_date": "2025-12-20",  # Saturday - tour is closed on weekends
         "reservation_time": "10:00:00",
         "attendees": 3,
         "first_name": "John",
@@ -227,8 +248,8 @@ async def test_create_tour_reservation_slot_not_found(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 404
-    assert "slot not found" in response.json()["detail"].lower()
+    assert response.status_code == 400
+    assert "not available" in response.json()["detail"].lower()
 
 
 @pytest.mark.asyncio
