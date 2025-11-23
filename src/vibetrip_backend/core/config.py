@@ -26,5 +26,16 @@ class Settings(BaseSettings):
     # If not set, master key verification is disabled
     MASTER_VERIFICATION_CODE: str = "123456"
 
+    # Email Configuration
+    # Default to vibetrip25@gmail.com, can be overridden in .env
+    MAIL_USERNAME: str = "vibetrip25@gmail.com"
+    MAIL_PASSWORD: str = "tuet mlmc riji zkut"
+    MAIL_FROM: str = "vibetrip25@gmail.com"
+    MAIL_PORT: int = 587
+    MAIL_SERVER: str = "smtp.gmail.com"
+    MAIL_STARTTLS: bool = True
+    MAIL_SSL_TLS: bool = False
+    SUPPRESS_SEND: bool = False  # Set to True to skip sending emails (for testing)
+
 
 settings = Settings()
