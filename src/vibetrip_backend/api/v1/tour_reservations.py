@@ -14,6 +14,7 @@ from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tours_agency import ToursAgency
+from vibetrip_backend.models.tour_opening_hours import TourOpeningHours
 from vibetrip_backend.core.code_generator import generate_unique_verification_code
 from vibetrip_backend.core.mailer import send_email, create_reservation_email_html
 router = APIRouter()
@@ -173,27 +174,73 @@ async def create_tour_reservation(
                 detail="Tour no encontrado"
             )
 
-        print(
-            "📅 Debug filters:",
-            reservation_in.tour_id,
-            reservation_in.reservation_date,
-        )
+        # Try to find existing slot
         result = await db.execute(
             select(TourSlot)
             .where(
-                (TourSlot.tour_id == reservation_in.tour_id) 
+                (TourSlot.tour_id == reservation_in.tour_id)
                 &
-                (TourSlot.slot_date == reservation_in.reservation_date) 
+                (TourSlot.slot_date == reservation_in.reservation_date)
                 &
                 (TourSlot.start_time == reservation_in.reservation_time)
             )
         )
-        
+
         slot: TourSlot | None = result.scalar_one_or_none()
 
+        # If slot doesn't exist, create it from tour availability configuration
         if not slot:
-            raise HTTPException(status_code=404, detail=f"Tour slot not found {slot}")
+            # Fetch tour availability configuration
+            result = await db.execute(
+                select(TourOpeningHours).where(TourOpeningHours.tour_id == reservation_in.tour_id)
+            )
+            availability = result.scalar_one_or_none()
 
+            if not availability:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Tour availability configuration not found"
+                )
+
+            # Validate that the requested time is within operating hours for this day
+            day_of_week = reservation_in.reservation_date.weekday()
+            day_fields = {
+                0: ("monday_open_hour", "monday_close_hour"),
+                1: ("tuesday_open_hour", "tuesday_close_hour"),
+                2: ("wednesday_open_hour", "wednesday_close_hour"),
+                3: ("thursday_open_hour", "thursday_close_hour"),
+                4: ("friday_open_hour", "friday_close_hour"),
+                5: ("saturday_open_hour", "saturday_close_hour"),
+                6: ("sunday_open_hour", "sunday_close_hour"),
+            }
+
+            open_field, close_field = day_fields[day_of_week]
+            open_hour = getattr(availability, open_field)
+            close_hour = getattr(availability, close_field)
+
+            if open_hour is None or close_hour is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Tour is not available on this day of the week"
+                )
+
+            if not (open_hour <= reservation_in.reservation_time < close_hour):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Requested time is outside tour operating hours ({open_hour} - {close_hour})"
+                )
+
+            # Create new slot with max capacity from configuration
+            slot = TourSlot(
+                tour_id=reservation_in.tour_id,
+                slot_date=reservation_in.reservation_date,
+                start_time=reservation_in.reservation_time,
+                duration=availability.duration,
+                current_capacity=availability.capacity
+            )
+            db.add(slot)
+
+        # Check capacity
         if slot.current_capacity < reservation_in.attendees:
             raise HTTPException(status_code=400, detail="Not enough capacity for this slot")
 
