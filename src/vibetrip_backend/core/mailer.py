@@ -122,9 +122,16 @@ def create_reservation_email_html(
 ) -> str:
     """Crea un email HTML profesional para confirmación de reserva con código de verificación"""
 
-    # Format date and time for display
-    date_str = reservation_date.strftime("%d/%m/%Y")
-    time_str = reservation_time.strftime("%H:%M")
+    # Format date and time for display - Spanish format
+    months_es = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+                 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+    days_es = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
+
+    day_name = days_es[reservation_date.weekday()]
+    month_name = months_es[reservation_date.month - 1]
+    date_str_long = f"{day_name}, {reservation_date.day} de {month_name} de {reservation_date.year}"
+    time_str = reservation_time.strftime("%H:%M:%S")
+    attendees_str = f"{attendees} persona" if attendees == 1 else f"{attendees} personas"
 
     return f"""
     <!DOCTYPE html>
@@ -132,88 +139,158 @@ def create_reservation_email_html(
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Confirmación de Reserva</title>
+        <title>Confirmación de Reserva - VibeTrip</title>
     </head>
-    <body style="margin: 0; padding: 0; font-family: 'Arial', 'Helvetica', sans-serif; background-color: #f4f4f4;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #f4f4f4;">
+    <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #0a0a0a; color: #ffffff;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #0a0a0a;">
             <tr>
                 <td style="padding: 40px 20px;">
-                    <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto; background-color: #ffffff; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
-                        <!-- Header -->
+                    <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" style="margin: 0 auto; background-color: #1a1a1a; border-radius: 12px; overflow: hidden; border: 1px solid #2a2a2a;">
+
+                        <!-- Header with Checkmark -->
                         <tr>
-                            <td style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 40px 30px; text-align: center; border-radius: 8px 8px 0 0;">
-                                <h1 style="margin: 0; color: #ffffff; font-size: 28px; font-weight: 600;">¡Reserva Confirmada! ✓</h1>
+                            <td style="background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); padding: 30px; text-align: center;">
+                                <div style="background-color: rgba(255,255,255,0.2); width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; font-size: 32px;">
+                                    ✓
+                                </div>
+                                <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 600;">Confirmación Enviada</h1>
                             </td>
                         </tr>
 
-                        <!-- Content -->
+                        <!-- Email Sent Notice -->
                         <tr>
-                            <td style="padding: 40px 30px;">
-                                <p style="margin: 0 0 20px 0; color: #666666; font-size: 16px; line-height: 1.5;">
-                                    ¡Hola <strong>{first_name} {last_name}</strong>!
-                                </p>
-                                <p style="margin: 0 0 25px 0; color: #666666; font-size: 16px; line-height: 1.5;">
-                                    Tu reserva ha sido confirmada exitosamente.
-                                </p>
-
-                                <!-- Reservation Details -->
-                                <div style="background-color: #f8f9fa; padding: 25px; border-radius: 8px; margin-bottom: 25px; border-left: 4px solid #667eea;">
-                                    <h2 style="margin: 0 0 15px 0; color: #667eea; font-size: 20px; font-weight: 600;">Detalles de la Reserva</h2>
-                                    <table style="width: 100%; border-collapse: collapse;">
-                                        <tr>
-                                            <td style="padding: 10px 0; font-weight: bold; color: #555555;">Tipo:</td>
-                                            <td style="padding: 10px 0; color: #333333;">{reservation_type.capitalize()}</td>
-                                        </tr>
-                                        <tr>
-                                            <td style="padding: 10px 0; font-weight: bold; color: #555555;">Establecimiento:</td>
-                                            <td style="padding: 10px 0; color: #333333;">{establishment_name}</td>
-                                        </tr>
-                                        <tr>
-                                            <td style="padding: 10px 0; font-weight: bold; color: #555555;">Fecha:</td>
-                                            <td style="padding: 10px 0; color: #333333;">{date_str}</td>
-                                        </tr>
-                                        <tr>
-                                            <td style="padding: 10px 0; font-weight: bold; color: #555555;">Hora:</td>
-                                            <td style="padding: 10px 0; color: #333333;">{time_str}</td>
-                                        </tr>
-                                        <tr>
-                                            <td style="padding: 10px 0; font-weight: bold; color: #555555;">Personas:</td>
-                                            <td style="padding: 10px 0; color: #333333;">{attendees}</td>
-                                        </tr>
-                                        {f'''<tr>
-                                            <td style="padding: 10px 0; font-weight: bold; color: #555555; vertical-align: top;">Solicitudes especiales:</td>
-                                            <td style="padding: 10px 0; color: #333333;">{special_requests}</td>
-                                        </tr>''' if special_requests else ''}
-                                    </table>
+                            <td style="padding: 25px 30px; background-color: #1e293b; border-bottom: 1px solid #2a2a2a;">
+                                <div style="display: flex; align-items: center; gap: 12px;">
+                                    <div style="background-color: #0ea5e9; width: 40px; height: 40px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;">
+                                        📧
+                                    </div>
+                                    <div>
+                                        <p style="margin: 0; font-size: 14px; font-weight: 600; color: #ffffff;">Email de confirmación</p>
+                                        <p style="margin: 3px 0 0 0; font-size: 13px; color: #94a3b8;">Enviado a {first_name.lower()}{last_name.lower()}@gmail.com</p>
+                                    </div>
                                 </div>
+                            </td>
+                        </tr>
 
-                                <!-- Verification Code -->
-                                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 25px; border-radius: 8px; text-align: center; margin-bottom: 25px;">
-                                    <p style="color: #ffffff; margin: 0 0 10px 0; font-size: 14px; text-transform: uppercase; letter-spacing: 1px;">Código de Verificación</p>
-                                    <div style="background-color: #ffffff; padding: 15px; border-radius: 5px; display: inline-block;">
-                                        <span style="font-size: 36px; font-weight: bold; color: #667eea; letter-spacing: 8px; font-family: 'Courier New', monospace;">{verification_code}</span>
+                        <!-- Restaurant Details -->
+                        <tr>
+                            <td style="padding: 30px; border-bottom: 1px solid #2a2a2a;">
+                                <h2 style="margin: 0 0 5px 0; font-size: 18px; font-weight: 600; color: #ffffff;">Detalles del {reservation_type.capitalize()}</h2>
+                                <div style="display: flex; align-items: flex-start; gap: 15px; margin-top: 15px;">
+                                    <div style="background-color: #e2e8f0; width: 60px; height: 60px; border-radius: 8px; flex-shrink: 0;"></div>
+                                    <div>
+                                        <h3 style="margin: 0; font-size: 20px; font-weight: 700; color: #ffffff;">{establishment_name}</h3>
+                                        <p style="margin: 5px 0 0 0; font-size: 14px; color: #94a3b8; line-height: 1.4;">Disfruta de la mejor experiencia en {establishment_name}</p>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- Reservation Information -->
+                        <tr>
+                            <td style="padding: 30px; border-bottom: 1px solid #2a2a2a;">
+                                <h2 style="margin: 0 0 20px 0; font-size: 18px; font-weight: 600; color: #ffffff;">Información de tu Reserva</h2>
+
+                                <!-- Date and Time Grid -->
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                                    <!-- Date -->
+                                    <div style="background-color: #1e293b; padding: 15px; border-radius: 8px; border: 1px solid #2a2a2a;">
+                                        <div style="display: flex; align-items: center; gap: 10px;">
+                                            <span style="font-size: 20px;">📅</span>
+                                            <div>
+                                                <p style="margin: 0; font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">Fecha</p>
+                                                <p style="margin: 3px 0 0 0; font-size: 14px; color: #ffffff; font-weight: 600;">{date_str_long}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Time -->
+                                    <div style="background-color: #1e293b; padding: 15px; border-radius: 8px; border: 1px solid #2a2a2a;">
+                                        <div style="display: flex; align-items: center; gap: 10px;">
+                                            <span style="font-size: 20px;">🕐</span>
+                                            <div>
+                                                <p style="margin: 0; font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">Hora</p>
+                                                <p style="margin: 3px 0 0 0; font-size: 14px; color: #ffffff; font-weight: 600;">{time_str}</p>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
 
-                                <!-- Important Notice -->
-                                <div style="background-color: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
-                                    <p style="margin: 0; font-size: 14px; color: #856404;">
-                                        <strong>⚠️ Importante:</strong> Presenta este código de 4 dígitos al llegar al establecimiento. El personal lo utilizará para confirmar tu reserva.
+                                <!-- Attendees -->
+                                <div style="background-color: #1e293b; padding: 15px; border-radius: 8px; border: 1px solid #2a2a2a;">
+                                    <div style="display: flex; align-items: center; gap: 10px;">
+                                        <span style="font-size: 20px;">👥</span>
+                                        <div>
+                                            <p style="margin: 0; font-size: 12px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">Comensales</p>
+                                            <p style="margin: 3px 0 0 0; font-size: 14px; color: #ffffff; font-weight: 600;">{attendees_str}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- Verification Code - Prominent Display -->
+                        <tr>
+                            <td style="padding: 30px; background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border-bottom: 1px solid #2a2a2a;">
+                                <div style="text-align: center;">
+                                    <p style="margin: 0 0 15px 0; font-size: 14px; color: #94a3b8; text-transform: uppercase; letter-spacing: 1px;">Tu Código de Reserva</p>
+                                    <div style="background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); padding: 20px 30px; border-radius: 12px; display: inline-block; box-shadow: 0 8px 20px rgba(6, 182, 212, 0.3);">
+                                        <span style="font-size: 48px; font-weight: 900; color: #ffffff; letter-spacing: 12px; font-family: 'Courier New', monospace;">{verification_code}</span>
+                                    </div>
+                                    <p style="margin: 15px 0 0 0; font-size: 13px; color: #94a3b8; line-height: 1.5;">
+                                        Presenta este código al llegar al establecimiento
+                                    </p>
+                                </div>
+                            </td>
+                        </tr>
+
+                        <!-- Important Information -->
+                        <tr>
+                            <td style="padding: 30px; border-bottom: 1px solid #2a2a2a;">
+                                <h2 style="margin: 0 0 15px 0; font-size: 18px; font-weight: 600; color: #ffffff;">Información Importante</h2>
+                                <div style="background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; border-radius: 6px; margin-bottom: 15px;">
+                                    <p style="margin: 0; font-size: 14px; color: #92400e; line-height: 1.6;">
+                                        <strong style="color: #78350f;">⏰ Puntualidad:</strong> Te recomendamos llegar <strong>10 minutos antes</strong> de tu hora de reserva.
                                     </p>
                                 </div>
 
-                                <p style="margin: 0; font-size: 16px; color: #555555;">¡Esperamos que disfrutes tu experiencia!</p>
+                                <ul style="margin: 0; padding-left: 20px; color: #94a3b8; font-size: 14px; line-height: 1.8;">
+                                    <li style="margin-bottom: 8px;">
+                                        <span style="color: #ffffff; font-weight: 500;">Cancelación:</span> Puedes cancelar hasta <strong style="color: #ffffff;">2 horas antes</strong> de tu reserva
+                                    </li>
+                                    <li style="margin-bottom: 8px;">
+                                        <span style="color: #ffffff; font-weight: 500;">Código de verificación:</span> Trae tu número de reserva <strong style="color: #ffffff;">{verification_code}</strong>
+                                    </li>
+                                    <li style="margin-bottom: 8px;">
+                                        <span style="color: #ffffff; font-weight: 500;">Consultas:</span> Si tienes alguna duda, contacta directamente al establecimiento
+                                    </li>
+                                    {f'''<li style="margin-bottom: 8px;">
+                                        <span style="color: #ffffff; font-weight: 500;">Solicitudes especiales:</span> {special_requests}
+                                    </li>''' if special_requests else ''}
+                                </ul>
+                            </td>
+                        </tr>
+
+                        <!-- Call to Action -->
+                        <tr>
+                            <td style="padding: 30px; text-align: center; border-bottom: 1px solid #2a2a2a;">
+                                <a href="#" style="display: inline-block; background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 8px; font-weight: 600; font-size: 15px; box-shadow: 0 4px 12px rgba(6, 182, 212, 0.3);">
+                                    Ver Restaurante
+                                </a>
+                                <p style="margin: 15px 0 0 0; font-size: 13px; color: #64748b;">
+                                    ¿Necesitas hacer cambios? Visita tu panel de reservas
+                                </p>
                             </td>
                         </tr>
 
                         <!-- Footer -->
                         <tr>
-                            <td style="background-color: #f8f9fa; padding: 30px; text-align: center; border-radius: 0 0 8px 8px; border-top: 1px solid #e9ecef;">
-                                <p style="margin: 0; color: #999999; font-size: 12px; line-height: 1.5;">
+                            <td style="padding: 25px 30px; background-color: #0f172a; text-align: center;">
+                                <p style="margin: 0 0 8px 0; font-size: 13px; color: #64748b;">
                                     Este es un mensaje automático, por favor no respondas a este correo.
                                 </p>
-                                <p style="margin: 10px 0 0 0; color: #999999; font-size: 12px;">
-                                    2025 VibeTrip. Tu aventura comienza aquí.
+                                <p style="margin: 0; font-size: 13px; color: #475569; font-weight: 500;">
+                                    2025 <span style="background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: 700;">VibeTrip</span> · Tu aventura comienza aquí
                                 </p>
                             </td>
                         </tr>
