@@ -290,7 +290,7 @@ async def create_restaurant_reservation(
                 last_name=reservation_in.last_name,
                 verification_code=verification_code,
                 reservation_type="restaurant",
-                establishment_name=restaurant.name,
+                establishment_name=restaurant.title,
                 reservation_date=reservation_in.reservation_date,
                 reservation_time=reservation_in.reservation_time,
                 attendees=reservation_in.attendees,
