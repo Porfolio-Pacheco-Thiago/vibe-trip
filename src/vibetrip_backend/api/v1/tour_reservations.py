@@ -281,7 +281,7 @@ async def create_tour_reservation(
                 last_name=reservation_in.last_name,
                 verification_code=verification_code,
                 reservation_type="tour",
-                establishment_name=tour.name,
+                establishment_name=tour.title,
                 reservation_date=reservation_in.reservation_date,
                 reservation_time=reservation_in.reservation_time,
                 attendees=reservation_in.attendees,
