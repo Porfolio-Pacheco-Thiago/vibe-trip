@@ -167,7 +167,8 @@ def create_reservation_email_html(
     day_name = days_es[reservation_date.weekday()]
     month_name = months_es[reservation_date.month - 1]
     date_str_long = f"{day_name}, {reservation_date.day} de {month_name} de {reservation_date.year}"
-    time_str = reservation_time.strftime("%H:%M:%S")
+    # Format time as HH:MM (without seconds)
+    time_str = reservation_time.strftime("%H:%M")
     attendees_str = f"{attendees} persona" if attendees == 1 else f"{attendees} personas"
 
     return f"""
@@ -190,7 +191,7 @@ def create_reservation_email_html(
                                 <div style="background-color: rgba(255,255,255,0.2); width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 15px; font-size: 32px; line-height: 60px;">
                                     ✓
                                 </div>
-                                <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 600;">Confirmación Enviada</h1>
+                                <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 600;">Reserva creada</h1>
                             </td>
                         </tr>
 
@@ -325,7 +326,7 @@ def create_reservation_email_html(
                                 <table width="100%" cellspacing="0" cellpadding="0" border="0">
                                     <tr>
                                         <td style="padding: 5px 0; color: #94a3b8; font-size: 14px; line-height: 1.8;">
-                                            • <span style="color: #ffffff; font-weight: 500;">Cancelación:</span> Puedes cancelar hasta <strong style="color: #ffffff;">2 horas antes</strong> de tu reserva
+                                            • <span style="color: #ffffff; font-weight: 500;">Cancelación:</span> Puedes cancelar hasta <strong style="color: #ffffff;">24 horas antes</strong> de tu reserva
                                         </td>
                                     </tr>
                                     <tr>
