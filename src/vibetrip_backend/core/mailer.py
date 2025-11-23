@@ -22,9 +22,14 @@ conf = ConnectionConfig(
 async def send_email(to_email: str, subject: str, body: str, html: str = None):
 
     if conf.SUPPRESS_SEND:
-        print(f"[TEST MODE] Email no enviado")
+        print(f"[TEST MODE] Email no enviado a {to_email} (SUPPRESS_SEND=True)")
+        print(f"[TEST MODE] Subject: {subject}")
         return
 
+    print(f"[EMAIL] Preparing to send email to {to_email}")
+    print(f"[EMAIL] Mail server: {conf.MAIL_SERVER}:{conf.MAIL_PORT}")
+    print(f"[EMAIL] Mail from: {conf.MAIL_FROM}")
+    
     message = MessageSchema(
         subject=subject,
         recipients=[to_email],
@@ -33,11 +38,25 @@ async def send_email(to_email: str, subject: str, body: str, html: str = None):
     )
     fm = FastMail(conf)
     try:
+        print(f"[EMAIL] Sending email to {to_email}...")
         await fm.send_message(message)
+        print(f"[EMAIL] ✓ Email sent successfully to {to_email}")
     except aiosmtplib.errors.SMTPException as e:
+        error_msg = f"No se pudo enviar el email a {to_email}. Error: {str(e)}"
+        print(f"[EMAIL] ✗ SMTP Error: {error_msg}")
         raise HTTPException(
             status_code=400,
-            detail=f"No se pudo enviar el email a {to_email}. Error: {str(e)}",
+            detail=error_msg,
+        )
+    except Exception as e:
+        error_msg = f"Error inesperado al enviar email a {to_email}: {str(e)}"
+        print(f"[EMAIL] ✗ Unexpected Error: {error_msg}")
+        print(f"[EMAIL] Error type: {type(e).__name__}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=error_msg,
         )
 
 

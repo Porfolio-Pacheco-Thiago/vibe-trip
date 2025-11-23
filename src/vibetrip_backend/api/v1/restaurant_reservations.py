@@ -297,6 +297,7 @@ async def create_restaurant_reservation(
                 special_requests=reservation_in.special_requests,
                 to_email=reservation_in.email,
             )
+            print(f"[EMAIL] Attempting to send confirmation email to {reservation_in.email}")
             await send_email(
                 to_email=reservation_in.email,
                 subject="Confirmación de Reserva - VibeTrip",
@@ -304,8 +305,15 @@ async def create_restaurant_reservation(
                 html=html_body,
             )
             print(f"✓ Confirmation email sent successfully to {reservation_in.email}")
+        except HTTPException as e:
+            # HTTPException from send_email (SMTP errors)
+            print(f"✗ Failed to send confirmation email to {reservation_in.email}")
+            print(f"  HTTPException status: {e.status_code}")
+            print(f"  Error detail: {e.detail}")
+            import traceback
+            traceback.print_exc()
         except Exception as e:
-            # Log the error but don't fail the reservation
+            # Log any other errors but don't fail the reservation
             print(f"✗ Failed to send confirmation email to {reservation_in.email}")
             print(f"  Error type: {type(e).__name__}")
             print(f"  Error message: {str(e)}")
