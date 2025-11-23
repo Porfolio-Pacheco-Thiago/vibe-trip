@@ -15,7 +15,7 @@ from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.core.code_generator import generate_unique_verification_code
-from vibetrip_backend.core.email import send_reservation_email
+from vibetrip_backend.core.mailer import send_email, create_reservation_email_html
 router = APIRouter()
 
 @router.get(
@@ -226,12 +226,10 @@ async def create_tour_reservation(
         await db.commit()
         await db.refresh(new_reservation)
 
-        # Send confirmation email with verification code (async, non-blocking)
-        # We don't await to avoid blocking the response
-        # Email failures are logged but don't fail the reservation
+        # Send confirmation email with verification code
+        # Email failures don't fail the reservation
         try:
-            await send_reservation_email(
-                to_email=reservation_in.email,
+            html_body = create_reservation_email_html(
                 first_name=reservation_in.first_name,
                 last_name=reservation_in.last_name,
                 verification_code=verification_code,
@@ -241,6 +239,12 @@ async def create_tour_reservation(
                 reservation_time=reservation_in.reservation_time,
                 attendees=reservation_in.attendees,
                 special_requests=reservation_in.special_requests,
+            )
+            await send_email(
+                to_email=reservation_in.email,
+                subject="Confirmación de Reserva - VibeTrip",
+                body="Tu reserva ha sido confirmada.",
+                html=html_body,
             )
         except Exception as e:
             # Log the error but don't fail the reservation

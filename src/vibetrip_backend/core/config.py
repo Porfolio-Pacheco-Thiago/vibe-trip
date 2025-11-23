@@ -26,13 +26,16 @@ class Settings(BaseSettings):
     # If not set, master key verification is disabled
     MASTER_VERIFICATION_CODE: str = "123456"
 
-    # Email Configuration for Reservation Notifications
-    SMTP_HOST: str = "smtp.gmail.com"
-    SMTP_PORT: int = 587
-    SMTP_USER: str = ""  # Email address to send from
-    SMTP_PASSWORD: str = ""  # App password or email password
-    SMTP_FROM_EMAIL: str = ""  # Display email (usually same as SMTP_USER)
-    SMTP_FROM_NAME: str = "VibeTrip"
+    # Email Configuration
+    # Default to vibetrip25@gmail.com, can be overridden in .env
+    MAIL_USERNAME: str = "vibetrip25@gmail.com"
+    MAIL_PASSWORD: str = "tuet mlmc riji zkut"
+    MAIL_FROM: str = "vibetrip25@gmail.com"
+    MAIL_PORT: int = 587
+    MAIL_SERVER: str = "smtp.gmail.com"
+    MAIL_STARTTLS: bool = True
+    MAIL_SSL_TLS: bool = False
+    SUPPRESS_SEND: bool = False  # Set to True to skip sending emails (for testing)
 
 
 settings = Settings()
