@@ -22,22 +22,58 @@ conf = ConnectionConfig(
 async def send_email(to_email: str, subject: str, body: str, html: str = None):
 
     if conf.SUPPRESS_SEND:
-        print(f"[TEST MODE] Email no enviado")
+        print(f"[TEST MODE] Email no enviado a {to_email} (SUPPRESS_SEND=True)")
+        print(f"[TEST MODE] Subject: {subject}")
         return
 
+    print(f"[EMAIL] Preparing to send email to {to_email}")
+    print(f"[EMAIL] Mail server: {conf.MAIL_SERVER}:{conf.MAIL_PORT}")
+    print(f"[EMAIL] Mail from: {conf.MAIL_FROM}")
+    print(f"[EMAIL] Mail username: {conf.MAIL_USERNAME}")
+    print(f"[EMAIL] STARTTLS: {conf.MAIL_STARTTLS}, SSL_TLS: {conf.MAIL_SSL_TLS}")
+    
     message = MessageSchema(
         subject=subject,
         recipients=[to_email],
         body=html if html else body,
         subtype="html" if html else "plain",
     )
+    
     fm = FastMail(conf)
     try:
+        print(f"[EMAIL] Creating FastMail instance...")
+        print(f"[EMAIL] Sending email to {to_email}...")
         await fm.send_message(message)
-    except aiosmtplib.errors.SMTPException as e:
+        print(f"[EMAIL] ✓ Email sent successfully to {to_email}")
+    except aiosmtplib.errors.SMTPAuthenticationError as e:
+        error_msg = f"Error de autenticación SMTP al enviar email a {to_email}. Verifica las credenciales. Error: {str(e)}"
+        print(f"[EMAIL] ✗ SMTP Authentication Error: {error_msg}")
+        import traceback
+        traceback.print_exc()
         raise HTTPException(
             status_code=400,
-            detail=f"No se pudo enviar el email a {to_email}. Error: {str(e)}",
+            detail=error_msg,
+        )
+    except aiosmtplib.errors.SMTPException as e:
+        error_msg = f"No se pudo enviar el email a {to_email}. Error SMTP: {str(e)}"
+        print(f"[EMAIL] ✗ SMTP Error: {error_msg}")
+        print(f"[EMAIL] Error type: {type(e).__name__}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=400,
+            detail=error_msg,
+        )
+    except Exception as e:
+        error_msg = f"Error inesperado al enviar email a {to_email}: {str(e)}"
+        print(f"[EMAIL] ✗ Unexpected Error: {error_msg}")
+        print(f"[EMAIL] Error type: {type(e).__name__}")
+        print(f"[EMAIL] Error class: {type(e)}")
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(
+            status_code=500,
+            detail=error_msg,
         )
 
 
@@ -131,7 +167,8 @@ def create_reservation_email_html(
     day_name = days_es[reservation_date.weekday()]
     month_name = months_es[reservation_date.month - 1]
     date_str_long = f"{day_name}, {reservation_date.day} de {month_name} de {reservation_date.year}"
-    time_str = reservation_time.strftime("%H:%M:%S")
+    # Format time as HH:MM (without seconds)
+    time_str = reservation_time.strftime("%H:%M")
     attendees_str = f"{attendees} persona" if attendees == 1 else f"{attendees} personas"
 
     return f"""
@@ -154,7 +191,7 @@ def create_reservation_email_html(
                                 <div style="background-color: rgba(255,255,255,0.2); width: 60px; height: 60px; border-radius: 50%; margin: 0 auto 15px; font-size: 32px; line-height: 60px;">
                                     ✓
                                 </div>
-                                <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 600;">Confirmación Enviada</h1>
+                                <h1 style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 600;">Reserva creada</h1>
                             </td>
                         </tr>
 
@@ -289,7 +326,7 @@ def create_reservation_email_html(
                                 <table width="100%" cellspacing="0" cellpadding="0" border="0">
                                     <tr>
                                         <td style="padding: 5px 0; color: #94a3b8; font-size: 14px; line-height: 1.8;">
-                                            • <span style="color: #ffffff; font-weight: 500;">Cancelación:</span> Puedes cancelar hasta <strong style="color: #ffffff;">2 horas antes</strong> de tu reserva
+                                            • <span style="color: #ffffff; font-weight: 500;">Cancelación:</span> Puedes cancelar hasta <strong style="color: #ffffff;">24 horas antes</strong> de tu reserva
                                         </td>
                                     </tr>
                                     <tr>
