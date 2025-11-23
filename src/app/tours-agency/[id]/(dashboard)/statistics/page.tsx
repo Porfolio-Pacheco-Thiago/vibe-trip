@@ -558,7 +558,7 @@ export default function EstablishmentStatisticsPage() {
                 title="Reservas totales"
                 value={allReservations.length}
                 subtitle={`${confirmed.length} confirmadas / ${cancelled.length} canceladas`}
-                icon={<Calendar className="h-4 w-4" />}
+                icon={Calendar}
                 trend={
                   dateRange?.from && dateRange?.to
                     ? {
@@ -573,7 +573,7 @@ export default function EstablishmentStatisticsPage() {
                 title="Pasajeros"
                 value={totalAttendees}
                 subtitle={`Promedio ${allReservations.length ? (totalAttendees / allReservations.length).toFixed(1) : 0} por reserva`}
-                icon={<Users className="h-4 w-4" />}
+                icon={Users}
                 trend={
                   dateRange?.from && dateRange?.to
                     ? {
@@ -588,21 +588,21 @@ export default function EstablishmentStatisticsPage() {
                 title="Tours activos"
                 value={toursData.length}
                 subtitle={`${topTours[0]?.bookings ?? 0} reservas en el más popular`}
-                icon={<Gauge className="h-4 w-4" />}
+                icon={Gauge}
               />
 
               <MetricCardWithTrend
                 title="Rating promedio"
                 value={aggregatedRatings.average ? aggregatedRatings.average.toFixed(1) : 'N/A'}
                 subtitle={`${aggregatedRatings.totalReviews} reseñas totales`}
-                icon={<Star className="h-4 w-4" />}
+                icon={Star}
               />
 
               <MetricCardWithTrend
                 title="Tasa de cancelación"
                 value={`${cancellationRate.toFixed(1)}%`}
                 subtitle={`${cancelled.length} canceladas de ${allReservations.length}`}
-                icon={<Percent className="h-4 w-4" />}
+                icon={Percent}
                 trend={
                   dateRange?.from && dateRange?.to && comparisonReservations.length > 0
                     ? {
@@ -621,14 +621,14 @@ export default function EstablishmentStatisticsPage() {
                     : 'N/D'
                 }
                 subtitle={peakHour ? `${peakHour.count} pasajeros` : 'Sin datos'}
-                icon={<Clock className="h-4 w-4" />}
+                icon={Clock}
               />
 
               <MetricCardWithTrend
                 title="Día más popular"
                 value={peakDay ? weekdayNames[peakDay.day] : 'N/D'}
                 subtitle={peakDay ? `${peakDay.count} pasajeros` : 'Sin datos'}
-                icon={<Calendar className="h-4 w-4" />}
+                icon={Calendar}
               />
             </>
           )}

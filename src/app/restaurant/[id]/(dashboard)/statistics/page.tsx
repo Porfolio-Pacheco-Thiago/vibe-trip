@@ -491,7 +491,7 @@ export default function RestaurantStatisticsPage() {
                 title="Reservas totales"
                 value={reservations.length}
                 subtitle={`${confirmed.length} confirmadas / ${cancelled.length} canceladas`}
-                icon={<Calendar className="h-4 w-4" />}
+                icon={Calendar}
                 trend={
                   dateRange?.from && dateRange?.to
                     ? {
@@ -506,7 +506,7 @@ export default function RestaurantStatisticsPage() {
                 title="Comensales"
                 value={totalAttendees}
                 subtitle={`Promedio ${averageParty.toFixed(1)} por reserva`}
-                icon={<Users className="h-4 w-4" />}
+                icon={Users}
                 trend={
                   dateRange?.from && dateRange?.to
                     ? {
@@ -521,14 +521,14 @@ export default function RestaurantStatisticsPage() {
                 title="Rating promedio"
                 value={reviews?.average_rating ? reviews.average_rating.toFixed(1) : 'N/A'}
                 subtitle={`${reviews?.total_reviews ?? 0} reseñas totales`}
-                icon={<Star className="h-4 w-4" />}
+                icon={Star}
               />
 
               <MetricCardWithTrend
                 title="Tasa de cancelación"
                 value={`${cancellationRate.toFixed(1)}%`}
                 subtitle={`${cancelled.length} canceladas de ${reservations.length}`}
-                icon={<Percent className="h-4 w-4" />}
+                icon={Percent}
                 trend={
                   dateRange?.from && dateRange?.to && comparisonReservations.length > 0
                     ? {
@@ -547,14 +547,14 @@ export default function RestaurantStatisticsPage() {
                     : 'N/D'
                 }
                 subtitle={peakHour ? `${peakHour.count} comensales` : 'Sin datos'}
-                icon={<Clock className="h-4 w-4" />}
+                icon={Clock}
               />
 
               <MetricCardWithTrend
                 title="Día más popular"
-                value={peakDay ? weekdayNames[peakDay.day] : 'N/D'}
+                value={peakDay ? weekdayNames[peakDay.day] : 'N/A'}
                 subtitle={peakDay ? `${peakDay.count} comensales` : 'Sin datos'}
-                icon={<Calendar className="h-4 w-4" />}
+                icon={Calendar}
               />
             </>
           )}
