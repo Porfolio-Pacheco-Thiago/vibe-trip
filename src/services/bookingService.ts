@@ -49,6 +49,7 @@ export interface RestaurantReservationResponse {
   email: string;
   phone: string;
   special_requests?: string;
+  reservation_code?: string; // 4-letter reservation code
   created_at?: string;
   status?: string;
 }
@@ -77,6 +78,7 @@ export interface TourReservationResponse {
   email: string;
   phone: string;
   special_requests?: string;
+  reservation_code?: string; // 4-letter reservation code
   created_at?: string;
   status?: string;
 }

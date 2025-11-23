@@ -46,11 +46,19 @@ export interface Review {
 
 /**
  * Review summary - aggregated statistics for reviews
+ * Matches backend ReviewSummary schema from calculate-on-read implementation
  */
 export interface ReviewSummary {
-  total_reviews: number;
-  average_rating: number; // 0-5
-  rating_distribution: {
+  verified_average_rating: number | null; // Average rating from verified reviews only
+  total_average_rating: number | null; // Average rating from all reviews
+  verified_reviews_count: number; // Total number of verified reviews
+  unverified_reviews_count: number; // Total number of unverified reviews
+  total_reviews_count: number; // Total number of all reviews
+  
+  // Legacy fields for backward compatibility (calculated from above)
+  total_reviews?: number; // Alias for total_reviews_count
+  average_rating?: number; // Alias for total_average_rating (or verified_average_rating if preferred)
+  rating_distribution?: {
     [key: number]: number; // e.g., { 5: 10, 4: 5, 3: 2, 2: 1, 1: 0 }
   };
 }

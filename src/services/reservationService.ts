@@ -19,6 +19,7 @@ export interface RestaurantReservationOut {
   review_id?: number;
   status: ReservationStatus;
   cancelled_at?: string;
+  reservation_code?: string; // 4-letter reservation code
 }
 
 export interface RestaurantReservation {
@@ -46,6 +47,7 @@ export interface TourReservationOut {
   review_id?: number;
   status: ReservationStatus;
   cancelled_at?: string;
+  reservation_code?: string; // 4-letter reservation code
 }
 
 export interface TourReservation {
@@ -81,6 +83,7 @@ export interface TouristReservation {
   restaurant_id?: number;
   status: ReservationStatus;
   cancelled_at?: string;
+  reservation_code?: string; // 4-letter reservation code
 }
 
 // Helper para normalizar errores de red
@@ -498,6 +501,98 @@ export async function getTouristReservations(
   }
 }
 
+/**
+ * Get the current tourist's reservations for a specific restaurant
+ * GET /restaurants/{restaurant_id}/reservations/me
+ * 
+ * Returns only confirmed reservations ordered by date and time.
+ * This endpoint allows tourists to view their own reservations for a restaurant,
+ * which is useful when they want to create a review and need to select which
+ * reservation corresponds to their experience.
+ */
+export async function getMyRestaurantReservations(
+  restaurantId: number,
+  token: string
+): Promise<RestaurantReservationOut[]> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/${restaurantId}/reservations/me`), 
+      {
+        method: 'GET',
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        return [];
+      }
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al obtener tus reservas (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Get the current tourist's reservations for a specific tour
+ * GET /tours/{tour_id}/reservations/me
+ * 
+ * Returns only confirmed reservations ordered by date and time.
+ * This endpoint allows tourists to view their own reservations for a tour,
+ * which is useful when they want to create a review and need to select which
+ * reservation corresponds to their experience.
+ */
+export async function getMyTourReservations(
+  tourId: number,
+  token: string
+): Promise<TourReservationOut[]> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/tours/${tourId}/reservations/me`), 
+      {
+        method: 'GET',
+        headers: { 
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    if (!res.ok) {
+      if (res.status === 404) {
+        return [];
+      }
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al obtener tus reservas (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
 export const reservationService = {
   getRestaurantReservations,
   getTourReservations,
@@ -506,4 +601,6 @@ export const reservationService = {
   cancelRestaurantReservationByTourist,
   cancelTourReservationByTourist,
   getTouristReservations,
+  getMyRestaurantReservations,
+  getMyTourReservations,
 };

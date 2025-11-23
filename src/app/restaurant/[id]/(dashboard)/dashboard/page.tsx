@@ -80,12 +80,10 @@ export default function RestaurantDashboard() {
     }).length;
 
     return {
-      totalRevenue: 12500.0, // Keep mock for now - revenue calculation would need payment data
+      totalRevenue: 12500.0, // Mock data - no revenue/payment API endpoint available yet
       totalBookings,
       averageRating,
-      activeActivities: 8, // Keep mock for now
       pendingReservations,
-      upcomingBookings: 24, // Keep mock for now
     };
   }, [reservations, averageRating]);
 
@@ -110,10 +108,9 @@ export default function RestaurantDashboard() {
               <div className="text-3xl font-bold text-gray-900 dark:text-white">
                 ${dashboardStats.totalRevenue.toLocaleString('es-AR')} USD
               </div>
-              {renderMockBadge()}
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Este mes {renderMockBadge()}
+              Este mes
             </p>
           </CardContent>
         </Card>

@@ -13,7 +13,7 @@ import {
 import { Star, MessageSquare, Filter, X, ShieldCheck, Loader2 } from 'lucide-react';
 import ReviewCard from './review-card';
 import ReviewInput from './review-input';
-import type { Review, ReviewListResponse, ReviewFilterOptions } from '@/types/review';
+import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewSummary, ReviewCreate } from '@/types/review';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
 import { reviewService } from '@/services/reviewService';
@@ -37,12 +37,43 @@ export default function ReviewList({
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [selectedRating, setSelectedRating] = useState<number | undefined>(undefined);
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [summary, setSummary] = useState<ReviewSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isLoadingSummary, setIsLoadingSummary] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const PAGE_SIZE = 10;
+
+  // Fetch summary from summary endpoint (calculate-on-read)
+  useEffect(() => {
+    const fetchSummary = async () => {
+      setIsLoadingSummary(true);
+      try {
+        const summaryData = isTour
+          ? await reviewService.getTourReviewsSummary(entityId)
+          : await reviewService.getRestaurantReviewsSummary(entityId);
+        
+        if (summaryData) {
+          setSummary(summaryData);
+        } else {
+          // Endpoint not available - will calculate from reviews instead
+          // Set summary to null so component knows to calculate from reviews
+          setSummary(null);
+        }
+      } catch (err) {
+        // Should not happen now since service returns null instead of throwing
+        // But keep as safety net
+        console.warn('Unexpected error fetching review summary:', err);
+        setSummary(null);
+      } finally {
+        setIsLoadingSummary(false);
+      }
+    };
+
+    fetchSummary();
+  }, [entityId, isTour]);
 
   // Fetch reviews on mount and when filters change
   useEffect(() => {
@@ -119,34 +150,68 @@ export default function ReviewList({
     }
   };
 
-  // Calculate summary from reviews (always derived from data, never hardcoded)
-  const summary = useMemo(() => {
+  // Use summary from summary endpoint (calculate-on-read)
+  // Fallback to calculated values if summary is not yet loaded
+  const displaySummary = useMemo(() => {
+    if (summary) {
+      return {
+        total_reviews: summary.total_reviews_count,
+        average_rating: summary.total_average_rating ?? 0,
+        verified_average_rating: summary.verified_average_rating ?? null,
+        verified_reviews_count: summary.verified_reviews_count,
+        unverified_reviews_count: summary.unverified_reviews_count,
+      };
+    }
+    
+    // Fallback: calculate from current page of reviews while summary loads
     const total = reviews.length;
     if (total === 0) {
       return {
         total_reviews: 0,
         average_rating: 0,
-        rating_distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
+        verified_average_rating: null,
+        verified_reviews_count: 0,
+        unverified_reviews_count: 0,
       };
     }
 
     const sum = reviews.reduce((acc, review) => acc + review.rating, 0);
     const average = sum / total;
-
-    const distribution: { [key: number]: number } = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
-    reviews.forEach((review) => {
-      distribution[review.rating] = (distribution[review.rating] || 0) + 1;
-    });
+    
+    const verified = reviews.filter((r) => r.is_verified);
+    const verifiedAvg = verified.length > 0
+      ? verified.reduce((sum, r) => sum + r.rating, 0) / verified.length
+      : null;
 
     return {
       total_reviews: total,
-      average_rating: Math.round(average * 10) / 10, // Round to 1 decimal
-      rating_distribution: distribution,
+      average_rating: Math.round(average * 10) / 10,
+      verified_average_rating: verifiedAvg ? Math.round(verifiedAvg * 10) / 10 : null,
+      verified_reviews_count: verified.length,
+      unverified_reviews_count: reviews.length - verified.length,
     };
-  }, [reviews]);
+  }, [summary, reviews]);
 
-  // Calculate verified/non-verified statistics
+  // Calculate verified/non-verified statistics from summary
   const verifiedStats = useMemo(() => {
+    if (summary) {
+      return {
+        verified: {
+          count: summary.verified_reviews_count,
+          average: summary.verified_average_rating ?? 0,
+        },
+        nonVerified: {
+          count: summary.unverified_reviews_count,
+          average: summary.total_average_rating && summary.verified_average_rating
+            ? (summary.total_average_rating * summary.total_reviews_count - 
+               summary.verified_average_rating * summary.verified_reviews_count) / 
+              (summary.unverified_reviews_count || 1)
+            : 0,
+        },
+      };
+    }
+    
+    // Fallback: calculate from current page
     const verified = reviews.filter((r) => r.is_verified);
     const nonVerified = reviews.filter((r) => !r.is_verified);
 
@@ -168,7 +233,7 @@ export default function ReviewList({
         average: Math.round(nonVerifiedAvg * 10) / 10,
       },
     };
-  }, [reviews]);
+  }, [summary, reviews]);
 
   // Filter and sort reviews (client-side filtering is now handled by API, but keep for compatibility)
   const filteredAndSortedReviews = useMemo(() => {
@@ -287,6 +352,7 @@ export default function ReviewList({
     title: string;
     description: string;
     images: File[];
+    reservation_id?: number;
   }) => {
     if (!isLoggedIn || !token || !user) {
       toast({
@@ -298,9 +364,17 @@ export default function ReviewList({
     }
 
     // Step 1: Create the review first (this ensures the review text is submitted)
+    const reviewCreateData: ReviewCreate = {
+      rating: reviewData.rating,
+      title: reviewData.title,
+      description: reviewData.description,
+      ...(isTour ? { tour_id: entityId } : { restaurant_id: entityId }),
+      ...(reviewData.reservation_id && { reservation_id: reviewData.reservation_id }),
+    };
+
     const newReview = await reviewService.createReview(
       entityId,
-      reviewData,
+      reviewCreateData,
       isTour,
       token,
       user.name || user.first_name || 'Usuario',
@@ -344,8 +418,23 @@ export default function ReviewList({
     }
 
     // Step 3: Add the review to the list (with or without photos)
-    // The backend already sets is_verified correctly based on reservation_id
+    // The backend already sets is_verified correctly based on reservation_id (calculate-on-read)
     setReviews((prev) => [newReview, ...prev]);
+    
+    // Step 4: Refresh summary from summary endpoint to get accurate counts
+    try {
+      const summaryData = isTour
+        ? await reviewService.getTourReviewsSummary(entityId)
+        : await reviewService.getRestaurantReviewsSummary(entityId);
+      
+      if (summaryData) {
+        setSummary(summaryData);
+      }
+      // If null, summary endpoint not available - will calculate from reviews
+    } catch (err) {
+      // Should not happen now since service returns null instead of throwing
+      console.warn('Unexpected error refreshing summary after review creation:', err);
+    }
   };
 
   const clearFilters = () => {
@@ -416,44 +505,52 @@ export default function ReviewList({
                     Reintentar
                   </Button>
                 </div>
-              ) : summary.total_reviews > 0 ? (
+              ) : displaySummary.total_reviews > 0 ? (
                 <div className="space-y-3 mt-2">
-                  {/* Overall Statistics */}
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <div className="flex items-center gap-1">
-                      {renderStars(Math.round(summary.average_rating))}
-                      <span className="ml-2 text-xl font-bold text-foreground">
-                        {summary.average_rating.toFixed(1)}
-                      </span>
-                    </div>
-                    <span className="text-muted-foreground">
-                      ({summary.total_reviews} {summary.total_reviews === 1 ? 'reseña' : 'reseñas'})
-                    </span>
-                  </div>
-
-                  {/* Verified/Non-Verified Breakdown */}
-                  {verifiedStats.verified.count > 0 && (
-                    <div className="flex items-center gap-4 flex-wrap pt-2 border-t border-border/50">
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-5 h-5 text-primary" />
-                        <div>
-                          <div className="text-sm text-muted-foreground">Reseñas verificadas</div>
-                          <div className="text-lg font-bold text-primary">
-                            {verifiedStats.verified.average.toFixed(1)} ⭐ ({verifiedStats.verified.count})
-                          </div>
-                        </div>
-                      </div>
-                      {verifiedStats.nonVerified.count > 0 && (
+                  {/* Main Statistics - Based on Verified Reviews */}
+                  {(() => {
+                    const mainRating = verifiedStats.verified.count > 0 
+                      ? verifiedStats.verified.average 
+                      : displaySummary.average_rating;
+                    const mainCount = verifiedStats.verified.count > 0 
+                      ? verifiedStats.verified.count 
+                      : displaySummary.total_reviews;
+                    const mainLabel = verifiedStats.verified.count > 0 
+                      ? 'reseñas verificadas' 
+                      : (displaySummary.total_reviews === 1 ? 'reseña' : 'reseñas');
+                    
+                    return (
+                      <div className="flex items-center gap-3 flex-wrap">
                         <div className="flex items-center gap-2">
-                          <Star className="w-5 h-5 text-muted-foreground" />
-                          <div>
-                            <div className="text-sm text-muted-foreground">No verificadas</div>
-                            <div className="text-lg font-bold text-foreground">
-                              {verifiedStats.nonVerified.average.toFixed(1)} ⭐ ({verifiedStats.nonVerified.count})
-                            </div>
-                          </div>
+                          <Star className="w-8 h-8 fill-yellow-400 text-yellow-400" />
+                          <span className="text-3xl font-bold text-foreground">
+                            {mainRating.toFixed(1)}
+                          </span>
                         </div>
-                      )}
+                        <span className="text-muted-foreground">
+                          ({mainCount} {mainLabel})
+                        </span>
+                        {isLoadingSummary && (
+                          <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                        )}
+                      </div>
+                    );
+                  })()}
+                  
+                  {/* Subtle message if summary endpoint unavailable but reviews are shown */}
+                  {!isLoadingSummary && !summary && reviews.length > 0 && (
+                    <p className="text-xs text-muted-foreground italic mt-1">
+                      Mostrando reseñas disponibles
+                    </p>
+                  )}
+
+                  {/* Non-Verified Reviews (Small Secondary Display) */}
+                  {verifiedStats.nonVerified.count > 0 && (
+                    <div className="flex items-center gap-2 pt-2 border-t border-border/50">
+                      <Star className="w-4 h-4 text-muted-foreground" />
+                      <div className="text-sm text-muted-foreground">
+                        No verificadas: {verifiedStats.nonVerified.average.toFixed(1)} ⭐ ({verifiedStats.nonVerified.count})
+                      </div>
                     </div>
                   )}
                 </div>
@@ -466,7 +563,7 @@ export default function ReviewList({
       </Card>
 
       {/* Filters and Sort */}
-      {summary.total_reviews > 0 && (
+      {displaySummary.total_reviews > 0 && (
         <Card>
           <CardContent className="pt-6">
             <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center justify-between">
@@ -597,7 +694,7 @@ export default function ReviewList({
             </div>
           )}
         </div>
-      ) : summary.total_reviews === 0 ? (
+      ) : displaySummary.total_reviews === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
             <MessageSquare className="w-16 h-16 text-muted-foreground mx-auto mb-4 opacity-50" />
