@@ -800,8 +800,30 @@ async def verify_tour_reservation(
                 detail="Código de verificación incorrecto",
             )
         
+        # Check if reservation was already verified (to avoid double awarding points)
+        was_already_verified = reservation.verificated
+        
         # If code is correct, mark as verificated (idempotent - safe to set even if already true)
         reservation.verificated = True
+        
+        # Award gamification points if this is the first verification
+        if not was_already_verified:
+            # Get the tourist
+            result = await db.execute(
+                select(Tourist).where(Tourist.id == reservation.tourist_id)
+            )
+            tourist = result.scalar_one_or_none()
+            
+            if tourist:
+                # Calculate total price paid: tour price per person * number of attendees
+                total_price_dollars = float(tour.price * reservation.attendees)
+                
+                # Calculate points: 10 points per dollar paid
+                points_to_award = int(total_price_dollars * 10)
+                
+                # Update tourist's gamification points
+                tourist.gamification_points += points_to_award
+        
         await db.commit()
         await db.refresh(reservation)
 
