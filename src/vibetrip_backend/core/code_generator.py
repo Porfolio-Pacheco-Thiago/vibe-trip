@@ -10,7 +10,7 @@ from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 
 async def generate_unique_verification_code(session: AsyncSession, max_attempts: int = 20) -> str:
     """
-    Generate a unique 6-character alphanumeric verification code.
+    Generate a unique 4-character alphanumeric verification code.
 
     The code is guaranteed to be unique across both TourReservation and RestaurantReservation tables.
     Uses uppercase letters and digits for better readability (no lowercase to avoid confusion).
@@ -20,15 +20,15 @@ async def generate_unique_verification_code(session: AsyncSession, max_attempts:
         max_attempts: Maximum number of attempts to generate a unique code
 
     Returns:
-        A unique 6-character alphanumeric code
+        A unique 4-character alphanumeric code
 
     Raises:
         ValueError: If unable to generate a unique code after max_attempts
     """
     for attempt in range(max_attempts):
-        # Generate a 6-character code using uppercase letters and digits
+        # Generate a 4-character code using uppercase letters and digits
         # Using uppercase only makes it easier to read and communicate
-        code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+        code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
 
         # Check if code exists in either TourReservation or RestaurantReservation
         tour_result = await session.execute(

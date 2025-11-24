@@ -50,4 +50,4 @@ class TourReservationBaseOut(BaseModel):
 class TourReservationVerify(BaseModel):
     """Schema for verifying a tour reservation."""
     
-    verification_code: str = Field(min_length=6, max_length=6, description="6-character alphanumeric verification code")
+    verification_code: str = Field(min_length=4, max_length=4, description="4-character alphanumeric verification code")

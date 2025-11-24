@@ -152,7 +152,7 @@ async def restaurant_with_reservation(db_session: AsyncSession, owner_user, tour
         last_name="Doe",
         email="john.doe@example.com",
         phone="+1234567890",
-        verification_code="ABC123",
+        verification_code="AB12",
         verificated=False,
         status=ReservationStatus.CONFIRMED,
     )
@@ -235,7 +235,7 @@ async def tour_with_reservation(db_session: AsyncSession, owner_user, tourist_us
         last_name="Smith",
         email="jane.smith@example.com",
         phone="+9876543210",
-        verification_code="XYZ789",
+        verification_code="XY78",
         verificated=False,
         status=ReservationStatus.CONFIRMED,
     )
@@ -264,7 +264,7 @@ async def test_get_restaurant_reservation_code_success(
     assert response.status_code == 200
     data = response.json()
     assert data["reservation_id"] == reservation.id
-    assert data["verification_code"] == "ABC123"
+    assert data["verification_code"] == "AB12"
 
 
 @pytest.mark.asyncio
@@ -332,7 +332,7 @@ async def test_get_tour_reservation_code_success(
     assert response.status_code == 200
     data = response.json()
     assert data["reservation_id"] == reservation.id
-    assert data["verification_code"] == "XYZ789"
+    assert data["verification_code"] == "XY78"
 
 
 @pytest.mark.asyncio
@@ -381,7 +381,7 @@ async def test_verify_restaurant_reservation_success(
 
     response = await client.post(
         f"/api/v1/restaurants/reservations/{restaurant.id}/{reservation.id}/verify",
-        json={"verification_code": "ABC123"},
+        json={"verification_code": "AB12"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -408,7 +408,7 @@ async def test_verify_restaurant_reservation_wrong_code(
 
     response = await client.post(
         f"/api/v1/restaurants/reservations/{restaurant.id}/{reservation.id}/verify",
-        json={"verification_code": "WRONG1"},
+        json={"verification_code": "WXYZ"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -431,7 +431,7 @@ async def test_verify_restaurant_reservation_case_insensitive(
 
     response = await client.post(
         f"/api/v1/restaurants/reservations/{restaurant.id}/{reservation.id}/verify",
-        json={"verification_code": "abc123"},  # lowercase
+        json={"verification_code": "ab12"},  # lowercase
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -460,7 +460,7 @@ async def test_verify_restaurant_reservation_idempotent(
     # Verify again with correct code
     response = await client.post(
         f"/api/v1/restaurants/reservations/{restaurant.id}/{reservation.id}/verify",
-        json={"verification_code": "ABC123"},
+        json={"verification_code": "AB12"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -483,7 +483,7 @@ async def test_verify_restaurant_reservation_unauthorized_owner(
 
     response = await client.post(
         f"/api/v1/restaurants/reservations/{restaurant.id}/{reservation.id}/verify",
-        json={"verification_code": "ABC123"},
+        json={"verification_code": "AB12"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -501,7 +501,7 @@ async def test_verify_restaurant_reservation_not_found(
 
     response = await client.post(
         f"/api/v1/restaurants/reservations/{restaurant.id}/99999/verify",
-        json={"verification_code": "ABC123"},
+        json={"verification_code": "AB12"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -519,7 +519,7 @@ async def test_verify_restaurant_reservation_requires_auth(
 
     response = await client.post(
         f"/api/v1/restaurants/reservations/{restaurant.id}/{reservation.id}/verify",
-        json={"verification_code": "ABC123"},
+        json={"verification_code": "AB12"},
     )
 
     assert response.status_code == 403
@@ -538,7 +538,7 @@ async def test_verify_tour_reservation_success(
 
     response = await client.post(
         f"/api/v1/tours/reservations/{tour.id}/{reservation.id}/verify",
-        json={"verification_code": "XYZ789"},
+        json={"verification_code": "XY78"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -565,7 +565,7 @@ async def test_verify_tour_reservation_wrong_code(
 
     response = await client.post(
         f"/api/v1/tours/reservations/{tour.id}/{reservation.id}/verify",
-        json={"verification_code": "WRONG1"},
+        json={"verification_code": "WXYZ"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -588,7 +588,7 @@ async def test_verify_tour_reservation_case_insensitive(
 
     response = await client.post(
         f"/api/v1/tours/reservations/{tour.id}/{reservation.id}/verify",
-        json={"verification_code": "xyz789"},  # lowercase
+        json={"verification_code": "xy78"},  # lowercase
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -617,7 +617,7 @@ async def test_verify_tour_reservation_idempotent(
     # Verify again with correct code
     response = await client.post(
         f"/api/v1/tours/reservations/{tour.id}/{reservation.id}/verify",
-        json={"verification_code": "XYZ789"},
+        json={"verification_code": "XY78"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -640,7 +640,7 @@ async def test_verify_tour_reservation_unauthorized_owner(
 
     response = await client.post(
         f"/api/v1/tours/reservations/{tour.id}/{reservation.id}/verify",
-        json={"verification_code": "XYZ789"},
+        json={"verification_code": "XY78"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -658,7 +658,7 @@ async def test_verify_tour_reservation_not_found(
 
     response = await client.post(
         f"/api/v1/tours/reservations/{tour.id}/99999/verify",
-        json={"verification_code": "XYZ789"},
+        json={"verification_code": "XY78"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -676,7 +676,7 @@ async def test_verify_tour_reservation_requires_auth(
 
     response = await client.post(
         f"/api/v1/tours/reservations/{tour.id}/{reservation.id}/verify",
-        json={"verification_code": "XYZ789"},
+        json={"verification_code": "XY78"},
     )
 
     assert response.status_code == 403
@@ -698,7 +698,7 @@ async def test_verify_restaurant_reservation_future_date(
 
     response = await client.post(
         f"/api/v1/restaurants/reservations/{restaurant.id}/{reservation.id}/verify",
-        json={"verification_code": "ABC123"},
+        json={"verification_code": "AB12"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
@@ -722,7 +722,7 @@ async def test_verify_tour_reservation_future_date(
 
     response = await client.post(
         f"/api/v1/tours/reservations/{tour.id}/{reservation.id}/verify",
-        json={"verification_code": "XYZ789"},
+        json={"verification_code": "XY78"},
         headers={"Authorization": f"Bearer {token}"},
     )
 
