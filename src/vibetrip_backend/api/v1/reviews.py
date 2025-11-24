@@ -448,6 +448,7 @@ async def create_restaurant_review(
         )
 
     # Validate reservation if provided
+    reservation = None
     if payload.restaurant_reservation_id:
         reservation = await _validate_restaurant_reservation(
             db, payload.restaurant_reservation_id, current_tourist.id
@@ -474,6 +475,16 @@ async def create_restaurant_review(
     try:
         await db.flush()  # Make review.id available
         await _update_restaurant_scores(db, restaurant_id, review=review, action="create")
+        
+        # Award gamification points if review is linked to a verified reservation
+        if reservation and reservation.verificated:
+            # Query tourist from database to ensure we're working with the session instance
+            result = await db.execute(select(Tourist).where(Tourist.id == current_tourist.id))
+            tourist = result.scalar_one()
+            if tourist.gamification_points is None:
+                tourist.gamification_points = 0
+            tourist.gamification_points += 100
+        
         await db.commit()
     except IntegrityError as e:
         await db.rollback()
@@ -545,6 +556,7 @@ async def create_tour_review(
         )
 
     # Validate reservation if provided
+    reservation = None
     if payload.tour_reservation_id:
         reservation = await _validate_tour_reservation(
             db, payload.tour_reservation_id, current_tourist.id
@@ -571,6 +583,16 @@ async def create_tour_review(
     try:
         await db.flush()  # Make review.id available if needed
         await _update_tour_scores(db, tour_id, review=review, action="create")
+        
+        # Award gamification points if review is linked to a verified reservation
+        if reservation and reservation.verificated:
+            # Query tourist from database to ensure we're working with the session instance
+            result = await db.execute(select(Tourist).where(Tourist.id == current_tourist.id))
+            tourist = result.scalar_one()
+            if tourist.gamification_points is None:
+                tourist.gamification_points = 0
+            tourist.gamification_points += 100
+        
         await db.commit()
     except IntegrityError as e:
         await db.rollback()
