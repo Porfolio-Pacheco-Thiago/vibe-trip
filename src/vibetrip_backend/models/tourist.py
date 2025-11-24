@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy import Boolean, DateTime, String, Integer
 from datetime import datetime
 from typing import Optional, List, TYPE_CHECKING
 from vibetrip_backend.db.base import Base
@@ -22,6 +22,7 @@ class Tourist(Base):
     code_expiration: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     first_name: Mapped[str] = mapped_column(String(100))
     last_name: Mapped[str] = mapped_column(String(100))
+    gamification_points: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     # Relationships
     tour_reservation: Mapped[List["TourReservation"]] = relationship("TourReservation", back_populates="tourist")
     restaurant_reservations: Mapped[List["RestaurantReservation"]] = relationship("RestaurantReservation", back_populates="user")
