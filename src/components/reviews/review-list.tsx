@@ -154,9 +154,17 @@ export default function ReviewList({
   // Fallback to calculated values if summary is not yet loaded
   const displaySummary = useMemo(() => {
     if (summary) {
+      // Calculate total average rating (weighted average of verified and unverified)
+      const totalAverage = (summary.verified_average_rating !== null && summary.verified_reviews_count > 0) || 
+                          (summary.unverified_average_rating !== null && summary.unverified_reviews_count > 0)
+        ? ((summary.verified_average_rating ?? 0) * summary.verified_reviews_count + 
+           (summary.unverified_average_rating ?? 0) * summary.unverified_reviews_count) / 
+          summary.total_reviews_count
+        : 0;
+      
       return {
         total_reviews: summary.total_reviews_count,
-        average_rating: summary.total_average_rating ?? 0,
+        average_rating: totalAverage,
         verified_average_rating: summary.verified_average_rating ?? null,
         verified_reviews_count: summary.verified_reviews_count,
         unverified_reviews_count: summary.unverified_reviews_count,
@@ -202,11 +210,7 @@ export default function ReviewList({
         },
         nonVerified: {
           count: summary.unverified_reviews_count,
-          average: summary.total_average_rating && summary.verified_average_rating
-            ? (summary.total_average_rating * summary.total_reviews_count - 
-               summary.verified_average_rating * summary.verified_reviews_count) / 
-              (summary.unverified_reviews_count || 1)
-            : 0,
+          average: summary.unverified_average_rating ?? 0,
         },
       };
     }
@@ -507,35 +511,23 @@ export default function ReviewList({
                 </div>
               ) : displaySummary.total_reviews > 0 ? (
                 <div className="space-y-3 mt-2">
-                  {/* Main Statistics - Based on Verified Reviews */}
-                  {(() => {
-                    const mainRating = verifiedStats.verified.count > 0 
-                      ? verifiedStats.verified.average 
-                      : displaySummary.average_rating;
-                    const mainCount = verifiedStats.verified.count > 0 
-                      ? verifiedStats.verified.count 
-                      : displaySummary.total_reviews;
-                    const mainLabel = verifiedStats.verified.count > 0 
-                      ? 'reseñas verificadas' 
-                      : (displaySummary.total_reviews === 1 ? 'reseña' : 'reseñas');
-                    
-                    return (
-                      <div className="flex items-center gap-3 flex-wrap">
-                        <div className="flex items-center gap-2">
-                          <Star className="w-8 h-8 fill-yellow-400 text-yellow-400" />
-                          <span className="text-3xl font-bold text-foreground">
-                            {mainRating.toFixed(1)}
-                          </span>
-                        </div>
-                        <span className="text-muted-foreground">
-                          ({mainCount} {mainLabel})
+                  {/* Main Statistics - Only show if there are verified reviews */}
+                  {verifiedStats.verified.count > 0 && (
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <Star className="w-8 h-8 fill-yellow-400 text-yellow-400" />
+                        <span className="text-3xl font-bold text-foreground">
+                          {verifiedStats.verified.average.toFixed(1)}
                         </span>
-                        {isLoadingSummary && (
-                          <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
-                        )}
                       </div>
-                    );
-                  })()}
+                      <span className="text-muted-foreground">
+                        ({verifiedStats.verified.count} {verifiedStats.verified.count === 1 ? 'reseña verificada' : 'reseñas verificadas'})
+                      </span>
+                      {isLoadingSummary && (
+                        <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                      )}
+                    </div>
+                  )}
                   
                   {/* Subtle message if summary endpoint unavailable but reviews are shown */}
                   {!isLoadingSummary && !summary && reviews.length > 0 && (
@@ -544,13 +536,24 @@ export default function ReviewList({
                     </p>
                   )}
 
-                  {/* Non-Verified Reviews (Small Secondary Display) */}
-                  {verifiedStats.nonVerified.count > 0 && (
-                    <div className="flex items-center gap-2 pt-2 border-t border-border/50">
-                      <Star className="w-4 h-4 text-muted-foreground" />
-                      <div className="text-sm text-muted-foreground">
-                        No verificadas: {verifiedStats.nonVerified.average.toFixed(1)} ⭐ ({verifiedStats.nonVerified.count})
-                      </div>
+                  {/* Secondary Display - Show total breakdown */}
+                  {displaySummary.total_reviews > 0 && (
+                    <div className="text-sm text-muted-foreground">
+                      {verifiedStats.verified.count > 0 ? (
+                        <>
+                          Total: {displaySummary.total_reviews} {displaySummary.total_reviews === 1 ? 'reseña' : 'reseñas'}
+                          {verifiedStats.nonVerified.count > 0 && (
+                            <> ({verifiedStats.nonVerified.count} no verificada{verifiedStats.nonVerified.count > 1 ? 's' : ''})</>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {displaySummary.total_reviews} {displaySummary.total_reviews === 1 ? 'reseña no verificada' : 'reseñas no verificadas'}
+                          {verifiedStats.nonVerified.average > 0 && (
+                            <> • {verifiedStats.nonVerified.average.toFixed(1)} ⭐</>
+                          )}
+                        </>
+                      )}
                     </div>
                   )}
                 </div>

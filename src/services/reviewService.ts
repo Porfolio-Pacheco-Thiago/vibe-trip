@@ -150,18 +150,28 @@ export const reviewService = {
       ? verified.reduce((sum, r) => sum + r.rating, 0) / verified.length
       : null;
     
+    // Calculate unverified average
+    const unverified_avg = unverified.length > 0
+      ? unverified.reduce((sum, r) => sum + r.rating, 0) / unverified.length
+      : null;
+    
+    // Calculate total average (weighted)
+    const total_avg = total_reviews > 0
+      ? ((verified_avg ?? 0) * verified.length + (unverified_avg ?? 0) * unverified.length) / total_reviews
+      : 0;
+    
     return {
       reviews,
       summary: {
         // Backend summary fields (will be overridden by summary endpoint)
         verified_average_rating: verified_avg,
-        total_average_rating: average_rating || null,
+        unverified_average_rating: unverified_avg,
         verified_reviews_count: verified.length,
         unverified_reviews_count: unverified.length,
         total_reviews_count: total_reviews,
         // Legacy fields for backward compatibility
         total_reviews,
-        average_rating: Math.round(average_rating * 10) / 10,
+        average_rating: Math.round(total_avg * 10) / 10,
         rating_distribution,
       },
       total,
@@ -292,18 +302,28 @@ export const reviewService = {
       ? verified.reduce((sum, r) => sum + r.rating, 0) / verified.length
       : null;
     
+    // Calculate unverified average
+    const unverified_avg = unverified.length > 0
+      ? unverified.reduce((sum, r) => sum + r.rating, 0) / unverified.length
+      : null;
+    
+    // Calculate total average (weighted)
+    const total_avg = total_reviews > 0
+      ? ((verified_avg ?? 0) * verified.length + (unverified_avg ?? 0) * unverified.length) / total_reviews
+      : 0;
+    
     return {
       reviews,
       summary: {
         // Backend summary fields (will be overridden by summary endpoint)
         verified_average_rating: verified_avg,
-        total_average_rating: average_rating || null,
+        unverified_average_rating: unverified_avg,
         verified_reviews_count: verified.length,
         unverified_reviews_count: unverified.length,
         total_reviews_count: total_reviews,
         // Legacy fields for backward compatibility
         total_reviews,
-        average_rating: Math.round(average_rating * 10) / 10,
+        average_rating: Math.round(total_avg * 10) / 10,
         rating_distribution,
       },
       total,
@@ -650,15 +670,26 @@ export const reviewService = {
       const backendSummary = await res.json();
       
       // Map backend summary to frontend type
+      const verifiedAvg = backendSummary.verified_average_rating ?? null;
+      const unverifiedAvg = backendSummary.unverified_average_rating ?? null;
+      const verifiedCount = backendSummary.verified_reviews_count ?? 0;
+      const unverifiedCount = backendSummary.unverified_reviews_count ?? 0;
+      const totalCount = backendSummary.total_reviews_count ?? 0;
+      
+      // Calculate total average rating (weighted average)
+      const totalAverage = (verifiedAvg !== null && verifiedCount > 0) || (unverifiedAvg !== null && unverifiedCount > 0)
+        ? ((verifiedAvg ?? 0) * verifiedCount + (unverifiedAvg ?? 0) * unverifiedCount) / totalCount
+        : null;
+      
       return {
-        verified_average_rating: backendSummary.verified_average_rating ?? null,
-        total_average_rating: backendSummary.total_average_rating ?? null,
-        verified_reviews_count: backendSummary.verified_reviews_count ?? 0,
-        unverified_reviews_count: backendSummary.unverified_reviews_count ?? 0,
-        total_reviews_count: backendSummary.total_reviews_count ?? 0,
+        verified_average_rating: verifiedAvg,
+        unverified_average_rating: unverifiedAvg,
+        verified_reviews_count: verifiedCount,
+        unverified_reviews_count: unverifiedCount,
+        total_reviews_count: totalCount,
         // Legacy fields for backward compatibility
-        total_reviews: backendSummary.total_reviews_count ?? 0,
-        average_rating: backendSummary.total_average_rating ?? 0,
+        total_reviews: totalCount,
+        average_rating: totalAverage ?? 0,
         rating_distribution: {}, // Not provided by summary endpoint
       };
     } catch (error) {
@@ -692,15 +723,26 @@ export const reviewService = {
       const backendSummary = await res.json();
       
       // Map backend summary to frontend type
+      const verifiedAvg = backendSummary.verified_average_rating ?? null;
+      const unverifiedAvg = backendSummary.unverified_average_rating ?? null;
+      const verifiedCount = backendSummary.verified_reviews_count ?? 0;
+      const unverifiedCount = backendSummary.unverified_reviews_count ?? 0;
+      const totalCount = backendSummary.total_reviews_count ?? 0;
+      
+      // Calculate total average rating (weighted average)
+      const totalAverage = (verifiedAvg !== null && verifiedCount > 0) || (unverifiedAvg !== null && unverifiedCount > 0)
+        ? ((verifiedAvg ?? 0) * verifiedCount + (unverifiedAvg ?? 0) * unverifiedCount) / totalCount
+        : null;
+      
       return {
-        verified_average_rating: backendSummary.verified_average_rating ?? null,
-        total_average_rating: backendSummary.total_average_rating ?? null,
-        verified_reviews_count: backendSummary.verified_reviews_count ?? 0,
-        unverified_reviews_count: backendSummary.unverified_reviews_count ?? 0,
-        total_reviews_count: backendSummary.total_reviews_count ?? 0,
+        verified_average_rating: verifiedAvg,
+        unverified_average_rating: unverifiedAvg,
+        verified_reviews_count: verifiedCount,
+        unverified_reviews_count: unverifiedCount,
+        total_reviews_count: totalCount,
         // Legacy fields for backward compatibility
-        total_reviews: backendSummary.total_reviews_count ?? 0,
-        average_rating: backendSummary.total_average_rating ?? 0,
+        total_reviews: totalCount,
+        average_rating: totalAverage ?? 0,
         rating_distribution: {}, // Not provided by summary endpoint
       };
     } catch (error) {
