@@ -131,12 +131,12 @@ async def tour(tours_agency, db_session: AsyncSession):
 # ========== Reservation Requirement Tests ==========
 
 @pytest.mark.asyncio
-async def test_create_restaurant_review_without_reservation_fails(
+async def test_create_restaurant_review_without_reservation_succeeds_as_unverified(
     client: AsyncClient,
     tourist_with_token,
     restaurant,
 ):
-    """Test that creating a restaurant review WITHOUT a reservation fails."""
+    """Test that creating a restaurant review WITHOUT a reservation succeeds but is unverified."""
     token = tourist_with_token["token"]
 
     review_data = {
@@ -152,17 +152,19 @@ async def test_create_restaurant_review_without_reservation_fails(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 400
-    assert "Debes tener una reserva" in response.json()["detail"]
+    assert response.status_code == 201
+    data = response.json()
+    assert data["is_verified"] is False
+    assert data["rating"] == 5
 
 
 @pytest.mark.asyncio
-async def test_create_tour_review_without_reservation_fails(
+async def test_create_tour_review_without_reservation_succeeds_as_unverified(
     client: AsyncClient,
     tourist_with_token,
     tour,
 ):
-    """Test that creating a tour review WITHOUT a reservation fails."""
+    """Test that creating a tour review WITHOUT a reservation succeeds but is unverified."""
     token = tourist_with_token["token"]
 
     review_data = {
@@ -178,8 +180,10 @@ async def test_create_tour_review_without_reservation_fails(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 400
-    assert "Debes tener una reserva" in response.json()["detail"]
+    assert response.status_code == 201
+    data = response.json()
+    assert data["is_verified"] is False
+    assert data["rating"] == 5
 
 
 # ========== Verification Based on Date Tests ==========
