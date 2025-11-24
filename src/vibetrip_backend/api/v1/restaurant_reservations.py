@@ -25,8 +25,20 @@ from vibetrip_backend.core.mailer import (
     create_reservation_email_html,
     create_cancellation_email_html,
 )
+from vibetrip_backend.models.gamification_points import GamificationPointsUsed
+from decimal import Decimal
 
 router = APIRouter()
+
+
+def get_discount_percentage(points_used: GamificationPointsUsed) -> float:
+    """Get discount percentage based on points used."""
+    discount_map = {
+        GamificationPointsUsed.TIER_1: 0.10,  # 10% discount
+        GamificationPointsUsed.TIER_2: 0.20,  # 20% discount
+        GamificationPointsUsed.TIER_3: 0.30,  # 30% discount
+    }
+    return discount_map.get(points_used, 0.0)
 
 
 @router.get(
@@ -280,6 +292,40 @@ async def create_restaurant_reservation(
         # Update slot capacity
         slot.current_capacity -= reservation_in.attendees
 
+        # Handle gamification points usage and calculate final price
+        base_price = Decimal("1.0")  # Restaurant reservations cost 1 dollar
+        points_to_use = 0
+        final_price = base_price
+        
+        if reservation_in.gamification_points_used is not None:
+            # Get tourist from current session to ensure we have latest points
+            result = await db.execute(
+                select(Tourist).where(Tourist.id == current_tourist.id)
+            )
+            tourist = result.scalar_one()
+            
+            points_to_use = reservation_in.gamification_points_used.value
+            
+            # Check if tourist has enough points (handle None as 0)
+            tourist_points = tourist.gamification_points or 0
+            if tourist_points < points_to_use:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"No tienes suficientes puntos de gamificación. Tienes {tourist_points}, necesitas {points_to_use}",
+                )
+            
+            # Calculate discount and final price
+            discount_percentage = get_discount_percentage(reservation_in.gamification_points_used)
+            discount_amount = base_price * Decimal(str(discount_percentage))
+            final_price = base_price - discount_amount
+            
+            # Ensure final price is not negative
+            if final_price < 0:
+                final_price = Decimal("0.0")
+            
+            # Deduct points from tourist
+            tourist.gamification_points = tourist_points - points_to_use
+
         # Generate unique verification code
         verification_code = await generate_unique_verification_code(db)
 
@@ -299,6 +345,8 @@ async def create_restaurant_reservation(
             special_requests=reservation_in.special_requests,
             # Verification code
             verification_code=verification_code,
+            # Final price after discount
+            final_price=final_price,
         )
 
         db.add(new_reservation)
@@ -351,6 +399,7 @@ async def create_restaurant_reservation(
             "message": "Reserva creada exitosamente",
             "reservation_id": new_reservation.id,
             "verification_code": verification_code,
+            "total_price": float(final_price),
         }
 
     except HTTPException:
@@ -834,8 +883,8 @@ async def verify_restaurant_reservation(
             tourist = result.scalar_one_or_none()
             
             if tourist:
-                # Calculate total price paid: restaurant reservations cost 1 dollar (implicit)
-                total_price_dollars = 1.0
+                # Use the final_price from the reservation (already includes discount if any)
+                total_price_dollars = float(reservation.final_price)
                 
                 # Calculate points: 10 points per dollar paid
                 points_to_award = int(total_price_dollars * 10)
