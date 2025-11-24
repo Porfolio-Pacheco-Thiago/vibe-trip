@@ -18,6 +18,7 @@ class TouristOut(BaseModel):
     email: EmailStr
     first_name: str
     last_name: str
+    gamification_points: int
 
 class ReservationOut(BaseModel):
     reservation_id: int
