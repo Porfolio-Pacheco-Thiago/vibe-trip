@@ -42,32 +42,26 @@ def upgrade() -> None:
     # Update existing tour reservations if any exist
     # Calculate final_price from tour.price * attendees for existing records
     connection = op.get_bind()
-    # This works for both PostgreSQL and SQLite
-    try:
-        if connection.dialect.name == 'postgresql':
+    
+    # Only update if we're using PostgreSQL and there are existing reservations
+    if connection.dialect.name == 'postgresql':
+        # Check if there are any tour_reservations to update
+        result = connection.execute(text("SELECT COUNT(*) FROM tour_reservation"))
+        count = result.scalar()
+        
+        if count > 0:
+            # Update existing tour reservations with calculated final_price
+            # Use COALESCE to handle cases where tour might not exist
             connection.execute(text("""
                 UPDATE tour_reservation 
-                SET final_price = (
-                    SELECT (tours.price * tour_reservation.attendees)::numeric(10,2)
-                    FROM tours 
-                    WHERE tours.id = tour_reservation.tour_id
+                SET final_price = COALESCE(
+                    (SELECT (tours.price * tour_reservation.attendees)::numeric(10,2)
+                     FROM tours 
+                     WHERE tours.id = tour_reservation.tour_id),
+                    0.0::numeric(10,2)
                 )
                 WHERE final_price = 0.0
             """))
-        else:
-            # SQLite compatible version
-            connection.execute(text("""
-                UPDATE tour_reservation 
-                SET final_price = (
-                    SELECT CAST(tours.price * tour_reservation.attendees AS NUMERIC(10,2))
-                    FROM tours 
-                    WHERE tours.id = tour_reservation.tour_id
-                )
-                WHERE final_price = 0.0
-            """))
-    except Exception:
-        # If update fails, that's okay - new reservations will have correct values
-        pass
     
     # Note: verification_code columns are already NOT NULL in the models
     # The autogenerate detected them but SQLite doesn't support ALTER COLUMN for nullable changes
