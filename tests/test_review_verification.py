@@ -200,7 +200,7 @@ async def test_past_reservation_creates_verified_review(
     token = tourist_with_token["token"]
     tourist = tourist_with_token["tourist"]
 
-    # Create a past reservation
+    # Create a past reservation verified by owner
     yesterday = date.today() - timedelta(days=1)
     code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
@@ -215,6 +215,7 @@ async def test_past_reservation_creates_verified_review(
         email="tourist@example.com",
         phone="+1234567890",
         verification_code=code,
+        verificated=True,  # Owner confirmed attendance
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -316,7 +317,7 @@ async def test_multiple_reviews_with_different_reservations(
     token = tourist_with_token["token"]
     tourist = tourist_with_token["tourist"]
 
-    # Create 3 past reservations
+    # Create 3 past reservations verified by owner
     yesterday = date.today() - timedelta(days=1)
     two_days_ago = date.today() - timedelta(days=2)
     three_days_ago = date.today() - timedelta(days=3)
@@ -336,6 +337,7 @@ async def test_multiple_reviews_with_different_reservations(
             email="tourist@example.com",
             phone="+1234567890",
             verification_code=code,
+            verificated=True,  # Owner confirmed attendance
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -459,6 +461,8 @@ async def test_restaurant_reviews_summary(
     reservations = []
     for day in [yesterday, two_days_ago, tomorrow]:
         code = await generate_test_verification_code(db_session)
+        # Past reservations are verified by owner, future ones are not
+        is_past = day < date.today()
         reservation = RestaurantReservation(
             user_id=tourist.id,
             restaurant_id=restaurant.id,
@@ -471,6 +475,7 @@ async def test_restaurant_reviews_summary(
             email="tourist@example.com",
             phone="+1234567890",
             verification_code=code,
+            verificated=is_past,  # Owner confirmed attendance for past reservations
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -522,7 +527,7 @@ async def test_tour_reviews_summary(
     token = tourist_with_token["token"]
     tourist = tourist_with_token["tourist"]
 
-    # Create 3 past reservations (all verified)
+    # Create 3 past reservations (all verified by owner)
     days = [
         date.today() - timedelta(days=1),
         date.today() - timedelta(days=2),
@@ -544,6 +549,7 @@ async def test_tour_reviews_summary(
             email="tourist@example.com",
             phone="+1234567890",
             verification_code=code,
+            verificated=True,  # Owner confirmed attendance
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -607,6 +613,8 @@ async def test_filter_verified_only_reviews(
     reservations = []
     for day in days:
         code = await generate_test_verification_code(db_session)
+        # Past reservations are verified by owner, future ones are not
+        is_past = day < date.today()
         reservation = RestaurantReservation(
             user_id=tourist.id,
             restaurant_id=restaurant.id,
@@ -619,6 +627,7 @@ async def test_filter_verified_only_reviews(
             email="tourist@example.com",
             phone="+1234567890",
             verification_code=code,
+            verificated=is_past,  # Owner confirmed attendance for past reservations
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -674,7 +683,7 @@ async def test_score_update_on_review_deletion(
     token = tourist_with_token["token"]
     tourist = tourist_with_token["tourist"]
 
-    # Create 2 past reservations
+    # Create 2 past reservations verified by owner
     yesterday = date.today() - timedelta(days=1)
     two_days_ago = date.today() - timedelta(days=2)
 
@@ -693,6 +702,7 @@ async def test_score_update_on_review_deletion(
             email="tourist@example.com",
             phone="+1234567890",
             verification_code=code,
+            verificated=True,  # Owner confirmed attendance
         )
         db_session.add(reservation)
         reservations.append(reservation)

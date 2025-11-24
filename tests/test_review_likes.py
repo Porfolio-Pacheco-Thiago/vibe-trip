@@ -100,7 +100,7 @@ async def restaurant(owner_with_token, db_session: AsyncSession):
 async def past_restaurant_reservation(
     tourist_with_token, restaurant, db_session: AsyncSession
 ):
-    """Create a past restaurant reservation."""
+    """Create a past restaurant reservation that has been verified by the owner."""
     tourist = tourist_with_token["tourist"]
     yesterday = date.today() - timedelta(days=1)
     code = await generate_test_verification_code(db_session)
@@ -116,6 +116,7 @@ async def past_restaurant_reservation(
         email="tourist@example.com",
         phone="+1234567890",
         verification_code=code,
+        verificated=True,  # Owner confirmed attendance
     )
     db_session.add(reservation)
     await db_session.commit()

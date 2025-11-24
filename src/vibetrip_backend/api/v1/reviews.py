@@ -72,32 +72,46 @@ def _reservation_datetime_passed(reservation_date_col, reservation_time_col):
 
 def _compute_is_verified(review: Review) -> bool:
     """
-    Compute if a review should be verified based on reservation date.
+    Compute if a review should be verified based on reservation conditions.
 
-    A review is verified when the reservation date has passed.
-    Reviews without a linked reservation are considered non-verified.
-    
+    A review is verified when ALL of the following conditions are met:
+    1. It has a linked reservation
+    2. The reservation date has passed
+    3. The reservation has been confirmed by the owner (verificated = True)
+
+    Reviews without a linked reservation are always non-verified.
+
     Args:
         review: The Review object to check.
-    
+
     Returns:
-        bool: True if the review is verified (reservation date has passed), False otherwise.
+        bool: True if the review is verified, False otherwise.
     """
     if review.restaurant_reservation:
+        reservation = review.restaurant_reservation
         reservation_datetime = datetime.combine(
-            review.restaurant_reservation.reservation_date,
-            review.restaurant_reservation.reservation_time,
+            reservation.reservation_date,
+            reservation.reservation_time,
             tzinfo=timezone.utc
         )
-        return reservation_datetime < datetime.now(timezone.utc)
+        # Verified only if: date passed AND owner confirmed attendance
+        return (
+            reservation_datetime < datetime.now(timezone.utc)
+            and reservation.verificated
+        )
     elif review.tour_reservation:
+        reservation = review.tour_reservation
         reservation_datetime = datetime.combine(
-            review.tour_reservation.reservation_date,
-            review.tour_reservation.reservation_time,
+            reservation.reservation_date,
+            reservation.reservation_time,
             tzinfo=timezone.utc
         )
-        return reservation_datetime < datetime.now(timezone.utc)
-    
+        # Verified only if: date passed AND owner confirmed attendance
+        return (
+            reservation_datetime < datetime.now(timezone.utc)
+            and reservation.verificated
+        )
+
     # Reviews without a reservation are considered non-verified
     return False
 
@@ -212,7 +226,7 @@ async def _update_restaurant_scores(
     # Always recalculate counts and scores from scratch by checking reservation dates
     # This ensures accuracy when reviews transition from unverified to verified
 
-    # Calculate verified score and count (where reservation date has passed)
+    # Calculate verified score and count (where reservation date has passed AND owner confirmed)
     verified_result = await db.execute(
         select(
             func.avg(Review.rating),
@@ -225,7 +239,8 @@ async def _update_restaurant_scores(
             _reservation_datetime_passed(
                 RestaurantReservation.reservation_date,
                 RestaurantReservation.reservation_time
-            )
+            ),
+            RestaurantReservation.verificated == True
         )
     )
     verified_score, verified_count = verified_result.one()
@@ -263,7 +278,7 @@ async def _update_tour_scores(
     # Always recalculate counts and scores from scratch by checking reservation dates
     # This ensures accuracy when reviews transition from unverified to verified
 
-    # Calculate verified score and count (where reservation date has passed)
+    # Calculate verified score and count (where reservation date has passed AND owner confirmed)
     verified_result = await db.execute(
         select(
             func.avg(Review.rating),
@@ -276,7 +291,8 @@ async def _update_tour_scores(
             _reservation_datetime_passed(
                 TourReservation.reservation_date,
                 TourReservation.reservation_time
-            )
+            ),
+            TourReservation.verificated == True
         )
     )
     verified_score, verified_count = verified_result.one()
@@ -394,8 +410,10 @@ async def create_restaurant_review(
     Requirements:
     - Must be a logged-in tourist
     - Reservation is optional but recommended
-    - Reviews with a linked reservation are verified if the reservation date has passed
-    - Reviews without a linked reservation are considered non-verified
+    - Reviews with a linked reservation are verified if:
+      1. The reservation date has passed
+      2. The owner has confirmed attendance (verificated = True)
+    - Reviews without a linked reservation are always non-verified
     """
     # Check if restaurant exists
     result = await db.execute(
@@ -491,8 +509,10 @@ async def create_tour_review(
     Requirements:
     - Must be a logged-in tourist
     - Reservation is optional but recommended
-    - Reviews with a linked reservation are verified if the reservation date has passed
-    - Reviews without a linked reservation are considered non-verified
+    - Reviews with a linked reservation are verified if:
+      1. The reservation date has passed
+      2. The owner has confirmed attendance (verificated = True)
+    - Reviews without a linked reservation are always non-verified
     """
     # Check if tour exists
     result = await db.execute(select(Tour).where(Tour.id == tour_id))
@@ -621,12 +641,13 @@ async def list_restaurant_reviews(
         query = query.where(Review.rating >= min_rating)
 
     if verified_only:
-        # Filter for verified reviews (where reservation date has passed)
+        # Filter for verified reviews (where reservation date has passed AND owner confirmed)
         query = query.join(Review.restaurant_reservation).where(
             _reservation_datetime_passed(
                 RestaurantReservation.reservation_date,
                 RestaurantReservation.reservation_time
-            )
+            ),
+            RestaurantReservation.verificated == True
         )
     
     # Apply sorting
@@ -701,12 +722,13 @@ async def list_tour_reviews(
         query = query.where(Review.rating >= min_rating)
 
     if verified_only:
-        # Filter for verified reviews (where reservation date has passed)
+        # Filter for verified reviews (where reservation date has passed AND owner confirmed)
         query = query.join(Review.tour_reservation).where(
             _reservation_datetime_passed(
                 TourReservation.reservation_date,
                 TourReservation.reservation_time
-            )
+            ),
+            TourReservation.verificated == True
         )
 
     # Apply sorting
@@ -762,7 +784,7 @@ async def get_restaurant_reviews_summary(
             detail="Restaurante no encontrado",
         )
 
-    # Calculate verified average rating and count (where reservation date has passed)
+    # Calculate verified average rating and count (where reservation date has passed AND owner confirmed)
     verified_result = await db.execute(
         select(
             func.avg(Review.rating),
@@ -775,7 +797,8 @@ async def get_restaurant_reviews_summary(
             _reservation_datetime_passed(
                 RestaurantReservation.reservation_date,
                 RestaurantReservation.reservation_time
-            )
+            ),
+            RestaurantReservation.verificated == True
         )
     )
     verified_avg, verified_count = verified_result.one()
@@ -827,7 +850,7 @@ async def get_tour_reviews_summary(
             detail="Tour no encontrado",
         )
 
-    # Calculate verified average rating and count (where reservation date has passed)
+    # Calculate verified average rating and count (where reservation date has passed AND owner confirmed)
     verified_result = await db.execute(
         select(
             func.avg(Review.rating),
@@ -840,7 +863,8 @@ async def get_tour_reviews_summary(
             _reservation_datetime_passed(
                 TourReservation.reservation_date,
                 TourReservation.reservation_time
-            )
+            ),
+            TourReservation.verificated == True
         )
     )
     verified_avg, verified_count = verified_result.one()

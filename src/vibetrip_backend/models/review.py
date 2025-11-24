@@ -28,8 +28,12 @@ class Review(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False)  # max 10k chars validated in schema
     rating: Mapped[int] = mapped_column(Integer, nullable=False)  # 1-5
 
-    # Note: is_verified is computed dynamically based on reservation date (not stored)
-    # A review is verified when the reservation date has passed
+    # Note: is_verified is computed dynamically (not stored)
+    # A review is verified when ALL conditions are met:
+    # 1. Has a linked reservation
+    # 2. The reservation date has passed
+    # 3. The reservation has been confirmed by the owner (verificated = True)
+    # Reviews without a reservation are always non-verified
 
     # Foreign keys - one of restaurant_id or tour_id must be set
     tourist_id: Mapped[int] = mapped_column(ForeignKey("tourists.id", ondelete="CASCADE"), nullable=False, index=True)

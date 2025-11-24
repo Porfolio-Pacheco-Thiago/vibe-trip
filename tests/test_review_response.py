@@ -9,6 +9,7 @@ from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.review import Review
 from vibetrip_backend.models.tourist import Tourist
+from tests.conftest import generate_test_verification_code
 
 @pytest.mark.asyncio
 async def test_create_review_response_success(
@@ -52,6 +53,7 @@ async def test_create_review_response_success(
     await db_session.refresh(tourist)
 
     # 4. Create Reservation
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         restaurant_id=restaurant.id,
         user_id=tourist.id,
@@ -63,7 +65,8 @@ async def test_create_review_response_success(
         last_name="Last",
         email="t@t.com",
         phone="1234567890",
-        status="confirmed"
+        status="confirmed",
+        verification_code=code
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -133,11 +136,13 @@ async def test_create_review_response_wrong_owner(
     await db_session.commit()
     await db_session.refresh(tourist)
     
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         restaurant_id=restaurant.id, user_id=tourist.id, reservation_date=date(2023,1,1),
         reservation_time=time(12,0), attendees=2, reservation_duration=60,
         first_name="First", last_name="Last", email="t@t.com", phone="1234567890",
-        status="confirmed"
+        status="confirmed",
+        verification_code=code
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -188,11 +193,13 @@ async def test_create_review_response_duplicate(
     await db_session.commit()
     await db_session.refresh(tourist)
     
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         restaurant_id=restaurant.id, user_id=tourist.id, reservation_date=date(2023,1,1),
         reservation_time=time(12,0), attendees=2, reservation_duration=60,
         first_name="First", last_name="Last", email="t@t.com", phone="1234567890",
-        status="confirmed"
+        status="confirmed",
+        verification_code=code
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -250,11 +257,13 @@ async def test_create_review_response_empty_text(
     await db_session.commit()
     await db_session.refresh(tourist)
     
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         restaurant_id=restaurant.id, user_id=tourist.id, reservation_date=date(2023,1,1),
         reservation_time=time(12,0), attendees=2, reservation_duration=60,
         first_name="First", last_name="Last", email="t@t.com", phone="1234567890",
-        status="confirmed"
+        status="confirmed",
+        verification_code=code
     )
     db_session.add(reservation)
     await db_session.commit()
