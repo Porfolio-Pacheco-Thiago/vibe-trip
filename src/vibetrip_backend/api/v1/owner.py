@@ -43,12 +43,12 @@ def _validate_name(name: str) -> None:
     """Validate owner name."""
     if len(name.strip()) == 0:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="El nombre no puede estar vacío",
         )
     if len(name) > 150:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="El nombre no debe exceder 150 caracteres",
         )
 
@@ -58,7 +58,7 @@ def _validate_contact_phone(phone: str) -> None:
     digits_only = re.sub(r"\D", "", phone)
     if len(digits_only) < 10:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="El número de teléfono debe tener al menos 10 dígitos",
         )
 
@@ -68,7 +68,7 @@ def _validate_website(website: str) -> None:
     url_pattern = r"^https?://.+\..+"
     if not re.match(url_pattern, website):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="El sitio web debe ser una URL válida",
         )
 
@@ -89,7 +89,7 @@ def _validate_and_parse_social_networks(social_networks_json: str) -> List[str]:
         networks = json.loads(social_networks_json)
     except json.JSONDecodeError:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="social_networks debe ser un JSON válido",
         )
 
@@ -97,7 +97,7 @@ def _validate_and_parse_social_networks(social_networks_json: str) -> List[str]:
     for url in networks:
         if not re.match(url_pattern, url):
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"'{url}' no es una URL válida",
             )
 

@@ -19,6 +19,7 @@ from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.tours_agency import ToursAgency
+from tests.conftest import generate_test_verification_code
 
 
 @pytest_asyncio.fixture
@@ -134,6 +135,7 @@ async def past_restaurant_reservation(
     """Create a past restaurant reservation."""
     tourist = tourist_with_token["tourist"]
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -145,6 +147,7 @@ async def past_restaurant_reservation(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -159,6 +162,7 @@ async def future_restaurant_reservation(
     """Create a future restaurant reservation."""
     tourist = tourist_with_token["tourist"]
     tomorrow = date.today() + timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -170,6 +174,7 @@ async def future_restaurant_reservation(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -184,6 +189,7 @@ async def another_tourist_restaurant_reservation(
     """Create a restaurant reservation belonging to another tourist."""
     tourist = another_tourist_with_token["tourist"]
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -195,6 +201,7 @@ async def another_tourist_restaurant_reservation(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -281,6 +288,7 @@ async def past_tour_reservation(
     """Create a past tour reservation."""
     tourist = tourist_with_token["tourist"]
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -292,6 +300,7 @@ async def past_tour_reservation(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -306,6 +315,7 @@ async def future_tour_reservation(
     """Create a future tour reservation."""
     tourist = tourist_with_token["tourist"]
     tomorrow = date.today() + timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -317,6 +327,7 @@ async def future_tour_reservation(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -331,6 +342,7 @@ async def another_tourist_tour_reservation(
     """Create a tour reservation belonging to another tourist."""
     tourist = another_tourist_with_token["tourist"]
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -342,6 +354,7 @@ async def another_tourist_tour_reservation(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -670,6 +683,7 @@ async def test_create_restaurant_review_with_wrong_restaurant_reservation(
     # Create a reservation for another restaurant
     tourist = tourist_with_token["tourist"]
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     wrong_reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=another_restaurant.id,
@@ -681,6 +695,7 @@ async def test_create_restaurant_review_with_wrong_restaurant_reservation(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(wrong_reservation)
     await db_session.commit()
@@ -952,6 +967,7 @@ async def test_create_tour_review_with_wrong_tour_reservation(
     # Create a reservation for another tour
     tourist = tourist_with_token["tourist"]
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     wrong_reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=another_tour.id,
@@ -963,6 +979,7 @@ async def test_create_tour_review_with_wrong_tour_reservation(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(wrong_reservation)
     await db_session.commit()

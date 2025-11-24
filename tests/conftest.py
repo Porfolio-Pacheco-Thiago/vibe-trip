@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine, async_sess
 from vibetrip_backend.main import app
 from vibetrip_backend.db.base import Base
 from vibetrip_backend.db.session import get_session
+from vibetrip_backend.core.code_generator import generate_unique_verification_code
 import vibetrip_backend.models  # Import all models to register them with SQLAlchemy
 
 
@@ -69,3 +70,8 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
         yield test_client
 
     app.dependency_overrides.clear()
+
+
+async def generate_test_verification_code(session: AsyncSession) -> str:
+    """Helper function to generate a unique verification code for tests."""
+    return await generate_unique_verification_code(session)

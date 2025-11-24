@@ -1,7 +1,7 @@
 from datetime import date, datetime, time
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 from vibetrip_backend.models.reservation_status import ReservationStatus
 
@@ -21,8 +21,7 @@ class TourReservationBase(BaseModel):
     phone: str = Field(min_length=1, max_length=50)
     special_requests: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TourReservationBaseOut(BaseModel):
@@ -43,6 +42,12 @@ class TourReservationBaseOut(BaseModel):
     review_id: Optional[int] = None
     status: ReservationStatus
     cancelled_at: Optional[datetime] = None
+    verificated: bool = False
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TourReservationVerify(BaseModel):
+    """Schema for verifying a tour reservation."""
+    
+    verification_code: str = Field(min_length=6, max_length=6, description="6-character alphanumeric verification code")

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Optional, Union
 
 import jwt
@@ -32,7 +32,7 @@ def create_access_token(
     role: 'tourist' | 'owner'
     extra: claims adicionales
     """
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc)
     payload: Dict[str, Any] = {
         "sub": sub,
         "exp": now + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),

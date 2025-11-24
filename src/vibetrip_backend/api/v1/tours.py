@@ -1,4 +1,4 @@
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import List, Optional
 import math
 
@@ -629,7 +629,7 @@ async def create_tour_availability(
     
     # 🧩 Generar automáticamente los TourSlot para los próximos 7 días
     days_ahead = 7
-    today = datetime.utcnow().date()
+    today = datetime.now(timezone.utc).date()
 
     # Mapear días de la semana a los campos del modelo
     day_map = {
@@ -756,7 +756,7 @@ async def update_tour_availability(
     
     from datetime import datetime, timedelta
 
-    today = datetime.utcnow().date()
+    today = datetime.now(timezone.utc).date()
 
     # Borrar todos los slots futuros (sin tocar los del pasado)
     await db.execute(

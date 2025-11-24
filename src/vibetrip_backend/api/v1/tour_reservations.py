@@ -1,5 +1,5 @@
 from typing import List
-from datetime import date, timedelta, datetime
+from datetime import date, timedelta, datetime, timezone
 import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -12,6 +12,7 @@ from vibetrip_backend.models.reservation_status import ReservationStatus
 from vibetrip_backend.schemas.tour_reservations import (
     TourReservationBase,
     TourReservationBaseOut,
+    TourReservationVerify,
 )
 from vibetrip_backend.core.security import get_current_tourist, get_current_owner
 from vibetrip_backend.models.tourist import Tourist
@@ -405,7 +406,7 @@ async def cancel_tour_reservation(
 
         # Cancel the reservation
         reservation.status = ReservationStatus.CANCELLED
-        reservation.cancelled_at = datetime.utcnow()
+        reservation.cancelled_at = datetime.now(timezone.utc)
 
         # Restore slot capacity only if slot exists and matches reservation duration
         # (availability might have changed since reservation was made)
@@ -539,7 +540,7 @@ async def cancel_tour_reservation_by_owner(
 
         # Cancel the reservation (no 24-hour rule for owners)
         reservation.status = ReservationStatus.CANCELLED
-        reservation.cancelled_at = datetime.utcnow()
+        reservation.cancelled_at = datetime.now(timezone.utc)
 
         # Restore slot capacity only if slot exists and matches reservation duration
         slot_result = await db.execute(
@@ -668,4 +669,152 @@ async def get_my_tour_reservations(
         await db.rollback()
         raise HTTPException(
             status_code=500, detail=f"Error al obtener reservas: {str(e)}"
+        )
+
+
+@router.get(
+    "/reservations/{reservation_id}/code",
+    status_code=status.HTTP_200_OK,
+)
+async def get_tour_reservation_code(
+    reservation_id: int,
+    current_tourist: Tourist = Depends(get_current_tourist),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get the verification code for a tour reservation.
+    
+    Only the tourist who made the reservation can access this code.
+    """
+    try:
+        # Get the reservation
+        result = await db.execute(
+            select(TourReservation).where(
+                TourReservation.id == reservation_id
+            )
+        )
+        reservation = result.scalar_one_or_none()
+
+        if not reservation:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Reserva no encontrada",
+            )
+
+        # Check authorization - only the tourist who made the reservation can access the code
+        if reservation.tourist_id != current_tourist.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para ver el código de esta reserva",
+            )
+
+        return {
+            "reservation_id": reservation.id,
+            "verification_code": reservation.verification_code,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=500, detail=f"Error al obtener código de reserva: {str(e)}"
+        )
+
+
+@router.post(
+    "/reservations/{tour_id}/{reservation_id}/verify",
+    status_code=status.HTTP_200_OK,
+)
+async def verify_tour_reservation(
+    tour_id: int,
+    reservation_id: int,
+    verify_data: TourReservationVerify,
+    current_owner: Owner = Depends(get_current_owner),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Verify a tour reservation using a verification code.
+    
+    Rules:
+    - Only the owner of the tour agency that owns the tour can verify reservations
+    - If the code is correct, the reservation is marked as verificated
+    - If the code is incorrect, an error is returned and the reservation remains untouched
+    - Verification is idempotent: if already verified and wrong code is passed, reservation stays verified
+    """
+    try:
+        # Verify that tour exists and owner owns it
+        result = await db.execute(select(Tour).where(Tour.id == tour_id))
+        tour = result.scalar_one_or_none()
+
+        if not tour:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Tour no encontrado",
+            )
+
+        # Verify owner owns the tour agency
+        result = await db.execute(
+            select(ToursAgency).where(ToursAgency.id == tour.agency_id)
+        )
+        tour_agency = result.scalar_one_or_none()
+
+        if not tour_agency or tour_agency.owner_id != current_owner.id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permiso para verificar reservas de este tour",
+            )
+
+        # Get the reservation
+        result = await db.execute(
+            select(TourReservation).where(
+                TourReservation.id == reservation_id,
+                TourReservation.tour_id == tour_id,
+            )
+        )
+        reservation = result.scalar_one_or_none()
+
+        if not reservation:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Reserva no encontrada",
+            )
+
+        # Check if reservation date is in the past
+        reservation_datetime = datetime.combine(
+            reservation.reservation_date, reservation.reservation_time
+        )
+        if reservation_datetime > datetime.now():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Solo se pueden verificar reservas de fechas pasadas",
+            )
+
+        # Check if code is correct (case-insensitive comparison)
+        code_is_correct = reservation.verification_code.upper() == verify_data.verification_code.upper()
+        
+        # If code is incorrect, return error (reservation remains untouched)
+        if not code_is_correct:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Código de verificación incorrecto",
+            )
+        
+        # If code is correct, mark as verificated (idempotent - safe to set even if already true)
+        reservation.verificated = True
+        await db.commit()
+        await db.refresh(reservation)
+
+        return {
+            "message": "Reserva verificada exitosamente",
+            "reservation_id": reservation.id,
+            "verificated": reservation.verificated,
+        }
+
+    except HTTPException:
+        raise
+    except Exception as e:
+        await db.rollback()
+        raise HTTPException(
+            status_code=500, detail=f"Error al verificar reserva: {str(e)}"
         )

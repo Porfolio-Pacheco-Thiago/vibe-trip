@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class RestaurantImageOut(BaseModel):
@@ -14,8 +14,7 @@ class RestaurantImageOut(BaseModel):
     mime_type: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class RestaurantImageUploadResponse(BaseModel):
@@ -29,5 +28,4 @@ class RestaurantImageUploadResponse(BaseModel):
     mime_type: str
     message: str = "Imagen subida exitosamente"
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

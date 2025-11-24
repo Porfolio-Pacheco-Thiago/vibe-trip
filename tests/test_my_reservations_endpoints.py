@@ -18,6 +18,7 @@ from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.tours_agency import ToursAgency
+from tests.conftest import generate_test_verification_code
 
 
 @pytest_asyncio.fixture
@@ -213,6 +214,8 @@ async def test_get_my_restaurant_reservations_success(
     token = tourist_user["token"]
 
     # Create reservations for this tourist at this restaurant
+    code1 = await generate_test_verification_code(db_session)
+    code2 = await generate_test_verification_code(db_session)
     reservation1 = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -225,6 +228,7 @@ async def test_get_my_restaurant_reservations_success(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     reservation2 = RestaurantReservation(
         user_id=tourist.id,
@@ -238,6 +242,7 @@ async def test_get_my_restaurant_reservations_success(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code2,
     )
     db_session.add(reservation1)
     db_session.add(reservation2)
@@ -298,6 +303,8 @@ async def test_get_my_restaurant_reservations_only_mine(
     token = tourist_user["token"]
 
     # Create reservation for current tourist
+    code1 = await generate_test_verification_code(db_session)
+    code2 = await generate_test_verification_code(db_session)
     my_reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -310,6 +317,7 @@ async def test_get_my_restaurant_reservations_only_mine(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     # Create reservation for another tourist
     other_reservation = RestaurantReservation(
@@ -324,6 +332,7 @@ async def test_get_my_restaurant_reservations_only_mine(
         email="another@example.com",
         phone="+0987654321",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code2,
     )
     db_session.add(my_reservation)
     db_session.add(other_reservation)
@@ -356,6 +365,8 @@ async def test_get_my_restaurant_reservations_only_for_this_restaurant(
     token = tourist_user["token"]
 
     # Create reservation for restaurant 1
+    code1 = await generate_test_verification_code(db_session)
+    code2 = await generate_test_verification_code(db_session)
     reservation1 = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -368,6 +379,7 @@ async def test_get_my_restaurant_reservations_only_for_this_restaurant(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     # Create reservation for restaurant 2
     reservation2 = RestaurantReservation(
@@ -382,6 +394,7 @@ async def test_get_my_restaurant_reservations_only_for_this_restaurant(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code2,
     )
     db_session.add(reservation1)
     db_session.add(reservation2)
@@ -410,6 +423,8 @@ async def test_get_my_restaurant_reservations_only_confirmed(
     token = tourist_user["token"]
 
     # Create confirmed reservation
+    code1 = await generate_test_verification_code(db_session)
+    code2 = await generate_test_verification_code(db_session)
     confirmed_reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -422,6 +437,7 @@ async def test_get_my_restaurant_reservations_only_confirmed(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     # Create cancelled reservation
     cancelled_reservation = RestaurantReservation(
@@ -436,6 +452,7 @@ async def test_get_my_restaurant_reservations_only_confirmed(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CANCELLED,
+        verification_code=code2,
     )
     db_session.add(confirmed_reservation)
     db_session.add(cancelled_reservation)
@@ -510,6 +527,8 @@ async def test_get_my_tour_reservations_success(
     token = tourist_user["token"]
 
     # Create reservations for this tourist at this tour
+    code1 = await generate_test_verification_code(db_session)
+    code2 = await generate_test_verification_code(db_session)
     reservation1 = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -522,6 +541,7 @@ async def test_get_my_tour_reservations_success(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     reservation2 = TourReservation(
         tourist_id=tourist.id,
@@ -535,6 +555,7 @@ async def test_get_my_tour_reservations_success(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code2,
     )
     db_session.add(reservation1)
     db_session.add(reservation2)
@@ -595,6 +616,8 @@ async def test_get_my_tour_reservations_only_mine(
     token = tourist_user["token"]
 
     # Create reservation for current tourist
+    code1 = await generate_test_verification_code(db_session)
+    code2 = await generate_test_verification_code(db_session)
     my_reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -607,6 +630,7 @@ async def test_get_my_tour_reservations_only_mine(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     # Create reservation for another tourist
     other_reservation = TourReservation(
@@ -621,6 +645,7 @@ async def test_get_my_tour_reservations_only_mine(
         email="another@example.com",
         phone="+0987654321",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code2,
     )
     db_session.add(my_reservation)
     db_session.add(other_reservation)
@@ -653,6 +678,8 @@ async def test_get_my_tour_reservations_only_for_this_tour(
     token = tourist_user["token"]
 
     # Create reservation for tour 1
+    code1 = await generate_test_verification_code(db_session)
+    code2 = await generate_test_verification_code(db_session)
     reservation1 = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -665,6 +692,7 @@ async def test_get_my_tour_reservations_only_for_this_tour(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     # Create reservation for tour 2
     reservation2 = TourReservation(
@@ -679,6 +707,7 @@ async def test_get_my_tour_reservations_only_for_this_tour(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code2,
     )
     db_session.add(reservation1)
     db_session.add(reservation2)
@@ -707,6 +736,8 @@ async def test_get_my_tour_reservations_only_confirmed(
     token = tourist_user["token"]
 
     # Create confirmed reservation
+    code1 = await generate_test_verification_code(db_session)
+    code2 = await generate_test_verification_code(db_session)
     confirmed_reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -719,6 +750,7 @@ async def test_get_my_tour_reservations_only_confirmed(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     # Create cancelled reservation
     cancelled_reservation = TourReservation(
@@ -733,6 +765,7 @@ async def test_get_my_tour_reservations_only_confirmed(
         email="tourist@example.com",
         phone="+1234567890",
         status=ReservationStatus.CANCELLED,
+        verification_code=code2,
     )
     db_session.add(confirmed_reservation)
     db_session.add(cancelled_reservation)

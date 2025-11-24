@@ -12,6 +12,7 @@ from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.tourist import Tourist
+from tests.conftest import generate_test_verification_code
 
 
 @pytest_asyncio.fixture
@@ -102,6 +103,7 @@ async def past_restaurant_reservation(
     """Create a past restaurant reservation."""
     tourist = tourist_with_token["tourist"]
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -113,6 +115,7 @@ async def past_restaurant_reservation(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -127,6 +130,7 @@ async def another_tourist_reservation(
     """Create a past restaurant reservation for another tourist."""
     tourist = another_tourist_with_token["tourist"]
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -138,6 +142,7 @@ async def another_tourist_reservation(
         last_name="Tourist",
         email="another_tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()

@@ -1,6 +1,6 @@
 from datetime import time
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, ConfigDict
 
 
 class DaySchedule(BaseModel):
@@ -15,7 +15,7 @@ class DaySchedule(BaseModel):
     opening_hour: int = Field(..., ge=0, le=23, description="Opening hour (0-23, whole hours only)", examples=[9])
     closing_hour: int = Field(..., ge=0, le=23, description="Closing hour (0-23, whole hours only)", examples=[18])
     
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True)
 
     @field_validator("closing_hour", mode="after")
     @classmethod
@@ -91,8 +91,7 @@ class RestaurantAvailabilityOut(RestaurantAvailabilityBase):
     """Schema for restaurant availability response."""
     restaurant_id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # Schemas for tour availability management (reusing DaySchedule)
@@ -158,5 +157,4 @@ class TourAvailabilityOut(TourAvailabilityBase):
     """Schema for tour availability response."""
     tour_id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

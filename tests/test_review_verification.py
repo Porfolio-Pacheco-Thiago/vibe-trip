@@ -16,6 +16,7 @@ from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.tours_agency import ToursAgency
+from tests.conftest import generate_test_verification_code
 
 
 @pytest_asyncio.fixture
@@ -201,6 +202,7 @@ async def test_past_reservation_creates_verified_review(
 
     # Create a past reservation
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -212,6 +214,7 @@ async def test_past_reservation_creates_verified_review(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -256,6 +259,7 @@ async def test_future_reservation_creates_unverified_review(
 
     # Create a future reservation
     tomorrow = date.today() + timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -267,6 +271,7 @@ async def test_future_reservation_creates_unverified_review(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -318,6 +323,7 @@ async def test_multiple_reviews_with_different_reservations(
 
     reservations = []
     for day in [yesterday, two_days_ago, three_days_ago]:
+        code = await generate_test_verification_code(db_session)
         reservation = RestaurantReservation(
             user_id=tourist.id,
             restaurant_id=restaurant.id,
@@ -329,6 +335,7 @@ async def test_multiple_reviews_with_different_reservations(
             last_name="Tourist",
             email="tourist@example.com",
             phone="+1234567890",
+            verification_code=code,
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -380,6 +387,7 @@ async def test_one_review_per_reservation_constraint(
 
     # Create one reservation
     yesterday = date.today() - timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -391,6 +399,7 @@ async def test_one_review_per_reservation_constraint(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -449,6 +458,7 @@ async def test_restaurant_reviews_summary(
 
     reservations = []
     for day in [yesterday, two_days_ago, tomorrow]:
+        code = await generate_test_verification_code(db_session)
         reservation = RestaurantReservation(
             user_id=tourist.id,
             restaurant_id=restaurant.id,
@@ -460,6 +470,7 @@ async def test_restaurant_reviews_summary(
             last_name="Tourist",
             email="tourist@example.com",
             phone="+1234567890",
+            verification_code=code,
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -520,6 +531,7 @@ async def test_tour_reviews_summary(
 
     reservations = []
     for day in days:
+        code = await generate_test_verification_code(db_session)
         reservation = TourReservation(
             tourist_id=tourist.id,
             tour_id=tour.id,
@@ -531,6 +543,7 @@ async def test_tour_reviews_summary(
             last_name="Tourist",
             email="tourist@example.com",
             phone="+1234567890",
+            verification_code=code,
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -593,6 +606,7 @@ async def test_filter_verified_only_reviews(
 
     reservations = []
     for day in days:
+        code = await generate_test_verification_code(db_session)
         reservation = RestaurantReservation(
             user_id=tourist.id,
             restaurant_id=restaurant.id,
@@ -604,6 +618,7 @@ async def test_filter_verified_only_reviews(
             last_name="Tourist",
             email="tourist@example.com",
             phone="+1234567890",
+            verification_code=code,
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -665,6 +680,7 @@ async def test_score_update_on_review_deletion(
 
     reservations = []
     for day in [yesterday, two_days_ago]:
+        code = await generate_test_verification_code(db_session)
         reservation = RestaurantReservation(
             user_id=tourist.id,
             restaurant_id=restaurant.id,
@@ -676,6 +692,7 @@ async def test_score_update_on_review_deletion(
             last_name="Tourist",
             email="tourist@example.com",
             phone="+1234567890",
+            verification_code=code,
         )
         db_session.add(reservation)
         reservations.append(reservation)

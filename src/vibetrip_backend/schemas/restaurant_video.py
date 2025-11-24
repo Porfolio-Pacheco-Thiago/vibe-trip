@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 
 class RestaurantVideoOut(BaseModel):
@@ -15,8 +15,7 @@ class RestaurantVideoOut(BaseModel):
     duration: int
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class RestaurantVideoUploadResponse(BaseModel):
@@ -31,5 +30,4 @@ class RestaurantVideoUploadResponse(BaseModel):
     duration: int
     message: str = "Video subido exitosamente"
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

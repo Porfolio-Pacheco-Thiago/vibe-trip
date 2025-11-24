@@ -17,6 +17,7 @@ from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tour_slot import TourSlot
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.tours_agency import ToursAgency
+from tests.conftest import generate_test_verification_code
 
 
 @pytest_asyncio.fixture
@@ -345,6 +346,7 @@ async def test_get_tour_reservations_success(
     owner_token = owner_user["token"]
 
     # Create a reservation first
+    code = await generate_test_verification_code(db_session)
     reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -356,6 +358,7 @@ async def test_get_tour_reservations_success(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()

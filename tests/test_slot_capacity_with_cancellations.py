@@ -22,6 +22,7 @@ from vibetrip_backend.models.tour_slot import TourSlot
 from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.reservation_status import ReservationStatus
+from tests.conftest import generate_test_verification_code
 
 
 @pytest.mark.asyncio
@@ -114,6 +115,7 @@ async def test_cancelled_tour_reservations_dont_reduce_slot_capacity(
     db_session.add(tour_slot)
     await db_session.commit()
 
+    code1 = await generate_test_verification_code(db_session)
     confirmed_reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -126,6 +128,7 @@ async def test_cancelled_tour_reservations_dont_reduce_slot_capacity(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     db_session.add(confirmed_reservation)
 
@@ -133,6 +136,7 @@ async def test_cancelled_tour_reservations_dont_reduce_slot_capacity(
     tour_slot.current_capacity -= 5
 
     # Create a cancelled reservation (10 attendees - should NOT count)
+    code2 = await generate_test_verification_code(db_session)
     cancelled_reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -145,6 +149,7 @@ async def test_cancelled_tour_reservations_dont_reduce_slot_capacity(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CANCELLED,
+        verification_code=code2,
     )
     db_session.add(cancelled_reservation)
     # Do NOT decrement slot capacity for cancelled reservation
@@ -236,6 +241,7 @@ async def test_cancelled_restaurant_reservations_dont_reduce_slot_capacity(
     db_session.add(restaurant_slot)
     await db_session.commit()
 
+    code1 = await generate_test_verification_code(db_session)
     confirmed_reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -248,6 +254,7 @@ async def test_cancelled_restaurant_reservations_dont_reduce_slot_capacity(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     db_session.add(confirmed_reservation)
 
@@ -255,6 +262,7 @@ async def test_cancelled_restaurant_reservations_dont_reduce_slot_capacity(
     restaurant_slot.current_capacity -= 8
 
     # Create cancelled reservation (12 attendees - should NOT count)
+    code2 = await generate_test_verification_code(db_session)
     cancelled_reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -267,6 +275,7 @@ async def test_cancelled_restaurant_reservations_dont_reduce_slot_capacity(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CANCELLED,
+        verification_code=code2,
     )
     db_session.add(cancelled_reservation)
     # Do NOT decrement slot capacity for cancelled reservation
@@ -375,6 +384,7 @@ async def test_cancelling_reservation_restores_slot_capacity(
     db_session.add(tour_slot)
     await db_session.commit()
 
+    code = await generate_test_verification_code(db_session)
     reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -387,6 +397,7 @@ async def test_cancelling_reservation_restores_slot_capacity(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code,
     )
     db_session.add(reservation)
 
@@ -508,6 +519,7 @@ async def test_cancelling_reservation_with_duration_mismatch_doesnt_restore_capa
     db_session.add(tour_slot)
     await db_session.commit()
 
+    code = await generate_test_verification_code(db_session)
     reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -520,6 +532,7 @@ async def test_cancelling_reservation_with_duration_mismatch_doesnt_restore_capa
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code,
     )
     db_session.add(reservation)
 
@@ -630,6 +643,7 @@ async def test_cancelling_reservation_without_matching_slot_succeeds(
     db_session.add(restaurant_slot)
     await db_session.commit()
 
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -642,6 +656,7 @@ async def test_cancelling_reservation_without_matching_slot_succeeds(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code,
     )
     db_session.add(reservation)
 
@@ -770,6 +785,7 @@ async def test_multiple_reservations_cancellation_affects_slot_correctly(
     await db_session.commit()
 
     # Create first reservation (5 attendees)
+    code1 = await generate_test_verification_code(db_session)
     reservation1 = TourReservation(
         tourist_id=tourist1.id,
         tour_id=tour.id,
@@ -782,11 +798,13 @@ async def test_multiple_reservations_cancellation_affects_slot_correctly(
         email="tourist1@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code1,
     )
     db_session.add(reservation1)
     tour_slot.current_capacity -= 5
 
     # Create second reservation (7 attendees)
+    code2 = await generate_test_verification_code(db_session)
     reservation2 = TourReservation(
         tourist_id=tourist2.id,
         tour_id=tour.id,
@@ -799,6 +817,7 @@ async def test_multiple_reservations_cancellation_affects_slot_correctly(
         email="tourist2@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code2,
     )
     db_session.add(reservation2)
     tour_slot.current_capacity -= 7

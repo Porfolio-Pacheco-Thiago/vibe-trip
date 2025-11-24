@@ -15,6 +15,7 @@ from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHo
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.reservation_status import ReservationStatus
+from tests.conftest import generate_test_verification_code
 
 
 @pytest_asyncio.fixture
@@ -100,6 +101,7 @@ async def future_restaurant_reservation(
 
     # Create reservation 3 days in the future
     future_date = date.today() + timedelta(days=3)
+    code = await generate_test_verification_code(db_session)
 
     reservation = RestaurantReservation(
         user_id=tourist.id,
@@ -113,6 +115,7 @@ async def future_restaurant_reservation(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -157,6 +160,7 @@ async def test_cancel_restaurant_reservation_24_hour_rule_violation(
 
     # Create reservation for tomorrow
     tomorrow = date.today() + timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
 
     reservation = RestaurantReservation(
         user_id=tourist.id,
@@ -170,6 +174,7 @@ async def test_cancel_restaurant_reservation_24_hour_rule_violation(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()

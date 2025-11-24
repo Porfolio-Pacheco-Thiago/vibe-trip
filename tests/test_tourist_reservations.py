@@ -17,6 +17,7 @@ from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.tours_agency import ToursAgency
+from tests.conftest import generate_test_verification_code
 
 
 @pytest_asyncio.fixture
@@ -158,6 +159,7 @@ async def test_get_reservations_restaurant_only(
     token = tourist_user["token"]
 
     # Create a restaurant reservation
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -169,6 +171,7 @@ async def test_get_reservations_restaurant_only(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -201,6 +204,7 @@ async def test_get_reservations_tour_only(
     token = tourist_user["token"]
 
     # Create a tour reservation
+    code = await generate_test_verification_code(db_session)
     reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -212,6 +216,7 @@ async def test_get_reservations_tour_only(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -244,6 +249,7 @@ async def test_get_reservations_mixed(
     token = tourist_user["token"]
 
     # Create a restaurant reservation
+    code1 = await generate_test_verification_code(db_session)
     restaurant_reservation = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -255,10 +261,12 @@ async def test_get_reservations_mixed(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code1,
     )
     db_session.add(restaurant_reservation)
 
     # Create a tour reservation
+    code2 = await generate_test_verification_code(db_session)
     tour_reservation = TourReservation(
         tourist_id=tourist.id,
         tour_id=tour.id,
@@ -270,6 +278,7 @@ async def test_get_reservations_mixed(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code2,
     )
     db_session.add(tour_reservation)
     await db_session.commit()
@@ -313,6 +322,7 @@ async def test_get_reservations_multiple_of_same_type(
     token = tourist_user["token"]
 
     # Create multiple restaurant reservations
+    code1 = await generate_test_verification_code(db_session)
     reservation1 = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -324,7 +334,9 @@ async def test_get_reservations_multiple_of_same_type(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code1,
     )
+    code2 = await generate_test_verification_code(db_session)
     reservation2 = RestaurantReservation(
         user_id=tourist.id,
         restaurant_id=restaurant.id,
@@ -336,6 +348,7 @@ async def test_get_reservations_multiple_of_same_type(
         last_name="Tourist",
         email="tourist@example.com",
         phone="+1234567890",
+        verification_code=code2,
     )
     db_session.add(reservation1)
     db_session.add(reservation2)
@@ -398,6 +411,7 @@ async def test_get_reservations_unauthorized_different_tourist(
     token = tourist_user["token"]
 
     # Create a reservation for another_tourist
+    code = await generate_test_verification_code(db_session)
     reservation = RestaurantReservation(
         user_id=another_tourist.id,
         restaurant_id=restaurant.id,
@@ -409,6 +423,7 @@ async def test_get_reservations_unauthorized_different_tourist(
         last_name="Tourist",
         email="another_tourist@example.com",
         phone="+1234567890",
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()

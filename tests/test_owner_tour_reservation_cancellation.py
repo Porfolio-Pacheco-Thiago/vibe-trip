@@ -17,6 +17,7 @@ from vibetrip_backend.models.tour_slot import TourSlot
 from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.models.tourist import Tourist
 from vibetrip_backend.models.reservation_status import ReservationStatus
+from tests.conftest import generate_test_verification_code
 
 
 @pytest_asyncio.fixture
@@ -157,6 +158,7 @@ async def tour_reservation_tomorrow(
 
     # Create reservation for tomorrow (less than 24 hours - tourist couldn't cancel)
     tomorrow = date.today() + timedelta(days=1)
+    code = await generate_test_verification_code(db_session)
 
     reservation = TourReservation(
         tourist_id=tourist.id,
@@ -170,6 +172,7 @@ async def tour_reservation_tomorrow(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -188,6 +191,7 @@ async def tour_reservation_future(
 
     # Create reservation 7 days in the future
     future_date = date.today() + timedelta(days=7)
+    code = await generate_test_verification_code(db_session)
 
     reservation = TourReservation(
         tourist_id=tourist.id,
@@ -201,6 +205,7 @@ async def tour_reservation_future(
         email="tourist@example.com",
         phone="1234567890",
         status=ReservationStatus.CONFIRMED,
+        verification_code=code,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -499,6 +504,7 @@ async def test_owner_can_cancel_multiple_reservations(
     reservations = []
     for i in range(3):
         future_date = date.today() + timedelta(days=3 + i)
+        code = await generate_test_verification_code(db_session)
         reservation = TourReservation(
             tourist_id=tourist.id,
             tour_id=tour.id,
@@ -511,6 +517,7 @@ async def test_owner_can_cancel_multiple_reservations(
             email="tourist@example.com",
             phone="1234567890",
             status=ReservationStatus.CONFIRMED,
+            verification_code=code,
         )
         db_session.add(reservation)
         reservations.append(reservation)

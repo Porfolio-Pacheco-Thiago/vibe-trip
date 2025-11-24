@@ -10,7 +10,7 @@ from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 
 async def generate_unique_verification_code(session: AsyncSession, max_attempts: int = 20) -> str:
     """
-    Generate a unique 4-character alphanumeric verification code.
+    Generate a unique 6-character alphanumeric verification code.
 
     The code is guaranteed to be unique across both TourReservation and RestaurantReservation tables.
     Uses uppercase letters and digits for better readability (no lowercase to avoid confusion).
@@ -20,15 +20,15 @@ async def generate_unique_verification_code(session: AsyncSession, max_attempts:
         max_attempts: Maximum number of attempts to generate a unique code
 
     Returns:
-        A unique 4-character alphanumeric code
+        A unique 6-character alphanumeric code
 
     Raises:
         ValueError: If unable to generate a unique code after max_attempts
     """
     for attempt in range(max_attempts):
-        # Generate a 4-character code using uppercase letters and digits
+        # Generate a 6-character code using uppercase letters and digits
         # Using uppercase only makes it easier to read and communicate
-        code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
+        code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
 
         # Check if code exists in either TourReservation or RestaurantReservation
         tour_result = await session.execute(
@@ -51,14 +51,14 @@ async def generate_unique_verification_code(session: AsyncSession, max_attempts:
 
 async def free_verification_code(session: AsyncSession, code: str) -> None:
     """
-    Mark a verification code as free by clearing it from the reservation.
+    Generate a new unique verification code for a reservation that currently has the given code.
 
-    This allows the code to be reused for future reservations.
-    Typically called after a code has been verified/used by the owner.
+    Note: This function generates a new unique code since verification_code is now non-nullable.
+    The old code will be replaced with a new unique one.
 
     Args:
         session: Async database session
-        code: The verification code to free up
+        code: The verification code to replace with a new unique code
     """
     # Find reservation with this code in TourReservation
     tour_result = await session.execute(
@@ -67,7 +67,9 @@ async def free_verification_code(session: AsyncSession, code: str) -> None:
     tour_reservation = tour_result.scalar_one_or_none()
 
     if tour_reservation:
-        tour_reservation.verification_code = None
+        # Generate a new unique code to replace the old one
+        new_code = await generate_unique_verification_code(session)
+        tour_reservation.verification_code = new_code
         return
 
     # Find reservation with this code in RestaurantReservation
@@ -77,4 +79,6 @@ async def free_verification_code(session: AsyncSession, code: str) -> None:
     restaurant_reservation = restaurant_result.scalar_one_or_none()
 
     if restaurant_reservation:
-        restaurant_reservation.verification_code = None
+        # Generate a new unique code to replace the old one
+        new_code = await generate_unique_verification_code(session)
+        restaurant_reservation.verification_code = new_code

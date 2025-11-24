@@ -1,6 +1,6 @@
 from datetime import date, datetime, time
 from typing import Optional, TYPE_CHECKING
-from sqlalchemy import ForeignKey, Integer, Date, String, Text, Time, Enum as SQLEnum, DateTime
+from sqlalchemy import ForeignKey, Integer, Date, String, Text, Time, Enum as SQLEnum, DateTime, Boolean
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from vibetrip_backend.db.base import Base
@@ -38,7 +38,8 @@ class RestaurantReservation(Base):
     cancelled_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     # Verification code for reservation confirmation
-    verification_code: Mapped[Optional[str]] = mapped_column(String(4), unique=True, index=True, nullable=True)
+    verification_code: Mapped[str] = mapped_column(String(4), unique=True, index=True, nullable=False)
+    verificated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false')
 
     # Relaciones ORM (no crean columnas)
     user = relationship("Tourist", back_populates="restaurant_reservations")

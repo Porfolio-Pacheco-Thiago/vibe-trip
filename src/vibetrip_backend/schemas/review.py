@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
 
 
 class ReviewImageOut(BaseModel):
@@ -11,8 +11,7 @@ class ReviewImageOut(BaseModel):
     mime_type: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ReviewResponseCreate(BaseModel):
@@ -99,8 +98,7 @@ class ReviewOut(BaseModel):
     images: List[ReviewImageOut] = []
     response: Optional[ReviewResponseOut] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ReviewSummary(BaseModel):
@@ -126,5 +124,4 @@ class ReviewSummary(BaseModel):
         description="Total number of all reviews"
     )
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
