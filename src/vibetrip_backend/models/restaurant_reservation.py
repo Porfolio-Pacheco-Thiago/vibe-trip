@@ -1,6 +1,7 @@
 from datetime import date, datetime, time
+from decimal import Decimal
 from typing import Optional, TYPE_CHECKING
-from sqlalchemy import ForeignKey, Integer, Date, String, Text, Time, Enum as SQLEnum, DateTime, Boolean
+from sqlalchemy import ForeignKey, Integer, Date, String, Text, Time, Enum as SQLEnum, DateTime, Boolean, Numeric
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from vibetrip_backend.db.base import Base
@@ -40,6 +41,9 @@ class RestaurantReservation(Base):
     # Verification code for reservation confirmation
     verification_code: Mapped[str] = mapped_column(String(4), unique=True, index=True, nullable=False)
     verificated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default='false')
+    
+    # Final price after discount (if any)
+    final_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=Decimal("1.0"), server_default='1.0')
 
     # Relaciones ORM (no crean columnas)
     user = relationship("Tourist", back_populates="restaurant_reservations")

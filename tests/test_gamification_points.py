@@ -61,6 +61,120 @@ async def owner_user(db_session: AsyncSession):
 
 
 @pytest_asyncio.fixture
+async def restaurant_with_slot(db_session: AsyncSession, owner_user):
+    """Create a restaurant with an available slot."""
+    owner = owner_user["owner"]
+
+    restaurant = Restaurant(
+        owner_id=owner.id,
+        title="Test Restaurant",
+        description="A great place to eat",
+        capacity=50,
+        contact_email="restaurant@example.com",
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1002",
+        additional_info="Near the park",
+        formatted_address="Av. Santa Fe 1234, Buenos Aires",
+        latitude=-34.5975,
+        longitude=-58.3817,
+    )
+    db_session.add(restaurant)
+    await db_session.commit()
+    await db_session.refresh(restaurant)
+
+    opening_hours = RestaurantOpeningHours(
+        restaurant_id=restaurant.id,
+        capacity=50,
+        duration=1,
+        monday_open_hour=time(9, 0),
+        monday_close_hour=time(22, 0),
+        tuesday_open_hour=time(9, 0),
+        tuesday_close_hour=time(22, 0),
+        wednesday_open_hour=time(9, 0),
+        wednesday_close_hour=time(22, 0),
+        thursday_open_hour=time(9, 0),
+        thursday_close_hour=time(22, 0),
+        friday_open_hour=time(9, 0),
+        friday_close_hour=time(22, 0),
+        saturday_open_hour=time(9, 0),
+        saturday_close_hour=time(22, 0),
+        sunday_open_hour=time(9, 0),
+        sunday_close_hour=time(22, 0),
+    )
+    db_session.add(opening_hours)
+    await db_session.commit()
+
+    return {"restaurant": restaurant}
+
+
+@pytest_asyncio.fixture
+async def tour_with_slot(db_session: AsyncSession, owner_user):
+    """Create a tour with an available slot."""
+    owner = owner_user["owner"]
+
+    agency = ToursAgency(
+        owner_id=owner.id,
+        title="Test Tours Agency",
+        description="A great tours agency",
+        contact_email="agency@example.com",
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1002",
+        additional_info="Floor 3",
+        formatted_address="Av. Corrientes 1234, Buenos Aires",
+        latitude=-34.6037,
+        longitude=-58.3816,
+    )
+    db_session.add(agency)
+    await db_session.commit()
+    await db_session.refresh(agency)
+
+    tour = Tour(
+        agency_id=agency.id,
+        title="City Walking Tour",
+        description="Explore the city",
+        price=Decimal("29.99"),
+        capacity=15,
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJvQz5TjvKvJURh47oiC6Bs6A",
+        postal_code="C1002",
+        additional_info="Meeting point: Plaza",
+        formatted_address="Plaza de Mayo, Buenos Aires",
+        latitude=-34.6083,
+        longitude=-58.3712,
+    )
+    db_session.add(tour)
+    await db_session.commit()
+    await db_session.refresh(tour)
+
+    availability = TourOpeningHours(
+        tour_id=tour.id,
+        capacity=15,
+        duration=2,
+        monday_open_hour=time(10, 0),
+        monday_close_hour=time(18, 0),
+        tuesday_open_hour=time(10, 0),
+        tuesday_close_hour=time(18, 0),
+        wednesday_open_hour=time(10, 0),
+        wednesday_close_hour=time(18, 0),
+        thursday_open_hour=time(10, 0),
+        thursday_close_hour=time(18, 0),
+        friday_open_hour=time(10, 0),
+        friday_close_hour=time(18, 0),
+        saturday_open_hour=time(10, 0),
+        saturday_close_hour=time(18, 0),
+    )
+    db_session.add(availability)
+    await db_session.commit()
+
+    return {"tour": tour, "agency": agency}
+
+
+@pytest_asyncio.fixture
 async def restaurant_with_past_reservation(db_session: AsyncSession, owner_user, tourist_user):
     """Create a restaurant with a past reservation."""
     owner = owner_user["owner"]
@@ -210,6 +324,7 @@ async def tour_with_past_reservation(db_session: AsyncSession, owner_user, touri
         verification_code=code,
         verificated=False,
         status=ReservationStatus.CONFIRMED,
+        final_price=tour.price * Decimal("2"),  # price * attendees
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -692,4 +807,534 @@ async def test_full_flow_tour_reservation_and_review_points(
     # Check total points: verification_points + 100 (review)
     await db_session.refresh(tourist)
     assert tourist.gamification_points == verification_points + 100
+
+
+# ========== Gamification Points Usage Tests ==========
+
+@pytest.mark.asyncio
+async def test_restaurant_reservation_with_1500_points_discount(
+    client: AsyncClient,
+    tourist_user,
+    restaurant_with_slot,
+    db_session: AsyncSession,
+):
+    """Test restaurant reservation with 1500 points (10% discount)."""
+    restaurant = restaurant_with_slot["restaurant"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    # Give tourist enough points
+    tourist.gamification_points = 2000
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    initial_points = tourist.gamification_points
+    
+    reservation_data = {
+        "restaurant_id": restaurant.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "19:00:00",
+        "attendees": 2,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "gamification_points_used": 1500,
+    }
+    
+    response = await client.post(
+        "/api/v1/restaurants/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    if response.status_code != 201:
+        print(f"Error: {response.status_code}")
+        print(f"Response: {response.text}")
+    
+    assert response.status_code == 201, f"Expected 201, got {response.status_code}: {response.text}"
+    data = response.json()
+    assert data["message"] == "Reserva creada exitosamente"
+    # Base price is 1.0, 10% discount = 0.9
+    assert abs(data["total_price"] - 0.9) < 0.01
+    
+    # Check points were deducted
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == initial_points - 1500
+    
+    # Check final_price in database
+    from sqlalchemy import select
+    result = await db_session.execute(
+        select(RestaurantReservation).where(
+            RestaurantReservation.id == data["reservation_id"]
+        )
+    )
+    reservation = result.scalar_one()
+    assert float(reservation.final_price) == 0.9
+
+
+@pytest.mark.asyncio
+async def test_restaurant_reservation_with_2500_points_discount(
+    client: AsyncClient,
+    tourist_user,
+    restaurant_with_slot,
+    db_session: AsyncSession,
+):
+    """Test restaurant reservation with 2500 points (20% discount)."""
+    restaurant = restaurant_with_slot["restaurant"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    tourist.gamification_points = 3000
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    initial_points = tourist.gamification_points
+    
+    reservation_data = {
+        "restaurant_id": restaurant.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "19:00:00",
+        "attendees": 2,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "gamification_points_used": 2500,
+    }
+    
+    response = await client.post(
+        "/api/v1/restaurants/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 201
+    data = response.json()
+    # Base price is 1.0, 20% discount = 0.8
+    assert data["total_price"] == 0.8
+    
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == initial_points - 2500
+
+
+@pytest.mark.asyncio
+async def test_restaurant_reservation_with_3750_points_discount(
+    client: AsyncClient,
+    tourist_user,
+    restaurant_with_slot,
+    db_session: AsyncSession,
+):
+    """Test restaurant reservation with 3750 points (30% discount)."""
+    restaurant = restaurant_with_slot["restaurant"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    tourist.gamification_points = 4000
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    initial_points = tourist.gamification_points
+    
+    reservation_data = {
+        "restaurant_id": restaurant.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "19:00:00",
+        "attendees": 2,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "gamification_points_used": 3750,
+    }
+    
+    response = await client.post(
+        "/api/v1/restaurants/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 201
+    data = response.json()
+    # Base price is 1.0, 30% discount = 0.7
+    assert data["total_price"] == 0.7
+    
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == initial_points - 3750
+
+
+@pytest.mark.asyncio
+async def test_restaurant_reservation_without_points(
+    client: AsyncClient,
+    tourist_user,
+    restaurant_with_slot,
+    db_session: AsyncSession,
+):
+    """Test restaurant reservation without using points (null value)."""
+    restaurant = restaurant_with_slot["restaurant"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    initial_points = tourist.gamification_points
+    
+    reservation_data = {
+        "restaurant_id": restaurant.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "19:00:00",
+        "attendees": 2,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        # gamification_points_used is not provided (null)
+    }
+    
+    response = await client.post(
+        "/api/v1/restaurants/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 201
+    data = response.json()
+    # Base price is 1.0, no discount
+    assert data["total_price"] == 1.0
+    
+    # Points should not be deducted
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == initial_points
+
+
+@pytest.mark.asyncio
+async def test_restaurant_reservation_insufficient_points(
+    client: AsyncClient,
+    tourist_user,
+    restaurant_with_slot,
+    db_session: AsyncSession,
+):
+    """Test restaurant reservation fails when tourist has insufficient points."""
+    restaurant = restaurant_with_slot["restaurant"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    # Give tourist less points than needed
+    tourist.gamification_points = 1000
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    reservation_data = {
+        "restaurant_id": restaurant.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "19:00:00",
+        "attendees": 2,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "gamification_points_used": 1500,
+    }
+    
+    response = await client.post(
+        "/api/v1/restaurants/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 400
+    assert "suficientes puntos" in response.json()["detail"].lower()
+    
+    # Points should not be deducted
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == 1000
+
+
+@pytest.mark.asyncio
+async def test_tour_reservation_with_1500_points_discount(
+    client: AsyncClient,
+    tourist_user,
+    tour_with_slot,
+    db_session: AsyncSession,
+):
+    """Test tour reservation with 1500 points (10% discount)."""
+    tour = tour_with_slot["tour"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    tourist.gamification_points = 2000
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    initial_points = tourist.gamification_points
+    
+    # Tour price is 29.99, attendees = 3, base = 89.97
+    # 10% discount = 80.973
+    reservation_data = {
+        "tour_id": tour.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
+        "attendees": 3,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "gamification_points_used": 1500,
+    }
+    
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 201
+    data = response.json()
+    assert data["message"] == "Reserva creada exitosamente"
+    # Base: 29.99 * 3 = 89.97, 10% discount = 80.973
+    assert abs(data["total_price"] - 80.973) < 0.01
+    
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == initial_points - 1500
+    
+    # Check final_price in database
+    from sqlalchemy import select
+    result = await db_session.execute(
+        select(TourReservation).where(
+            TourReservation.id == data["reservation_id"]
+        )
+    )
+    reservation = result.scalar_one()
+    assert abs(float(reservation.final_price) - 80.973) < 0.01
+
+
+@pytest.mark.asyncio
+async def test_tour_reservation_with_2500_points_discount(
+    client: AsyncClient,
+    tourist_user,
+    tour_with_slot,
+    db_session: AsyncSession,
+):
+    """Test tour reservation with 2500 points (20% discount)."""
+    tour = tour_with_slot["tour"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    tourist.gamification_points = 3000
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    initial_points = tourist.gamification_points
+    
+    reservation_data = {
+        "tour_id": tour.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
+        "attendees": 2,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "gamification_points_used": 2500,
+    }
+    
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 201
+    data = response.json()
+    # Base: 29.99 * 2 = 59.98, 20% discount = 47.984
+    assert abs(data["total_price"] - 47.984) < 0.01
+    
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == initial_points - 2500
+
+
+@pytest.mark.asyncio
+async def test_tour_reservation_with_3750_points_discount(
+    client: AsyncClient,
+    tourist_user,
+    tour_with_slot,
+    db_session: AsyncSession,
+):
+    """Test tour reservation with 3750 points (30% discount)."""
+    tour = tour_with_slot["tour"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    tourist.gamification_points = 4000
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    initial_points = tourist.gamification_points
+    
+    reservation_data = {
+        "tour_id": tour.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
+        "attendees": 1,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "gamification_points_used": 3750,
+    }
+    
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 201
+    data = response.json()
+    # Base: 29.99 * 1 = 29.99, 30% discount = 20.993
+    assert abs(data["total_price"] - 20.993) < 0.01
+    
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == initial_points - 3750
+
+
+@pytest.mark.asyncio
+async def test_tour_reservation_without_points(
+    client: AsyncClient,
+    tourist_user,
+    tour_with_slot,
+    db_session: AsyncSession,
+):
+    """Test tour reservation without using points."""
+    tour = tour_with_slot["tour"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    initial_points = tourist.gamification_points
+    
+    reservation_data = {
+        "tour_id": tour.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
+        "attendees": 2,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        # gamification_points_used is not provided
+    }
+    
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 201
+    data = response.json()
+    # Base: 29.99 * 2 = 59.98, no discount
+    assert abs(data["total_price"] - 59.98) < 0.01
+    
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == initial_points
+
+
+@pytest.mark.asyncio
+async def test_tour_reservation_insufficient_points(
+    client: AsyncClient,
+    tourist_user,
+    tour_with_slot,
+    db_session: AsyncSession,
+):
+    """Test tour reservation fails when tourist has insufficient points."""
+    tour = tour_with_slot["tour"]
+    tourist = tourist_user["tourist"]
+    token = tourist_user["token"]
+    
+    tourist.gamification_points = 1000
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    reservation_data = {
+        "tour_id": tour.id,
+        "reservation_date": "2025-12-15",
+        "reservation_time": "10:00:00",
+        "attendees": 2,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "gamification_points_used": 2500,
+    }
+    
+    response = await client.post(
+        "/api/v1/tours/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    
+    assert response.status_code == 400
+    assert "suficientes puntos" in response.json()["detail"].lower()
+    
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == 1000
+
+
+@pytest.mark.asyncio
+async def test_verification_uses_final_price_with_discount(
+    client: AsyncClient,
+    owner_user,
+    tourist_user,
+    restaurant_with_slot,
+    db_session: AsyncSession,
+):
+    """Test that verification awards points based on final_price (with discount applied)."""
+    restaurant = restaurant_with_slot["restaurant"]
+    tourist = tourist_user["tourist"]
+    owner_token = owner_user["token"]
+    tourist_token = tourist_user["token"]
+    
+    # Give tourist points and create reservation with discount
+    tourist.gamification_points = 2000
+    await db_session.commit()
+    await db_session.refresh(tourist)
+    
+    # Create reservation with 1500 points (10% discount)
+    reservation_data = {
+        "restaurant_id": restaurant.id,
+        "reservation_date": str(date.today() - timedelta(days=1)),  # Past date
+        "reservation_time": "19:00:00",
+        "attendees": 2,
+        "first_name": "John",
+        "last_name": "Doe",
+        "email": "john.doe@example.com",
+        "phone": "+1234567890",
+        "gamification_points_used": 1500,
+    }
+    
+    response = await client.post(
+        "/api/v1/restaurants/reservations",
+        json=reservation_data,
+        headers={"Authorization": f"Bearer {tourist_token}"},
+    )
+    
+    assert response.status_code == 201
+    reservation_id = response.json()["reservation_id"]
+    verification_code = response.json()["verification_code"]
+    
+    # Check points were deducted (2000 - 1500 = 500)
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == 500
+    
+    # Verify the reservation
+    response = await client.post(
+        f"/api/v1/restaurants/reservations/{restaurant.id}/{reservation_id}/verify",
+        json={"verification_code": verification_code},
+        headers={"Authorization": f"Bearer {owner_token}"},
+    )
+    
+    assert response.status_code == 200
+    
+    # Points should be awarded based on final_price (0.9), not base price (1.0)
+    # 0.9 * 10 = 9 points
+    await db_session.refresh(tourist)
+    assert tourist.gamification_points == 500 + 9  # 500 + 9 = 509
 

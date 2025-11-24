@@ -4,6 +4,7 @@ from typing import Optional
 from pydantic import BaseModel, EmailStr, Field, ConfigDict
 
 from vibetrip_backend.models.reservation_status import ReservationStatus
+from vibetrip_backend.models.gamification_points import GamificationPointsUsed
 
 
 class TourReservationBase(BaseModel):
@@ -20,6 +21,9 @@ class TourReservationBase(BaseModel):
     email: EmailStr
     phone: str = Field(min_length=1, max_length=50)
     special_requests: Optional[str] = None
+    
+    # Gamification points used for discount
+    gamification_points_used: Optional[GamificationPointsUsed] = None
 
     model_config = ConfigDict(from_attributes=True)
 
