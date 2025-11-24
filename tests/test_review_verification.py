@@ -509,8 +509,8 @@ async def test_restaurant_reviews_summary(
 
     # Verified average: (5 + 4) / 2 = 4.5
     assert data["verified_average_rating"] == 4.5
-    # Total average: (5 + 4 + 3) / 3 = 4.0
-    assert data["total_average_rating"] == 4.0
+    # Unverified average: 3 / 1 = 3.0 (only the future reservation review)
+    assert data["unverified_average_rating"] == 3.0
     assert data["verified_reviews_count"] == 2
     assert data["unverified_reviews_count"] == 1
     assert data["total_reviews_count"] == 3
@@ -582,8 +582,8 @@ async def test_tour_reviews_summary(
 
     # Verified average: (5 + 5 + 4) / 3 = 4.666...
     assert abs(data["verified_average_rating"] - 4.666666666666667) < 0.001
-    # Total average: same as verified (all are verified)
-    assert abs(data["total_average_rating"] - 4.666666666666667) < 0.001
+    # Unverified average: None (all reviews are verified)
+    assert data["unverified_average_rating"] is None
     assert data["verified_reviews_count"] == 3
     assert data["unverified_reviews_count"] == 0
     assert data["total_reviews_count"] == 3
@@ -758,7 +758,7 @@ async def test_no_reviews_returns_null_scores(
     data = response.json()
 
     assert data["verified_average_rating"] is None
-    assert data["total_average_rating"] is None
+    assert data["unverified_average_rating"] is None
     assert data["verified_reviews_count"] == 0
     assert data["unverified_reviews_count"] == 0
     assert data["total_reviews_count"] == 0

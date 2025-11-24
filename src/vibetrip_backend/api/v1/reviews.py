@@ -803,18 +803,38 @@ async def get_restaurant_reviews_summary(
     )
     verified_avg, verified_count = verified_result.one()
 
-    # Calculate total average rating and count
+    # Calculate total count
     total_result = await db.execute(
-        select(
-            func.avg(Review.rating),
-            func.count(Review.id)
-        ).where(Review.restaurant_id == restaurant_id)
+        select(func.count(Review.id)).where(Review.restaurant_id == restaurant_id)
     )
-    total_avg, total_count = total_result.one()
+    total_count = total_result.scalar_one()
+
+    # Calculate unverified average rating (reviews without verified reservations)
+    # This includes: reviews without reservations + reviews with unconfirmed reservations + reviews with future reservations
+    unverified_result = await db.execute(
+        select(func.avg(Review.rating))
+        .select_from(Review)
+        .outerjoin(Review.restaurant_reservation)
+        .where(
+            Review.restaurant_id == restaurant_id,
+            or_(
+                # Reviews without a reservation
+                Review.restaurant_reservation_id.is_(None),
+                # Reviews with reservation that hasn't passed
+                ~_reservation_datetime_passed(
+                    RestaurantReservation.reservation_date,
+                    RestaurantReservation.reservation_time
+                ),
+                # Reviews with reservation not confirmed by owner
+                RestaurantReservation.verificated == False
+            )
+        )
+    )
+    unverified_avg = unverified_result.scalar_one()
 
     return ReviewSummary(
         verified_average_rating=float(verified_avg) if verified_avg else None,
-        total_average_rating=float(total_avg) if total_avg else None,
+        unverified_average_rating=float(unverified_avg) if unverified_avg else None,
         verified_reviews_count=verified_count or 0,
         unverified_reviews_count=(total_count or 0) - (verified_count or 0),
         total_reviews_count=total_count or 0,
@@ -869,18 +889,38 @@ async def get_tour_reviews_summary(
     )
     verified_avg, verified_count = verified_result.one()
 
-    # Calculate total average rating and count
+    # Calculate total count
     total_result = await db.execute(
-        select(
-            func.avg(Review.rating),
-            func.count(Review.id)
-        ).where(Review.tour_id == tour_id)
+        select(func.count(Review.id)).where(Review.tour_id == tour_id)
     )
-    total_avg, total_count = total_result.one()
+    total_count = total_result.scalar_one()
+
+    # Calculate unverified average rating (reviews without verified reservations)
+    # This includes: reviews without reservations + reviews with unconfirmed reservations + reviews with future reservations
+    unverified_result = await db.execute(
+        select(func.avg(Review.rating))
+        .select_from(Review)
+        .outerjoin(Review.tour_reservation)
+        .where(
+            Review.tour_id == tour_id,
+            or_(
+                # Reviews without a reservation
+                Review.tour_reservation_id.is_(None),
+                # Reviews with reservation that hasn't passed
+                ~_reservation_datetime_passed(
+                    TourReservation.reservation_date,
+                    TourReservation.reservation_time
+                ),
+                # Reviews with reservation not confirmed by owner
+                TourReservation.verificated == False
+            )
+        )
+    )
+    unverified_avg = unverified_result.scalar_one()
 
     return ReviewSummary(
         verified_average_rating=float(verified_avg) if verified_avg else None,
-        total_average_rating=float(total_avg) if total_avg else None,
+        unverified_average_rating=float(unverified_avg) if unverified_avg else None,
         verified_reviews_count=verified_count or 0,
         unverified_reviews_count=(total_count or 0) - (verified_count or 0),
         total_reviews_count=total_count or 0,

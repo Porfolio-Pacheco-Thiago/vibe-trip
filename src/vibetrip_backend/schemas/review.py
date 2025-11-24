@@ -102,14 +102,18 @@ class ReviewOut(BaseModel):
 
 
 class ReviewSummary(BaseModel):
-    """Summary statistics for reviews."""
+    """Summary statistics for reviews.
+
+    Note: Only verified reviews count towards the average rating.
+    Verified reviews require a completed reservation confirmed by the owner.
+    """
     verified_average_rating: Optional[float] = Field(
         None,
-        description="Average rating from verified reviews only"
+        description="Average rating from verified reviews only (this is the official rating)"
     )
-    total_average_rating: Optional[float] = Field(
+    unverified_average_rating: Optional[float] = Field(
         None,
-        description="Average rating from all reviews"
+        description="Average rating from unverified reviews only (for reference)"
     )
     verified_reviews_count: int = Field(
         0,
