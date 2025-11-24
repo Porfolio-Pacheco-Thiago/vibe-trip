@@ -44,12 +44,10 @@ def upgrade() -> None:
             CREATE TEMPORARY TABLE temp_tour_codes AS
             SELECT 
                 id,
-                'P' || 
-                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 1296) % 36) + 1, 1) ||
                 SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 36) % 36) + 1, 1) ||
                 SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', (row_num % 36) + 1, 1) ||
-                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 46656) % 36) + 1, 1) ||
-                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 1679616) % 36) + 1, 1) as new_code
+                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 1296) % 36) + 1, 1) ||
+                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 46656) % 36) + 1, 1) as new_code
             FROM (
                 SELECT id, ROW_NUMBER() OVER (ORDER BY id) - 1 as row_num
                 FROM tour_reservation
@@ -72,14 +70,12 @@ def upgrade() -> None:
                 WHERE verification_code IS NULL
             ),
             encoded_codes AS (
-                SELECT 
+                SELECT
                     nn.id,
-                    'P' || 
-                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 1296) % 36)::INTEGER + 1, 1) ||
                     SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 36) % 36)::INTEGER + 1, 1) ||
                     SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', (nn.row_num % 36)::INTEGER + 1, 1) ||
-                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 46656) % 36)::INTEGER + 1, 1) ||
-                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 1679616) % 36)::INTEGER + 1, 1) as new_code
+                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 1296) % 36)::INTEGER + 1, 1) ||
+                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 46656) % 36)::INTEGER + 1, 1) as new_code
                 FROM numbered_nulls nn
             )
             UPDATE tour_reservation tr
@@ -128,12 +124,10 @@ def upgrade() -> None:
             CREATE TEMPORARY TABLE temp_restaurant_codes AS
             SELECT 
                 id,
-                'P' || 
-                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 1296) % 36) + 1, 1) ||
                 SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 36) % 36) + 1, 1) ||
                 SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', (row_num % 36) + 1, 1) ||
-                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 46656) % 36) + 1, 1) ||
-                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 1679616) % 36) + 1, 1) as new_code
+                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 1296) % 36) + 1, 1) ||
+                SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((row_num / 46656) % 36) + 1, 1) as new_code
             FROM (
                 SELECT id, ROW_NUMBER() OVER (ORDER BY id) - 1 as row_num
                 FROM restaurant_reservation
@@ -156,14 +150,12 @@ def upgrade() -> None:
                 WHERE verification_code IS NULL
             ),
             encoded_codes AS (
-                SELECT 
+                SELECT
                     nn.id,
-                    'P' || 
-                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 1296) % 36)::INTEGER + 1, 1) ||
                     SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 36) % 36)::INTEGER + 1, 1) ||
                     SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', (nn.row_num % 36)::INTEGER + 1, 1) ||
-                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 46656) % 36)::INTEGER + 1, 1) ||
-                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 1679616) % 36)::INTEGER + 1, 1) as new_code
+                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 1296) % 36)::INTEGER + 1, 1) ||
+                    SUBSTR('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ((nn.row_num / 46656) % 36)::INTEGER + 1, 1) as new_code
                 FROM numbered_nulls nn
             )
             UPDATE restaurant_reservation rr
