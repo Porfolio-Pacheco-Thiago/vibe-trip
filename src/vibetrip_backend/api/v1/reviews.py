@@ -17,20 +17,26 @@ from vibetrip_backend.core.storage import (
     MAX_IMAGES_PER_REVIEW,
 )
 from vibetrip_backend.db.session import get_session
+from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.review import Review
 from vibetrip_backend.models.review_image import ReviewImage
+from vibetrip_backend.models.review_image import ReviewImage
 from vibetrip_backend.models.review_like import ReviewLike
+from vibetrip_backend.models.review_response import ReviewResponse
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
+from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.schemas.review import (
     ReviewCreate,
     ReviewOut,
     ReviewUpdate,
     ReviewImageOut,
     ReviewSummary,
+    ReviewResponseCreate,
+    ReviewResponseOut,
 )
 
 router = APIRouter()
@@ -151,6 +157,22 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
     # Compute verification status
     is_verified = _compute_is_verified(review)
 
+    # Get response if it exists
+    # Use inspect to avoid triggering lazy loads
+    from sqlalchemy import inspect as sqla_inspect
+    response = None
+    insp = sqla_inspect(review)
+    # Check if 'response' attribute is loaded (not in unloaded set)
+    if 'response' not in insp.unloaded and review.response is not None:
+        # Manually construct to avoid triggering lazy loads
+        response = ReviewResponseOut(
+            id=review.response.id,
+            review_id=review.response.review_id,
+            owner_id=review.response.owner_id,
+            text=review.response.text,
+            published_at=review.response.published_at,
+        )
+
     return {
         "id": review.id,
         "title": review.title,
@@ -170,6 +192,7 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
         "created_at": review.created_at,
         "updated_at": review.updated_at,
         "images": images,
+        "response": response,
     }
 
 
@@ -589,7 +612,8 @@ async def list_restaurant_reviews(
         selectinload(Review.tourist),
         selectinload(Review.images),
         selectinload(Review.review_likes),
-        selectinload(Review.restaurant_reservation)
+        selectinload(Review.restaurant_reservation),
+        selectinload(Review.response)
     )
 
     # Apply filters
@@ -668,7 +692,8 @@ async def list_tour_reviews(
         selectinload(Review.tourist),
         selectinload(Review.images),
         selectinload(Review.review_likes),
-        selectinload(Review.tour_reservation)
+        selectinload(Review.tour_reservation),
+        selectinload(Review.response)
     )
 
     # Apply filters
@@ -1133,3 +1158,87 @@ async def unlike_review(
     await db.commit()
     
     return {"message": "Like removido exitosamente"}
+
+
+@router.post(
+    "/reviews/{review_id}/response",
+    response_model=ReviewResponseOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_review_response(
+    review_id: int,
+    payload: ReviewResponseCreate,
+    current_owner: Owner = Depends(security.get_current_owner),
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Create a response to a review.
+    
+    Requirements:
+    - Must be a logged-in owner
+    - Review must exist
+    - Owner must own the restaurant or tour being reviewed
+    - Review must not already have a response
+    """
+    # Get review with relationships to check ownership
+    result = await db.execute(
+        select(Review)
+        .where(Review.id == review_id)
+        .options(
+            selectinload(Review.restaurant),
+            selectinload(Review.tour).selectinload(Tour.agency),
+            selectinload(Review.response)
+        )
+    )
+    review = result.scalar_one_or_none()
+    
+    if not review:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Reseña no encontrada",
+        )
+        
+    # Check if response already exists
+    if review.response:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Esta reseña ya tiene una respuesta",
+        )
+        
+    # Verify ownership
+    is_owner = False
+    if review.restaurant_id:
+        # Check if owner owns the restaurant
+        if review.restaurant and review.restaurant.owner_id == current_owner.id:
+            is_owner = True
+    elif review.tour_id:
+        # Check if owner owns the tour agency
+        if review.tour and review.tour.agency and review.tour.agency.owner_id == current_owner.id:
+            is_owner = True
+            
+    if not is_owner:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="No tienes permiso para responder a esta reseña",
+        )
+        
+    # Create response
+    response = ReviewResponse(
+        review_id=review_id,
+        owner_id=current_owner.id,
+        text=payload.text,
+    )
+    
+    db.add(response)
+    
+    try:
+        await db.commit()
+        await db.refresh(response)
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Esta reseña ya tiene una respuesta",
+        )
+    
+    return response
