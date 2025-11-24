@@ -342,6 +342,12 @@ async def _validate_restaurant_reservation(
             detail="No tienes permiso para usar esta reserva",
         )
 
+    if not reservation.verificated:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La reserva no está verificada",
+        )
+
     # Check if a review already exists for this reservation
     existing_review = await db.execute(
         select(Review).where(
@@ -378,6 +384,12 @@ async def _validate_tour_reservation(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="No tienes permiso para usar esta reserva",
+        )
+
+    if not reservation.verificated:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La reserva no está verificada",
         )
 
     # Check if a review already exists for this reservation
