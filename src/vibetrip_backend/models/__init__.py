@@ -19,3 +19,4 @@ from .tours_agency import ToursAgency
 from .tours_agency_image import ToursAgencyImage
 from .tours_agency_video import ToursAgencyVideo
 from .review_like import ReviewLike
+from .review_response import ReviewResponse
