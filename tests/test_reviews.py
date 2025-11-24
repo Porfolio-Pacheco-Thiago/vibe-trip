@@ -784,7 +784,7 @@ async def test_create_restaurant_review_with_tour_reservation_id(
     past_tour_reservation,
     db_session: AsyncSession,
 ):
-    """Test that creating a restaurant review with tour reservation ID fails (no restaurant_reservation_id provided)."""
+    """Test that creating a restaurant review with tour reservation ID fails with appropriate error."""
     token = tourist_with_token["token"]
 
     review_data = {
@@ -800,9 +800,9 @@ async def test_create_restaurant_review_with_tour_reservation_id(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    # Validation now checks for correct reservation type first
+    # Should fail because tour reservation is provided for restaurant review
     assert response.status_code == 400
-    assert "Debes tener una reserva" in response.json()["detail"]
+    assert "No se puede usar una reserva de tour" in response.json()["detail"]
 
 
 # ========== Tour Review Reservation Validation Tests ==========
@@ -1066,7 +1066,7 @@ async def test_create_tour_review_with_restaurant_reservation_id(
     past_restaurant_reservation,
     db_session: AsyncSession,
 ):
-    """Test that creating a tour review with restaurant reservation ID fails (no tour_reservation_id provided)."""
+    """Test that creating a tour review with restaurant reservation ID fails with appropriate error."""
     token = tourist_with_token["token"]
 
     review_data = {
@@ -1082,9 +1082,9 @@ async def test_create_tour_review_with_restaurant_reservation_id(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    # Validation now checks for correct reservation type first
+    # Should fail because restaurant reservation is provided for tour review
     assert response.status_code == 400
-    assert "Debes tener una reserva" in response.json()["detail"]
+    assert "No se puede usar una reserva de restaurante" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -1289,9 +1289,9 @@ async def test_tourist_tries_to_review_with_fake_reservation_id(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    # Validation checks for correct reservation type first (no restaurant_reservation_id provided)
+    # Validation checks for wrong reservation type (tour reservation for restaurant)
     assert response.status_code == 400
-    assert "Debes tener una reserva" in response.json()["detail"]
+    assert "No se puede usar una reserva de tour" in response.json()["detail"]
 
     # Tourist tries to create tour review with fake restaurant reservation ID
     mixed_tour_review_data = {
@@ -1307,6 +1307,6 @@ async def test_tourist_tries_to_review_with_fake_reservation_id(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    # Validation checks for correct reservation type first (no tour_reservation_id provided)
+    # Validation checks for wrong reservation type (restaurant reservation for tour)
     assert response.status_code == 400
-    assert "Debes tener una reserva" in response.json()["detail"]
+    assert "No se puede usar una reserva de restaurante" in response.json()["detail"]

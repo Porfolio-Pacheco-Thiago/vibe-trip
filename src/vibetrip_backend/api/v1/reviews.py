@@ -70,25 +70,18 @@ def _reservation_datetime_passed(reservation_date_col, reservation_time_col):
     )
 
 
-class MissingReservationError(ValueError):
-    """Raised when a review has no associated reservation, indicating data inconsistency."""
-    pass
-
-
 def _compute_is_verified(review: Review) -> bool:
     """
     Compute if a review should be verified based on reservation date.
 
     A review is verified when the reservation date has passed.
+    Reviews without a linked reservation are considered non-verified.
     
     Args:
         review: The Review object to check.
     
     Returns:
         bool: True if the review is verified (reservation date has passed), False otherwise.
-    
-    Raises:
-        MissingReservationError: When the review has no associated reservation, indicating data inconsistency.
     """
     if review.restaurant_reservation:
         reservation_datetime = datetime.combine(
@@ -105,17 +98,8 @@ def _compute_is_verified(review: Review) -> bool:
         )
         return reservation_datetime < datetime.now(timezone.utc)
     
-    # According to business logic, all reviews must have a reservation
-    # If we reach here, it indicates data inconsistency
-    logger.warning(
-        "Review %s has no associated reservation. "
-        "This indicates data inconsistency as all reviews must have a reservation.",
-        review.id
-    )
-    raise MissingReservationError(
-        f"Review {review.id} has no associated reservation. "
-        "All reviews must have either a restaurant_reservation or tour_reservation."
-    )
+    # Reviews without a reservation are considered non-verified
+    return False
 
 
 class SortBy(str, Enum):
@@ -171,13 +155,7 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
     images = [ReviewImageOut.model_validate(img) for img in review.images]
 
     # Compute verification status
-    # Handle the edge case where a review has no reservation (data inconsistency)
-    try:
-        is_verified = _compute_is_verified(review)
-    except MissingReservationError:
-        # This should never happen with current validation, but handle gracefully
-        # Data inconsistency is already logged in _compute_is_verified
-        is_verified = False  # Default to unverified for safety
+    is_verified = _compute_is_verified(review)
 
     return {
         "id": review.id,
@@ -398,8 +376,9 @@ async def create_restaurant_review(
 
     Requirements:
     - Must be a logged-in tourist
-    - Must have a reservation for the restaurant
-    - Review is automatically verified if reservation date has passed
+    - Reservation is optional but recommended
+    - Reviews with a linked reservation are verified if the reservation date has passed
+    - Reviews without a linked reservation are considered non-verified
     """
     # Check if restaurant exists
     result = await db.execute(
@@ -413,31 +392,24 @@ async def create_restaurant_review(
             detail="Restaurante no encontrado",
         )
 
-    # Reservation is REQUIRED for restaurant reviews
-    if not payload.restaurant_reservation_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Debes tener una reserva para poder reseñar este restaurante",
-        )
-
-    # Validate tour reservation should not be provided
+    # Validate tour reservation should not be provided for restaurant reviews
     if payload.tour_reservation_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No se puede usar una reserva de tour para una reseña de restaurante",
         )
 
-    # Validate reservation
-    reservation = await _validate_restaurant_reservation(
-        db, payload.restaurant_reservation_id, current_tourist.id
-    )
-
-    # Ensure reservation is for this restaurant
-    if reservation.restaurant_id != restaurant_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="La reserva no corresponde a este restaurante",
+    # Validate reservation if provided
+    if payload.restaurant_reservation_id:
+        reservation = await _validate_restaurant_reservation(
+            db, payload.restaurant_reservation_id, current_tourist.id
         )
+        # Ensure reservation is for this restaurant
+        if reservation.restaurant_id != restaurant_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="La reserva no corresponde a este restaurante",
+            )
 
     # Create review (is_verified will be computed dynamically based on reservation date)
     review = Review(
@@ -501,8 +473,9 @@ async def create_tour_review(
 
     Requirements:
     - Must be a logged-in tourist
-    - Must have a reservation for the tour
-    - Review is automatically verified if reservation date has passed
+    - Reservation is optional but recommended
+    - Reviews with a linked reservation are verified if the reservation date has passed
+    - Reviews without a linked reservation are considered non-verified
     """
     # Check if tour exists
     result = await db.execute(select(Tour).where(Tour.id == tour_id))
@@ -514,31 +487,24 @@ async def create_tour_review(
             detail="Tour no encontrado",
         )
 
-    # Reservation is REQUIRED for tour reviews
-    if not payload.tour_reservation_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Debes tener una reserva para poder reseñar este tour",
-        )
-
-    # Validate restaurant reservation should not be provided
+    # Validate restaurant reservation should not be provided for tour reviews
     if payload.restaurant_reservation_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No se puede usar una reserva de restaurante para una reseña de tour",
         )
 
-    # Validate reservation
-    reservation = await _validate_tour_reservation(
-        db, payload.tour_reservation_id, current_tourist.id
-    )
-
-    # Ensure reservation is for this tour
-    if reservation.tour_id != tour_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="La reserva no corresponde a este tour",
+    # Validate reservation if provided
+    if payload.tour_reservation_id:
+        reservation = await _validate_tour_reservation(
+            db, payload.tour_reservation_id, current_tourist.id
         )
+        # Ensure reservation is for this tour
+        if reservation.tour_id != tour_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="La reserva no corresponde a este tour",
+            )
 
     # Create review (is_verified will be computed dynamically based on reservation date)
     review = Review(
