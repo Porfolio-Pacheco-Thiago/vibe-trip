@@ -20,6 +20,7 @@ export interface RestaurantReservationOut {
   status: ReservationStatus;
   cancelled_at?: string;
   reservation_code?: string; // 4-letter reservation code
+  verificated?: boolean; // Owner confirmation of tourist attendance
 }
 
 export interface RestaurantReservation {
@@ -48,6 +49,7 @@ export interface TourReservationOut {
   status: ReservationStatus;
   cancelled_at?: string;
   reservation_code?: string; // 4-letter reservation code
+  verificated?: boolean; // Owner confirmation of tourist attendance
 }
 
 export interface TourReservation {

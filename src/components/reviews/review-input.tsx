@@ -47,6 +47,7 @@ export default function ReviewInput({
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loadingReservations, setLoadingReservations] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null);
+  const [showReviewForm, setShowReviewForm] = useState(false);
   
   // Form states
   const [rating, setRating] = useState<number>(1);
@@ -96,23 +97,25 @@ export default function ReviewInput({
         (r) => r.review_id === null && r.status === 'confirmed'
       );
 
-      setReservations(availableReservations);
+      // Sort by date (most recent first) and auto-select the latest verified reservation
+      const sortedReservations = availableReservations.sort((a, b) => {
+        const dateA = new Date(`${a.reservation_date}T${a.reservation_time}`);
+        const dateB = new Date(`${b.reservation_date}T${b.reservation_time}`);
+        return dateB.getTime() - dateA.getTime();
+      });
 
-      if (availableReservations.length === 0) {
-        if (reservationsData.length === 0) {
-          toast({
-            title: 'Sin reservas',
-            description: 'Necesitás hacer una reserva antes de poder dejar una reseña',
-            variant: 'default',
-          });
-        } else {
-          toast({
-            title: 'Todas las reservas ya tienen reseña',
-            description: 'Ya has reseñado todas tus visitas a este lugar',
-            variant: 'default',
-          });
-        }
+      setReservations(sortedReservations);
+
+      // Auto-select the latest verified reservation if available
+      const latestVerified = sortedReservations.find((r) => canBeVerified(r));
+      if (latestVerified) {
+        setSelectedReservation(latestVerified);
+        setShowReservationSelector(false);
+        setShowReviewForm(true);
       }
+
+      // Don't show error toast - user can still write a review without a reservation
+      // Just keep the dialog open so they can choose to write without a reservation
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Error al cargar las reservas';
       toast({
@@ -131,6 +134,11 @@ export default function ReviewInput({
       `${reservation.reservation_date}T${reservation.reservation_time}`
     );
     return reservationDateTime < new Date();
+  };
+
+  // Check if reservation can be verified (past date AND owner confirmed attendance)
+  const canBeVerified = (reservation: Reservation): boolean => {
+    return isPastReservation(reservation) && (reservation.verificated === true);
   };
 
   // Format date for display
@@ -159,6 +167,7 @@ export default function ReviewInput({
     }
     setSelectedReservation(reservation);
     setShowReservationSelector(false);
+    setShowReviewForm(true);
   };
 
   const handleStarClick = (star: number) => {
@@ -300,7 +309,7 @@ export default function ReviewInput({
       if (images.length === 0) {
         toast({
           title: '¡Reseña enviada!',
-          description: selectedReservation && isPastReservation(selectedReservation)
+          description: selectedReservation && canBeVerified(selectedReservation)
             ? 'Tu reseña se ha publicado correctamente y está verificada.'
             : 'Tu reseña se ha publicado correctamente.',
         });
@@ -315,6 +324,7 @@ export default function ReviewInput({
       setImages([]);
       setErrors({});
       setSelectedReservation(null);
+      setShowReviewForm(false);
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'No se pudo enviar la reseña';
       
@@ -330,8 +340,8 @@ export default function ReviewInput({
     }
   };
 
-  // If no reservation selected, show "Write a Review" button
-  if (!selectedReservation) {
+  // If review form is not shown, show "Write a Review" button
+  if (!showReviewForm) {
     return (
       <>
         <section className="bg-transparent shadow-none border-none">
@@ -359,7 +369,7 @@ export default function ReviewInput({
             <DialogHeader>
               <DialogTitle>Seleccioná tu visita</DialogTitle>
               <DialogDescription>
-                Elegí qué visita querés reseñar
+                Elegí qué visita querés reseñar, o escribí una reseña sin vincularla a una reserva
               </DialogDescription>
             </DialogHeader>
 
@@ -369,21 +379,41 @@ export default function ReviewInput({
               </div>
             ) : reservations.length === 0 ? (
               <div className="text-center py-12">
-                <p className="text-gray-600 dark:text-gray-400 mb-4">
-                  No tenés reservas disponibles para reseñar
+                <p className="text-gray-600 dark:text-gray-400 mb-6">
+                  No tenés reservas disponibles para reseñar. Podés escribir una reseña sin vincularla a una reserva.
                 </p>
-                <Button
-                  variant="outline"
-                  onClick={() => setShowReservationSelector(false)}
-                >
-                  Cerrar
-                </Button>
+                <div className="flex gap-3 justify-center">
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowReservationSelector(false)}
+                  >
+                    Cerrar
+                  </Button>
+                  <Button
+                    onClick={() => {
+                      setSelectedReservation(null);
+                      setShowReservationSelector(false);
+                      setShowReviewForm(true);
+                    }}
+                    className={cn(
+                      "font-semibold shadow-lg transition-all duration-300",
+                      isTour 
+                      ? "bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600"
+                      : "bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white"
+                    )}
+                  >
+                    <MessageSquare className="w-4 h-4 mr-2" />
+                    Escribir reseña sin reserva
+                  </Button>
+                </div>
               </div>
             ) : (
               <div className="space-y-3">
                 {reservations.map((reservation) => {
                   const isPast = isPastReservation(reservation);
                   const hasReview = !!reservation.review_id;
+                  const isVerified = canBeVerified(reservation);
+                  const isPastButNotVerified = isPast && !isVerified;
 
                   return (
                     <button
@@ -395,7 +425,8 @@ export default function ReviewInput({
                         hasReview
                           ? "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 opacity-60 cursor-not-allowed"
                           : "border-gray-300 dark:border-gray-600 hover:border-primary dark:hover:border-primary hover:shadow-md cursor-pointer",
-                        isPast && !hasReview && "bg-green-50 dark:bg-green-900/10 border-green-300 dark:border-green-700"
+                        isVerified && !hasReview && "bg-green-50 dark:bg-green-900/10 border-green-300 dark:border-green-700",
+                        isPastButNotVerified && !hasReview && "bg-yellow-50 dark:bg-yellow-900/10 border-yellow-300 dark:border-yellow-700"
                       )}
                     >
                       <div className="flex items-start justify-between gap-4">
@@ -421,10 +452,14 @@ export default function ReviewInput({
                             <span className="px-3 py-1 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 text-xs font-medium">
                               Ya reseñada
                             </span>
-                          ) : isPast ? (
+                          ) : isVerified ? (
                             <span className="px-3 py-1 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium flex items-center gap-1">
                               <CheckCircle2 className="w-3 h-3" />
                               Verificada
+                            </span>
+                          ) : isPastButNotVerified ? (
+                            <span className="px-3 py-1 rounded-full bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 text-xs font-medium">
+                              Pendiente confirmación
                             </span>
                           ) : (
                             <span className="px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-xs font-medium">
@@ -436,6 +471,21 @@ export default function ReviewInput({
                     </button>
                   );
                 })}
+                {/* Option to write review without reservation */}
+                <div className="pt-4 border-t border-gray-200 dark:border-gray-700">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedReservation(null);
+                      setShowReservationSelector(false);
+                      setShowReviewForm(true);
+                    }}
+                    className="w-full"
+                  >
+                    <MessageSquare className="w-4 h-4 mr-2" />
+                    Escribir reseña sin vincular a una reserva
+                  </Button>
+                </div>
               </div>
             )}
           </DialogContent>
@@ -444,43 +494,53 @@ export default function ReviewInput({
     );
   }
 
-  // Show review form when reservation is selected
+  // Show review form (with or without reservation)
   return (
     <section className="bg-transparent shadow-none border-none">
       <h2 className="text-2xl font-bold mb-4 text-gray-900 dark:text-white">Dejá tu reseña</h2>
 
-      {/* Selected Reservation Info */}
-      <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
-        <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">Reseñando tu visita del:</p>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-gray-500" />
-            <span className="font-semibold text-gray-900 dark:text-white">
-              {formatDate(selectedReservation.reservation_date)}
-            </span>
+      {/* Selected Reservation Info - only show if a reservation is selected */}
+      {selectedReservation && (
+        <div className="mb-6 p-4 bg-gray-50 dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700">
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">Reseñando tu visita del:</p>
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-gray-500" />
+              <span className="font-semibold text-gray-900 dark:text-white">
+                {formatDate(selectedReservation.reservation_date)}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Clock className="w-4 h-4 text-gray-500" />
+              <span className="text-gray-700 dark:text-gray-300">
+                {formatTime(selectedReservation.reservation_time)}
+              </span>
+            </div>
+            {canBeVerified(selectedReservation) && (
+              <span className="px-2 py-1 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                Verificada
+              </span>
+            )}
+            {isPastReservation(selectedReservation) && !canBeVerified(selectedReservation) && (
+              <span className="px-2 py-1 rounded-full bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 text-xs font-medium">
+                Pendiente confirmación
+              </span>
+            )}
           </div>
-          <div className="flex items-center gap-2">
-            <Clock className="w-4 h-4 text-gray-500" />
-            <span className="text-gray-700 dark:text-gray-300">
-              {formatTime(selectedReservation.reservation_time)}
-            </span>
-          </div>
-          {isPastReservation(selectedReservation) && (
-            <span className="px-2 py-1 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium flex items-center gap-1">
-              <CheckCircle2 className="w-3 h-3" />
-              Verificada
-            </span>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setSelectedReservation(null);
+              setShowReservationSelector(true);
+            }}
+            className="mt-2 text-xs"
+          >
+            Cambiar visita
+          </Button>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setSelectedReservation(null)}
-          className="mt-2 text-xs"
-        >
-          Cambiar visita
-        </Button>
-      </div>
+      )}
 
       <div className="space-y-4">
         {/* Star Rating */}

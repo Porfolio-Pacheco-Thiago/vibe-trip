@@ -49,15 +49,15 @@ export interface Review {
  * Matches backend ReviewSummary schema from calculate-on-read implementation
  */
 export interface ReviewSummary {
-  verified_average_rating: number | null; // Average rating from verified reviews only
-  total_average_rating: number | null; // Average rating from all reviews
+  verified_average_rating: number | null; // Average rating from verified reviews only (this is the official rating)
+  unverified_average_rating: number | null; // Average rating from unverified reviews only (for reference)
   verified_reviews_count: number; // Total number of verified reviews
   unverified_reviews_count: number; // Total number of unverified reviews
   total_reviews_count: number; // Total number of all reviews
   
   // Legacy fields for backward compatibility (calculated from above)
   total_reviews?: number; // Alias for total_reviews_count
-  average_rating?: number; // Alias for total_average_rating (or verified_average_rating if preferred)
+  average_rating?: number; // Calculated: weighted average of verified and unverified ratings
   rating_distribution?: {
     [key: number]: number; // e.g., { 5: 10, 4: 5, 3: 2, 2: 1, 1: 0 }
   };
