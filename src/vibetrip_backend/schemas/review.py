@@ -129,3 +129,14 @@ class ReviewSummary(BaseModel):
     )
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class TopLikedReviewOut(BaseModel):
+    title: str
+    body: str
+    score: int
+    tourist_first_name: str
+    tourist_last_name: str
+    tourist_email: str
+
+    model_config = ConfigDict(from_attributes=True)
