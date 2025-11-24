@@ -37,6 +37,7 @@ from vibetrip_backend.schemas.review import (
     ReviewSummary,
     ReviewResponseCreate,
     ReviewResponseOut,
+    TopLikedReviewOut,
 )
 
 router = APIRouter()
@@ -682,6 +683,46 @@ async def list_restaurant_reviews(
     # Convert to response
     current_tourist_id = current_tourist.id if current_tourist else None
     return [ReviewOut(**await _review_to_dict(review, db, current_tourist_id)) for review in reviews]
+
+
+@router.get(
+    "/reviews/top-liked",
+    response_model=List[TopLikedReviewOut],
+)
+async def get_top_liked_reviews(
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Get the top 3 most liked reviews (all time) with minimal review and author info.
+    """
+    query = (
+        select(Review)
+        .options(selectinload(Review.tourist))
+        .order_by(desc(Review.likes), desc(Review.created_at))
+        .limit(3)
+    )
+
+    result = await db.execute(query)
+    reviews = result.scalars().all()
+
+    top_reviews: List[TopLikedReviewOut] = []
+    for review in reviews:
+        tourist = review.tourist
+        if not tourist:
+            # Tourist should always be present; skip gracefully if missing
+            continue
+        top_reviews.append(
+            TopLikedReviewOut(
+                title=review.title,
+                body=review.description,
+                score=review.likes or 0,
+                tourist_first_name=tourist.first_name,
+                tourist_last_name=tourist.last_name,
+                tourist_email=tourist.email,
+            )
+        )
+
+    return top_reviews
 
 
 @router.get(

@@ -2,7 +2,7 @@
 
 import pytest
 import pytest_asyncio
-from datetime import date, time, timedelta
+from datetime import date, time, timedelta, datetime, timezone
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -1329,3 +1329,312 @@ async def test_tourist_tries_to_review_with_fake_reservation_id(
     # Validation checks for wrong reservation type (restaurant reservation for tour)
     assert response.status_code == 400
     assert "No se puede usar una reserva de restaurante" in response.json()["detail"]
+
+
+# ========== Top Liked Reviews Tests ==========
+
+@pytest.mark.asyncio
+async def test_get_top_liked_reviews_returns_top_3(
+    client: AsyncClient,
+    tourist_with_token,
+    another_tourist_with_token,
+    restaurant,
+    past_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that the endpoint returns the top 3 most liked reviews."""
+    token1 = tourist_with_token["token"]
+    tourist1 = tourist_with_token["tourist"]
+    token2 = another_tourist_with_token["token"]
+    tourist2 = another_tourist_with_token["tourist"]
+
+    # Create 5 reviews with different like counts
+    reviews_data = [
+        {"title": "Review 1", "description": "Description 1", "rating": 5, "likes": 10},
+        {"title": "Review 2", "description": "Description 2", "rating": 4, "likes": 20},
+        {"title": "Review 3", "description": "Description 3", "rating": 3, "likes": 5},
+        {"title": "Review 4", "description": "Description 4", "rating": 5, "likes": 15},
+        {"title": "Review 5", "description": "Description 5", "rating": 4, "likes": 1},
+    ]
+
+    created_reviews = []
+    for i, review_data in enumerate(reviews_data):
+        # Alternate between tourists
+        tourist = tourist1 if i % 2 == 0 else tourist2
+        token = token1 if i % 2 == 0 else token2
+        
+        review = Review(
+            title=review_data["title"],
+            description=review_data["description"],
+            rating=review_data["rating"],
+            tourist_id=tourist.id,
+            restaurant_id=restaurant.id,
+            likes=review_data["likes"],
+        )
+        db_session.add(review)
+        await db_session.flush()
+        created_reviews.append(review)
+
+    await db_session.commit()
+
+    # Get top liked reviews
+    response = await client.get("/api/v1/reviews/top-liked")
+
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Should return top 3 (20, 15, 10)
+    assert len(data) == 3
+    
+    # Verify ordering (descending by likes)
+    assert data[0]["score"] == 20
+    assert data[0]["title"] == "Review 2"
+    assert data[1]["score"] == 15
+    assert data[1]["title"] == "Review 4"
+    assert data[2]["score"] == 10
+    assert data[2]["title"] == "Review 1"
+    
+    # Verify all required fields are present
+    for review in data:
+        assert "title" in review
+        assert "body" in review
+        assert "score" in review
+        assert "tourist_first_name" in review
+        assert "tourist_last_name" in review
+        assert "tourist_email" in review
+
+
+@pytest.mark.asyncio
+async def test_get_top_liked_reviews_returns_fewer_than_3_when_less_exist(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    past_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that the endpoint returns fewer than 3 reviews when less exist."""
+    tourist = tourist_with_token["tourist"]
+
+    # Create only 2 reviews
+    review1 = Review(
+        title="Review 1",
+        description="Description 1",
+        rating=5,
+        tourist_id=tourist.id,
+        restaurant_id=restaurant.id,
+        likes=10,
+    )
+    review2 = Review(
+        title="Review 2",
+        description="Description 2",
+        rating=4,
+        tourist_id=tourist.id,
+        restaurant_id=restaurant.id,
+        likes=5,
+    )
+    db_session.add(review1)
+    db_session.add(review2)
+    await db_session.commit()
+
+    # Get top liked reviews
+    response = await client.get("/api/v1/reviews/top-liked")
+
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Should return only 2 reviews
+    assert len(data) == 2
+    assert data[0]["score"] == 10
+    assert data[1]["score"] == 5
+
+
+@pytest.mark.asyncio
+async def test_get_top_liked_reviews_returns_empty_list_when_no_reviews(
+    client: AsyncClient,
+    db_session: AsyncSession,
+):
+    """Test that the endpoint returns an empty list when no reviews exist."""
+    response = await client.get("/api/v1/reviews/top-liked")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data == []
+
+
+@pytest.mark.asyncio
+async def test_get_top_liked_reviews_handles_ties_by_created_at(
+    client: AsyncClient,
+    tourist_with_token,
+    another_tourist_with_token,
+    restaurant,
+    past_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that reviews with the same like count are ordered by created_at (descending)."""
+    tourist1 = tourist_with_token["tourist"]
+    tourist2 = another_tourist_with_token["tourist"]
+
+    # Create 3 reviews with the same like count but different created_at
+    review1 = Review(
+        title="Review 1 (oldest)",
+        description="Description 1",
+        rating=5,
+        tourist_id=tourist1.id,
+        restaurant_id=restaurant.id,
+        likes=10,
+        created_at=datetime(2024, 1, 1, tzinfo=timezone.utc),
+    )
+    review2 = Review(
+        title="Review 2 (newest)",
+        description="Description 2",
+        rating=4,
+        tourist_id=tourist2.id,
+        restaurant_id=restaurant.id,
+        likes=10,
+        created_at=datetime(2024, 1, 3, tzinfo=timezone.utc),
+    )
+    review3 = Review(
+        title="Review 3 (middle)",
+        description="Description 3",
+        rating=3,
+        tourist_id=tourist1.id,
+        restaurant_id=restaurant.id,
+        likes=10,
+        created_at=datetime(2024, 1, 2, tzinfo=timezone.utc),
+    )
+    
+    db_session.add(review1)
+    db_session.add(review2)
+    db_session.add(review3)
+    await db_session.commit()
+
+    # Get top liked reviews
+    response = await client.get("/api/v1/reviews/top-liked")
+
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Should return all 3 reviews, ordered by created_at descending (newest first)
+    assert len(data) == 3
+    assert data[0]["title"] == "Review 2 (newest)"  # Newest first
+    assert data[1]["title"] == "Review 3 (middle)"
+    assert data[2]["title"] == "Review 1 (oldest)"  # Oldest last
+
+
+@pytest.mark.asyncio
+async def test_get_top_liked_reviews_includes_tourist_info(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    past_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that the endpoint includes correct tourist information."""
+    tourist = tourist_with_token["tourist"]
+
+    review = Review(
+        title="Test Review",
+        description="Test Description",
+        rating=5,
+        tourist_id=tourist.id,
+        restaurant_id=restaurant.id,
+        likes=5,
+    )
+    db_session.add(review)
+    await db_session.commit()
+
+    # Get top liked reviews
+    response = await client.get("/api/v1/reviews/top-liked")
+
+    assert response.status_code == 200
+    data = response.json()
+    
+    assert len(data) == 1
+    review_data = data[0]
+    
+    # Verify tourist information
+    assert review_data["tourist_first_name"] == tourist.first_name
+    assert review_data["tourist_last_name"] == tourist.last_name
+    assert review_data["tourist_email"] == tourist.email
+
+
+@pytest.mark.asyncio
+async def test_get_top_liked_reviews_works_without_authentication(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    past_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that the endpoint works without authentication."""
+    tourist = tourist_with_token["tourist"]
+
+    review = Review(
+        title="Public Review",
+        description="Public Description",
+        rating=5,
+        tourist_id=tourist.id,
+        restaurant_id=restaurant.id,
+        likes=5,
+    )
+    db_session.add(review)
+    await db_session.commit()
+
+    # Get top liked reviews without authentication
+    response = await client.get("/api/v1/reviews/top-liked")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["title"] == "Public Review"
+
+
+@pytest.mark.asyncio
+async def test_get_top_liked_reviews_includes_restaurant_and_tour_reviews(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    tour,
+    past_restaurant_reservation,
+    past_tour_reservation,
+    db_session: AsyncSession,
+):
+    """Test that the endpoint includes reviews from both restaurants and tours."""
+    tourist = tourist_with_token["tourist"]
+
+    # Create restaurant review
+    restaurant_review = Review(
+        title="Restaurant Review",
+        description="Restaurant Description",
+        rating=5,
+        tourist_id=tourist.id,
+        restaurant_id=restaurant.id,
+        likes=15,
+    )
+    
+    # Create tour review
+    tour_review = Review(
+        title="Tour Review",
+        description="Tour Description",
+        rating=4,
+        tourist_id=tourist.id,
+        tour_id=tour.id,
+        likes=10,
+    )
+    
+    db_session.add(restaurant_review)
+    db_session.add(tour_review)
+    await db_session.commit()
+
+    # Get top liked reviews
+    response = await client.get("/api/v1/reviews/top-liked")
+
+    assert response.status_code == 200
+    data = response.json()
+    
+    # Should return both reviews, ordered by likes
+    assert len(data) == 2
+    assert data[0]["title"] == "Restaurant Review"
+    assert data[0]["score"] == 15
+    assert data[1]["title"] == "Tour Review"
+    assert data[1]["score"] == 10
