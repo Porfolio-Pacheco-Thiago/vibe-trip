@@ -254,7 +254,7 @@ async def test_future_reservation_creates_unverified_review(
     restaurant,
     db_session: AsyncSession,
 ):
-    """Test that a future reservation creates an UNVERIFIED review (doesn't fail)."""
+    """Test that a future reservation that is not verified cannot be used for reviews."""
     token = tourist_with_token["token"]
     tourist = tourist_with_token["tourist"]
 
@@ -291,17 +291,15 @@ async def test_future_reservation_creates_unverified_review(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 201
-    data = response.json()
-    assert data["is_verified"] is False
-    assert data["rating"] == 5
+    assert response.status_code == 400
+    assert "La reserva no está verificada" in response.json()["detail"]
 
-    # Check restaurant scores
+    # Ensure no review counters change
     await db_session.refresh(restaurant)
     assert restaurant.verified_reviews_count == 0
-    assert restaurant.unverified_reviews_count == 1
-    assert restaurant.verified_score is None  # No verified reviews
-    assert restaurant.total_score == 5.0  # Includes unverified
+    assert restaurant.unverified_reviews_count == 0
+    assert restaurant.verified_score is None
+    assert restaurant.total_score is None
 
 
 # ========== Multiple Reviews Per Tourist Tests ==========
@@ -402,6 +400,7 @@ async def test_one_review_per_reservation_constraint(
         email="tourist@example.com",
         phone="+1234567890",
         verification_code=code,
+        verificated=True,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -453,16 +452,13 @@ async def test_restaurant_reviews_summary(
     token = tourist_with_token["token"]
     tourist = tourist_with_token["tourist"]
 
-    # Create 2 past reservations (verified) and 1 future (unverified)
+    # Create 2 past reservations (verified)
     yesterday = date.today() - timedelta(days=1)
     two_days_ago = date.today() - timedelta(days=2)
-    tomorrow = date.today() + timedelta(days=1)
 
     reservations = []
-    for day in [yesterday, two_days_ago, tomorrow]:
+    for day in [yesterday, two_days_ago]:
         code = await generate_test_verification_code(db_session)
-        # Past reservations are verified by owner, future ones are not
-        is_past = day < date.today()
         reservation = RestaurantReservation(
             user_id=tourist.id,
             restaurant_id=restaurant.id,
@@ -475,7 +471,7 @@ async def test_restaurant_reviews_summary(
             email="tourist@example.com",
             phone="+1234567890",
             verification_code=code,
-            verificated=is_past,  # Owner confirmed attendance for past reservations
+            verificated=True,  # Owner confirmed attendance for past reservations
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -484,9 +480,8 @@ async def test_restaurant_reviews_summary(
     for r in reservations:
         await db_session.refresh(r)
 
-    # Create 3 reviews: ratings 5, 4, 3
-    # First two are verified (past), last one is unverified (future)
-    ratings = [5, 4, 3]
+    # Create 2 verified reviews (ratings 5, 4)
+    ratings = [5, 4]
     for reservation, rating in zip(reservations, ratings):
         review_data = {
             "title": f"Review {rating}",
@@ -501,6 +496,18 @@ async def test_restaurant_reviews_summary(
             headers={"Authorization": f"Bearer {token}"},
         )
 
+    # Create 1 unverified review without reservation
+    unverified_response = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json={
+            "title": "Unverified",
+            "description": "Left without reservation",
+            "rating": 3,
+        },
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert unverified_response.status_code == 201
+
     # Get summary
     response = await client.get(f"/api/v1/restaurants/{restaurant.id}/reviews/summary")
 
@@ -509,7 +516,7 @@ async def test_restaurant_reviews_summary(
 
     # Verified average: (5 + 4) / 2 = 4.5
     assert data["verified_average_rating"] == 4.5
-    # Unverified average: 3 / 1 = 3.0 (only the future reservation review)
+    # Unverified average: 3 / 1 = 3.0 (review without reservation)
     assert data["unverified_average_rating"] == 3.0
     assert data["verified_reviews_count"] == 2
     assert data["unverified_reviews_count"] == 1
@@ -602,19 +609,15 @@ async def test_filter_verified_only_reviews(
     token = tourist_with_token["token"]
     tourist = tourist_with_token["tourist"]
 
-    # Create 2 past and 2 future reservations
+    # Create 2 past reservations that can produce verified reviews
     days = [
-        date.today() - timedelta(days=1),  # verified
-        date.today() - timedelta(days=2),  # verified
-        date.today() + timedelta(days=1),  # unverified
-        date.today() + timedelta(days=2),  # unverified
+        date.today() - timedelta(days=1),
+        date.today() - timedelta(days=2),
     ]
 
     reservations = []
     for day in days:
         code = await generate_test_verification_code(db_session)
-        # Past reservations are verified by owner, future ones are not
-        is_past = day < date.today()
         reservation = RestaurantReservation(
             user_id=tourist.id,
             restaurant_id=restaurant.id,
@@ -627,7 +630,7 @@ async def test_filter_verified_only_reviews(
             email="tourist@example.com",
             phone="+1234567890",
             verification_code=code,
-            verificated=is_past,  # Owner confirmed attendance for past reservations
+            verificated=True,
         )
         db_session.add(reservation)
         reservations.append(reservation)
@@ -636,7 +639,7 @@ async def test_filter_verified_only_reviews(
     for r in reservations:
         await db_session.refresh(r)
 
-    # Create 4 reviews
+    # Create 2 verified reviews
     for i, reservation in enumerate(reservations):
         review_data = {
             "title": f"Review {i+1}",
@@ -648,6 +651,18 @@ async def test_filter_verified_only_reviews(
         await client.post(
             f"/api/v1/restaurants/{restaurant.id}/reviews",
             json=review_data,
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+    # Create 2 unverified reviews without reservations
+    for i in range(2):
+        await client.post(
+            f"/api/v1/restaurants/{restaurant.id}/reviews",
+            json={
+                "title": f"Walk-in Review {i+1}",
+                "description": "No reservation provided",
+                "rating": 4,
+            },
             headers={"Authorization": f"Bearer {token}"},
         )
 

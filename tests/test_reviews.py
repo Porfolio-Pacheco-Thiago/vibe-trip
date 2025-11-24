@@ -203,6 +203,7 @@ async def another_tourist_restaurant_reservation(
         email="tourist@example.com",
         phone="+1234567890",
         verification_code=code,
+        verificated=True,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -357,6 +358,7 @@ async def another_tourist_tour_reservation(
         email="tourist@example.com",
         phone="+1234567890",
         verification_code=code,
+        verificated=True,
     )
     db_session.add(reservation)
     await db_session.commit()
@@ -698,6 +700,7 @@ async def test_create_restaurant_review_with_wrong_restaurant_reservation(
         email="tourist@example.com",
         phone="+1234567890",
         verification_code=code,
+        verificated=True,
     )
     db_session.add(wrong_reservation)
     await db_session.commit()
@@ -728,7 +731,7 @@ async def test_create_restaurant_review_with_future_reservation(
     future_restaurant_reservation,
     db_session: AsyncSession,
 ):
-    """Test that creating a restaurant review with future reservation succeeds but is unverified."""
+    """Test that creating a restaurant review with unverified future reservation fails."""
     token = tourist_with_token["token"]
 
     review_data = {
@@ -744,10 +747,8 @@ async def test_create_restaurant_review_with_future_reservation(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 201
-    data = response.json()
-    assert data["is_verified"] is False
-    assert data["rating"] == 5
+    assert response.status_code == 400
+    assert "La reserva no está verificada" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
@@ -982,6 +983,7 @@ async def test_create_tour_review_with_wrong_tour_reservation(
         email="tourist@example.com",
         phone="+1234567890",
         verification_code=code,
+        verificated=True,
     )
     db_session.add(wrong_reservation)
     await db_session.commit()
@@ -1012,7 +1014,7 @@ async def test_create_tour_review_with_future_reservation(
     future_tour_reservation,
     db_session: AsyncSession,
 ):
-    """Test that creating a tour review with future reservation succeeds but is unverified."""
+    """Test that creating a tour review with unverified future reservation fails."""
     token = tourist_with_token["token"]
 
     review_data = {
@@ -1028,10 +1030,8 @@ async def test_create_tour_review_with_future_reservation(
         headers={"Authorization": f"Bearer {token}"},
     )
 
-    assert response.status_code == 201
-    data = response.json()
-    assert data["is_verified"] is False
-    assert data["rating"] == 5
+    assert response.status_code == 400
+    assert "La reserva no está verificada" in response.json()["detail"]
 
 
 @pytest.mark.asyncio
