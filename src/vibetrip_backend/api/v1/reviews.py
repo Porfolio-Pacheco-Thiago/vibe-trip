@@ -157,6 +157,22 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
     # Compute verification status
     is_verified = _compute_is_verified(review)
 
+    # Get response if it exists
+    # Use inspect to avoid triggering lazy loads
+    from sqlalchemy import inspect as sqla_inspect
+    response = None
+    insp = sqla_inspect(review)
+    # Check if 'response' attribute is loaded (not in unloaded set)
+    if 'response' not in insp.unloaded and review.response is not None:
+        # Manually construct to avoid triggering lazy loads
+        response = ReviewResponseOut(
+            id=review.response.id,
+            review_id=review.response.review_id,
+            owner_id=review.response.owner_id,
+            text=review.response.text,
+            published_at=review.response.published_at,
+        )
+
     return {
         "id": review.id,
         "title": review.title,
@@ -176,6 +192,7 @@ async def _review_to_dict(review: Review, db: AsyncSession, current_tourist_id: 
         "created_at": review.created_at,
         "updated_at": review.updated_at,
         "images": images,
+        "response": response,
     }
 
 
@@ -595,7 +612,8 @@ async def list_restaurant_reviews(
         selectinload(Review.tourist),
         selectinload(Review.images),
         selectinload(Review.review_likes),
-        selectinload(Review.restaurant_reservation)
+        selectinload(Review.restaurant_reservation),
+        selectinload(Review.response)
     )
 
     # Apply filters
@@ -674,7 +692,8 @@ async def list_tour_reviews(
         selectinload(Review.tourist),
         selectinload(Review.images),
         selectinload(Review.review_likes),
-        selectinload(Review.tour_reservation)
+        selectinload(Review.tour_reservation),
+        selectinload(Review.response)
     )
 
     # Apply filters
