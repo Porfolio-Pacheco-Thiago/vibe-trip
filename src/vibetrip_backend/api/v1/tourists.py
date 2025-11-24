@@ -88,6 +88,7 @@ async def create_tourist(
         verification_code=code,
         code_expiration=expiration,
         is_verified=False,
+        gamification_points=0,
     )
     db.add(obj)
     await db.commit()
