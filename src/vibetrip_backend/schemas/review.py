@@ -15,6 +15,28 @@ class ReviewImageOut(BaseModel):
         from_attributes = True
 
 
+class ReviewResponseCreate(BaseModel):
+    text: str = Field(..., min_length=1)
+
+    @field_validator("text")
+    @classmethod
+    def validate_not_empty(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("Response text cannot be empty or only whitespace")
+        return v.strip()
+
+
+class ReviewResponseOut(BaseModel):
+    id: int
+    review_id: int
+    owner_id: int
+    text: str
+    published_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class ReviewCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     description: str = Field(..., min_length=1, max_length=10000)
@@ -75,6 +97,7 @@ class ReviewOut(BaseModel):
     created_at: datetime
     updated_at: Optional[datetime] = None
     images: List[ReviewImageOut] = []
+    response: Optional[ReviewResponseOut] = None
 
     class Config:
         from_attributes = True
