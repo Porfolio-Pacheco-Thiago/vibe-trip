@@ -630,9 +630,9 @@ async def get_max_establishment_punctuation(
 @router.get(
     "statistics/{owner_id}/daily_atendees",
     response_model= List[DailyAtendees],
-    summary="Most reserved hour",
+    summary="Daily atendees",
 )
-async def get_max_reserved_hour(
+async def get_daily_attendees(
     owner_id: int,
     db: AsyncSession = Depends(get_session),
     current_owner: Owner = Depends(security.get_current_owner)
