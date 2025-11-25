@@ -70,7 +70,7 @@ function PaymentContent() {
   useEffect(() => {
     const data = searchParams.get('data');
     console.log('[Payment] 🔍 Raw data from URL (first 100 chars):', data?.substring(0, 100));
-    
+
     if (data) {
       try {
         const parsed = JSON.parse(decodeURIComponent(data));
@@ -210,17 +210,17 @@ function PaymentContent() {
     try {
       console.log('[Payment] 💳 Iniciando proceso de pago...');
       console.log('[Payment] 📋 bookingData completo:', bookingData);
-      
+
       // Formatear fecha correctamente a YYYY-MM-DD
       let formattedDate = bookingData.date;
       console.log('[Payment] 📅 Fecha original:', formattedDate, 'Type:', typeof formattedDate);
-      
+
       if (bookingData.date.includes('T')) {
         // Si viene como timestamp, extraer solo la fecha
         formattedDate = bookingData.date.split('T')[0];
         console.log('[Payment] ✂️ Fecha extraída (split T):', formattedDate);
       }
-      
+
       // Simular validación de pago (1 segundo)
       await new Promise(resolve => setTimeout(resolve, 1000));
 
@@ -230,7 +230,7 @@ function PaymentContent() {
       if (bookingData.isTour && bookingData.tour) {
         console.log('[Payment] 🎫 Procesando reserva de TOUR...');
         console.log('[Payment] 🏛️ Tour ID:', bookingData.tour.id);
-        
+
         // Preparar datos de la reserva en el formato del API
         const reservationRequest = {
           tour_id: bookingData.tour.id,
@@ -241,7 +241,8 @@ function PaymentContent() {
           last_name: bookingData.lastName,
           email: bookingData.email,
           phone: bookingData.phone,
-          special_requests: bookingData.specialRequests || ''
+          special_requests: bookingData.specialRequests || '',
+          gamification_points_used: bookingData.discount?.points || 0
         };
 
         console.log('[Payment] 📤 Request final a enviar (tour):', JSON.stringify(reservationRequest, null, 2));
@@ -252,12 +253,12 @@ function PaymentContent() {
 
         console.log('[Payment] ✅ Reserva de tour creada exitosamente:', reservation);
         console.log('[Payment] 🆔 Reservation ID:', reservation.id);
-      } 
+      }
       // Si es un restaurante, usar el endpoint real
       else if (bookingData.restaurant) {
         console.log('[Payment] 🍽️ Procesando reserva de RESTAURANTE...');
         console.log('[Payment] 🏪 Restaurant ID:', bookingData.restaurant.id);
-        
+
         // Preparar datos de la reserva en el formato del API
         const reservationRequest = {
           restaurant_id: bookingData.restaurant.id,
@@ -268,7 +269,8 @@ function PaymentContent() {
           last_name: bookingData.lastName,
           email: bookingData.email,
           phone: bookingData.phone,
-          special_requests: bookingData.specialRequests || ''
+          special_requests: bookingData.specialRequests || '',
+          gamification_points_used: bookingData.discount?.points || 0
         };
 
         console.log('[Payment] 📤 Request final a enviar:', JSON.stringify(reservationRequest, null, 2));
@@ -300,11 +302,11 @@ function PaymentContent() {
       console.error('[Payment] ❌ Error COMPLETO al procesar pago:', error);
       console.error('[Payment] 💥 Error stack:', error instanceof Error ? error.stack : 'No stack available');
       console.error('[Payment] 📝 Error message:', error instanceof Error ? error.message : String(error));
-      
-      const errorMessage = error instanceof Error 
-        ? error.message 
+
+      const errorMessage = error instanceof Error
+        ? error.message
         : 'No se pudo procesar tu pago. Intenta nuevamente.';
-      
+
       toast({
         title: 'Error en el pago',
         description: errorMessage,
@@ -486,12 +488,12 @@ function PaymentContent() {
                   <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-md">
                     <Image
                       src={
-                        bookingData.isTour 
+                        bookingData.isTour
                           ? (bookingData.tour?.imageUrl || '/placeholder.svg')
                           : (bookingData.restaurant?.imageUrl || '/placeholder.svg')
                       }
                       alt={
-                        bookingData.isTour 
+                        bookingData.isTour
                           ? (bookingData.tour?.title || 'Tour')
                           : (bookingData.restaurant?.title || 'Restaurante')
                       }
@@ -557,7 +559,7 @@ function PaymentContent() {
                       × {bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1)}
                     </span>
                   </div>
-                  
+
                   {bookingData.discount && bookingData.discount.amount > 0 && (
                     <>
                       <Separator />
@@ -575,7 +577,7 @@ function PaymentContent() {
                       </div>
                     </>
                   )}
-                  
+
                   <Separator />
                   <div className="flex items-center justify-between">
                     <span className="font-bold">Total:</span>
@@ -583,7 +585,7 @@ function PaymentContent() {
                       ${(bookingData.discount ? bookingData.discount.total : (bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1))).toFixed(2)} USD
                     </span>
                   </div>
-                  
+
                   {bookingData.discount && bookingData.discount.amount > 0 && (
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground">Ahorro total:</span>

@@ -18,6 +18,7 @@ interface User {
   name?: string;
   surname?: string;
   role: UserRole;
+  gamification_points?: number;
 }
 
 interface AuthContextType {

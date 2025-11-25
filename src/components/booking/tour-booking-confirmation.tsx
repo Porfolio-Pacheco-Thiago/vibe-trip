@@ -44,10 +44,10 @@ export default function TourBookingConfirmation({
 }: TourBookingConfirmationProps) {
   const router = useRouter();
   const { user } = useAuth();
-  
-  // Puntos del usuario (mockeado)
-  const userPoints = 2000;
-  
+
+  // Puntos del usuario (obtenidos desde el contexto de autenticación)
+  const userPoints = user?.gamification_points || 0;
+
   // Niveles de descuento disponibles
   const discountTiers: DiscountTier[] = [
     { points: 0, discount: 0, label: 'Sin descuento' },
@@ -55,7 +55,7 @@ export default function TourBookingConfirmation({
     { points: 2500, discount: 20, label: '20% de descuento (2,500 pts)' },
     { points: 5000, discount: 30, label: '30% de descuento (5,000 pts)' }
   ];
-  
+
   const [form, setForm] = useState<BookingForm>({
     firstName: '',
     lastName: '',
@@ -64,7 +64,7 @@ export default function TourBookingConfirmation({
     participants: 1,
     specialRequests: ''
   });
-  
+
   const [selectedDiscount, setSelectedDiscount] = useState<DiscountTier>(discountTiers[0]);
   const [loading, setLoading] = useState(false);
   const [tourImage, setTourImage] = useState<string>('/placeholder.svg');
@@ -146,9 +146,9 @@ export default function TourBookingConfirmation({
         isTour: true, // Flag para identificar que es un tour
         discount: discountData
       }));
-      
+
       router.push(`/booking/payment?data=${bookingData}`);
-      
+
     } catch (error) {
       console.error('Error al procesar reserva:', error);
     } finally {
@@ -290,13 +290,12 @@ export default function TourBookingConfirmation({
                             type="button"
                             onClick={() => isAvailable && setSelectedDiscount(tier)}
                             disabled={!isAvailable}
-                            className={`w-full p-4 rounded-lg border-2 text-left transition-all ${
-                              isSelected
+                            className={`w-full p-4 rounded-lg border-2 text-left transition-all ${isSelected
                                 ? 'border-primary bg-primary/10'
                                 : isAvailable
-                                ? 'border-gray-200 hover:border-primary/50 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800'
-                                : 'border-gray-200 bg-gray-50 opacity-50 cursor-not-allowed dark:border-gray-800 dark:bg-gray-900'
-                            }`}
+                                  ? 'border-gray-200 hover:border-primary/50 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800'
+                                  : 'border-gray-200 bg-gray-50 opacity-50 cursor-not-allowed dark:border-gray-800 dark:bg-gray-900'
+                              }`}
                           >
                             <div className="flex items-center justify-between">
                               <div className="flex-1">
@@ -438,7 +437,7 @@ export default function TourBookingConfirmation({
                     <span className="text-muted-foreground">Cantidad de personas:</span>
                     <span className="font-medium">× {form.participants}</span>
                   </div>
-                  
+
                   {selectedDiscount.discount > 0 && (
                     <>
                       <Separator />
@@ -458,7 +457,7 @@ export default function TourBookingConfirmation({
                       </div>
                     </>
                   )}
-                  
+
                   <Separator />
                   <div className="flex items-center justify-between">
                     <span className="font-bold">Total:</span>
@@ -466,7 +465,7 @@ export default function TourBookingConfirmation({
                       ${calculateTotal().toFixed(2)} USD
                     </span>
                   </div>
-                  
+
                   {selectedDiscount.discount > 0 && (
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-muted-foreground">Ahorro total:</span>
