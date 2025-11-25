@@ -1,7 +1,9 @@
 'use client';
 
+import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import {
   Dialog,
@@ -9,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
+  DialogFooter,
 } from '@/components/ui/dialog';
 import {
   Calendar,
@@ -18,15 +21,23 @@ import {
   Utensils,
   Trash2,
   MessageSquare,
+  AlertCircle,
+  Code,
+  ChevronDown,
+  ChevronUp,
+  CheckCircle2,
 } from 'lucide-react';
 import { establishmentService } from '@/services/establishmentService';
 import { tourService } from '@/services/tourService';
 import { reviewService } from '@/services/reviewService';
+import { reservationService } from '@/services/reservationService';
 import { useState, useEffect } from 'react';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
 import ReviewInput from '@/components/reviews/review-input';
+import VerifyReservationModal from '@/components/booking/verify-reservation-modal';
 import type { ReviewCreate } from '@/types/review';
+import type { ReservationStatus } from '@/services/reservationService';
 
 export interface Reservation {
   id?: number; // Reservation ID from backend (for owner view)
@@ -39,6 +50,13 @@ export interface Reservation {
   reservation_time: string;
   attendees: number;
   type?: 'restaurant' | 'tour';
+  status?: ReservationStatus;
+  cancelled_at?: string;
+  first_name?: string;
+  last_name?: string;
+  reservation_code?: string; // 4-letter reservation code
+  verification_code?: string; // 4-letter verification code (for owner view)
+  verificated?: boolean; // Whether reservation has been verified (owner view only)
 }
 
 export default function ReservationCard({
@@ -46,15 +64,17 @@ export default function ReservationCard({
   isTourist = false,
   token,
   onCancel,
+  onVerifySuccess,
 }: {
   reservation: Reservation;
   isTourist?: boolean;
   token?: string;
   onCancel?: (reservation: Reservation) => Promise<void>;
+  onVerifySuccess?: () => void;
 }) {
   const { user } = useAuth();
   const [isCancelling, setIsCancelling] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [title, setTitle] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,35 +82,45 @@ export default function ReservationCard({
   const [hasReview, setHasReview] = useState(false);
   const [checkingReview, setCheckingReview] = useState(false);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
+  const [showReservationCode, setShowReservationCode] = useState(false);
+  const [verificationCode, setVerificationCode] = useState<string | null>(null);
+  const [loadingCode, setLoadingCode] = useState(false);
+  const [showVerifyDialog, setShowVerifyDialog] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   // Helper to get reservation ID (supports both formats)
   const getReservationId = () => reservation.reservation_id || reservation.id;
 
   const reservationDate = new Date(`${reservation.reservation_date}T${reservation.reservation_time}`);
   const isPastReservation = reservationDate < new Date(); // Check if reservation is in the past
+  const isCancelledReservation = reservation.status === 'cancelled'; // Check if reservation is cancelled
 
-  const handleCancelClick = async () => {
+  const handleCancelClick = () => {
     if (!onCancel || isCancelling) return;
+    setShowCancelDialog(true);
+  };
+
+  const handleConfirmCancel = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
     
-    if (!showConfirm) {
-      // First click: show warning toast
-      setShowConfirm(true);
-      toast({
-        title: 'Confirmación requerida',
-        description: '¿Estás seguro que deseas cancelar esta reserva? Esta acción no se puede deshacer. Haz clic en "Cancelar reserva" nuevamente para confirmar.',
-        variant: 'destructive',
-      });
+    if (!onCancel || isCancelling) {
+      console.warn('Cannot cancel: onCancel missing or already cancelling', { onCancel: !!onCancel, isCancelling });
       return;
     }
     
-    // Second click: proceed with cancellation
+    console.log('Starting cancellation...', { reservationId: reservation.id || reservation.reservation_id });
     setIsCancelling(true);
     try {
       await onCancel(reservation);
-    } catch (error) {
-      // Error handling is done in parent component
+      console.log('Cancellation successful');
+      setShowCancelDialog(false);
       setIsCancelling(false);
-      setShowConfirm(false);
+    } catch (error) {
+      console.error('Cancellation error:', error);
+      // Error handling is done in parent component
+      // Keep dialog open so user can see the error and try again
+      setIsCancelling(false);
     }
   };
 
@@ -153,6 +183,57 @@ export default function ReservationCard({
       });
     } finally {
       setIsSubmittingReview(false);
+    }
+  };
+
+  const handleVerify = async (code: string) => {
+    if (!token) {
+      throw new Error('No hay token de autenticación disponible');
+    }
+
+    const reservationId = getReservationId();
+    if (!reservationId) {
+      throw new Error('ID de reserva no disponible');
+    }
+
+    const isTour = !!reservation.tour_id;
+    const establishmentId = isTour ? reservation.tour_id : reservation.restaurant_id;
+
+    if (!establishmentId) {
+      throw new Error('No se pudo identificar el establecimiento');
+    }
+
+    setIsVerifying(true);
+    try {
+      if (isTour) {
+        await reservationService.verifyTourReservation(
+          establishmentId,
+          reservationId,
+          code,
+          token
+        );
+      } else {
+        await reservationService.verifyRestaurantReservation(
+          establishmentId,
+          reservationId,
+          code,
+          token
+        );
+      }
+
+      toast({
+        title: 'Reserva verificada',
+        description: 'La asistencia del cliente ha sido verificada exitosamente',
+      });
+
+      // Call parent callback if provided
+      if (onVerifySuccess) {
+        onVerifySuccess();
+      }
+    } catch (error) {
+      throw error;
+    } finally {
+      setIsVerifying(false);
     }
   };
   
@@ -245,90 +326,388 @@ export default function ReservationCard({
 
     checkReview();
   }, [reservation.reservation_id, reservation.id, reservation.tour_id, isTourist, token, user, isPastReservation]);
+
+  // Fetch verification code for tourist view when code section is expanded
+  useEffect(() => {
+    async function fetchVerificationCode() {
+      const reservationId = getReservationId();
+      
+      if (!isTourist || !showReservationCode || !reservationId || !token || verificationCode !== null || loadingCode) {
+        return;
+      }
+
+      setLoadingCode(true);
+      try {
+        const isTour = !!reservation.tour_id;
+        let response;
+        
+        if (isTour) {
+          response = await reservationService.getTourReservationCode(reservationId, token);
+        } else {
+          response = await reservationService.getRestaurantReservationCode(reservationId, token);
+        }
+        
+        setVerificationCode(response.verification_code);
+      } catch (err) {
+        console.error('Error fetching verification code:', err);
+        setVerificationCode('ERROR');
+      } finally {
+        setLoadingCode(false);
+      }
+    }
+
+    fetchVerificationCode();
+  }, [showReservationCode, isTourist, reservation.tour_id, token, verificationCode, loadingCode, getReservationId]);
+  
+  // Determine the detail page URL
+  const detailUrl = reservation.restaurant_id || reservation.type === 'restaurant'
+    ? `/restaurant/${reservation.restaurant_id}`
+    : reservation.tour_id
+    ? `/tour/${reservation.tour_id}`
+    : null;
+  
+  // Determine if it's a restaurant or tour (for tourist view styling)
+  const isRestaurant = reservation.restaurant_id || reservation.type === 'restaurant';
+  const isTour = reservation.tour_id || reservation.type === 'tour';
   
   return (
-    <Card className="hover:shadow-lg transition-shadow">
+    <Card>
       {isTourist ? (
-        <CardHeader className="flex flex-row items-start gap-2 px-6">
-          <div className="flex-1 min-w-0 space-y-1">
-            <div className="flex items-center gap-2 min-w-0">
-              {reservation.restaurant_id || reservation.type === 'restaurant' ? (
-                <Utensils className="h-5 w-5 text-primary flex-shrink-0" />
-              ) : (
-                <Compass className="h-5 w-5 text-primary flex-shrink-0" />
-              )}
-              <div className="text-lg font-semibold leading-none min-w-0 flex-1">
-                {loading ? (
-                  <LoadingSpinner size="sm" />
-                ) : error ? (
-                  <div className="text-destructive text-sm truncate">{error}</div>
-                ) : (
-                  <div className="truncate" title={title}>{title}</div>
-                )}
-              </div>
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {reservation.restaurant_id || reservation.type === 'restaurant' 
-                ? 'Restaurante' 
-                : 'Tour'}
-            </p>
-          </div>
-        </CardHeader>
+        <>
+          {detailUrl ? (
+            <Link href={detailUrl} className="block">
+              <CardHeader className="flex flex-row items-start gap-2 px-6 cursor-pointer">
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isRestaurant ? (
+                      <Utensils className="h-5 w-5 text-primary shrink-0" />
+                    ) : (
+                      <Compass className="h-5 w-5 text-primary shrink-0" />
+                    )}
+                    <div className="text-lg font-semibold leading-none min-w-0 flex-1">
+                      {loading ? (
+                        <LoadingSpinner size="sm" />
+                      ) : error ? (
+                        <div className="text-destructive text-sm truncate">{error}</div>
+                      ) : (
+                        <div className="truncate" title={title}>{title}</div>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0 shrink-0"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        setShowReservationCode(!showReservationCode);
+                      }}
+                      title="Ver código de reserva"
+                    >
+                      <Code className="h-4 w-4" />
+                    </Button>
+                    {isCancelledReservation && (
+                      <Badge variant="destructive" className="ml-2 shrink-0">
+                        Cancelada
+                      </Badge>
+                    )}
+                  </div>
+                  {showReservationCode && (
+                    <div className="mt-2 p-2 bg-muted rounded-md border">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Code className="h-4 w-4 text-muted-foreground" />
+                        {loadingCode ? (
+                          <LoadingSpinner size="sm" />
+                        ) : verificationCode ? (
+                          <span className="font-mono font-semibold text-lg tracking-wider">
+                            {verificationCode}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">Cargando código...</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {isRestaurant ? 'Restaurante' : 'Tour'} • ID: {getReservationId()}
+                  </p>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-2 cursor-pointer">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleDateString('es-ES', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleTimeString('es-ES', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>
+                    {reservation.attendees}{' '}
+                    {reservation.attendees === 1
+                      ? 'asistente'
+                      : 'asistentes'}
+                  </span>
+                </div>
+              </CardContent>
+            </Link>
+          ) : (
+            <>
+              <CardHeader className="flex flex-row items-start gap-2 px-6">
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {isRestaurant ? (
+                      <Utensils className="h-5 w-5 text-primary shrink-0" />
+                    ) : (
+                      <Compass className="h-5 w-5 text-primary shrink-0" />
+                    )}
+                    <div className="text-lg font-semibold leading-none min-w-0 flex-1">
+                      {loading ? (
+                        <LoadingSpinner size="sm" />
+                      ) : error ? (
+                        <div className="text-destructive text-sm truncate">{error}</div>
+                      ) : (
+                        <div className="truncate" title={title}>{title}</div>
+                      )}
+                    </div>
+                    {isCancelledReservation && (
+                      <Badge variant="destructive" className="ml-2 shrink-0">
+                        Cancelada
+                      </Badge>
+                    )}
+                  </div>
+                  {showReservationCode && (
+                    <div className="mt-2 p-2 bg-muted rounded-md border">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Code className="h-4 w-4 text-muted-foreground" />
+                        {loadingCode ? (
+                          <LoadingSpinner size="sm" />
+                        ) : verificationCode ? (
+                          <span className="font-mono font-semibold text-lg tracking-wider">
+                            {verificationCode}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">Cargando código...</span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {isRestaurant ? 'Restaurante' : 'Tour'} • ID: {getReservationId()}
+                  </p>
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-2">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleDateString('es-ES', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleTimeString('es-ES', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>
+                    {reservation.attendees}{' '}
+                    {reservation.attendees === 1
+                      ? 'asistente'
+                      : 'asistentes'}
+                  </span>
+                </div>
+              </CardContent>
+            </>
+          )}
+        </>
       ) : (
-        <CardHeader>
-          <div className="flex items-start justify-between gap-2">
-            <div className="space-y-1 flex-1">
-              <CardTitle className="text-lg">
-                Reserva de usuario con id: #{reservation.user_id || reservation.tourist_id}
-              </CardTitle>
-            </div>
-          </div>
-        </CardHeader>
+        <>
+          {detailUrl ? (
+            <Link href={detailUrl} className="block">
+              <CardHeader className="cursor-pointer">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1 flex-1">
+                    <CardTitle className="text-lg">
+                      {reservation.first_name && reservation.last_name
+                        ? `${reservation.first_name} ${reservation.last_name}`
+                        : `Reserva de usuario con id: #${reservation.user_id || reservation.tourist_id}`}
+                    </CardTitle>
+                    {isCancelledReservation && (
+                      <Badge variant="destructive" className="mt-1">
+                        Cancelada
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  ID: {getReservationId()}
+                </p>
+              </CardHeader>
+
+              <CardContent className="space-y-2 cursor-pointer">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleDateString('es-ES', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleTimeString('es-ES', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>
+                    {reservation.attendees}{' '}
+                    {reservation.attendees === 1
+                      ? 'asistente'
+                      : 'asistentes'}
+                  </span>
+                </div>
+              </CardContent>
+            </Link>
+          ) : (
+            <>
+              <CardHeader>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="space-y-1 flex-1">
+                    <CardTitle className="text-lg">
+                      {reservation.first_name && reservation.last_name
+                        ? `${reservation.first_name} ${reservation.last_name}`
+                        : `Reserva de usuario con id: #${reservation.user_id || reservation.tourist_id}`}
+                    </CardTitle>
+                    {isCancelledReservation && (
+                      <Badge variant="destructive" className="mt-1">
+                        Cancelada
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  ID: {getReservationId()}
+                </p>
+              </CardHeader>
+
+              <CardContent className="space-y-2">
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleDateString('es-ES', {
+                      weekday: 'long',
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Clock className="h-4 w-4" />
+                  <span>
+                    {reservationDate.toLocaleTimeString('es-ES', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Users className="h-4 w-4" />
+                  <span>
+                    {reservation.attendees}{' '}
+                    {reservation.attendees === 1
+                      ? 'asistente'
+                      : 'asistentes'}
+                  </span>
+                </div>
+              </CardContent>
+            </>
+          )}
+        </>
       )}
 
+      {/* Action buttons - outside the clickable link area */}
       <CardContent className="space-y-2">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Calendar className="h-4 w-4" />
-          <span>
-            {reservationDate.toLocaleDateString('es-ES', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Clock className="h-4 w-4" />
-          <span>
-            {reservationDate.toLocaleTimeString('es-ES', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Users className="h-4 w-4" />
-          <span>
-            {reservation.attendees}{' '}
-            {reservation.attendees === 1
-              ? 'asistente'
-              : 'asistentes'}
-          </span>
-        </div>
-
-        {/* Cancel Button - only show if onCancel is provided */}
-        {onCancel && (
+        {/* Verify Button - only show for owners with past, confirmed reservations */}
+        {!isTourist && !isCancelledReservation && isPastReservation && !reservation.verificated && (
           <div className="pt-2 border-t">
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full gap-2 text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
+              onClick={() => setShowVerifyDialog(true)}
+              disabled={isVerifying}
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {isVerifying ? 'Verificando...' : 'Verificar Asistencia'}
+            </Button>
+          </div>
+        )}
+
+        {/* Verified Badge - show if already verified */}
+        {!isTourist && reservation.verificated && (
+          <div className="pt-2 border-t">
+            <div className="flex items-center justify-center gap-2 text-sm text-green-600 dark:text-green-400 py-2">
+              <CheckCircle2 className="h-4 w-4" />
+              <span className="font-medium">Asistencia Verificada</span>
+            </div>
+          </div>
+        )}
+
+        {/* Cancel Button - only show if onCancel is provided and reservation is not cancelled */}
+        {/* Owners can cancel past reservations, but tourists cannot */}
+        {onCancel && !isCancelledReservation && (
+          <div className={!isTourist && (reservation.verificated || (isPastReservation && !reservation.verificated)) ? 'pt-2' : 'pt-2 border-t'}>
             <Button
               size="sm"
               variant="outline"
               className="w-full gap-2 text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-50 disabled:cursor-not-allowed"
               onClick={handleCancelClick}
-              disabled={isCancelling || isPastReservation}
-              title={isPastReservation ? 'No se pueden cancelar reservas pasadas' : ''}
+              disabled={isCancelling || (isTourist && isPastReservation)}
+              title={isTourist && isPastReservation ? 'No se pueden cancelar reservas pasadas' : ''}
             >
               <Trash2 className="h-4 w-4" />
               {isCancelling ? 'Cancelando...' : 'Cancelar reserva'}
@@ -337,7 +716,7 @@ export default function ReservationCard({
         )}
 
         {/* Leave Review Button - only show for tourists with past reservations */}
-        {isTourist && user?.role === 'tourist' && getReservationId() && isPastReservation && (
+        {isTourist && user?.role === 'tourist' && getReservationId() && isPastReservation && !isCancelledReservation && (
           <div className={onCancel ? 'pt-2' : 'pt-2 border-t'}>
             {checkingReview ? (
               <Button
@@ -375,6 +754,90 @@ export default function ReservationCard({
         )}
       </CardContent>
 
+      {/* Cancellation Confirmation Dialog */}
+      <Dialog 
+        open={showCancelDialog} 
+        onOpenChange={(open) => {
+          if (!isCancelling) {
+            setShowCancelDialog(open);
+          }
+        }}
+      >
+        <DialogContent 
+          onPointerDownOutside={(e) => {
+            if (isCancelling) {
+              e.preventDefault();
+            }
+          }}
+          onInteractOutside={(e) => {
+            if (isCancelling) {
+              e.preventDefault();
+            }
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Confirmar cancelación</DialogTitle>
+            <DialogDescription>
+              ¿Estás seguro que deseas cancelar esta reserva? Esta acción no se puede deshacer.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-2 text-sm">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 text-muted-foreground" />
+              <span>
+                {reservationDate.toLocaleDateString('es-ES', {
+                  weekday: 'long',
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                })}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4 text-muted-foreground" />
+              <span>
+                {reservationDate.toLocaleTimeString('es-ES', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Users className="h-4 w-4 text-muted-foreground" />
+              <span>
+                {reservation.attendees}{' '}
+                {reservation.attendees === 1 ? 'asistente' : 'asistentes'}
+              </span>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setShowCancelDialog(false)}
+              disabled={isCancelling}
+            >
+              Mantener reserva
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmCancel}
+              disabled={isCancelling}
+              type="button"
+              className="cursor-pointer"
+            >
+              {isCancelling ? (
+                <span className="flex items-center gap-2">
+                  <LoadingSpinner size="sm" />
+                  Cancelando...
+                </span>
+              ) : (
+                'Confirmar cancelación'
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Review Dialog */}
       <Dialog open={showReviewDialog} onOpenChange={setShowReviewDialog}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -400,6 +863,23 @@ export default function ReservationCard({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Verify Reservation Dialog */}
+      {!isTourist && (
+        <VerifyReservationModal
+          open={showVerifyDialog}
+          onOpenChange={setShowVerifyDialog}
+          reservationId={getReservationId() || 0}
+          establishmentId={(reservation.tour_id || reservation.restaurant_id) || 0}
+          reservationType={reservation.tour_id ? 'tour' : 'restaurant'}
+          onVerify={handleVerify}
+          onVerifySuccess={() => {
+            if (onVerifySuccess) {
+              onVerifySuccess();
+            }
+          }}
+        />
+      )}
     </Card>
   );
 }

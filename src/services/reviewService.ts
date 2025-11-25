@@ -3,7 +3,7 @@
 
 import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
-import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewCreate } from '@/types/review';
+import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewCreate, ReviewImageOut, ReviewResponseCreate, ReviewResponse, ReviewSummary } from '@/types/review';
 
 // Helper for safe fetch
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -40,25 +40,151 @@ export const reviewService = {
     filters?: ReviewFilterOptions,
     token?: string
   ): Promise<ReviewListResponse> => {
-    // TODO: Replace with actual API call
-    // const params = new URLSearchParams();
-    // if (filters?.min_rating) params.append('min_rating', filters.min_rating.toString());
-    // if (filters?.max_rating) params.append('max_rating', filters.max_rating.toString());
-    // if (filters?.sort_by) params.append('sort_by', filters.sort_by);
-    // 
-    // const url = buildApiUrl(`/restaurants/${restaurantId}/reviews?${params.toString()}`);
-    // const headers: HeadersInit = { 'Content-Type': 'application/json' };
-    // if (token) headers['Authorization'] = `Bearer ${token}`;
-    // 
-    // const res = await safeFetch(url, { headers });
-    // if (!res.ok) {
-    //   const errorData = await res.json();
-    //   throw new Error(extractErrorMessageFromResponse(errorData, 'Failed to fetch reviews'));
-    // }
-    // return res.json();
+    const params = new URLSearchParams();
     
-    // Mock implementation for now
-    throw new Error('Mock data should be used via getMockRestaurantReviews');
+    // Pagination
+    if (filters?.page) params.append('page', filters.page.toString());
+    if (filters?.page_size) params.append('per_page', filters.page_size.toString());
+    
+    // Sorting - map frontend sort options to backend format
+    if (filters?.sort_by) {
+      switch (filters.sort_by) {
+        case 'newest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'desc');
+          break;
+        case 'oldest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'asc');
+          break;
+        case 'highest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'desc');
+          break;
+        case 'lowest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'asc');
+          break;
+        case 'most_liked':
+          params.append('sort_by', 'likes');
+          params.append('order', 'desc');
+          break;
+      }
+    }
+    
+    // Rating filter - use min_rating when filtering by exact rating
+    if (filters?.min_rating !== undefined) {
+      params.append('min_rating', filters.min_rating.toString());
+    }
+    
+    const url = buildApiUrl(`/restaurants/${restaurantId}/reviews?${params.toString()}`);
+    const headers: HeadersInit = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    
+    const res = await safeFetch(url, { headers });
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessageFromResponse(errorData, 'No se pudieron cargar las reseñas'));
+    }
+    
+    // Backend may return array of reviews or paginated response
+    const data = await res.json();
+    
+    // Handle different response formats
+    let backendReviews: any[] = [];
+    let total = 0;
+    
+    if (Array.isArray(data)) {
+      // Simple array response
+      backendReviews = data;
+      total = data.length;
+    } else if (data.reviews && Array.isArray(data.reviews)) {
+      // Paginated response with reviews array
+      backendReviews = data.reviews;
+      total = data.total || data.reviews.length;
+    } else {
+      // Fallback: try to extract reviews from response
+      backendReviews = [];
+      total = 0;
+    }
+    
+    // Map backend reviews to frontend Review type
+    // Note: is_verified is now calculated on-read by the backend based on reservation dates
+    const reviews: Review[] = backendReviews.map((backendReview: any) => ({
+      id: backendReview.id,
+      restaurant_id: backendReview.restaurant_id,
+      user_id: backendReview.tourist_id,
+      user_name: backendReview.user_name || null,
+      user_email: undefined, // Not provided by backend
+      rating: backendReview.rating,
+      title: backendReview.title,
+      description: backendReview.description,
+      images: backendReview.images || [],
+      // Backend now calculates is_verified on-read based on reservation date
+      // Use the is_verified field directly from backend response
+      is_verified: backendReview.is_verified ?? false,
+      created_at: backendReview.created_at,
+      updated_at: backendReview.updated_at || null,
+      likes_count: backendReview.likes_count || backendReview.likes || 0,
+      user_liked: backendReview.user_liked || false,
+      like_id: backendReview.like_id || null,
+      response: backendReview.response ? {
+        id: backendReview.response.id,
+        review_id: backendReview.response.review_id,
+        owner_id: backendReview.response.owner_id,
+        text: backendReview.response.text,
+        published_at: backendReview.response.published_at,
+      } : undefined,
+    }));
+    
+    // Summary should be fetched from summary endpoint, not calculated here
+    // For backward compatibility, calculate a basic summary from current page of reviews
+    // But the actual summary should come from getRestaurantReviewsSummary()
+    const total_reviews = reviews.length;
+    const average_rating = total_reviews > 0
+      ? reviews.reduce((sum, r) => sum + r.rating, 0) / total_reviews
+      : 0;
+    
+    const rating_distribution: { [key: number]: number } = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    reviews.forEach((review) => {
+      rating_distribution[review.rating] = (rating_distribution[review.rating] || 0) + 1;
+    });
+    
+    // Calculate verified/unverified counts from current page
+    const verified = reviews.filter(r => r.is_verified);
+    const unverified = reviews.filter(r => !r.is_verified);
+    const verified_avg = verified.length > 0
+      ? verified.reduce((sum, r) => sum + r.rating, 0) / verified.length
+      : null;
+    
+    // Calculate unverified average
+    const unverified_avg = unverified.length > 0
+      ? unverified.reduce((sum, r) => sum + r.rating, 0) / unverified.length
+      : null;
+    
+    // Calculate total average (weighted)
+    const total_avg = total_reviews > 0
+      ? ((verified_avg ?? 0) * verified.length + (unverified_avg ?? 0) * unverified.length) / total_reviews
+      : 0;
+    
+    return {
+      reviews,
+      summary: {
+        // Backend summary fields (will be overridden by summary endpoint)
+        verified_average_rating: verified_avg,
+        unverified_average_rating: unverified_avg,
+        verified_reviews_count: verified.length,
+        unverified_reviews_count: unverified.length,
+        total_reviews_count: total_reviews,
+        // Legacy fields for backward compatibility
+        total_reviews,
+        average_rating: Math.round(total_avg * 10) / 10,
+        rating_distribution,
+      },
+      total,
+      page: filters?.page || 1,
+      page_size: filters?.page_size || reviews.length,
+    };
   },
 
   /**
@@ -73,9 +199,151 @@ export const reviewService = {
     filters?: ReviewFilterOptions,
     token?: string
   ): Promise<ReviewListResponse> => {
-    // TODO: Replace with actual API call
-    // Similar to getRestaurantReviews but for tours
-    throw new Error('Mock data should be used via getMockTourReviews');
+    const params = new URLSearchParams();
+    
+    // Pagination
+    if (filters?.page) params.append('page', filters.page.toString());
+    if (filters?.page_size) params.append('per_page', filters.page_size.toString());
+    
+    // Sorting - map frontend sort options to backend format
+    if (filters?.sort_by) {
+      switch (filters.sort_by) {
+        case 'newest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'desc');
+          break;
+        case 'oldest':
+          params.append('sort_by', 'created_at');
+          params.append('order', 'asc');
+          break;
+        case 'highest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'desc');
+          break;
+        case 'lowest_rating':
+          params.append('sort_by', 'rating');
+          params.append('order', 'asc');
+          break;
+        case 'most_liked':
+          params.append('sort_by', 'likes');
+          params.append('order', 'desc');
+          break;
+      }
+    }
+    
+    // Rating filter - use min_rating when filtering by exact rating
+    if (filters?.min_rating !== undefined) {
+      params.append('min_rating', filters.min_rating.toString());
+    }
+    
+    const url = buildApiUrl(`/tours/${tourId}/reviews?${params.toString()}`);
+    const headers: HeadersInit = { 'Content-Type': 'application/json' };
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    
+    const res = await safeFetch(url, { headers });
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      throw new Error(extractErrorMessageFromResponse(errorData, 'No se pudieron cargar las reseñas'));
+    }
+    
+    // Backend may return array of reviews or paginated response
+    const data = await res.json();
+    
+    // Handle different response formats
+    let backendReviews: any[] = [];
+    let total = 0;
+    
+    if (Array.isArray(data)) {
+      // Simple array response
+      backendReviews = data;
+      total = data.length;
+    } else if (data.reviews && Array.isArray(data.reviews)) {
+      // Paginated response with reviews array
+      backendReviews = data.reviews;
+      total = data.total || data.reviews.length;
+    } else {
+      // Fallback: try to extract reviews from response
+      backendReviews = [];
+      total = 0;
+    }
+    
+    // Map backend reviews to frontend Review type
+    // Note: is_verified is now calculated on-read by the backend based on reservation dates
+    const reviews: Review[] = backendReviews.map((backendReview: any) => ({
+      id: backendReview.id,
+      tour_id: backendReview.tour_id,
+      user_id: backendReview.tourist_id,
+      user_name: backendReview.user_name || null,
+      user_email: undefined, // Not provided by backend
+      rating: backendReview.rating,
+      title: backendReview.title,
+      description: backendReview.description,
+      images: backendReview.images || [],
+      // Backend now calculates is_verified on-read based on reservation date
+      // Use the is_verified field directly from backend response
+      is_verified: backendReview.is_verified ?? false,
+      created_at: backendReview.created_at,
+      updated_at: backendReview.updated_at || null,
+      likes_count: backendReview.likes_count || backendReview.likes || 0,
+      user_liked: backendReview.user_liked || false,
+      like_id: backendReview.like_id || null,
+      response: backendReview.response ? {
+        id: backendReview.response.id,
+        review_id: backendReview.response.review_id,
+        owner_id: backendReview.response.owner_id,
+        text: backendReview.response.text,
+        published_at: backendReview.response.published_at,
+      } : undefined,
+    }));
+    
+    // Summary should be fetched from summary endpoint, not calculated here
+    // For backward compatibility, calculate a basic summary from current page of reviews
+    // But the actual summary should come from getTourReviewsSummary()
+    const total_reviews = reviews.length;
+    const average_rating = total_reviews > 0
+      ? reviews.reduce((sum, r) => sum + r.rating, 0) / total_reviews
+      : 0;
+    
+    const rating_distribution: { [key: number]: number } = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+    reviews.forEach((review) => {
+      rating_distribution[review.rating] = (rating_distribution[review.rating] || 0) + 1;
+    });
+    
+    // Calculate verified/unverified counts from current page
+    const verified = reviews.filter(r => r.is_verified);
+    const unverified = reviews.filter(r => !r.is_verified);
+    const verified_avg = verified.length > 0
+      ? verified.reduce((sum, r) => sum + r.rating, 0) / verified.length
+      : null;
+    
+    // Calculate unverified average
+    const unverified_avg = unverified.length > 0
+      ? unverified.reduce((sum, r) => sum + r.rating, 0) / unverified.length
+      : null;
+    
+    // Calculate total average (weighted)
+    const total_avg = total_reviews > 0
+      ? ((verified_avg ?? 0) * verified.length + (unverified_avg ?? 0) * unverified.length) / total_reviews
+      : 0;
+    
+    return {
+      reviews,
+      summary: {
+        // Backend summary fields (will be overridden by summary endpoint)
+        verified_average_rating: verified_avg,
+        unverified_average_rating: unverified_avg,
+        verified_reviews_count: verified.length,
+        unverified_reviews_count: unverified.length,
+        total_reviews_count: total_reviews,
+        // Legacy fields for backward compatibility
+        total_reviews,
+        average_rating: Math.round(total_avg * 10) / 10,
+        rating_distribution,
+      },
+      total,
+      page: filters?.page || 1,
+      page_size: filters?.page_size || reviews.length,
+    };
   },
 
   /**
@@ -112,14 +380,16 @@ export const reviewService = {
 
   /**
    * Like a review
-   * @param restaurantId - Restaurant ID (or tour ID)
+   * @param restaurantId - Restaurant ID (or tour ID) - kept for backward compatibility but not used in endpoint
    * @param reviewId - Review ID
-   * @param isTour - Whether this is a tour review
+   * @param isTour - Whether this is a tour review - kept for backward compatibility but not used in endpoint
    * @param token - Auth token (required)
    * @returns Promise with updated review
    * 
    * Note: This is called in the background after optimistic UI update.
    * The UI updates immediately, then this syncs with the server (eventual consistency).
+   * 
+   * Endpoint: POST /api/v1/reviews/{review_id}/like
    */
   likeReview: async (
     restaurantId: number,
@@ -127,9 +397,8 @@ export const reviewService = {
     isTour: boolean = false,
     token: string
   ): Promise<Review> => {
-    const endpoint = isTour 
-      ? `/tours/${restaurantId}/reviews/${reviewId}/like`
-      : `/restaurants/${restaurantId}/reviews/${reviewId}/like`;
+    // Endpoint only needs review_id, not restaurant_id or tour_id
+    const endpoint = `/reviews/${reviewId}/like`;
     const url = buildApiUrl(endpoint);
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
@@ -138,13 +407,6 @@ export const reviewService = {
     
     try {
       const res = await safeFetch(url, { method: 'POST', headers });
-      
-      // Handle 404 - endpoint not ready yet (development mode)
-      if (res.status === 404) {
-        // Return a mock response since API isn't ready yet
-        // The optimistic update already happened, so we just need to return something valid
-        throw new Error('El endpoint de likes aún no está disponible. Tu like se guardó localmente.');
-      }
       
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
@@ -164,15 +426,17 @@ export const reviewService = {
 
   /**
    * Unlike a review
-   * @param restaurantId - Restaurant ID (or tour ID)
+   * @param restaurantId - Restaurant ID (or tour ID) - kept for backward compatibility but not used in endpoint
    * @param reviewId - Review ID
-   * @param likeId - Like ID to remove
-   * @param isTour - Whether this is a tour review
+   * @param likeId - Like ID to remove - kept for backward compatibility but not used in endpoint
+   * @param isTour - Whether this is a tour review - kept for backward compatibility but not used in endpoint
    * @param token - Auth token (required)
    * @returns Promise with updated review
    * 
    * Note: This is called in the background after optimistic UI update.
    * The UI updates immediately, then this syncs with the server (eventual consistency).
+   * 
+   * Endpoint: DELETE /api/v1/reviews/{review_id}/like
    */
   unlikeReview: async (
     restaurantId: number,
@@ -181,9 +445,9 @@ export const reviewService = {
     isTour: boolean = false,
     token: string
   ): Promise<Review> => {
-    const endpoint = isTour 
-      ? `/tours/${restaurantId}/reviews/${reviewId}/like/${likeId}`
-      : `/restaurants/${restaurantId}/reviews/${reviewId}/like/${likeId}`;
+    // Endpoint only needs review_id, not restaurant_id, tour_id, or like_id
+    // Backend determines which like to remove based on authenticated user
+    const endpoint = `/reviews/${reviewId}/like`;
     const url = buildApiUrl(endpoint);
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
@@ -192,13 +456,6 @@ export const reviewService = {
     
     try {
       const res = await safeFetch(url, { method: 'DELETE', headers });
-      
-      // Handle 404 - endpoint not ready yet (development mode)
-      if (res.status === 404) {
-        // Return a mock response since API isn't ready yet
-        // The optimistic update already happened, so we just need to return something valid
-        throw new Error('El endpoint de likes aún no está disponible. Tu acción se guardó localmente.');
-      }
       
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}));
@@ -322,9 +579,12 @@ export const reviewService = {
       description: backendReview.description,
       created_at: backendReview.created_at,
       updated_at: backendReview.updated_at,
-      likes_count: backendReview.likes,
-      user_liked: false,
-      image_urls: backendReview.images?.map((img: { image_url: string }) => img.image_url) || [],
+      likes_count: backendReview.likes_count || backendReview.likes || 0,
+      user_liked: backendReview.user_liked || false,
+      like_id: backendReview.like_id || null,
+      images: backendReview.images || [],
+      // Backend now calculates is_verified on-read based on reservation date
+      is_verified: backendReview.is_verified ?? false,
     };
     
     return review;
@@ -398,5 +658,164 @@ export const reviewService = {
       console.error('Error checking reservation review:', error);
       return false; // Assume no review on error to allow submission attempt
     }
+  },
+
+  /**
+   * Get review summary for a restaurant
+   * Uses the calculate-on-read summary endpoint for accurate statistics
+   * @param restaurantId - Restaurant ID
+   * @returns Promise with review summary statistics, or null if endpoint is unavailable
+   */
+  getRestaurantReviewsSummary: async (
+    restaurantId: number
+  ): Promise<ReviewSummary | null> => {
+    try {
+      const url = buildApiUrl(`/restaurants/${restaurantId}/reviews/summary`);
+      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      
+      const res = await safeFetch(url, { headers });
+      if (!res.ok) {
+        // Endpoint not available (404) or other error - return null gracefully
+        // Don't throw to avoid breaking the UI, component will calculate from reviews
+        console.warn(`Summary endpoint not available for restaurant ${restaurantId}:`, res.status);
+        return null;
+      }
+      
+      const backendSummary = await res.json();
+      
+      // Map backend summary to frontend type
+      const verifiedAvg = backendSummary.verified_average_rating ?? null;
+      const unverifiedAvg = backendSummary.unverified_average_rating ?? null;
+      const verifiedCount = backendSummary.verified_reviews_count ?? 0;
+      const unverifiedCount = backendSummary.unverified_reviews_count ?? 0;
+      const totalCount = backendSummary.total_reviews_count ?? 0;
+      
+      // Calculate total average rating (weighted average)
+      const totalAverage = (verifiedAvg !== null && verifiedCount > 0) || (unverifiedAvg !== null && unverifiedCount > 0)
+        ? ((verifiedAvg ?? 0) * verifiedCount + (unverifiedAvg ?? 0) * unverifiedCount) / totalCount
+        : null;
+      
+      return {
+        verified_average_rating: verifiedAvg,
+        unverified_average_rating: unverifiedAvg,
+        verified_reviews_count: verifiedCount,
+        unverified_reviews_count: unverifiedCount,
+        total_reviews_count: totalCount,
+        // Legacy fields for backward compatibility
+        total_reviews: totalCount,
+        average_rating: totalAverage ?? 0,
+        rating_distribution: {}, // Not provided by summary endpoint
+      };
+    } catch (error) {
+      // Network error or other issue - return null gracefully
+      console.warn('Error fetching restaurant reviews summary:', error);
+      return null;
+    }
+  },
+
+  /**
+   * Get review summary for a tour
+   * Uses the calculate-on-read summary endpoint for accurate statistics
+   * @param tourId - Tour ID
+   * @returns Promise with review summary statistics, or null if endpoint is unavailable
+   */
+  getTourReviewsSummary: async (
+    tourId: number
+  ): Promise<ReviewSummary | null> => {
+    try {
+      const url = buildApiUrl(`/tours/${tourId}/reviews/summary`);
+      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      
+      const res = await safeFetch(url, { headers });
+      if (!res.ok) {
+        // Endpoint not available (404) or other error - return null gracefully
+        // Don't throw to avoid breaking the UI, component will calculate from reviews
+        console.warn(`Summary endpoint not available for tour ${tourId}:`, res.status);
+        return null;
+      }
+      
+      const backendSummary = await res.json();
+      
+      // Map backend summary to frontend type
+      const verifiedAvg = backendSummary.verified_average_rating ?? null;
+      const unverifiedAvg = backendSummary.unverified_average_rating ?? null;
+      const verifiedCount = backendSummary.verified_reviews_count ?? 0;
+      const unverifiedCount = backendSummary.unverified_reviews_count ?? 0;
+      const totalCount = backendSummary.total_reviews_count ?? 0;
+      
+      // Calculate total average rating (weighted average)
+      const totalAverage = (verifiedAvg !== null && verifiedCount > 0) || (unverifiedAvg !== null && unverifiedCount > 0)
+        ? ((verifiedAvg ?? 0) * verifiedCount + (unverifiedAvg ?? 0) * unverifiedCount) / totalCount
+        : null;
+      
+      return {
+        verified_average_rating: verifiedAvg,
+        unverified_average_rating: unverifiedAvg,
+        verified_reviews_count: verifiedCount,
+        unverified_reviews_count: unverifiedCount,
+        total_reviews_count: totalCount,
+        // Legacy fields for backward compatibility
+        total_reviews: totalCount,
+        average_rating: totalAverage ?? 0,
+        rating_distribution: {}, // Not provided by summary endpoint
+      };
+    } catch (error) {
+      // Network error or other issue - return null gracefully
+      console.warn('Error fetching tour reviews summary:', error);
+      return null;
+    }
+  },
+
+  /**
+   * Post a response to a review (owner only)
+   * @param reviewId - Review ID to respond to
+   * @param responseData - Response data
+   * @param token - Auth token (required, must be owner)
+   * @returns Promise with created review response
+   */
+  postReviewResponse: async (
+    reviewId: number,
+    responseData: ReviewResponseCreate,
+    token: string
+  ): Promise<ReviewResponse> => {
+    const url = buildApiUrl(`/reviews/${reviewId}/response`);
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+    };
+
+    const res = await safeFetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(responseData),
+    });
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      
+      // Handle specific error codes
+      if (res.status === 401) {
+        throw new Error('Debes iniciar sesión para responder a reseñas');
+      } else if (res.status === 403) {
+        throw new Error('No tienes permiso para responder a esta reseña. Solo el propietario del establecimiento puede responder.');
+      } else if (res.status === 404) {
+        throw new Error('Reseña no encontrada');
+      } else if (res.status === 409) {
+        throw new Error('Esta reseña ya tiene una respuesta');
+      } else if (res.status === 400) {
+        throw new Error(extractErrorMessageFromResponse(errorData, 'La respuesta no puede estar vacía'));
+      }
+      
+      throw new Error(extractErrorMessageFromResponse(errorData, 'No se pudo publicar la respuesta'));
+    }
+
+    const response = await res.json();
+    return {
+      id: response.id,
+      review_id: response.review_id,
+      owner_id: response.owner_id,
+      text: response.text,
+      published_at: response.published_at,
+    };
   },
 };

@@ -1,9 +1,9 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Calendar, Clock, List } from 'lucide-react';
+import { Calendar, Clock, List, X } from 'lucide-react';
 
-export type BookingFilterType = 'all' | 'active' | 'past';
+export type BookingFilterType = 'all' | 'active' | 'past' | 'cancelled';
 
 interface BookingFilterProps {
   selectedFilter: BookingFilterType;
@@ -12,6 +12,7 @@ interface BookingFilterProps {
     all: number;
     active: number;
     past: number;
+    cancelled: number;
   };
 }
 
@@ -36,6 +37,11 @@ export default function BookingFilter({
       label: 'Pasadas',
       icon: <Calendar className="h-4 w-4" />,
     },
+    {
+      value: 'cancelled',
+      label: 'Canceladas',
+      icon: <X className="h-4 w-4" />,
+    },
   ];
 
   return (
@@ -45,10 +51,11 @@ export default function BookingFilter({
         return (
           <Button
             key={filter.value}
+            type="button"
             variant={isSelected ? 'default' : 'outline'}
             size="sm"
             onClick={() => onFilterChange(filter.value)}
-            className="gap-2"
+            className="gap-2 cursor-pointer"
           >
             {filter.icon}
             {filter.label}

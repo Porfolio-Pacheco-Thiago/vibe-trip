@@ -149,17 +149,17 @@ export default function LeafletReadOnlyMap({
 
   return (
     <>
-      <div className="relative h-96 w-full rounded-xl overflow-hidden border-2 border-[#30cfcf]/20 shadow-lg">
+      <div className="relative h-48 md:h-64 lg:h-80 w-full rounded-xl overflow-hidden border-2 border-[#30cfcf]/20 shadow-lg">
         {/* Botón de expandir con gradient */}
         <Dialog open={modalOpen} onOpenChange={setModalOpen}>
           <DialogTrigger asChild>
             <button
               type="button"
-              className="absolute top-3 right-3 z-[1100] flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#30cfcf] to-[#28b5b5] hover:from-[#28b5b5] hover:to-[#30cfcf] px-3 py-2 text-xs font-bold shadow-lg hover:shadow-xl border border-white/20 transition-all duration-200 text-white backdrop-blur-sm hover:scale-105"
+              className="absolute top-3 right-3 z-30 flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#30cfcf] to-[#28b5b5] hover:from-[#28b5b5] hover:to-[#30cfcf] px-3 py-2 text-xs font-bold shadow-lg hover:shadow-xl border border-white/20 transition-all duration-200 text-white backdrop-blur-sm hover:scale-105"
               title="Ampliar mapa"
             >
               <Maximize2 className="h-4 w-4" /> 
-              <span>Ampliar mapa</span>
+              <span className="hidden sm:inline">Ampliar mapa</span>
             </button>
           </DialogTrigger>
           
@@ -169,7 +169,7 @@ export default function LeafletReadOnlyMap({
               <MapView coords={mapCoords} height="100%" zoom={15} />
               
               {/* Info overlay en modal with gradient */}
-              <div className="absolute bottom-6 left-6 right-6 rounded-xl bg-gradient-to-br from-white/95 via-white/90 to-[#30cfcf]/10 dark:from-gray-900/95 dark:via-gray-800/90 dark:to-[#30cfcf]/10 px-5 py-4 backdrop-blur-md z-[1000] shadow-2xl border-2 border-[#30cfcf]/30">
+              <div className="absolute bottom-6 left-6 right-6 rounded-xl bg-gradient-to-br from-white/95 via-white/90 to-[#30cfcf]/10 dark:from-gray-900/95 dark:via-gray-800/90 dark:to-[#30cfcf]/10 px-5 py-4 backdrop-blur-md z-10 shadow-2xl border-2 border-[#30cfcf]/30">
                 <div className="font-bold text-foreground mb-2 text-lg flex items-center gap-2">
                   <div className="h-2 w-2 rounded-full bg-gradient-to-r from-[#30cfcf] to-[#28b5b5] animate-pulse"></div>
                   {displayAddress}
@@ -182,7 +182,7 @@ export default function LeafletReadOnlyMap({
               {/* Botón cerrar en modal con gradient */}
               <button
                 onClick={() => setModalOpen(false)}
-                className="absolute top-4 right-4 z-[1001] flex items-center gap-2 rounded-lg bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 px-4 py-2 text-sm font-bold shadow-xl hover:shadow-2xl border border-white/20 transition-all duration-200 text-white backdrop-blur-sm hover:scale-105"
+                className="absolute top-4 right-4 z-20 flex items-center gap-2 rounded-lg bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 px-4 py-2 text-sm font-bold shadow-xl hover:shadow-2xl border border-white/20 transition-all duration-200 text-white backdrop-blur-sm hover:scale-105"
               >
                 <X className="h-4 w-4" />
                 Cerrar
@@ -195,7 +195,7 @@ export default function LeafletReadOnlyMap({
         <MapView coords={mapCoords} />
         
         {/* Info overlay with gradient */}
-        <div className="absolute bottom-4 left-4 right-4 rounded-xl bg-gradient-to-br from-white/95 via-white/90 to-[#30cfcf]/10 dark:from-gray-900/95 dark:via-gray-800/90 dark:to-[#30cfcf]/10 px-4 py-3 text-sm backdrop-blur-md z-[1000] shadow-xl border-2 border-[#30cfcf]/30">
+        <div className="absolute bottom-4 left-4 right-4 rounded-xl bg-gradient-to-br from-white/95 via-white/90 to-[#30cfcf]/10 dark:from-gray-900/95 dark:via-gray-800/90 dark:to-[#30cfcf]/10 px-4 py-3 text-sm backdrop-blur-md z-10 shadow-xl border-2 border-[#30cfcf]/30">
           <div className="font-bold text-foreground mb-1 flex items-center gap-2">
             <div className="h-2 w-2 rounded-full bg-gradient-to-r from-[#30cfcf] to-[#28b5b5] animate-pulse"></div>
             {displayAddress}
