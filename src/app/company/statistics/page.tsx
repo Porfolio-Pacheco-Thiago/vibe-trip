@@ -51,6 +51,7 @@ import {
   type RestaurantOut,
   type ToursAgencyOut,
 } from '@/services/establishmentService';
+import { ownerStatisticsService } from '@/services/ownerStatisticsService';
 import {
   filterByDateRange,
   calculatePeriodComparison,
@@ -92,6 +93,18 @@ export default function CompanyStatisticsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Owner-level aggregated statistics (from backend)
+  const [ownerId, setOwnerId] = useState<number | null>(null);
+  const [totalRestaurantsBackend, setTotalRestaurantsBackend] = useState<number>(0);
+  const [totalAgenciesBackend, setTotalAgenciesBackend] = useState<number>(0);
+  const [totalReservationsBackend, setTotalReservationsBackend] = useState<number>(0);
+  const [totalAttendeesBackend, setTotalAttendeesBackend] = useState<number>(0);
+  const [cancelledRateBackend, setCancelledRateBackend] = useState<number>(0);
+  const [dailyMean, setDailyMean] = useState<number>(0);
+  const [meanRating, setMeanRating] = useState<number>(0);
+  const [maxHour, setMaxHour] = useState<{ hour: number; count: number } | null>(null);
+  const [maxEstablishment, setMaxEstablishment] = useState<any>(null);
+
   // Filter state
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [preset, setPreset] = useState<DateRangePreset>('allTime');
@@ -107,8 +120,22 @@ export default function CompanyStatisticsPage() {
 
         // Get owner info
         const ownerData = await establishmentService.getCurrentUser(token);
+        setOwnerId(ownerData.id);
 
-        // Fetch all restaurants and agencies
+        // Fetch aggregated statistics from backend
+        const stats = await ownerStatisticsService.getAllStatistics(ownerData.id, token);
+        
+        setTotalRestaurantsBackend(stats.totalRestaurants);
+        setTotalAgenciesBackend(stats.totalAgencies);
+        setTotalReservationsBackend(stats.totalReservations);
+        setTotalAttendeesBackend(stats.totalAttendees);
+        setCancelledRateBackend(stats.cancelledRate);
+        setDailyMean(stats.dailyMean);
+        setMeanRating(stats.meanRating);
+        setMaxHour(stats.maxHour);
+        setMaxEstablishment(stats.maxEstablishment);
+
+        // Fetch all restaurants and agencies for detailed view
         const [restaurants, agencies] = await Promise.all([
           establishmentService.getOwnerRestaurants(ownerData.id).catch(() => []),
           establishmentService.getOwnerToursAgencies(ownerData.id).catch(() => []),
@@ -197,11 +224,11 @@ export default function CompanyStatisticsPage() {
     return filterByDateRange(allReservations, comparisonPeriod);
   }, [allReservations, dateRange]);
 
-  // Calculate global metrics
-  const totalReservations = reservations.length;
-  const confirmedReservations = reservations.filter((r) => r.status === 'confirmed').length;
-  const cancelledReservations = reservations.filter((r) => r.status === 'cancelled').length;
-  const totalGuests = reservations.reduce((sum, r) => {
+  // Calculate filtered metrics (based on date range and type filter)
+  const filteredTotalReservations = reservations.length;
+  const filteredConfirmedReservations = reservations.filter((r) => r.status === 'confirmed').length;
+  const filteredCancelledReservations = reservations.filter((r) => r.status === 'cancelled').length;
+  const filteredTotalGuests = reservations.reduce((sum, r) => {
     return sum + (r.attendees || 0);
   }, 0);
 
@@ -218,8 +245,8 @@ export default function CompanyStatisticsPage() {
   }, 0);
   const comparisonCancellationRate = calculateCancellationRate(comparisonReservations);
 
-  const reservationsTrend = calculatePeriodComparison(confirmedReservations, comparisonConfirmed);
-  const guestsTrend = calculatePeriodComparison(totalGuests, comparisonGuests);
+  const reservationsTrend = calculatePeriodComparison(filteredConfirmedReservations, comparisonConfirmed);
+  const guestsTrend = calculatePeriodComparison(filteredTotalGuests, comparisonGuests);
   const cancellationTrend = calculatePeriodComparison(cancellationRate, comparisonCancellationRate);
 
   // Chart: Reservations by establishment
@@ -732,8 +759,8 @@ export default function CompanyStatisticsPage() {
         tipo: est.type === 'restaurant' ? 'Restaurante' : 'Agencia de Tours',
         'reservas confirmadas': estReservations.filter((r) => r.status === 'confirmed').length,
         'reservas canceladas': estReservations.filter((r) => r.status === 'cancelled').length,
-        'rating promedio': est.avgRating.toFixed(2),
-        'total reseñas': est.totalReviews,
+        'rating promedio': (est.avgRating || 0).toFixed(2),
+        'total reseñas': est.totalReviews || 0,
       };
     });
     exportToCSV(data, 'estadisticas_generales_resumen');
@@ -791,18 +818,14 @@ export default function CompanyStatisticsPage() {
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               <MetricCardWithTrend
                 title="Total Establecimientos"
-                value={filteredEstablishments.length.toString()}
-                subtitle={
-                  typeFilter === 'all'
-                    ? `${establishments.filter((e) => e.type === 'restaurant').length} restaurantes, ${establishments.filter((e) => e.type === 'tours_agency').length} agencias`
-                    : undefined
-                }
+                value={((totalRestaurantsBackend || 0) + (totalAgenciesBackend || 0)).toString()}
+                subtitle={`${totalRestaurantsBackend || 0} restaurantes, ${totalAgenciesBackend || 0} agencias`}
                 icon={Building2}
               />
               <MetricCardWithTrend
-                title="Reservas Confirmadas"
-                value={confirmedReservations.toLocaleString()}
-                subtitle={`${totalReservations} reservas totales`}
+                title="Reservas Totales (Backend)"
+                value={(totalReservationsBackend || 0).toLocaleString()}
+                subtitle={`${filteredConfirmedReservations || 0} confirmadas (filtradas), ${filteredCancelledReservations || 0} canceladas`}
                 icon={Calendar}
                 trend={
                   dateRange
@@ -815,8 +838,8 @@ export default function CompanyStatisticsPage() {
                 }
               />
               <MetricCardWithTrend
-                title="Huéspedes Totales"
-                value={totalGuests.toLocaleString()}
+                title="Asistentes Totales (Backend)"
+                value={(totalAttendeesBackend || 0).toLocaleString()}
                 subtitle="Comensales y pasajeros"
                 icon={Users}
                 trend={
@@ -831,14 +854,14 @@ export default function CompanyStatisticsPage() {
               />
               <MetricCardWithTrend
                 title="Rating Promedio"
-                value={avgRating.toFixed(2)}
-                subtitle="Promedio de todos los establecimientos"
+                value={(meanRating || 0).toFixed(2)}
+                subtitle="Puntuación promedio global"
                 icon={Star}
               />
               <MetricCardWithTrend
-                title="Tasa de Cancelación"
-                value={`${cancellationRate.toFixed(1)}%`}
-                subtitle={`${cancelledReservations} canceladas`}
+                title="Tasa de Cancelación (Backend)"
+                value={`${(cancelledRateBackend || 0).toFixed(1)}%`}
+                subtitle="Porcentaje de reservas canceladas"
                 icon={Percent}
                 trend={
                   dateRange
@@ -851,26 +874,28 @@ export default function CompanyStatisticsPage() {
                 }
               />
               <MetricCardWithTrend
-                title="Mejor Calificado"
-                value={
-                  filteredEstablishments.length > 0
-                    ? filteredEstablishments.reduce((best, est) =>
-                        est.avgRating > best.avgRating ? est : best
-                      ).name
-                    : 'N/A'
-                }
-                subtitle={
-                  filteredEstablishments.length > 0
-                    ? `⭐ ${filteredEstablishments.reduce((best, est) => est.avgRating > best.avgRating ? est : best).avgRating.toFixed(2)}`
-                    : undefined
-                }
+                title="Promedio Diario"
+                value={(dailyMean || 0).toFixed(1)}
+                subtitle="Reservas por día"
+                icon={Calendar}
+              />
+              <MetricCardWithTrend
+                title="Hora Pico"
+                value={maxHour ? `${String(maxHour.hour).padStart(2, '0')}:00` : 'N/A'}
+                subtitle={maxHour ? `${maxHour.count} reservas` : 'Sin datos'}
+                icon={Clock}
+              />
+              <MetricCardWithTrend
+                title="Mejor Establecimiento"
+                value={maxEstablishment?.establishment_name || 'N/A'}
+                subtitle={maxEstablishment && maxEstablishment.rating ? `⭐ ${maxEstablishment.rating.toFixed(2)}` : 'Sin datos'}
                 icon={Star}
               />
               <MetricCardWithTrend
-                title="Ingresos Estimados"
-                value={`$${(totalGuests * (typeFilter === 'restaurant' || typeFilter === 'all' ? 60 : 80)).toLocaleString()}`}
-                subtitle="Basado en precio promedio estimado (maquetado)"
-                icon={DollarSign}
+                title="Establecimientos Filtrados"
+                value={filteredEstablishments.length.toString()}
+                subtitle={`De ${establishments.length} totales`}
+                icon={Building2}
               />
               <MetricCardWithTrend
                 title="Hora Pico Global"
@@ -937,8 +962,8 @@ export default function CompanyStatisticsPage() {
                     .filter((est) => est.totalReviews > 0)
                     .map((est) => ({
                       establecimiento: est.name,
-                      rating: est.avgRating.toFixed(2),
-                      'total reseñas': est.totalReviews,
+                      rating: (est.avgRating || 0).toFixed(2),
+                      'total reseñas': est.totalReviews || 0,
                     }));
                   exportToCSV(data, 'rating_por_establecimiento');
                 }}
@@ -1060,7 +1085,7 @@ export default function CompanyStatisticsPage() {
                           <div className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Rating</span>
                             <span className="font-semibold">
-                              ⭐ {est.avgRating > 0 ? est.avgRating.toFixed(2) : 'N/A'}
+                              ⭐ {est.avgRating && est.avgRating > 0 ? est.avgRating.toFixed(2) : 'N/A'}
                             </span>
                           </div>
                         </CardContent>
