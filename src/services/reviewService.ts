@@ -3,7 +3,7 @@
 
 import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
-import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewCreate, ReviewImageOut } from '@/types/review';
+import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewCreate, ReviewImageOut, ReviewResponseCreate, ReviewResponse, ReviewSummary } from '@/types/review';
 
 // Helper for safe fetch
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -128,6 +128,13 @@ export const reviewService = {
       likes_count: backendReview.likes_count || backendReview.likes || 0,
       user_liked: backendReview.user_liked || false,
       like_id: backendReview.like_id || null,
+      response: backendReview.response ? {
+        id: backendReview.response.id,
+        review_id: backendReview.response.review_id,
+        owner_id: backendReview.response.owner_id,
+        text: backendReview.response.text,
+        published_at: backendReview.response.published_at,
+      } : undefined,
     }));
     
     // Summary should be fetched from summary endpoint, not calculated here
@@ -280,6 +287,13 @@ export const reviewService = {
       likes_count: backendReview.likes_count || backendReview.likes || 0,
       user_liked: backendReview.user_liked || false,
       like_id: backendReview.like_id || null,
+      response: backendReview.response ? {
+        id: backendReview.response.id,
+        review_id: backendReview.response.review_id,
+        owner_id: backendReview.response.owner_id,
+        text: backendReview.response.text,
+        published_at: backendReview.response.published_at,
+      } : undefined,
     }));
     
     // Summary should be fetched from summary endpoint, not calculated here
@@ -750,5 +764,58 @@ export const reviewService = {
       console.warn('Error fetching tour reviews summary:', error);
       return null;
     }
+  },
+
+  /**
+   * Post a response to a review (owner only)
+   * @param reviewId - Review ID to respond to
+   * @param responseData - Response data
+   * @param token - Auth token (required, must be owner)
+   * @returns Promise with created review response
+   */
+  postReviewResponse: async (
+    reviewId: number,
+    responseData: ReviewResponseCreate,
+    token: string
+  ): Promise<ReviewResponse> => {
+    const url = buildApiUrl(`/reviews/${reviewId}/response`);
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${token}`,
+    };
+
+    const res = await safeFetch(url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(responseData),
+    });
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      
+      // Handle specific error codes
+      if (res.status === 401) {
+        throw new Error('Debes iniciar sesión para responder a reseñas');
+      } else if (res.status === 403) {
+        throw new Error('No tienes permiso para responder a esta reseña. Solo el propietario del establecimiento puede responder.');
+      } else if (res.status === 404) {
+        throw new Error('Reseña no encontrada');
+      } else if (res.status === 409) {
+        throw new Error('Esta reseña ya tiene una respuesta');
+      } else if (res.status === 400) {
+        throw new Error(extractErrorMessageFromResponse(errorData, 'La respuesta no puede estar vacía'));
+      }
+      
+      throw new Error(extractErrorMessageFromResponse(errorData, 'No se pudo publicar la respuesta'));
+    }
+
+    const response = await res.json();
+    return {
+      id: response.id,
+      review_id: response.review_id,
+      owner_id: response.owner_id,
+      text: response.text,
+      published_at: response.published_at,
+    };
   },
 };
