@@ -595,6 +595,164 @@ export async function getMyTourReservations(
   }
 }
 
+/**
+ * Get verification code for a restaurant reservation (tourist view)
+ * GET /restaurants/reservations/{reservation_id}/code
+ */
+export async function getRestaurantReservationCode(
+  reservationId: number,
+  token: string
+): Promise<{ reservation_id: number; verification_code: string }> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/reservations/${reservationId}/code`),
+      {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al obtener el código de reserva (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Get verification code for a tour reservation (tourist view)
+ * GET /tours/reservations/{reservation_id}/code
+ */
+export async function getTourReservationCode(
+  reservationId: number,
+  token: string
+): Promise<{ reservation_id: number; verification_code: string }> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/tours/reservations/${reservationId}/code`),
+      {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      }
+    );
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al obtener el código de reserva (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Verify a restaurant reservation using verification code (owner perspective)
+ * POST /restaurants/reservations/{restaurant_id}/{reservation_id}/verify
+ */
+export async function verifyRestaurantReservation(
+  restaurantId: number,
+  reservationId: number,
+  verificationCode: string,
+  token: string
+): Promise<{ message: string; reservation_id: number; verificated: boolean }> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/reservations/${restaurantId}/${reservationId}/verify`),
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ verification_code: verificationCode }),
+      }
+    );
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al verificar la reserva (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
+/**
+ * Verify a tour reservation using verification code (owner perspective)
+ * POST /tours/reservations/{tour_id}/{reservation_id}/verify
+ */
+export async function verifyTourReservation(
+  tourId: number,
+  reservationId: number,
+  verificationCode: string,
+  token: string
+): Promise<{ message: string; reservation_id: number; verificated: boolean }> {
+  try {
+    const res = await safeFetch(
+      buildApiUrl(`/tours/reservations/${tourId}/${reservationId}/verify`),
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ verification_code: verificationCode }),
+      }
+    );
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => null);
+      const errorMessage = extractErrorMessageFromResponse(
+        errorData,
+        `Error al verificar la reserva (${res.status})`
+      );
+      throw new Error(errorMessage);
+    }
+
+    return await res.json();
+  } catch (error) {
+    if (error instanceof TypeError) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
+    throw error;
+  }
+}
+
 export const reservationService = {
   getRestaurantReservations,
   getTourReservations,
@@ -605,4 +763,8 @@ export const reservationService = {
   getTouristReservations,
   getMyRestaurantReservations,
   getMyTourReservations,
+  getRestaurantReservationCode,
+  getTourReservationCode,
+  verifyRestaurantReservation,
+  verifyTourReservation,
 };

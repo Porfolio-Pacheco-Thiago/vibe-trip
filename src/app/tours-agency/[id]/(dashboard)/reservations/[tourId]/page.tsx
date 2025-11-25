@@ -307,6 +307,7 @@ export default function TourReservationsDetailPage() {
                 onCancel={async () => {
                   await cancelReservation(reservation);
                 }}
+                onVerifySuccess={fetchData}
               />
             ))}
           </div>

@@ -25,14 +25,17 @@ import {
   Code,
   ChevronDown,
   ChevronUp,
+  CheckCircle2,
 } from 'lucide-react';
 import { establishmentService } from '@/services/establishmentService';
 import { tourService } from '@/services/tourService';
 import { reviewService } from '@/services/reviewService';
+import { reservationService } from '@/services/reservationService';
 import { useState, useEffect } from 'react';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
 import ReviewInput from '@/components/reviews/review-input';
+import VerifyReservationModal from '@/components/booking/verify-reservation-modal';
 import type { ReviewCreate } from '@/types/review';
 import type { ReservationStatus } from '@/services/reservationService';
 
@@ -52,6 +55,8 @@ export interface Reservation {
   first_name?: string;
   last_name?: string;
   reservation_code?: string; // 4-letter reservation code
+  verification_code?: string; // 4-letter verification code (for owner view)
+  verificated?: boolean; // Whether reservation has been verified (owner view only)
 }
 
 export default function ReservationCard({
@@ -59,11 +64,13 @@ export default function ReservationCard({
   isTourist = false,
   token,
   onCancel,
+  onVerifySuccess,
 }: {
   reservation: Reservation;
   isTourist?: boolean;
   token?: string;
   onCancel?: (reservation: Reservation) => Promise<void>;
+  onVerifySuccess?: () => void;
 }) {
   const { user } = useAuth();
   const [isCancelling, setIsCancelling] = useState(false);
@@ -76,6 +83,10 @@ export default function ReservationCard({
   const [checkingReview, setCheckingReview] = useState(false);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
   const [showReservationCode, setShowReservationCode] = useState(false);
+  const [verificationCode, setVerificationCode] = useState<string | null>(null);
+  const [loadingCode, setLoadingCode] = useState(false);
+  const [showVerifyDialog, setShowVerifyDialog] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   // Helper to get reservation ID (supports both formats)
   const getReservationId = () => reservation.reservation_id || reservation.id;
@@ -174,6 +185,57 @@ export default function ReservationCard({
       setIsSubmittingReview(false);
     }
   };
+
+  const handleVerify = async (code: string) => {
+    if (!token) {
+      throw new Error('No hay token de autenticación disponible');
+    }
+
+    const reservationId = getReservationId();
+    if (!reservationId) {
+      throw new Error('ID de reserva no disponible');
+    }
+
+    const isTour = !!reservation.tour_id;
+    const establishmentId = isTour ? reservation.tour_id : reservation.restaurant_id;
+
+    if (!establishmentId) {
+      throw new Error('No se pudo identificar el establecimiento');
+    }
+
+    setIsVerifying(true);
+    try {
+      if (isTour) {
+        await reservationService.verifyTourReservation(
+          establishmentId,
+          reservationId,
+          code,
+          token
+        );
+      } else {
+        await reservationService.verifyRestaurantReservation(
+          establishmentId,
+          reservationId,
+          code,
+          token
+        );
+      }
+
+      toast({
+        title: 'Reserva verificada',
+        description: 'La asistencia del cliente ha sido verificada exitosamente',
+      });
+
+      // Call parent callback if provided
+      if (onVerifySuccess) {
+        onVerifySuccess();
+      }
+    } catch (error) {
+      throw error;
+    } finally {
+      setIsVerifying(false);
+    }
+  };
   
   useEffect(() => {
     async function fetchEntityTitle() {
@@ -264,6 +326,38 @@ export default function ReservationCard({
 
     checkReview();
   }, [reservation.reservation_id, reservation.id, reservation.tour_id, isTourist, token, user, isPastReservation]);
+
+  // Fetch verification code for tourist view when code section is expanded
+  useEffect(() => {
+    async function fetchVerificationCode() {
+      const reservationId = getReservationId();
+      
+      if (!isTourist || !showReservationCode || !reservationId || !token || verificationCode !== null || loadingCode) {
+        return;
+      }
+
+      setLoadingCode(true);
+      try {
+        const isTour = !!reservation.tour_id;
+        let response;
+        
+        if (isTour) {
+          response = await reservationService.getTourReservationCode(reservationId, token);
+        } else {
+          response = await reservationService.getRestaurantReservationCode(reservationId, token);
+        }
+        
+        setVerificationCode(response.verification_code);
+      } catch (err) {
+        console.error('Error fetching verification code:', err);
+        setVerificationCode('ERROR');
+      } finally {
+        setLoadingCode(false);
+      }
+    }
+
+    fetchVerificationCode();
+  }, [showReservationCode, isTourist, reservation.tour_id, token, verificationCode, loadingCode, getReservationId]);
   
   // Determine the detail page URL
   const detailUrl = reservation.restaurant_id || reservation.type === 'restaurant'
@@ -322,17 +416,20 @@ export default function ReservationCard({
                     <div className="mt-2 p-2 bg-muted rounded-md border">
                       <div className="flex items-center gap-2 text-sm">
                         <Code className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-mono font-semibold text-lg tracking-wider">
-                          {reservation.reservation_code || 'ABCD'}
-                        </span>
-                        <Badge variant="outline" className="text-xs border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground">
-                          MAQUETADO
-                        </Badge>
+                        {loadingCode ? (
+                          <LoadingSpinner size="sm" />
+                        ) : verificationCode ? (
+                          <span className="font-mono font-semibold text-lg tracking-wider">
+                            {verificationCode}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">Cargando código...</span>
+                        )}
                       </div>
                     </div>
                   )}
                   <p className="text-sm text-muted-foreground">
-                    {isRestaurant ? 'Restaurante' : 'Tour'}
+                    {isRestaurant ? 'Restaurante' : 'Tour'} • ID: {getReservationId()}
                   </p>
                 </div>
               </CardHeader>
@@ -400,17 +497,20 @@ export default function ReservationCard({
                     <div className="mt-2 p-2 bg-muted rounded-md border">
                       <div className="flex items-center gap-2 text-sm">
                         <Code className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-mono font-semibold text-lg tracking-wider">
-                          {reservation.reservation_code || 'ABCD'}
-                        </span>
-                        <Badge variant="outline" className="text-xs border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground">
-                          MAQUETADO
-                        </Badge>
+                        {loadingCode ? (
+                          <LoadingSpinner size="sm" />
+                        ) : verificationCode ? (
+                          <span className="font-mono font-semibold text-lg tracking-wider">
+                            {verificationCode}
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">Cargando código...</span>
+                        )}
                       </div>
                     </div>
                   )}
                   <p className="text-sm text-muted-foreground">
-                    {isRestaurant ? 'Restaurante' : 'Tour'}
+                    {isRestaurant ? 'Restaurante' : 'Tour'} • ID: {getReservationId()}
                   </p>
                 </div>
               </CardHeader>
@@ -469,33 +569,10 @@ export default function ReservationCard({
                       </Badge>
                     )}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 w-8 p-0 shrink-0"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setShowReservationCode(!showReservationCode);
-                    }}
-                    title="Ver código de reserva"
-                  >
-                    <Code className="h-4 w-4" />
-                  </Button>
                 </div>
-                {showReservationCode && (
-                  <div className="mt-2 p-2 bg-muted rounded-md border">
-                    <div className="flex items-center gap-2 text-sm">
-                      <Code className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-mono font-semibold text-lg tracking-wider">
-                        {reservation.reservation_code || 'ABCD'}
-                      </span>
-                      <Badge variant="outline" className="text-xs border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground">
-                        MAQUETADO
-                      </Badge>
-                    </div>
-                  </div>
-                )}
+                <p className="text-sm text-muted-foreground">
+                  ID: {getReservationId()}
+                </p>
               </CardHeader>
 
               <CardContent className="space-y-2 cursor-pointer">
@@ -548,29 +625,10 @@ export default function ReservationCard({
                       </Badge>
                     )}
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-8 w-8 p-0 shrink-0"
-                    onClick={() => setShowReservationCode(!showReservationCode)}
-                    title="Ver código de reserva"
-                  >
-                    <Code className="h-4 w-4" />
-                  </Button>
                 </div>
-                {showReservationCode && (
-                  <div className="mt-2 p-2 bg-muted rounded-md border">
-                    <div className="flex items-center gap-2 text-sm">
-                      <Code className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-mono font-semibold text-lg tracking-wider">
-                        {reservation.reservation_code || 'ABCD'}
-                      </span>
-                      <Badge variant="outline" className="text-xs border-dashed border-muted-foreground/40 bg-transparent text-muted-foreground">
-                        MAQUETADO
-                      </Badge>
-                    </div>
-                  </div>
-                )}
+                <p className="text-sm text-muted-foreground">
+                  ID: {getReservationId()}
+                </p>
               </CardHeader>
 
               <CardContent className="space-y-2">
@@ -613,10 +671,36 @@ export default function ReservationCard({
 
       {/* Action buttons - outside the clickable link area */}
       <CardContent className="space-y-2">
+        {/* Verify Button - only show for owners with past, confirmed reservations */}
+        {!isTourist && !isCancelledReservation && isPastReservation && !reservation.verificated && (
+          <div className="pt-2 border-t">
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-full gap-2 text-primary hover:bg-primary hover:text-primary-foreground transition-colors"
+              onClick={() => setShowVerifyDialog(true)}
+              disabled={isVerifying}
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {isVerifying ? 'Verificando...' : 'Verificar Asistencia'}
+            </Button>
+          </div>
+        )}
+
+        {/* Verified Badge - show if already verified */}
+        {!isTourist && reservation.verificated && (
+          <div className="pt-2 border-t">
+            <div className="flex items-center justify-center gap-2 text-sm text-green-600 dark:text-green-400 py-2">
+              <CheckCircle2 className="h-4 w-4" />
+              <span className="font-medium">Asistencia Verificada</span>
+            </div>
+          </div>
+        )}
+
         {/* Cancel Button - only show if onCancel is provided and reservation is not cancelled */}
         {/* Owners can cancel past reservations, but tourists cannot */}
         {onCancel && !isCancelledReservation && (
-          <div className="pt-2 border-t">
+          <div className={!isTourist && (reservation.verificated || (isPastReservation && !reservation.verificated)) ? 'pt-2' : 'pt-2 border-t'}>
             <Button
               size="sm"
               variant="outline"
@@ -779,6 +863,23 @@ export default function ReservationCard({
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Verify Reservation Dialog */}
+      {!isTourist && (
+        <VerifyReservationModal
+          open={showVerifyDialog}
+          onOpenChange={setShowVerifyDialog}
+          reservationId={getReservationId() || 0}
+          establishmentId={(reservation.tour_id || reservation.restaurant_id) || 0}
+          reservationType={reservation.tour_id ? 'tour' : 'restaurant'}
+          onVerify={handleVerify}
+          onVerifySuccess={() => {
+            if (onVerifySuccess) {
+              onVerifySuccess();
+            }
+          }}
+        />
+      )}
     </Card>
   );
 }
