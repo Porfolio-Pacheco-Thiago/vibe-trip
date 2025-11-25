@@ -556,6 +556,9 @@ async def get_daily_mean_reservations(
         if puntuacion:
             suma += puntuacion
             puntuados += 1
+    
+    if puntuados == 0:
+        return 0
     return suma/puntuados
     
   
