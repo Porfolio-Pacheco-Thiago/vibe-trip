@@ -29,6 +29,7 @@ import { useAuth } from '@/contexts/auth-context';
 import type { UserRole } from '@/contexts/auth-context';
 import { establishmentService } from '@/services/establishmentService';
 import { getEstablishmentRoute } from '@/lib/establishment-routes';
+import NotificationBell from '@/components/notifications/notification-bell';
 
 // Enlaces base (sin autenticación) - Páginas públicas
 const baseNavItems = [
@@ -246,6 +247,12 @@ export function Navbar() {
                 floating={false}
                 className="rounded-full border-0 bg-transparent shadow-none hover:bg-transparent"
               />
+              {!loading && isLoggedIn && user && (
+                <>
+                  <div className="h-6 w-px bg-border/70" />
+                  <NotificationBell />
+                </>
+              )}
               <div className="h-6 w-px bg-border/70" />
               {!loading && (
                 <>
@@ -266,6 +273,7 @@ export function Navbar() {
 
             {/* Mobile actions */}
             <div className="flex items-center gap-2 md:hidden">
+              {!loading && isLoggedIn && user && <NotificationBell />}
               <Sheet open={open} onOpenChange={setOpen}>
                 <SheetTrigger asChild>
                   <Button variant="outline" size="icon" aria-label="Abrir menu">
