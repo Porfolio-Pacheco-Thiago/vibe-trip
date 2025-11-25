@@ -39,19 +39,24 @@ export interface RestaurantReservationRequest {
 }
 
 export interface RestaurantReservationResponse {
-  id: number;
-  user_id: number;
-  restaurant_id: number;
-  reservation_date: string;
-  reservation_time: string;
-  attendees: number;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string;
+  id?: number;
+  user_id?: number;
+  restaurant_id?: number;
+  reservation_date?: string;
+  reservation_time?: string;
+  attendees?: number;
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  phone?: string;
   special_requests?: string;
   created_at?: string;
   status?: string;
+  // Campos de la respuesta real del backend
+  message?: string;
+  reservation_id?: number;
+  verification_code?: string;
+  total_price?: number;
 }
 
 export interface TourReservationRequest {
@@ -68,19 +73,24 @@ export interface TourReservationRequest {
 }
 
 export interface TourReservationResponse {
-  id: number;
-  user_id: number;
-  tour_id: number;
-  reservation_date: string;
-  reservation_time: string;
-  attendees: number;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string;
+  id?: number;
+  user_id?: number;
+  tour_id?: number;
+  reservation_date?: string;
+  reservation_time?: string;
+  attendees?: number;
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  phone?: string;
   special_requests?: string;
   created_at?: string;
   status?: string;
+  // Campos de la respuesta real del backend
+  message?: string;
+  reservation_id?: number;
+  verification_code?: string;
+  total_price?: number;
 }
 
 export const bookingService = {

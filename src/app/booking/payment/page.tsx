@@ -232,7 +232,7 @@ function PaymentContent() {
         console.log('[Payment] 🏛️ Tour ID:', bookingData.tour.id);
 
         // Preparar datos de la reserva en el formato del API
-        const reservationRequest = {
+        const reservationRequest: any = {
           tour_id: bookingData.tour.id,
           reservation_date: formattedDate, // formato "YYYY-MM-DD"
           reservation_time: bookingData.time, // formato "HH:mm:ss"
@@ -241,9 +241,13 @@ function PaymentContent() {
           last_name: bookingData.lastName,
           email: bookingData.email,
           phone: bookingData.phone,
-          special_requests: bookingData.specialRequests || '',
-          gamification_points_used: bookingData.discount?.points || 0
+          special_requests: bookingData.specialRequests || ''
         };
+
+        // Solo incluir gamification_points_used si hay puntos seleccionados (mayor a 0)
+        if (bookingData.discount?.points && bookingData.discount.points > 0) {
+          reservationRequest.gamification_points_used = bookingData.discount.points;
+        }
 
         console.log('[Payment] 📤 Request final a enviar (tour):', JSON.stringify(reservationRequest, null, 2));
         console.log('[Payment] 🔐 Token disponible:', !!localStorage.getItem('access_token'));
@@ -260,7 +264,7 @@ function PaymentContent() {
         console.log('[Payment] 🏪 Restaurant ID:', bookingData.restaurant.id);
 
         // Preparar datos de la reserva en el formato del API
-        const reservationRequest = {
+        const reservationRequest: any = {
           restaurant_id: bookingData.restaurant.id,
           reservation_date: formattedDate, // formato "YYYY-MM-DD"
           reservation_time: bookingData.time, // formato "HH:mm:ss"
@@ -269,9 +273,13 @@ function PaymentContent() {
           last_name: bookingData.lastName,
           email: bookingData.email,
           phone: bookingData.phone,
-          special_requests: bookingData.specialRequests || '',
-          gamification_points_used: bookingData.discount?.points || 0
+          special_requests: bookingData.specialRequests || ''
         };
+
+        // Solo incluir gamification_points_used si hay puntos seleccionados (mayor a 0)
+        if (bookingData.discount?.points && bookingData.discount.points > 0) {
+          reservationRequest.gamification_points_used = bookingData.discount.points;
+        }
 
         console.log('[Payment] 📤 Request final a enviar:', JSON.stringify(reservationRequest, null, 2));
         console.log('[Payment] 🔐 Token disponible:', !!localStorage.getItem('access_token'));
@@ -291,7 +299,8 @@ function PaymentContent() {
       // Redirigir a página de éxito con el ID real de la reserva
       const successData = encodeURIComponent(JSON.stringify({
         ...bookingData,
-        bookingId: reservation?.id, // ID de la reserva (real o simulado)
+        bookingId: reservation?.reservation_id || reservation?.id, // ID de la reserva del backend
+        verificationCode: reservation?.verification_code, // Código de verificación
         reservationData: reservation, // Datos completos de la reserva
         paymentDate: new Date().toISOString(),
         cardLastDigits: form.cardNumber.replace(/\s/g, '').slice(-4)
