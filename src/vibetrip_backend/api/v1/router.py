@@ -4,6 +4,7 @@ from vibetrip_backend.api.v1 import (
     auth,
     health,
     owner,
+    owner_statistics,
     restaurant_images,
     restaurant_reservations,
     restaurant_videos,
@@ -25,6 +26,7 @@ api_router.include_router(health.router, tags=["health"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
 api_router.include_router(tourists.router, prefix="/tourists", tags=["tourists"])
 api_router.include_router(owner.router, prefix="/owners", tags=["owners"])
+api_router.include_router(owner_statistics.router, prefix="/owners", tags=["owner-statistics"])
 api_router.include_router(
     restaurants.router, prefix="/restaurants", tags=["restaurants"]
 )
