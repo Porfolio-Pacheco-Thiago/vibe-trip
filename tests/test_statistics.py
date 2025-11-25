@@ -559,22 +559,17 @@ async def test_get_daily_atendees_success(
 async def test_get_mean_reviews_punctuation_no_reviews(
     client: AsyncClient, owner_user, restaurant
 ):
-    """Test mean reviews punctuation when there are no reviews.
-    
-    Note: Currently this endpoint has a bug (ZeroDivisionError) when there
-    are no reviews. This test documents the current behavior - ideally
-    it should return 0 with status 200.
-    """
+    """Test mean reviews punctuation when there are no reviews."""
     owner = owner_user["owner"]
     token = owner_user["token"]
 
-    # Current behavior: raises ZeroDivisionError due to bug
-    # Expected behavior: should return 0 with status 200
-    with pytest.raises(ZeroDivisionError):
-        await client.get(
-            f"/api/v1/ownersstatistics/{owner.id}/mean_reviews_punctuation",
-            headers={"Authorization": f"Bearer {token}"},
-        )
+    response = await client.get(
+        f"/api/v1/ownersstatistics/{owner.id}/mean_reviews_punctuation",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == 0
 
 
 # Tests for punctuation_by_establishment endpoint
@@ -582,21 +577,21 @@ async def test_get_mean_reviews_punctuation_no_reviews(
 async def test_get_punctuation_by_establishment_no_reviews(
     client: AsyncClient, owner_user, restaurant, tours_agency
 ):
-    """Test punctuation by establishment when there are no reviews.
-    
-    Note: Currently this endpoint has a bug (ZeroDivisionError) when there
-    are no reviews. This test documents the current behavior.
-    """
+    """Test punctuation by establishment when there are no reviews."""
     owner = owner_user["owner"]
     token = owner_user["token"]
 
-    # Current behavior: raises ZeroDivisionError due to bug
-    # Expected behavior: should return list of establishments with null mean
-    with pytest.raises(ZeroDivisionError):
-        await client.get(
-            f"/api/v1/ownersstatistics/{owner.id}/punctuation_by_establishment",
-            headers={"Authorization": f"Bearer {token}"},
-        )
+    response = await client.get(
+        f"/api/v1/ownersstatistics/{owner.id}/punctuation_by_establishment",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    # Should return list of establishments with None mean
+    assert len(data) >= 2  # At least restaurant and tours_agency
+    for establishment in data:
+        assert establishment["mean"] is None
 
 
 # Tests for max_establishment_punctuation endpoint

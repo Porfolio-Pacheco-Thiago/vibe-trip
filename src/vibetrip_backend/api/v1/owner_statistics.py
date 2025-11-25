@@ -317,7 +317,15 @@ async def get_mean_review_agency(
     for tour in tours:
         puntuaciones.append(await get_tour_mean_review(tour.id, db))
     
-    return sum(puntuaciones)/len(puntuaciones)
+    if not puntuaciones:
+        return None
+    
+    # Filter out None values before computing mean
+    valid_puntuaciones = [p for p in puntuaciones if p is not None]
+    if not valid_puntuaciones:
+        return None
+    
+    return sum(valid_puntuaciones) / len(valid_puntuaciones)
     
 async def get_mean_review_restaurant(
     restaurant_id: id,
