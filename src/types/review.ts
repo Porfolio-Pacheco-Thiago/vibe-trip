@@ -22,6 +22,17 @@ export interface ReviewImageOut {
 }
 
 /**
+ * Review response - represents an owner's response to a review
+ */
+export interface ReviewResponse {
+  id: number;
+  review_id: number;
+  owner_id: number;
+  text: string;
+  published_at: string; // ISO date string
+}
+
+/**
  * Review - represents a single review for a restaurant or tour
  */
 export interface Review {
@@ -42,6 +53,7 @@ export interface Review {
   likes_count: number; // Total number of likes
   user_liked: boolean; // Whether the current user has liked this review
   like_id?: number; // ID of the current user's like (if exists)
+  response?: ReviewResponse; // Owner's response to this review (if exists)
 }
 
 /**
@@ -95,5 +107,12 @@ export interface ReviewFilterOptions {
   sort_by?: 'newest' | 'oldest' | 'highest_rating' | 'lowest_rating' | 'most_liked';
   page?: number; // Page number for pagination (1-based)
   page_size?: number; // Number of reviews per page
+}
+
+/**
+ * Review response create request
+ */
+export interface ReviewResponseCreate {
+  text: string; // Response text content (min 1 character)
 }
 

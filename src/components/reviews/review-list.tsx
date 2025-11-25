@@ -24,6 +24,8 @@ interface ReviewListProps {
   entityId: number; // Restaurant or tour ID
   isTour?: boolean;
   showDeleteButton?: boolean;
+  isEstablishmentOwner?: boolean; // Whether current user owns the establishment
+  establishmentOwnerId?: number; // ID of the establishment owner
 }
 
 type SortOption = 'newest' | 'oldest' | 'highest_rating' | 'lowest_rating' | 'most_liked';
@@ -32,6 +34,8 @@ export default function ReviewList({
   entityId,
   isTour = false,
   showDeleteButton = false,
+  isEstablishmentOwner = false,
+  establishmentOwnerId,
 }: ReviewListProps) {
   const { token, user, isLoggedIn } = useAuth();
   const [sortBy, setSortBy] = useState<SortOption>('newest');
@@ -348,6 +352,42 @@ export default function ReviewList({
       setReviews((prev) => prev.filter((r) => r.id !== reviewId));
     } catch (error) {
       throw error; // Let ReviewCard handle the error
+    }
+  };
+
+  const handleResponse = async (reviewId: number, responseText: string) => {
+    if (!isLoggedIn || !token) {
+      toast({
+        title: 'Error',
+        description: 'Debes iniciar sesión para responder reseñas',
+        variant: 'destructive',
+      });
+      throw new Error('Usuario no autenticado');
+    }
+
+    try {
+      const response = await reviewService.postReviewResponse(
+        reviewId,
+        { text: responseText },
+        token
+      );
+
+      // Update local state with new response
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === reviewId
+            ? { ...r, response }
+            : r
+        )
+      );
+    } catch (err) {
+      const message = getErrorMessage(err);
+      toast({
+        title: 'Error al publicar respuesta',
+        description: message,
+        variant: 'destructive',
+      });
+      throw err; // Re-throw to keep dialog open
     }
   };
 
@@ -669,9 +709,12 @@ export default function ReviewList({
                 onLike={handleLike}
                 onUnlike={handleUnlike}
                 onDelete={handleDelete}
+                onResponse={handleResponse}
                 isTour={isTour}
                 entityId={entityId}
                 showDeleteButton={showDeleteButton}
+                isEstablishmentOwner={isEstablishmentOwner}
+                establishmentOwnerId={establishmentOwnerId}
               />
             </div>
           ))}
