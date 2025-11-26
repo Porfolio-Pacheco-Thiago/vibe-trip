@@ -65,76 +65,121 @@ function tourToTrending(tour: TourOut): TrendingActivity {
 }
 
 /**
- * Obtiene el Top 3 de restaurantes trending
+ * Obtiene el Top 3 de restaurantes trending desde el backend
+ * Endpoint: GET /api/v1/trending_restaurants
  * Requisito US-08: "Top 3 unicamente"
  */
 export async function getTrendingRestaurants(token?: string): Promise<TrendingActivity[]> {
   try {
-    const restaurants = await establishmentService.listRestaurants(token || '');
+    const response = await fetch('https://rpletec.fun/api/v1/trending_restaurants', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     
-    // Convertir a TrendingActivity y ordenar por score descendente
-    const trendingRestaurants = restaurants
-      .map(restaurantToTrending)
-      .filter(r => r.trendingScore > 0) // Solo con reviews verificadas
-      .sort((a, b) => b.trendingScore - a.trendingScore)
-      .slice(0, 3); // Top 3
+    if (!response.ok) {
+      throw new Error('Error fetching trending restaurants');
+    }
     
-    return trendingRestaurants;
+    const restaurants = await response.json();
+    return restaurants.map(restaurantToTrending);
   } catch (error) {
     console.error('Error obteniendo trending restaurants:', error);
-    return [];
+    // Fallback a cálculo local si el endpoint falla
+    try {
+      const restaurants = await establishmentService.listRestaurants(token || '');
+      const trendingRestaurants = restaurants
+        .map(restaurantToTrending)
+        .filter(r => r.trendingScore > 0)
+        .sort((a, b) => b.trendingScore - a.trendingScore)
+        .slice(0, 3);
+      return trendingRestaurants;
+    } catch {
+      return [];
+    }
   }
 }
 
 /**
- * Obtiene el Top 3 de tours trending
+ * Obtiene el Top 3 de tours trending desde el backend
+ * Endpoint: GET /api/v1/trending_tours
  * Requisito US-08: "Top 3 unicamente"
  */
 export async function getTrendingTours(token?: string): Promise<TrendingActivity[]> {
   try {
-    const tours = await establishmentService.listTours(token);
+    const response = await fetch('https://rpletec.fun/api/v1/trending_tours', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     
-    // Convertir a TrendingActivity y ordenar por score descendente
-    const trendingTours = tours
-      .map(tourToTrending)
-      .filter(t => t.trendingScore > 0) // Solo con reviews verificadas
-      .sort((a, b) => b.trendingScore - a.trendingScore)
-      .slice(0, 3); // Top 3
+    if (!response.ok) {
+      throw new Error('Error fetching trending tours');
+    }
     
-    return trendingTours;
+    const tours = await response.json();
+    return tours.map(tourToTrending);
   } catch (error) {
     console.error('Error obteniendo trending tours:', error);
-    return [];
+    // Fallback a cálculo local si el endpoint falla
+    try {
+      const tours = await establishmentService.listTours(token);
+      const trendingTours = tours
+        .map(tourToTrending)
+        .filter(t => t.trendingScore > 0)
+        .sort((a, b) => b.trendingScore - a.trendingScore)
+        .slice(0, 3);
+      return trendingTours;
+    } catch {
+      return [];
+    }
   }
 }
 
 /**
- * Obtiene el Top 3 global (mezclando restaurants y tours)
+ * Obtiene el Top 3 global desde el backend
+ * Endpoint: GET /api/v1/trending
  * Requisito US-08: "Top 3 global"
  */
 export async function getTrendingGlobal(token?: string): Promise<TrendingActivity[]> {
   try {
-    const [restaurants, tours] = await Promise.all([
-      establishmentService.listRestaurants(token || ''),
-      establishmentService.listTours(token),
-    ]);
+    const response = await fetch('https://rpletec.fun/api/v1/trending', {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
     
-    // Combinar todos
-    const allActivities = [
-      ...restaurants.map(restaurantToTrending),
-      ...tours.map(tourToTrending),
-    ];
+    if (!response.ok) {
+      throw new Error('Error fetching trending');
+    }
     
-    // Ordenar por score y tomar Top 3
-    const trendingGlobal = allActivities
-      .filter(a => a.trendingScore > 0)
-      .sort((a, b) => b.trendingScore - a.trendingScore)
-      .slice(0, 3);
+    const data = await response.json();
     
-    return trendingGlobal;
+    // El backend puede devolver diferentes formatos, necesitamos convertir
+    return data.map((item: any) => {
+      if (item.type === 'restaurant') {
+        return restaurantToTrending(item);
+      } else {
+        return tourToTrending(item);
+      }
+    });
   } catch (error) {
     console.error('Error obteniendo trending global:', error);
-    return [];
+    // Fallback a cálculo local si el endpoint falla
+    try {
+      const [restaurants, tours] = await Promise.all([
+        establishmentService.listRestaurants(token || ''),
+        establishmentService.listTours(token),
+      ]);
+      
+      const allActivities = [
+        ...restaurants.map(restaurantToTrending),
+        ...tours.map(tourToTrending),
+      ];
+      
+      const trendingGlobal = allActivities
+        .filter(a => a.trendingScore > 0)
+        .sort((a, b) => b.trendingScore - a.trendingScore)
+        .slice(0, 3);
+      
+      return trendingGlobal;
+    } catch {
+      return [];
+    }
   }
 }
 

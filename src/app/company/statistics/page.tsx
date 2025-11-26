@@ -803,20 +803,149 @@ export default function CompanyStatisticsPage() {
     };
   }, [reservations]);
 
-  // Chart: Daily Attendees Trend
-  const dailyAttendeesOption: EChartsOption | undefined = useMemo(() => {
-    if (!dailyAttendees || dailyAttendees.length === 0) return undefined;
+  // Chart: Monthly Revenue Trend (Reservations Evolution)
+  const monthlyRevenueOption: EChartsOption | undefined = useMemo(() => {
+    if (reservations.length === 0) return undefined;
 
-    const sortedData = [...dailyAttendees].sort((a, b) => 
-      new Date(a.date).getTime() - new Date(b.date).getTime()
-    );
+    // Agrupar reservas por mes
+    const monthlyData = new Map<string, { confirmed: number; cancelled: number; total: number; attendees: number }>();
+    
+    reservations.forEach((res) => {
+      const monthKey = toMonthKey(res.reservation_date);
+      if (!monthlyData.has(monthKey)) {
+        monthlyData.set(monthKey, { confirmed: 0, cancelled: 0, total: 0, attendees: 0 });
+      }
+      const bucket = monthlyData.get(monthKey)!;
+      bucket.total += 1;
+      bucket.attendees += res.attendees || 0;
+      
+      if (res.status === 'confirmed') {
+        bucket.confirmed += 1;
+      } else if (res.status === 'cancelled') {
+        bucket.cancelled += 1;
+      }
+    });
+
+    const sortedMonths = Array.from(monthlyData.keys()).sort();
+    
+    if (sortedMonths.length === 0) return undefined;
 
     return {
       tooltip: {
         trigger: 'axis',
+        axisPointer: {
+          type: 'cross',
+          label: { backgroundColor: '#6a7985' }
+        },
+        formatter: (params: any) => {
+          const month = params[0].axisValue;
+          const data = monthlyData.get(sortedMonths[params[0].dataIndex])!;
+          return `${month}<br/>` +
+            `Confirmadas: ${data.confirmed}<br/>` +
+            `Canceladas: ${data.cancelled}<br/>` +
+            `Total: ${data.total}<br/>` +
+            `Asistentes: ${data.attendees}`;
+        },
+      },
+      legend: {
+        data: ['Confirmadas', 'Canceladas', 'Total Asistentes'],
+        bottom: 0,
+      },
+      grid: {
+        left: 50,
+        right: 50,
+        bottom: 60,
+        top: 40,
+      },
+      xAxis: {
+        type: 'category',
+        data: sortedMonths.map(toMonthLabel),
+        boundaryGap: false,
+      },
+      yAxis: [
+        {
+          type: 'value',
+          name: 'Reservas',
+          position: 'left',
+        },
+        {
+          type: 'value',
+          name: 'Asistentes',
+          position: 'right',
+        },
+      ],
+      series: [
+        {
+          name: 'Confirmadas',
+          type: 'line',
+          smooth: true,
+          data: sortedMonths.map(month => monthlyData.get(month)!.confirmed),
+          itemStyle: { color: '#10b981' },
+          areaStyle: { opacity: 0.3 },
+          emphasis: { focus: 'series' },
+        },
+        {
+          name: 'Canceladas',
+          type: 'line',
+          smooth: true,
+          data: sortedMonths.map(month => monthlyData.get(month)!.cancelled),
+          itemStyle: { color: '#ef4444' },
+          areaStyle: { opacity: 0.2 },
+          emphasis: { focus: 'series' },
+        },
+        {
+          name: 'Total Asistentes',
+          type: 'line',
+          smooth: true,
+          yAxisIndex: 1,
+          data: sortedMonths.map(month => monthlyData.get(month)!.attendees),
+          itemStyle: { color: '#3b82f6' },
+          lineStyle: { type: 'dashed' },
+          emphasis: { focus: 'series' },
+        },
+      ],
+      animationEasing: 'cubicOut',
+      animationDuration: 1500,
+    };
+  }, [reservations]);
+
+  // Chart: Average Attendees by Establishment Type
+  const averageAttendeesByTypeOption: EChartsOption | undefined = useMemo(() => {
+    if (filteredEstablishments.length === 0) return undefined;
+
+    const typeData = filteredEstablishments.reduce((acc, est) => {
+      const estReservations = filterByDateRange(est.reservations, dateRange);
+      const totalAttendees = estReservations.reduce((sum, r) => sum + (r.attendees || 0), 0);
+      const reservationCount = estReservations.length;
+      
+      const type = est.type === 'restaurant' ? 'Restaurantes' : 'Agencias de Tours';
+      
+      if (!acc[type]) {
+        acc[type] = { totalAttendees: 0, totalReservations: 0 };
+      }
+      
+      acc[type].totalAttendees += totalAttendees;
+      acc[type].totalReservations += reservationCount;
+      
+      return acc;
+    }, {} as Record<string, { totalAttendees: number; totalReservations: number }>);
+
+    const data = Object.entries(typeData).map(([type, stats]) => ({
+      type,
+      average: stats.totalReservations > 0 ? stats.totalAttendees / stats.totalReservations : 0,
+      total: stats.totalAttendees,
+    }));
+
+    if (data.length === 0) return undefined;
+
+    return {
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
         formatter: (params: any) => {
           const item = params[0];
-          return `${item.axisValue}<br/>Asistentes: ${item.value}`;
+          const dataItem = data[item.dataIndex];
+          return `${item.axisValue}<br/>${item.marker} Promedio: ${item.value.toFixed(1)} personas<br/>Total: ${dataItem.total.toLocaleString()} asistentes`;
         },
       },
       grid: {
@@ -827,26 +956,18 @@ export default function CompanyStatisticsPage() {
       },
       xAxis: {
         type: 'category',
-        data: sortedData.map((item) => {
-          const date = new Date(item.date);
-          return `${date.getDate()}/${date.getMonth() + 1}`;
-        }),
-        axisLabel: {
-          rotate: 45,
-          interval: Math.floor(sortedData.length / 15) || 0,
-        },
+        data: data.map(d => d.type),
       },
       yAxis: {
         type: 'value',
-        name: 'Asistentes',
+        name: 'Promedio',
       },
       series: [
         {
-          name: 'Asistentes',
-          type: 'line',
-          smooth: true,
-          data: sortedData.map((item) => item.attendees),
-          areaStyle: {
+          name: 'Promedio de Asistentes',
+          type: 'bar',
+          data: data.map(d => d.average),
+          itemStyle: {
             color: {
               type: 'linear',
               x: 0,
@@ -854,23 +975,31 @@ export default function CompanyStatisticsPage() {
               x2: 0,
               y2: 1,
               colorStops: [
-                { offset: 0, color: 'rgba(59, 130, 246, 0.4)' },
-                { offset: 1, color: 'rgba(59, 130, 246, 0.05)' },
+                { offset: 0, color: '#8b5cf6' },
+                { offset: 1, color: '#6d28d9' },
               ],
             },
+            borderRadius: [8, 8, 0, 0],
           },
-          itemStyle: {
-            color: '#3b82f6',
+          label: {
+            show: true,
+            position: 'top',
+            formatter: (params: any) => `${params.value.toFixed(1)} personas`,
+            color: '#8b5cf6',
+            fontWeight: 'bold',
           },
           emphasis: {
-            focus: 'series',
+            itemStyle: {
+              shadowBlur: 15,
+              shadowColor: 'rgba(139, 92, 246, 0.6)',
+            },
           },
         },
       ],
-      animationEasing: 'cubicOut',
-      animationDuration: 1500,
+      animationEasing: 'elasticOut',
+      animationDuration: 1000,
     };
-  }, [dailyAttendees]);
+  }, [filteredEstablishments, dateRange]);
 
   // Chart: Cancelled and Confirmed by Establishment
   const cancelledConfirmedByEstablishmentOption: EChartsOption | undefined = useMemo(() => {
@@ -1305,18 +1434,42 @@ export default function CompanyStatisticsPage() {
             />
 
             {/* Nuevos Gráficos con Datos del Backend */}
-            {dailyAttendeesOption && (
+            {monthlyRevenueOption && (
               <ChartCard
-                title="Tendencia de Asistentes Diarios"
-                description="Evolución del número de asistentes día a día"
-                option={dailyAttendeesOption}
+                title="Evolución Mensual de Reservas y Asistentes"
+                description="Tendencia de reservas confirmadas, canceladas y total de asistentes por mes"
+                option={monthlyRevenueOption}
                 height={400}
                 onExportCSV={() => {
-                  const data = dailyAttendees.map((item) => ({
-                    fecha: item.date,
-                    asistentes: item.attendees,
-                  }));
-                  exportToCSV(data, 'tendencia_asistentes_diarios');
+                  const monthlyData = new Map<string, { confirmed: number; cancelled: number; total: number; attendees: number }>();
+                  
+                  reservations.forEach((res) => {
+                    const monthKey = toMonthKey(res.reservation_date);
+                    if (!monthlyData.has(monthKey)) {
+                      monthlyData.set(monthKey, { confirmed: 0, cancelled: 0, total: 0, attendees: 0 });
+                    }
+                    const bucket = monthlyData.get(monthKey)!;
+                    bucket.total += 1;
+                    bucket.attendees += res.attendees || 0;
+                    
+                    if (res.status === 'confirmed') {
+                      bucket.confirmed += 1;
+                    } else if (res.status === 'cancelled') {
+                      bucket.cancelled += 1;
+                    }
+                  });
+
+                  const data = Array.from(monthlyData.entries())
+                    .sort(([a], [b]) => a.localeCompare(b))
+                    .map(([month, stats]) => ({
+                      mes: toMonthLabel(month),
+                      confirmadas: stats.confirmed,
+                      canceladas: stats.cancelled,
+                      total: stats.total,
+                      asistentes: stats.attendees,
+                    }));
+                  
+                  exportToCSV(data, 'evolucion_mensual_reservas');
                 }}
               />
             )}
@@ -1341,6 +1494,46 @@ export default function CompanyStatisticsPage() {
                 />
               )}
 
+              {averageAttendeesByTypeOption && (
+                <ChartCard
+                  title="Promedio de Asistentes por Tipo"
+                  description="Comparación del promedio de personas por reserva"
+                  option={averageAttendeesByTypeOption}
+                  height={400}
+                  onExportCSV={() => {
+                    const typeData = filteredEstablishments.reduce((acc, est) => {
+                      const estReservations = filterByDateRange(est.reservations, dateRange);
+                      const totalAttendees = estReservations.reduce((sum, r) => sum + (r.attendees || 0), 0);
+                      const reservationCount = estReservations.length;
+                      
+                      const type = est.type === 'restaurant' ? 'Restaurantes' : 'Agencias de Tours';
+                      
+                      if (!acc[type]) {
+                        acc[type] = { totalAttendees: 0, totalReservations: 0 };
+                      }
+                      
+                      acc[type].totalAttendees += totalAttendees;
+                      acc[type].totalReservations += reservationCount;
+                      
+                      return acc;
+                    }, {} as Record<string, { totalAttendees: number; totalReservations: number }>);
+
+                    const data = Object.entries(typeData).map(([type, stats]) => ({
+                      tipo: type,
+                      'promedio asistentes': stats.totalReservations > 0 
+                        ? (stats.totalAttendees / stats.totalReservations).toFixed(1) 
+                        : '0',
+                      'total asistentes': stats.totalAttendees,
+                      'total reservas': stats.totalReservations,
+                    }));
+                    
+                    exportToCSV(data, 'promedio_asistentes_por_tipo');
+                  }}
+                />
+              )}
+            </div>
+
+            <div className="grid gap-6 lg:grid-cols-2">
               {enhancedPunctuationByEstablishmentOption && (
                 <ChartCard
                   title="Rating General por Establecimiento"
