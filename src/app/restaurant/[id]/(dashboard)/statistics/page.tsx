@@ -28,7 +28,7 @@ import {
   establishmentService,
   type RestaurantOut,
 } from '@/services/establishmentService';
-import type { ReviewSummary } from '@/types/review';
+import type { ReviewSummary, Review } from '@/types/review';
 import {
   filterByDateRange,
   calculatePeriodComparison,
@@ -68,6 +68,7 @@ export default function RestaurantStatisticsPage() {
 
   const [allReservations, setAllReservations] = useState<RestaurantReservationOut[]>([]);
   const [reviews, setReviews] = useState<ReviewSummary | null>(null);
+  const [allReviews, setAllReviews] = useState<Review[]>([]);
   const [restaurant, setRestaurant] = useState<RestaurantOut | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +95,7 @@ export default function RestaurantStatisticsPage() {
 
         setAllReservations(reservationsResponse);
         setReviews(reviewsResponse?.summary ?? null);
+        setAllReviews(reviewsResponse?.reviews ?? []);
         setRestaurant(restaurantInfo);
       } catch (err) {
         console.error('Error loading restaurant stats', err);
@@ -370,9 +372,50 @@ export default function RestaurantStatisticsPage() {
     } as unknown) as EChartsOption;
   }, [reservations.length, bookingHeatmap]);
 
-  const ratingOption = useMemo<EChartsOption | undefined>(() => {
-    if (!reviews?.total_reviews) return undefined;
+  const verifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
+    const verifiedReviews = allReviews.filter((r) => r.is_verified);
+    if (verifiedReviews.length === 0) return undefined;
+    
     const ratings = [5, 4, 3, 2, 1];
+    const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    verifiedReviews.forEach((r) => {
+      distribution[r.rating] = (distribution[r.rating] || 0) + 1;
+    });
+    
+    return {
+      color: ['#10b981'],
+      tooltip: { 
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' }
+      },
+      grid: { left: 40, right: 20, bottom: 24, top: 20 },
+      xAxis: { type: 'category', data: ratings.map((r) => `${r} ⭐`) },
+      yAxis: { type: 'value', name: 'Reseñas' },
+      series: [
+        {
+          type: 'bar',
+          data: ratings.map((r) => distribution[r]),
+          label: { show: true, position: 'top' },
+          itemStyle: {
+            borderRadius: [4, 4, 0, 0],
+          },
+          animationDelay: (idx: number) => idx * 100,
+        },
+      ],
+      animationEasing: 'elasticOut',
+    };
+  }, [allReviews]);
+
+  const unverifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
+    const unverifiedReviews = allReviews.filter((r) => !r.is_verified);
+    if (unverifiedReviews.length === 0) return undefined;
+    
+    const ratings = [5, 4, 3, 2, 1];
+    const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    unverifiedReviews.forEach((r) => {
+      distribution[r.rating] = (distribution[r.rating] || 0) + 1;
+    });
+    
     return {
       color: ['#f59e0b'],
       tooltip: { 
@@ -385,7 +428,7 @@ export default function RestaurantStatisticsPage() {
       series: [
         {
           type: 'bar',
-          data: ratings.map((r) => reviews.rating_distribution?.[r] || 0),
+          data: ratings.map((r) => distribution[r]),
           label: { show: true, position: 'top' },
           itemStyle: {
             borderRadius: [4, 4, 0, 0],
@@ -395,7 +438,7 @@ export default function RestaurantStatisticsPage() {
       ],
       animationEasing: 'elasticOut',
     };
-  }, [reviews]);
+  }, [allReviews]);
 
   // Chart: Guest distribution
   const guestDistributionOption: EChartsOption = useMemo(() => {
@@ -813,19 +856,43 @@ export default function RestaurantStatisticsPage() {
             <h2 className="text-2xl font-semibold mb-4">Calidad y Satisfacción</h2>
             <div className="grid gap-6 lg:grid-cols-2">
               <ChartCard
-                title="Distribución de Rating"
-                description="Reseñas por nivel de calificación"
-                option={ratingOption}
+                title="Distribución de Rating: Verificadas"
+                description="Reseñas verificadas por nivel de calificación"
+                option={verifiedRatingOption}
                 isLoading={loading}
-                emptyMessage="Todavía no hay reseñas"
+                emptyMessage="Todavía no hay reseñas verificadas"
                 height={400}
                 onExportCSV={() => {
-                  if (!reviews?.rating_distribution) return;
+                  const verifiedReviews = allReviews.filter((r) => r.is_verified);
+                  const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                  verifiedReviews.forEach((r) => {
+                    distribution[r.rating] = (distribution[r.rating] || 0) + 1;
+                  });
                   const data = [5, 4, 3, 2, 1].map((rating) => ({
                     Estrellas: rating,
-                    Cantidad: reviews.rating_distribution[rating] || 0,
+                    Cantidad: distribution[rating],
                   }));
-                  exportToCSV(data, 'distribucion_rating');
+                  exportToCSV(data, 'distribucion_rating_verificadas');
+                }}
+              />
+              <ChartCard
+                title="Distribución de Rating: No Verificadas"
+                description="Reseñas no verificadas por nivel de calificación"
+                option={unverifiedRatingOption}
+                isLoading={loading}
+                emptyMessage="Todavía no hay reseñas no verificadas"
+                height={400}
+                onExportCSV={() => {
+                  const unverifiedReviews = allReviews.filter((r) => !r.is_verified);
+                  const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                  unverifiedReviews.forEach((r) => {
+                    distribution[r.rating] = (distribution[r.rating] || 0) + 1;
+                  });
+                  const data = [5, 4, 3, 2, 1].map((rating) => ({
+                    Estrellas: rating,
+                    Cantidad: distribution[rating],
+                  }));
+                  exportToCSV(data, 'distribucion_rating_no_verificadas');
                 }}
               />
             </div>
