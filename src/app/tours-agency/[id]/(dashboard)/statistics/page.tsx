@@ -28,7 +28,7 @@ import {
   establishmentService,
   type TourOut,
 } from '@/services/establishmentService';
-import type { ReviewSummary } from '@/types/review';
+import type { ReviewSummary, Review } from '@/types/review';
 import {
   filterByDateRange,
   calculatePeriodComparison,
@@ -95,6 +95,7 @@ export default function EstablishmentStatisticsPage() {
   const { token } = useAuth();
 
   const [toursData, setToursData] = useState<TourStats[]>([]);
+  const [allReviews, setAllReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,7 +129,40 @@ export default function EstablishmentStatisticsPage() {
           })
         );
 
+        // Fetch all reviews from all tours for verified/unverified charts
+        const allReviewsList: Review[] = [];
+        await Promise.all(
+          tours.map(async (tour) => {
+            try {
+              let page = 1;
+              const pageSize = 200;
+              let hasMore = true;
+
+              while (hasMore) {
+                const reviewsResponse = await reviewService.getTourReviews(
+                  tour.id,
+                  { page, page_size: pageSize },
+                  token
+                ).catch(() => null);
+
+                if (reviewsResponse?.reviews && reviewsResponse.reviews.length > 0) {
+                  allReviewsList.push(...reviewsResponse.reviews);
+                  
+                  const total = reviewsResponse.total || 0;
+                  hasMore = reviewsResponse.reviews.length === pageSize && allReviewsList.length < total;
+                  page++;
+                } else {
+                  hasMore = false;
+                }
+              }
+            } catch (err) {
+              console.warn(`Error loading reviews for tour ${tour.id}:`, err);
+            }
+          })
+        );
+
         setToursData(detailed);
+        setAllReviews(allReviewsList);
       } catch (err) {
         console.error('Error loading statistics', err);
         setError(
@@ -481,6 +515,74 @@ export default function EstablishmentStatisticsPage() {
     };
   }, [aggregatedRatings]);
 
+  const verifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
+    const verifiedReviews = allReviews.filter((r) => r.is_verified);
+    if (verifiedReviews.length === 0) return undefined;
+    
+    const ratings = [5, 4, 3, 2, 1];
+    const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    verifiedReviews.forEach((r) => {
+      distribution[r.rating] = (distribution[r.rating] || 0) + 1;
+    });
+    
+    return {
+      color: ['#eab308'],
+      tooltip: { 
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' }
+      },
+      grid: { left: 40, right: 20, bottom: 24, top: 20 },
+      xAxis: { type: 'category', data: ratings.map((r) => `${r} ⭐`) },
+      yAxis: { type: 'value', name: 'Reseñas' },
+      series: [
+        {
+          type: 'bar',
+          data: ratings.map((r) => distribution[r]),
+          label: { show: true, position: 'top' },
+          itemStyle: {
+            borderRadius: [4, 4, 0, 0],
+          },
+          animationDelay: (idx: number) => idx * 100,
+        },
+      ],
+      animationEasing: 'elasticOut',
+    };
+  }, [allReviews]);
+
+  const unverifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
+    const unverifiedReviews = allReviews.filter((r) => !r.is_verified);
+    if (unverifiedReviews.length === 0) return undefined;
+    
+    const ratings = [5, 4, 3, 2, 1];
+    const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    unverifiedReviews.forEach((r) => {
+      distribution[r.rating] = (distribution[r.rating] || 0) + 1;
+    });
+    
+    return {
+      color: ['#9ca3af'],
+      tooltip: { 
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' }
+      },
+      grid: { left: 40, right: 20, bottom: 24, top: 20 },
+      xAxis: { type: 'category', data: ratings.map((r) => `${r} ⭐`) },
+      yAxis: { type: 'value', name: 'Reseñas' },
+      series: [
+        {
+          type: 'bar',
+          data: ratings.map((r) => distribution[r]),
+          label: { show: true, position: 'top' },
+          itemStyle: {
+            borderRadius: [4, 4, 0, 0],
+          },
+          animationDelay: (idx: number) => idx * 100,
+        },
+      ],
+      animationEasing: 'elasticOut',
+    };
+  }, [allReviews]);
+
   // Export handlers
   const handleExportReservationsCSV = () => {
     const data = allReservations.map((res) => ({
@@ -734,6 +836,53 @@ export default function EstablishmentStatisticsPage() {
                     Cantidad: aggregatedRatings.distribution[rating] || 0,
                   }));
                   exportToCSV(data, 'distribucion_rating_agencia');
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Sección: Calidad y Satisfacción */}
+          <div>
+            <h2 className="text-2xl font-semibold mb-4">Calidad y Satisfacción</h2>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ChartCard
+                title="Distribución de Rating: Verificadas"
+                description="Reseñas verificadas por nivel de calificación"
+                option={verifiedRatingOption}
+                isLoading={loading}
+                emptyMessage="Todavía no hay reseñas verificadas"
+                height={400}
+                onExportCSV={() => {
+                  const verifiedReviews = allReviews.filter((r) => r.is_verified);
+                  const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                  verifiedReviews.forEach((r) => {
+                    distribution[r.rating] = (distribution[r.rating] || 0) + 1;
+                  });
+                  const data = [5, 4, 3, 2, 1].map((rating) => ({
+                    Estrellas: rating,
+                    Cantidad: distribution[rating],
+                  }));
+                  exportToCSV(data, 'distribucion_rating_verificadas_agencia');
+                }}
+              />
+              <ChartCard
+                title="Distribución de Rating: No Verificadas"
+                description="Reseñas no verificadas por nivel de calificación"
+                option={unverifiedRatingOption}
+                isLoading={loading}
+                emptyMessage="Todavía no hay reseñas no verificadas"
+                height={400}
+                onExportCSV={() => {
+                  const unverifiedReviews = allReviews.filter((r) => !r.is_verified);
+                  const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                  unverifiedReviews.forEach((r) => {
+                    distribution[r.rating] = (distribution[r.rating] || 0) + 1;
+                  });
+                  const data = [5, 4, 3, 2, 1].map((rating) => ({
+                    Estrellas: rating,
+                    Cantidad: distribution[rating],
+                  }));
+                  exportToCSV(data, 'distribucion_rating_no_verificadas_agencia');
                 }}
               />
             </div>
