@@ -157,12 +157,11 @@ export default function TrendingCarousel({
                 <div className="relative h-[180px] lg:h-[240px]">
                   <Image
                     src={activity.imageUrl || '/placeholder.svg'}
-                    alt={activity.title}
+                    alt={activity.title || `${activity.type === 'restaurant' ? 'Restaurante' : 'Tour'} trending`}
                     fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
                     className="object-cover transition-transform group-hover:scale-105"
-                    loading="lazy"
-                    placeholder="blur"
-                    blurDataURL="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2UyZThlZiIvPjwvc3ZnPg=="
+                    priority={idx === 0}
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
 

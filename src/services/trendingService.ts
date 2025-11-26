@@ -79,8 +79,43 @@ export async function getTrendingRestaurants(token?: string): Promise<TrendingAc
       throw new Error('Error fetching trending restaurants');
     }
     
-    const restaurants = await response.json();
-    return restaurants.map(restaurantToTrending);
+    const trendingData = await response.json();
+    
+    // El backend devuelve: [{ restaurant_id, total_reviews, avg_rating, score }]
+    // Necesitamos obtener los detalles completos de cada restaurante
+    const restaurantIds = trendingData.map((t: any) => t.restaurant_id);
+    
+    if (restaurantIds.length === 0) {
+      return [];
+    }
+    
+    // Obtener todos los restaurantes para encontrar los trending
+    const allRestaurants = await establishmentService.listRestaurants(token || '');
+    
+    // Filtrar solo los restaurantes que están en la lista de trending y mapear
+    const trending = restaurantIds
+      .map((id: number) => {
+        const restaurant = allRestaurants.find(r => r.id === id);
+        if (!restaurant) return null;
+        
+        const trendingInfo = trendingData.find((t: any) => t.restaurant_id === id);
+        
+        return {
+          id: restaurant.id,
+          title: restaurant.title,
+          description: restaurant.description || '',
+          type: 'restaurant' as const,
+          trendingScore: parseFloat(trendingInfo?.score || '0'),
+          verified_average_rating: parseFloat(trendingInfo?.avg_rating || '0'),
+          verified_reviews_count: trendingInfo?.total_reviews || 0,
+          formatted_address: restaurant.formatted_address,
+          latitude: restaurant.latitude,
+          longitude: restaurant.longitude,
+        };
+      })
+      .filter((r: any) => r !== null) as TrendingActivity[];
+    
+    return trending;
   } catch (error) {
     console.error('Error obteniendo trending restaurants:', error);
     // Fallback a cálculo local si el endpoint falla
@@ -113,8 +148,43 @@ export async function getTrendingTours(token?: string): Promise<TrendingActivity
       throw new Error('Error fetching trending tours');
     }
     
-    const tours = await response.json();
-    return tours.map(tourToTrending);
+    const trendingData = await response.json();
+    
+    // El backend devuelve: [{ tour_id, total_reviews, avg_rating, score }]
+    // Necesitamos obtener los detalles completos de cada tour
+    const tourIds = trendingData.map((t: any) => t.tour_id);
+    
+    if (tourIds.length === 0) {
+      return [];
+    }
+    
+    // Obtener todos los tours para encontrar los trending
+    const allTours = await establishmentService.listTours(token);
+    
+    // Filtrar solo los tours que están en la lista de trending y mapear
+    const trending = tourIds
+      .map((id: number) => {
+        const tour = allTours.find(t => t.id === id);
+        if (!tour) return null;
+        
+        const trendingInfo = trendingData.find((t: any) => t.tour_id === id);
+        
+        return {
+          id: tour.id,
+          title: tour.title,
+          description: tour.description,
+          type: 'tour' as const,
+          trendingScore: parseFloat(trendingInfo?.score || '0'),
+          verified_average_rating: parseFloat(trendingInfo?.avg_rating || '0'),
+          verified_reviews_count: trendingInfo?.total_reviews || 0,
+          formatted_address: tour.formatted_address,
+          latitude: tour.latitude,
+          longitude: tour.longitude,
+        };
+      })
+      .filter((t: any) => t !== null) as TrendingActivity[];
+    
+    return trending;
   } catch (error) {
     console.error('Error obteniendo trending tours:', error);
     // Fallback a cálculo local si el endpoint falla
@@ -147,16 +217,62 @@ export async function getTrendingGlobal(token?: string): Promise<TrendingActivit
       throw new Error('Error fetching trending');
     }
     
-    const data = await response.json();
+    const trendingData = await response.json();
     
-    // El backend puede devolver diferentes formatos, necesitamos convertir
-    return data.map((item: any) => {
-      if (item.type === 'restaurant') {
-        return restaurantToTrending(item);
-      } else {
-        return tourToTrending(item);
-      }
-    });
+    // El backend devuelve: [{ item_id, item_type, total_reviews, avg_rating, score }]
+    // Necesitamos obtener los detalles completos de cada establecimiento
+    if (trendingData.length === 0) {
+      return [];
+    }
+    
+    // Obtener todos los restaurantes y tours
+    const [allRestaurants, allTours] = await Promise.all([
+      establishmentService.listRestaurants(token || ''),
+      establishmentService.listTours(token),
+    ]);
+    
+    // Mapear cada item trending a su información completa
+    const trending = trendingData
+      .map((item: any) => {
+        const isRestaurant = item.item_type === 'restaurant';
+        
+        if (isRestaurant) {
+          const restaurant = allRestaurants.find(r => r.id === item.item_id);
+          if (!restaurant) return null;
+          
+          return {
+            id: restaurant.id,
+            title: restaurant.title,
+            description: restaurant.description || '',
+            type: 'restaurant' as const,
+            trendingScore: parseFloat(item.score || '0'),
+            verified_average_rating: parseFloat(item.avg_rating || '0'),
+            verified_reviews_count: item.total_reviews || 0,
+            formatted_address: restaurant.formatted_address,
+            latitude: restaurant.latitude,
+            longitude: restaurant.longitude,
+          };
+        } else {
+          const tour = allTours.find(t => t.id === item.item_id);
+          if (!tour) return null;
+          
+          return {
+            id: tour.id,
+            title: tour.title,
+            description: tour.description,
+            type: 'tour' as const,
+            trendingScore: parseFloat(item.score || '0'),
+            verified_average_rating: parseFloat(item.avg_rating || '0'),
+            verified_reviews_count: item.total_reviews || 0,
+            formatted_address: tour.formatted_address,
+            latitude: tour.latitude,
+            longitude: tour.longitude,
+          };
+        }
+      })
+      .filter((item: any) => item !== null) as TrendingActivity[];
+    
+    return trending;
   } catch (error) {
     console.error('Error obteniendo trending global:', error);
     // Fallback a cálculo local si el endpoint falla
