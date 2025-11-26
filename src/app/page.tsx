@@ -5,6 +5,7 @@ import { CenteredLoading } from '@/components/shared/loading-wrappers';
 import { establishmentService, type RestaurantOut, type ToursAgencyOut, type EstablishmentImageOut } from '@/services/establishmentService';
 import { tourService, type TourOut } from '@/services/tourService';
 import { tourMediaService } from '@/services/tourMediaService';
+import { reviewService } from '@/services/reviewService';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
@@ -21,11 +22,22 @@ interface TourWithImages extends TourOut {
   imageUrl?: string;
 }
 
+interface TopReview {
+  title: string;
+  body: string;
+  rating: number;
+  likes: number;
+  tourist_first_name: string;
+  tourist_last_name: string;
+  tourist_email: string;
+}
+
 export default function HomePage() {
   const { isLoggedIn, user, loading } = useAuth();
   const router = useRouter();
   const [restaurants, setRestaurants] = useState<RestaurantWithImages[]>([]);
   const [tours, setTours] = useState<TourWithImages[]>([]);
+  const [topReviews, setTopReviews] = useState<TopReview[]>([]);
   const [loadingData, setLoadingData] = useState(true);
 
   // Redirigir establecimientos al dashboard
@@ -49,15 +61,15 @@ export default function HomePage() {
     const fetchData = async () => {
       setLoadingData(true);
       console.log('📍 Fetching restaurants and tours from home page...');
-      
+
       try {
         // Necesitamos el token para listar restaurantes
         const dummyToken = ''; // Token vacío, el listado público no requiere auth
-        
+
         // Cargar restaurantes con imágenes
         const restaurantsData = await establishmentService.listRestaurants(dummyToken);
         console.log('✅ Restaurants loaded:', restaurantsData.length);
-        
+
         // Cargar imágenes para cada restaurante
         const restaurantsWithImages = await Promise.all(
           restaurantsData.slice(0, 6).map(async (restaurant) => {
@@ -66,7 +78,7 @@ export default function HomePage() {
               console.log(`📸 Restaurant ${restaurant.id} images:`, images.length);
               return {
                 ...restaurant,
-                imageUrl: images.length > 0 
+                imageUrl: images.length > 0
                   ? establishmentService.getRestaurantImageUrl(restaurant.id, images[0].id)
                   : undefined
               };
@@ -76,13 +88,13 @@ export default function HomePage() {
             }
           })
         );
-        
+
         setRestaurants(restaurantsWithImages);
-        
+
         // Cargar tours con imágenes
         const toursData = await tourService.getTours({ limit: 6 });
         console.log('✅ Tours loaded:', toursData.length);
-        
+
         // Cargar imágenes para cada tour
         const toursWithImages = await Promise.all(
           toursData.map(async (tour) => {
@@ -91,7 +103,7 @@ export default function HomePage() {
               console.log(`📸 Tour ${tour.id} images:`, images.length);
               return {
                 ...tour,
-                imageUrl: images.length > 0 
+                imageUrl: images.length > 0
                   ? tourMediaService.getImageFileUrl(tour.id, images[0].id)
                   : undefined
               };
@@ -101,13 +113,20 @@ export default function HomePage() {
             }
           })
         );
-        
+
         setTours(toursWithImages);
-        
+
+        // Cargar reseñas más populares
+        console.log('📝 Fetching top liked reviews...');
+        const reviews = await reviewService.getTopLikedReviews();
+        console.log('✅ Top reviews loaded:', reviews.length);
+        setTopReviews(reviews);
+
       } catch (err) {
         console.error('❌ Error cargando datos:', err);
         setRestaurants([]);
         setTours([]);
+        setTopReviews([]);
       } finally {
         setLoadingData(false);
       }
@@ -485,23 +504,23 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
             {[
               {
-                  name: 'Restaurantes',
-                  icon: <Utensils className="w-16 h-16" />,
-                  href: '/restaurant',
-                  gradient: 'from-orange-500 to-red-500',
-                  // Fixed display per request
-                  count: `6+`,
-                  description: 'Descubrí los mejores sabores de tu ciudad',
-                },
-                {
-                  name: 'Tours & Excursiones',
-                  icon: <Plane className="w-16 h-16" />,
-                  href: '/tour',
-                  gradient: 'from-green-500 to-emerald-500',
-                  // Fixed display per request
-                  count: `5+`,
-                  description: 'Explorá destinos y experiencias únicas',
-                },
+                name: 'Restaurantes',
+                icon: <Utensils className="w-16 h-16" />,
+                href: '/restaurant',
+                gradient: 'from-orange-500 to-red-500',
+                // Fixed display per request
+                count: `6+`,
+                description: 'Descubrí los mejores sabores de tu ciudad',
+              },
+              {
+                name: 'Tours & Excursiones',
+                icon: <Plane className="w-16 h-16" />,
+                href: '/tour',
+                gradient: 'from-green-500 to-emerald-500',
+                // Fixed display per request
+                count: `5+`,
+                description: 'Explorá destinos y experiencias únicas',
+              },
             ].map((category, idx) => (
               <Link
                 key={category.name}
@@ -612,71 +631,138 @@ export default function HomePage() {
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
-            {[ // 🏷️ MAQUETADO - Testimonios de ejemplo
-              {
-                name: 'María González',
-                role: 'Viajera frecuente',
-                avatar: 'https://i.pravatar.cc/150?img=1',
-                rating: 5,
-                text: 'VibeTrip transformó completamente mi forma de viajar. Encontré experiencias que jamás hubiera descubierto por mi cuenta. ¡Increíble!',
-              },
-              {
-                name: 'Lucas Rodríguez',
-                role: 'Aventurero',
-                avatar: 'https://i.pravatar.cc/150?img=12',
-                rating: 5,
-                text: 'La plataforma es súper intuitiva y las recomendaciones son perfectas. Ya reservé 3 tours y todos fueron espectaculares.',
-              },
-              {
-                name: 'Sofía Pérez',
-                role: 'Food lover',
-                avatar: 'https://i.pravatar.cc/150?img=5',
-                rating: 5,
-                text: 'Descubrí los mejores restaurantes y experiencias gastronómicas. El proceso de reserva es rapidísimo. 100% recomendado.',
-              },
-            ].map((testimonial, idx) => (
-              <div
-                key={testimonial.name}
-                className="bg-white dark:bg-gray-800 rounded-3xl p-8 shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 animate-fadeInUp"
-                style={{ animationDelay: `${idx * 0.2}s` }}
-              >
-                <div className="flex items-center gap-4 mb-6">
-                  <div className="relative w-16 h-16 rounded-full overflow-hidden ring-4 ring-blue-100 dark:ring-blue-900">
-                    <Image
-                      src={testimonial.avatar}
-                      alt={testimonial.name}
-                      fill
-                      className="object-cover"
-                    />
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-lg text-gray-900 dark:text-white">
-                      {testimonial.name}
-                    </h4>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
-                      {testimonial.role}
+            {topReviews.length > 0 ? (
+              topReviews.slice(0, 3).map((review, idx) => {
+                // El rating ya representa la cantidad de estrellas (1-5)
+                const rating = review.rating || 5; // Default a 5 si no hay rating
+                // Obtener nombre del turista o usar email
+                const displayName = review.tourist_first_name && review.tourist_last_name
+                  ? `${review.tourist_first_name} ${review.tourist_last_name}`
+                  : review.tourist_first_name || review.tourist_email.split('@')[0];
+                // Avatar mockeado - usar diferentes imágenes para cada índice
+                const avatarImages = [
+                  'https://i.pravatar.cc/150?img=1',
+                  'https://i.pravatar.cc/150?img=12',
+                  'https://i.pravatar.cc/150?img=5',
+                ];
+                const avatarUrl = avatarImages[idx % avatarImages.length];
+
+                return (
+                  <div
+                    key={`${review.tourist_email}-${idx}`}
+                    className="bg-white dark:bg-gray-800 rounded-3xl p-8 shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 animate-fadeInUp"
+                    style={{ animationDelay: `${idx * 0.2}s` }}
+                  >
+                    <div className="flex items-center gap-4 mb-6">
+                      <div className="relative w-16 h-16 rounded-full overflow-hidden ring-4 ring-blue-100 dark:ring-blue-900">
+                        <Image
+                          src={avatarUrl}
+                          alt={displayName}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                      <div>
+                        <h4 className="font-bold text-lg text-gray-900 dark:text-white">
+                          {displayName}
+                        </h4>
+                        <p className="text-sm text-gray-600 dark:text-gray-400">
+                          Viajero
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex gap-1 mb-4">
+                      {[...Array(rating)].map((_, i) => (
+                        <svg
+                          key={i}
+                          className="w-5 h-5 text-yellow-400"
+                          fill="currentColor"
+                          viewBox="0 0 20 20"
+                        >
+                          <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                        </svg>
+                      ))}
+                    </div>
+
+                    <h5 className="font-bold text-base text-gray-900 dark:text-white mb-2">
+                      {review.title}
+                    </h5>
+
+                    <p className="text-gray-700 dark:text-gray-300 leading-relaxed italic line-clamp-4">
+                      &ldquo;{review.body}&rdquo;
                     </p>
                   </div>
-                </div>
+                );
+              })
+            ) : (
+              // Fallback si no hay reseñas del endpoint
+              [
+                {
+                  name: 'María González',
+                  role: 'Viajera frecuente',
+                  avatar: 'https://i.pravatar.cc/150?img=1',
+                  rating: 5,
+                  text: 'VibeTrip transformó completamente mi forma de viajar. Encontré experiencias que jamás hubiera descubierto por mi cuenta. ¡Increíble!',
+                },
+                {
+                  name: 'Lucas Rodríguez',
+                  role: 'Aventurero',
+                  avatar: 'https://i.pravatar.cc/150?img=12',
+                  rating: 5,
+                  text: 'La plataforma es súper intuitiva y las recomendaciones son perfectas. Ya reservé 3 tours y todos fueron espectaculares.',
+                },
+                {
+                  name: 'Sofía Pérez',
+                  role: 'Food lover',
+                  avatar: 'https://i.pravatar.cc/150?img=5',
+                  rating: 5,
+                  text: 'Descubrí los mejores restaurantes y experiencias gastronómicas. El proceso de reserva es rapidísimo. 100% recomendado.',
+                },
+              ].map((testimonial, idx) => (
+                <div
+                  key={testimonial.name}
+                  className="bg-white dark:bg-gray-800 rounded-3xl p-8 shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 animate-fadeInUp"
+                  style={{ animationDelay: `${idx * 0.2}s` }}
+                >
+                  <div className="flex items-center gap-4 mb-6">
+                    <div className="relative w-16 h-16 rounded-full overflow-hidden ring-4 ring-blue-100 dark:ring-blue-900">
+                      <Image
+                        src={testimonial.avatar}
+                        alt={testimonial.name}
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-lg text-gray-900 dark:text-white">
+                        {testimonial.name}
+                      </h4>
+                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                        {testimonial.role}
+                      </p>
+                    </div>
+                  </div>
 
-                <div className="flex gap-1 mb-4">
-                  {[...Array(testimonial.rating)].map((_, i) => (
-                    <svg
-                      key={i}
-                      className="w-5 h-5 text-yellow-400"
-                      fill="currentColor"
-                      viewBox="0 0 20 20"
-                    >
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  ))}
-                </div>
+                  <div className="flex gap-1 mb-4">
+                    {[...Array(testimonial.rating)].map((_, i) => (
+                      <svg
+                        key={i}
+                        className="w-5 h-5 text-yellow-400"
+                        fill="currentColor"
+                        viewBox="0 0 20 20"
+                      >
+                        <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                      </svg>
+                    ))}
+                  </div>
 
-                <p className="text-gray-700 dark:text-gray-300 leading-relaxed italic">
-                  &ldquo;{testimonial.text}&rdquo;
-                </p>
-              </div>
-            ))}
+                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed italic">
+                    &ldquo;{testimonial.text}&rdquo;
+                  </p>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </section>
