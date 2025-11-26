@@ -488,7 +488,7 @@ export default function TourStatisticsPage() {
             </p>
           )}
           <p className="text-sm text-muted-foreground mb-4">
-            Reservas reales, ingresos y comportamiento de los pasajeros
+            Análisis completo de reservas, ingresos y rendimiento del tour
           </p>
           
           <DateRangeFilter
@@ -508,15 +508,16 @@ export default function TourStatisticsPage() {
           </Card>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {/* Métricas Principales */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
           {loading ? (
-            <MetricSkeleton count={7} />
+            <MetricSkeleton count={4} />
           ) : (
             <>
               <MetricCardWithTrend
-                title="Reservas totales"
-                value={reservations.length}
-                subtitle={`${confirmed.length} confirmadas / ${cancelled.length} canceladas`}
+                title="Reservas Confirmadas"
+                value={confirmed.length.toLocaleString()}
+                subtitle={`De ${reservations.length} totales`}
                 icon={Calendar}
                 trend={
                   dateRange?.from && dateRange?.to
@@ -529,8 +530,8 @@ export default function TourStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Pasajeros"
-                value={totalAttendees}
+                title="Total Pasajeros"
+                value={totalAttendees.toLocaleString()}
                 subtitle={`Promedio ${averageParty.toFixed(1)} por reserva`}
                 icon={Users}
                 trend={
@@ -544,16 +545,32 @@ export default function TourStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Rating promedio"
-                value={reviews?.average_rating ? reviews.average_rating.toFixed(1) : 'N/A'}
-                subtitle={`${reviews?.total_reviews ?? 0} reseñas totales`}
-                icon={Star}
+                title="Ingresos Totales"
+                value={tour?.price ? `$${totalRevenue.toLocaleString()}` : 'N/A'}
+                subtitle={tour?.price ? `$${tour.price.toLocaleString()} por pasajero` : 'Sin precio definido'}
+                icon={DollarSign}
               />
 
               <MetricCardWithTrend
-                title="Tasa de cancelación"
+                title="Rating Promedio"
+                value={reviews?.average_rating ? reviews.average_rating.toFixed(2) : 'N/A'}
+                subtitle={`${reviews?.total_reviews ?? 0} reseñas totales`}
+                icon={Star}
+              />
+            </>
+          )}
+        </div>
+
+        {/* Métricas Secundarias */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {loading ? (
+            <MetricSkeleton count={4} />
+          ) : (
+            <>
+              <MetricCardWithTrend
+                title="Tasa de Cancelación"
                 value={`${cancellationRate.toFixed(1)}%`}
-                subtitle={`${cancelled.length} canceladas de ${reservations.length}`}
+                subtitle={`${cancelled.length} de ${reservations.length} reservas`}
                 icon={Percent}
                 trend={
                   dateRange?.from && dateRange?.to && comparisonReservations.length > 0
@@ -566,21 +583,14 @@ export default function TourStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Ingresos Totales"
-                value={tour?.price ? `$${totalRevenue.toLocaleString()}` : 'N/A'}
-                subtitle={tour?.price ? `$${tour.price} por pasajero` : 'Sin precio definido'}
-                icon={DollarSign}
-              />
-
-              <MetricCardWithTrend
                 title="Capacidad Utilizada"
                 value={`${capacityUtilization.toFixed(1)}%`}
                 subtitle={tour?.capacity ? `Capacidad: ${tour.capacity} pasajeros` : 'Sin capacidad definida'}
-                icon={Users}
+                icon={Gauge}
               />
 
               <MetricCardWithTrend
-                title="Hora pico"
+                title="Hora Pico"
                 value={
                   peakHour
                     ? `${String(peakHour.hour).padStart(2, '0')}:00`
@@ -591,7 +601,7 @@ export default function TourStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Día más popular"
+                title="Día Más Popular"
                 value={peakDay ? weekdayNames[peakDay.day] : 'N/A'}
                 subtitle={peakDay ? `${peakDay.count} pasajeros` : 'Sin datos'}
                 icon={Calendar}
@@ -600,84 +610,110 @@ export default function TourStatisticsPage() {
           )}
         </div>
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
-          <ChartCard
-            title="Reservas por mes"
-            description="Confirmadas vs canceladas (datos reales)"
-            option={monthlyOption}
-            isLoading={loading}
-            emptyMessage="Aún no hay reservas para mostrar"
-            onExportCSV={() => {
-              const data = monthlySeries.map((item) => ({
-                Mes: item.label,
-                Confirmadas: item.confirmed,
-                Canceladas: item.cancelled,
-                Total: item.total,
-              }));
-              exportToCSV(data, 'reservas_mensuales');
-            }}
-          />
-          <ChartCard
-            title="Reservas por día de la semana"
-            description="Carga semanal consolidada"
-            option={dayOfWeekOption}
-            isLoading={loading}
-            emptyMessage="Aún no hay reservas que graficar"
-          />
-          <ChartCard
-            title="Estado de las reservas"
-            description="Distribución actual"
-            option={statusOption}
-            isLoading={loading}
-            emptyMessage="Aún no hay reservas para mostrar"
-            onExportCSV={() => {
-              const data = [
-                { Estado: 'Confirmadas', Cantidad: confirmed.length },
-                { Estado: 'Canceladas', Cantidad: cancelled.length },
-              ];
-              exportToCSV(data, 'estado_reservas');
-            }}
-          />
-          <ChartCard
-            title="Reservas por día y hora"
-            description="Mapa de calor por franja horaria (pasajeros)"
-            option={heatmapOption}
-            isLoading={loading}
-            emptyMessage="Aún no hay reservas que graficar"
-            onExportCSV={handleExportReservationsCSV}
-          />
-          <ChartCard
-            title="Distribución de rating"
-            description="Reseñas reales por estrellas"
-            option={ratingOption}
-            isLoading={loading}
-            emptyMessage="Todavía no hay reseñas"
-            onExportCSV={() => {
-              if (!reviews?.rating_distribution) return;
-              const data = [5, 4, 3, 2, 1].map((rating) => ({
-                Estrellas: rating,
-                Cantidad: reviews.rating_distribution[rating] || 0,
-              }));
-              exportToCSV(data, 'distribucion_rating');
-            }}
-          />
-          <ChartCard
-            title="Ingresos Mensuales"
-            description="Basado en precio del tour y reservas confirmadas"
-            option={revenueOption}
-            isLoading={loading}
-            emptyMessage="Aún no hay datos de ingresos"
-            onExportCSV={() => {
-              if (!tour?.price) return;
-              const data = monthlySeries.map((item) => ({
-                Mes: item.label,
-                Reservas: item.confirmed,
-                Pasajeros: item.confirmed * averageParty,
-                Ingresos: `$${(item.confirmed * averageParty * (tour.price || 0)).toFixed(2)}`,
-              }));
-              exportToCSV(data, 'ingresos_mensuales');
-            }}
-          />
+        <div className="mt-8 space-y-6">
+          {/* Sección: Tendencias Temporales */}
+          <div>
+            <h2 className="text-2xl font-semibold mb-4">Tendencias Temporales</h2>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ChartCard
+                title="Reservas por Mes"
+                description="Evolución mensual de reservas confirmadas y canceladas"
+                option={monthlyOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas para mostrar"
+                height={400}
+                onExportCSV={() => {
+                  const data = monthlySeries.map((item) => ({
+                    Mes: item.label,
+                    Confirmadas: item.confirmed,
+                    Canceladas: item.cancelled,
+                    Total: item.total,
+                  }));
+                  exportToCSV(data, 'reservas_mensuales');
+                }}
+              />
+              <ChartCard
+                title="Reservas por Día de la Semana"
+                description="Patrón semanal de actividad"
+                option={dayOfWeekOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas que graficar"
+                height={400}
+              />
+            </div>
+          </div>
+
+          {/* Sección: Análisis Financiero */}
+          <div>
+            <h2 className="text-2xl font-semibold mb-4">Análisis Financiero</h2>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ChartCard
+                title="Ingresos Mensuales"
+                description="Ingresos basados en precio del tour y reservas confirmadas"
+                option={revenueOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay datos de ingresos"
+                height={400}
+                onExportCSV={() => {
+                  if (!tour?.price) return;
+                  const data = monthlySeries.map((item) => ({
+                    Mes: item.label,
+                    Reservas: item.confirmed,
+                    Pasajeros: item.confirmed * averageParty,
+                    Ingresos: `$${(item.confirmed * averageParty * (tour.price || 0)).toFixed(2)}`,
+                  }));
+                  exportToCSV(data, 'ingresos_mensuales');
+                }}
+              />
+              <ChartCard
+                title="Estado de las Reservas"
+                description="Distribución actual de estados"
+                option={statusOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas para mostrar"
+                height={400}
+                onExportCSV={() => {
+                  const data = [
+                    { Estado: 'Confirmadas', Cantidad: confirmed.length },
+                    { Estado: 'Canceladas', Cantidad: cancelled.length },
+                  ];
+                  exportToCSV(data, 'estado_reservas');
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Sección: Análisis Horario */}
+          <div>
+            <h2 className="text-2xl font-semibold mb-4">Análisis Horario y Semanal</h2>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ChartCard
+                title="Mapa de Calor Semanal"
+                description="Actividad por día y hora (pasajeros totales)"
+                option={heatmapOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas que graficar"
+                height={400}
+                onExportCSV={handleExportReservationsCSV}
+              />
+              <ChartCard
+                title="Distribución de Rating"
+                description="Reseñas por nivel de calificación"
+                option={ratingOption}
+                isLoading={loading}
+                emptyMessage="Todavía no hay reseñas"
+                height={400}
+                onExportCSV={() => {
+                  if (!reviews?.rating_distribution) return;
+                  const data = [5, 4, 3, 2, 1].map((rating) => ({
+                    Estrellas: rating,
+                    Cantidad: reviews.rating_distribution[rating] || 0,
+                  }));
+                  exportToCSV(data, 'distribucion_rating');
+                }}
+              />
+            </div>
+          </div>
         </div>
       </div>
     </RouteGuard>
