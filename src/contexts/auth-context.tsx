@@ -7,6 +7,7 @@ import {
   useEffect,
   type ReactNode,
 } from 'react';
+import { authService } from '@/services/authService';
 
 export type UserRole = 'tourist' | 'company';
 
@@ -28,6 +29,7 @@ interface AuthContextType {
   loading: boolean;
   login: (user: User, token: string, remember?: boolean) => void;
   logout: () => void;
+  refreshUserProfile: () => Promise<void>;
   register: (
     email: string,
     password: string,
@@ -207,6 +209,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     console.log('✅ Cookie set with max-age:', maxAge);
   };
 
+  const refreshUserProfile = async () => {
+    // Obtener token de diferentes fuentes
+    const currentToken = token || 
+      localStorage.getItem('access_token') || 
+      (document.cookie.match(/(?:^|; )vibetrip_token=([^;]*)/)?.[1] || null);
+    
+    if (!currentToken) {
+      console.warn('⚠️ No token available to refresh profile');
+      return;
+    }
+
+    try {
+      const profile = await authService.getCurrentProfile(currentToken);
+      
+      if (profile && typeof profile === 'object') {
+        const profileData = profile as Record<string, unknown>;
+        const apiRole = profileData.role as string;
+        const userRole = apiRole === 'owner' ? 'company' : 'tourist';
+        
+        const updatedUser: User = {
+          email: (profileData.email as string) || user?.email || '',
+          name: (profileData.name as string) || undefined,
+          surname: (profileData.surname as string) || undefined,
+          first_name: (profileData.first_name as string) || user?.first_name || '',
+          last_name: (profileData.last_name as string) || user?.last_name || '',
+          phone: (profileData.phone as string) || user?.phone || '',
+          role: userRole,
+          gamification_points: (profileData.gamification_points as number) ?? user?.gamification_points ?? 0,
+        };
+
+        setUser(updatedUser);
+
+        // Actualizar en localStorage si existe
+        const savedUser = localStorage.getItem('vibetrip_user');
+        if (savedUser) {
+          localStorage.setItem('vibetrip_user', JSON.stringify(updatedUser));
+        }
+
+        // Actualizar en sessionStorage si existe
+        const sessionUser = sessionStorage.getItem('vibetrip_user');
+        if (sessionUser) {
+          sessionStorage.setItem('vibetrip_user', JSON.stringify(updatedUser));
+        }
+
+        console.log('✅ User profile refreshed:', updatedUser);
+      }
+    } catch (err) {
+      console.error('❌ Error refreshing user profile:', err);
+    }
+  };
+
   const logout = () => {
     setUser(null);
     setToken(null);
@@ -230,6 +283,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         login,
         logout,
+        refreshUserProfile,
         register,
       }}
     >
