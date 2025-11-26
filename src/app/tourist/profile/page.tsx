@@ -22,6 +22,7 @@ import {
   X,
   User,
   FileText,
+  Gift,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
 import Link from 'next/link';
@@ -77,17 +78,26 @@ const DataField = ({
 );
 
 export default function TouristProfilePage() {
-  const { user } = useAuth();
+  const { user, refreshUserProfile } = useAuth();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
-  }, []);
+    // Refrescar perfil al montar para obtener puntos actualizados
+    refreshUserProfile();
+  }, [refreshUserProfile]);
 
   if (!mounted) {
     return null;
   }
+
+  // Usar datos del usuario real si están disponibles, sino usar mock
+  const displayName = user?.first_name || user?.name || mockTouristData.name;
+  const displaySurname = user?.last_name || user?.surname || mockTouristData.surname;
+  const displayEmail = user?.email || mockTouristData.email;
+  const displayPhone = user?.phone || mockTouristData.phone;
+  const gamificationPoints = user?.gamification_points || 0;
 
   return (
     <RouteGuard requiredRole="tourist">
@@ -134,22 +144,22 @@ export default function TouristProfilePage() {
                 <DataField
                   icon={User}
                   label="Nombre"
-                  value={mockTouristData.name}
+                  value={displayName}
                 />
                 <DataField
                   icon={User}
                   label="Apellido"
-                  value={mockTouristData.surname}
+                  value={displaySurname}
                 />
                 <DataField
                   icon={Mail}
                   label="Email"
-                  value={mockTouristData.email}
+                  value={displayEmail}
                 />
                 <DataField
                   icon={Phone}
                   label="Teléfono de Contacto"
-                  value={mockTouristData.phone}
+                  value={displayPhone}
                 />
                 <DataField
                   icon={Calendar}
@@ -165,6 +175,44 @@ export default function TouristProfilePage() {
                   label="Ubicación"
                   value={mockTouristData.location}
                 />
+              </CardContent>
+            </Card>
+
+            {/* Gamification Points Card */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <Gift className="h-5 w-5 text-primary" />
+                  <CardTitle>Puntos de Gamificación</CardTitle>
+                </div>
+                <CardDescription>
+                  Tus puntos acumulados por reseñas y experiencias
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="p-6 rounded-lg border border-border/50 bg-gradient-to-br from-yellow-50 to-orange-50 dark:from-yellow-950/20 dark:to-orange-950/20">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                        Puntos Totales
+                      </p>
+                      <p className="text-4xl font-bold text-primary">
+                        {gamificationPoints.toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="p-4 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-lg">
+                      <Gift className="w-8 h-8 text-white" />
+                    </div>
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-4">
+                    Canjea tus puntos por descuentos y beneficios exclusivos
+                  </p>
+                  <Link href="/tourist/benefits">
+                    <Button variant="outline" className="mt-4">
+                      Ver Beneficios
+                    </Button>
+                  </Link>
+                </div>
               </CardContent>
             </Card>
 

@@ -72,7 +72,7 @@ export default function ReservationCard({
   onCancel?: (reservation: Reservation) => Promise<void>;
   onVerifySuccess?: () => void;
 }) {
-  const { user } = useAuth();
+  const { user, refreshUserProfile } = useAuth();
   const [isCancelling, setIsCancelling] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [title, setTitle] = useState<string>('');
@@ -165,6 +165,9 @@ export default function ReservationCard({
         `${user.first_name} ${user.last_name}`.trim() || user.name,
         user.email
       );
+
+      // Actualizar perfil para reflejar puntos de gamificación ganados
+      await refreshUserProfile();
 
       toast({
         title: '¡Reseña enviada!',

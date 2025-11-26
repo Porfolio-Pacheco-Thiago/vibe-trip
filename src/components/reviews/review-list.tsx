@@ -37,7 +37,7 @@ export default function ReviewList({
   isEstablishmentOwner = false,
   establishmentOwnerId,
 }: ReviewListProps) {
-  const { token, user, isLoggedIn } = useAuth();
+  const { token, user, isLoggedIn, refreshUserProfile } = useAuth();
   const [sortBy, setSortBy] = useState<SortOption>('newest');
   const [selectedRating, setSelectedRating] = useState<number | undefined>(undefined);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -464,6 +464,9 @@ export default function ReviewList({
     // Step 3: Add the review to the list (with or without photos)
     // The backend already sets is_verified correctly based on reservation_id (calculate-on-read)
     setReviews((prev) => [newReview, ...prev]);
+    
+    // Step 3.5: Actualizar perfil para reflejar puntos de gamificación ganados
+    await refreshUserProfile();
     
     // Step 4: Refresh summary from summary endpoint to get accurate counts
     try {
