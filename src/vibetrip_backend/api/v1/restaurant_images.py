@@ -250,9 +250,12 @@ async def get_restaurant_image_file(
     file_path = resolve_image_path(image.image_url)
     
     if not file_path.exists():
+        # Provide more detailed error information for debugging
+        import os
+        cwd = os.getcwd()
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Archivo de imagen no encontrado",
+            detail=f"Archivo de imagen no encontrado. Ruta buscada: {file_path}, CWD: {cwd}, image_url: {image.image_url}",
         )
     
     # Return the file (use absolute path for FileResponse)

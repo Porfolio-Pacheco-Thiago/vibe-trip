@@ -1,5 +1,6 @@
 """File storage utilities for handling image uploads."""
 
+import os
 import uuid
 from pathlib import Path
 from typing import Tuple
@@ -275,6 +276,33 @@ async def save_owner_upload_file(file: UploadFile, owner_id: int) -> Tuple[str, 
 
 
 
+def _get_app_base_path() -> Path:
+    """
+    Get the application base path where uploads are stored.
+    
+    Tries multiple strategies:
+    1. Environment variable UPLOAD_BASE_PATH (if set)
+    2. Current working directory (most common in Docker/production)
+    3. Parent of src directory (if running from project root)
+    
+    Returns:
+        Path object representing the base directory
+    """
+    # Strategy 1: Check environment variable
+    if base_path := os.getenv("UPLOAD_BASE_PATH"):
+        return Path(base_path)
+    
+    # Strategy 2: Use current working directory (default for Docker with WORKDIR /app)
+    cwd = Path.cwd()
+    
+    # Strategy 3: If we're in src/, go up to project root
+    # This handles cases where the script is run from different locations
+    if cwd.name == "src" and (cwd.parent / "uploads").exists():
+        return cwd.parent
+    
+    return cwd
+
+
 def resolve_image_path(image_url: str) -> Path:
     """
     Resolve an image URL to an absolute path, handling both relative and legacy absolute paths.
@@ -300,10 +328,11 @@ def resolve_image_path(image_url: str) -> Path:
         # These paths were stored before we switched to relative paths
         return file_path
     else:
-        # New relative path - resolve from current working directory
-        # Use Path.cwd() to explicitly get the current working directory
-        # and join with the relative path, then resolve to get absolute path
-        return (Path.cwd() / file_path).resolve()
+        # New relative path - resolve from application base path
+        # This ensures consistency between save and read operations
+        base_path = _get_app_base_path()
+        resolved = (base_path / file_path).resolve()
+        return resolved
 
 
 
@@ -534,10 +563,11 @@ def resolve_video_path(video_url: str) -> Path:
         # These paths were stored before we switched to relative paths
         return file_path
     else:
-        # New relative path - resolve from current working directory
-        # Use Path.cwd() to explicitly get the current working directory
-        # and join with the relative path, then resolve to get absolute path
-        return (Path.cwd() / file_path).resolve()
+        # New relative path - resolve from application base path
+        # This ensures consistency between save and read operations
+        base_path = _get_app_base_path()
+        resolved = (base_path / file_path).resolve()
+        return resolved
 
 
 def validate_pdf_file(file: UploadFile) -> None:
