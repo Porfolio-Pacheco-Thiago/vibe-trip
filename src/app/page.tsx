@@ -24,7 +24,8 @@ interface TourWithImages extends TourOut {
 interface TopReview {
   title: string;
   body: string;
-  score: number;
+  rating: number;
+  likes: number;
   tourist_first_name: string;
   tourist_last_name: string;
   tourist_email: string;
@@ -808,8 +809,8 @@ export default function HomePage() {
           <div className="grid md:grid-cols-3 gap-8">
             {topReviews.length > 0 ? (
               topReviews.slice(0, 3).map((review, idx) => {
-                // Mapear score a rating de estrellas (score parece ser 0-2, mapeamos a 3-5 estrellas)
-                const rating = review.score === 2 ? 5 : review.score === 1 ? 3 : 4;
+                // El rating ya representa la cantidad de estrellas (1-5)
+                const rating = review.rating || 5; // Default a 5 si no hay rating
                 // Obtener nombre del turista o usar email
                 const displayName = review.tourist_first_name && review.tourist_last_name
                   ? `${review.tourist_first_name} ${review.tourist_last_name}`

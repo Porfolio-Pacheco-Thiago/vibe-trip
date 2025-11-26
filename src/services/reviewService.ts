@@ -824,12 +824,13 @@ export const reviewService = {
    * @returns Promise with array of top liked reviews
    * 
    * Endpoint: GET /api/v1/reviews/top-liked
-   * Response: Array of reviews with title, body, score, tourist info
+   * Response: Array of reviews with title, body, rating, likes, tourist info
    */
   getTopLikedReviews: async (): Promise<Array<{
     title: string;
     body: string;
-    score: number;
+    rating: number;
+    likes: number;
     tourist_first_name: string;
     tourist_last_name: string;
     tourist_email: string;
