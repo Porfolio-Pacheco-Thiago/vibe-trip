@@ -402,6 +402,8 @@ export default function RestaurantStatisticsPage() {
   }, [reservations.length, bookingHeatmap]);
 
   const verifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
+    // Note: Reviews are NOT filtered by date range since they represent all-time satisfaction
+    // Only reservations are filtered by date range
     const verifiedReviews = allReviews.filter((r) => r.is_verified);
     if (verifiedReviews.length === 0) return undefined;
     
@@ -436,6 +438,8 @@ export default function RestaurantStatisticsPage() {
   }, [allReviews]);
 
   const unverifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
+    // Note: Reviews are NOT filtered by date range since they represent all-time satisfaction
+    // Only reservations are filtered by date range
     const unverifiedReviews = allReviews.filter((r) => !r.is_verified);
     if (unverifiedReviews.length === 0) return undefined;
     
