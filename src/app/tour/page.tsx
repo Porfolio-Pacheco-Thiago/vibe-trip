@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { establishmentService, type TourOut } from '@/services/establishmentService';
+import { tourService, type TourFilters } from '@/services/tourService';
 import { getErrorMessage } from '@/lib/error-handler';
 import { useAlert } from '@/hooks/use-alert';
 import { useAuth } from '@/contexts/auth-context';
@@ -60,7 +61,9 @@ export default function ToursPage() {
   const [checkingAvailability, setCheckingAvailability] = useState(false);
   
   // Estados para paginación
-  const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
+  const [skip, setSkip] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   
   // Callback estable para manejar cambios de bounds del mapa
   const handleBoundsChange = useCallback((bounds: { north: number; south: number; east: number; west: number } | null) => {
@@ -69,42 +72,95 @@ export default function ToursPage() {
     setShowMap(false);
   }, []);
 
-  // Cargar tours (no requiere autenticación)
-  useEffect(() => {
-    let mounted = true;
-    
-    setLoading(true);
-    console.log('🔄 Cargando tours...');
-
-    // Intentar cargar tours sin token (público)
-    // Si el endpoint requiere token, el backend devolverá 401 y retornaremos array vacío
-    establishmentService.listTours(token || undefined)
-      .then((toursData) => {
-        console.log('✅ Tours cargados:', toursData.length);
-        if (toursData.length > 0) {
-          console.log('📊 Primer tour ejemplo:', toursData[0]);
-        }
-        if (mounted) {
-          setTours(toursData);
-          setError(null);
-        }
-      })
-      .catch((err: unknown) => {
-        if (mounted) {
-          console.error('❌ Error cargando tours:', err);
-          setError(getErrorMessage(err));
-        }
-      })
-      .finally(() => {
-        if (mounted) {
-          setLoading(false);
-        }
-      });
-      
-    return () => {
-      mounted = false;
+  // Construir filtros para la API
+  const buildApiFilters = useCallback((): TourFilters => {
+    const apiFilters: TourFilters = {
+      skip: 0, // Se actualizará según la paginación
+      limit: PAGE_SIZE,
     };
-  }, []); // Sin dependencias - carga una sola vez al montar
+
+    // Búsqueda
+    if (searchQuery) {
+      apiFilters.search = searchQuery;
+    }
+
+    // Precio
+    if (filters.price.min > 0) {
+      apiFilters.min_price = filters.price.min;
+    }
+    if (filters.price.max < 10000) {
+      apiFilters.max_price = filters.price.max;
+    }
+
+    // Rating/Score
+    if (filters.rating.min > 1) {
+      apiFilters.min_score = filters.rating.min;
+    }
+    if (filters.rating.max < 5) {
+      apiFilters.max_score = filters.rating.max;
+    }
+
+    // Bounding box del mapa
+    if (mapBounds) {
+      apiFilters.min_lat = mapBounds.south;
+      apiFilters.max_lat = mapBounds.north;
+      apiFilters.min_lng = mapBounds.west;
+      apiFilters.max_lng = mapBounds.east;
+    }
+
+    return apiFilters;
+  }, [searchQuery, filters, mapBounds]);
+
+  // Cargar tours con paginación
+  const loadTours = useCallback(async (reset: boolean = false, currentSkip?: number) => {
+    const skipValue = reset ? 0 : (currentSkip ?? skip);
+    const apiFilters = buildApiFilters();
+    apiFilters.skip = skipValue;
+    apiFilters.limit = PAGE_SIZE;
+
+    try {
+      if (reset) {
+        setLoading(true);
+        setError(null);
+      } else {
+        setLoadingMore(true);
+      }
+
+      console.log('🔄 Cargando tours con filtros:', apiFilters);
+      const toursData = await tourService.getTours(apiFilters);
+      
+      console.log('✅ Tours cargados:', toursData.length);
+
+      if (reset) {
+        setTours(toursData);
+        setSkip(PAGE_SIZE);
+      } else {
+        setTours(prev => [...prev, ...toursData]);
+        setSkip(prev => prev + PAGE_SIZE);
+      }
+
+      // Si recibimos menos tours que el límite, no hay más
+      setHasMore(toursData.length === PAGE_SIZE);
+      setError(null);
+    } catch (err: unknown) {
+      console.error('❌ Error cargando tours:', err);
+      setError(getErrorMessage(err));
+      if (reset) {
+        setTours([]);
+      }
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  }, [skip, buildApiFilters]);
+
+  // Cargar tours iniciales cuando cambien los filtros
+  useEffect(() => {
+    setSkip(0);
+    setHasMore(true);
+    loadTours(true, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, filters.price, filters.rating, mapBounds]); // Recargar cuando cambien filtros que se envían al servidor
 
   // Función para obtener ubicación del usuario
   const getUserLocation = () => {
@@ -344,22 +400,12 @@ export default function ToursPage() {
 
   // Ya no necesitamos cargar agencias para filtrar - los filtros ahora trabajan directamente sobre tours
 
-  // Tours paginados - usamos filteredTours directamente
-  const paginatedTours = useMemo(() => {
-    return filteredTours.slice(0, displayedCount);
-  }, [filteredTours, displayedCount]);
-
-  const hasMore = displayedCount < filteredTours.length;
-
-  // Resetear paginación cuando cambien los filtros
-  useEffect(() => {
-    setDisplayedCount(PAGE_SIZE);
-  }, [searchQuery, filters, mapBounds, userLocation]);
-
-  // Cargar más tours
+  // Cargar más tours desde la API
   const loadMoreTours = useCallback(() => {
-    setDisplayedCount((prev) => prev + PAGE_SIZE);
-  }, []);
+    if (!loadingMore && hasMore) {
+      loadTours(false);
+    }
+  }, [loadTours, loadingMore, hasMore]);
 
   // Top 10 más populares
   const topPopular = useMemo(() => {
@@ -390,17 +436,18 @@ export default function ToursPage() {
     setMapBounds(null);
     setUserLocation(null);
     setSelectedDate(null);
-    setDisplayedCount(PAGE_SIZE);
+    setSkip(0);
+    setHasMore(true);
   };
 
   const [agencies, setAgencies] = useState<Record<number, any>>({}); // agency_id -> agency
 
   useEffect(() => {
-    if (!paginatedTours?.length) return;
+    if (!filteredTours?.length) return;
 
     const fetchAgencies = async () => {
       const entries = await Promise.all(
-        paginatedTours.map(async (tour) => {
+        filteredTours.map(async (tour) => {
           const agency = await establishmentService.getToursAgency(tour.agency_id, token!);
           return [tour.agency_id, agency];
         })
@@ -409,10 +456,10 @@ export default function ToursPage() {
     };
 
     fetchAgencies();
-  }, [paginatedTours, token]);
+  }, [filteredTours, token]);
 
   const toursAsActivities = useMemo(() => {
-    return paginatedTours.map((tour) => {
+    return filteredTours.map((tour) => {
       const agency = agencies[tour.agency_id];
       return {
         id: tour.id,
@@ -435,7 +482,7 @@ export default function ToursPage() {
         image: '/placeholder.svg',
       };
     });
-  }, [paginatedTours, agencies]);
+  }, [filteredTours, agencies]);
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-green-50/30 via-white to-emerald-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
@@ -957,23 +1004,33 @@ export default function ToursPage() {
                 <div className="flex justify-center mt-16 pb-8">
                   <Button
                     onClick={loadMoreTours}
+                    disabled={loadingMore}
                     size="lg"
-                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95"
+                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <svg
-                      className="w-5 h-5 ml-2 inline"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M19 9l-7 7-7-7"
-                      />
-                    </svg>
-                    <span>Cargar más tours</span>
+                    {loadingMore ? (
+                      <>
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                        <span>Cargando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          className="w-5 h-5 ml-2 inline"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M19 9l-7 7-7-7"
+                          />
+                        </svg>
+                        <span>Cargar más tours</span>
+                      </>
+                    )}
                   </Button>
                 </div>
               )}
