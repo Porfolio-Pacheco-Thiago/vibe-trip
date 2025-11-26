@@ -301,7 +301,9 @@ def resolve_image_path(image_url: str) -> Path:
         return file_path
     else:
         # New relative path - resolve from current working directory
-        return file_path.resolve()
+        # Use Path.cwd() to explicitly get the current working directory
+        # and join with the relative path, then resolve to get absolute path
+        return (Path.cwd() / file_path).resolve()
 
 
 
@@ -533,7 +535,9 @@ def resolve_video_path(video_url: str) -> Path:
         return file_path
     else:
         # New relative path - resolve from current working directory
-        return file_path.resolve()
+        # Use Path.cwd() to explicitly get the current working directory
+        # and join with the relative path, then resolve to get absolute path
+        return (Path.cwd() / file_path).resolve()
 
 
 def validate_pdf_file(file: UploadFile) -> None:
