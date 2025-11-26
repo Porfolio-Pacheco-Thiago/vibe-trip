@@ -271,6 +271,19 @@ export interface EstablishmentVideoOut {
 }
 export type EstablishmentVideoUploadResponse = EstablishmentVideoOut;
 
+// Interfaz para filtros de restaurantes con soporte de bounding box geográfico
+export interface RestaurantFilters {
+  skip?: number;
+  limit?: number;
+  search?: string;
+  min_score?: number;
+  max_score?: number;
+  min_lat?: number;  // Latitud mínima del bounding box (-90 a 90)
+  max_lat?: number;  // Latitud máxima del bounding box (-90 a 90)
+  min_lng?: number;  // Longitud mínima del bounding box (-180 a 180)
+  max_lng?: number;  // Longitud máxima del bounding box (-180 a 180)
+}
+
 export const establishmentService = {
   // POST /api/v1/restaurants/ - Crear restaurante
   createRestaurant: async (
@@ -390,34 +403,70 @@ export const establishmentService = {
     return responseData as ToursAgencyOut;
   },
 
-  // GET /api/v1/restaurants/ - Listar todos los restaurantes
-  listRestaurants: async (token: string): Promise<RestaurantOut[]> => {
-    const res = await safeFetch(
-      buildApiUrl('/restaurants/'),
-      {
+  // GET /api/v1/restaurants/ - Listar restaurantes con filtros opcionales incluyendo bounding box geográfico
+  listRestaurants: async (token: string, filters: RestaurantFilters = {}): Promise<RestaurantOut[]> => {
+    try {
+      // Construir URL con todos los parámetros de filtrado
+      const url = new URL(buildApiUrl('/restaurants/'));
+      
+      // Paginación
+      if (filters.skip !== undefined) url.searchParams.append('skip', filters.skip.toString());
+      if (filters.limit !== undefined) url.searchParams.append('limit', filters.limit.toString());
+      
+      // Filtros generales
+      if (filters.search) url.searchParams.append('search', filters.search);
+      if (filters.min_score !== undefined) url.searchParams.append('min_score', filters.min_score.toString());
+      if (filters.max_score !== undefined) url.searchParams.append('max_score', filters.max_score.toString());
+      
+      // Filtros geográficos (bounding box)
+      if (filters.min_lat !== undefined) url.searchParams.append('min_lat', filters.min_lat.toString());
+      if (filters.max_lat !== undefined) url.searchParams.append('max_lat', filters.max_lat.toString());
+      if (filters.min_lng !== undefined) url.searchParams.append('min_lng', filters.min_lng.toString());
+      if (filters.max_lng !== undefined) url.searchParams.append('max_lng', filters.max_lng.toString());
+      
+      console.log('🔍 Fetching restaurants from:', url.toString());
+      
+      const res = await safeFetch(url.toString(), {
         method: 'GET',
         headers: {
+          'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
+      });
+
+      console.log('📊 Response status:', res.status);
+
+      let responseData: unknown = null;
+      try {
+        responseData = await res.json();
+        console.log('📄 Response data length:', Array.isArray(responseData) ? responseData.length : 'not array');
+      } catch (e) {
+        console.error('❌ Error parsing JSON:', e);
       }
-    );
 
-    let responseData: unknown = null;
-    try {
-      responseData = await res.json();
-    } catch (e) {
-      // Error parsing JSON
+      if (!res.ok) {
+        console.error('❌ HTTP error:', res.status, res.statusText);
+        if (res.status === 404) {
+          return []; // Return empty array if no restaurants found
+        }
+        const msg = extractErrorMessageFromResponse(
+          responseData,
+          res.statusText || 'Error al obtener restaurantes'
+        );
+        throw new Error(msg);
+      }
+
+      const result = responseData as RestaurantOut[];
+      console.log('✅ Restaurants retrieved:', result.length);
+      return result;
+    } catch (error) {
+      console.error('❌ Error fetching restaurants:', error);
+      
+      if (error instanceof TypeError) {
+        throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+      }
+      throw error;
     }
-
-    if (!res.ok) {
-      const msg = extractErrorMessageFromResponse(
-        responseData,
-        res.statusText || 'Error al obtener restaurantes'
-      );
-      throw new Error(msg);
-    }
-
-    return responseData as RestaurantOut[];
   },
 
   // GET /api/v1/tours-agencies/ - Listar todas las agencias de tours
