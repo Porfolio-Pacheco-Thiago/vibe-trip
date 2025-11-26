@@ -44,10 +44,10 @@ export default function RestaurantBookingConfirmation({
 }: RestaurantBookingConfirmationProps) {
   const router = useRouter();
   const { user } = useAuth();
-  
-  // Puntos del usuario (mockeado)
-  const userPoints = 2000;
-  
+
+  // Puntos del usuario (obtenidos desde el contexto de autenticación)
+  const userPoints = user?.gamification_points || 0;
+
   // Niveles de descuento disponibles
   const discountTiers: DiscountTier[] = [
     { points: 0, discount: 0, label: 'Sin descuento' },
@@ -55,7 +55,7 @@ export default function RestaurantBookingConfirmation({
     { points: 2500, discount: 20, label: '20% de descuento (2,500 pts)' },
     { points: 5000, discount: 30, label: '30% de descuento (5,000 pts)' }
   ];
-  
+
   const [form, setForm] = useState<BookingForm>({
     firstName: '',
     lastName: '',
@@ -64,7 +64,7 @@ export default function RestaurantBookingConfirmation({
     guests: 2,
     specialRequests: ''
   });
-  
+
   const [selectedDiscount, setSelectedDiscount] = useState<DiscountTier>(discountTiers[0]);
   const [loading, setLoading] = useState(false);
   const [restaurantImage, setRestaurantImage] = useState<string>('/placeholder.svg');
@@ -124,7 +124,7 @@ export default function RestaurantBookingConfirmation({
       const subtotal = form.guests * 1.00;
       const discountAmount = (subtotal * selectedDiscount.discount) / 100;
       const total = subtotal - discountAmount;
-      
+
       // Preparar datos de descuento (solo si hay descuento aplicado)
       const discountData = selectedDiscount.discount > 0 ? {
         points: selectedDiscount.points,
@@ -133,7 +133,7 @@ export default function RestaurantBookingConfirmation({
         subtotal: subtotal,
         total: total
       } : undefined;
-      
+
       // Redirigir a la página de pago con los datos de la reserva
       const bookingData = encodeURIComponent(JSON.stringify({
         restaurant: {
@@ -145,9 +145,9 @@ export default function RestaurantBookingConfirmation({
         ...form,
         discount: discountData
       }));
-      
+
       router.push(`/booking/payment?data=${bookingData}`);
-      
+
     } catch (error) {
       console.error('Error al procesar reserva:', error);
     } finally {
@@ -278,7 +278,7 @@ export default function RestaurantBookingConfirmation({
                         {discountTiers.map((tier) => {
                           const isAvailable = userPoints >= tier.points;
                           const isSelected = selectedDiscount.points === tier.points;
-                          
+
                           return (
                             <button
                               key={tier.points}
@@ -287,8 +287,8 @@ export default function RestaurantBookingConfirmation({
                               onClick={() => setSelectedDiscount(tier)}
                               className={`
                                 p-3 rounded-lg border-2 text-left transition-all
-                                ${isSelected 
-                                  ? 'border-primary bg-primary text-primary-foreground' 
+                                ${isSelected
+                                  ? 'border-primary bg-primary text-primary-foreground'
                                   : isAvailable
                                     ? 'border-border hover:border-primary hover:bg-accent'
                                     : 'border-border bg-muted cursor-not-allowed opacity-50'
@@ -429,7 +429,7 @@ export default function RestaurantBookingConfirmation({
                     <span className="text-muted-foreground">Subtotal:</span>
                     <span className="font-medium">${(form.guests * 1.00).toFixed(2)} USD</span>
                   </div>
-                  
+
                   {selectedDiscount.discount > 0 && (
                     <>
                       <div className="flex items-center justify-between text-sm text-green-600">
@@ -441,7 +441,7 @@ export default function RestaurantBookingConfirmation({
                       </div>
                     </>
                   )}
-                  
+
                   <Separator />
                   <div className="flex items-center justify-between">
                     <span className="font-bold">Total a Pagar:</span>
@@ -449,7 +449,7 @@ export default function RestaurantBookingConfirmation({
                       ${(form.guests * 1.00 * (1 - selectedDiscount.discount / 100)).toFixed(2)} USD
                     </span>
                   </div>
-                  
+
                   {selectedDiscount.discount > 0 && (
                     <p className="text-xs text-muted-foreground text-center pt-2">
                       💰 Ahorras ${((form.guests * 1.00 * selectedDiscount.discount) / 100).toFixed(2)} USD con tu descuento
