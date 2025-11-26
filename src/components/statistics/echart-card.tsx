@@ -8,7 +8,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { ExportButton } from './export-button';
 
 const ReactECharts = dynamic(() => import('echarts-for-react'), { ssr: false });
 
@@ -27,8 +26,6 @@ interface ChartCardProps {
   isMock?: boolean;
   emptyMessage?: string;
   className?: string;
-  onExportCSV?: () => void;
-  enablePNGExport?: boolean;
 }
 
 export function ChartCard({
@@ -40,26 +37,8 @@ export function ChartCard({
   isMock,
   emptyMessage = 'Sin datos disponibles',
   className,
-  onExportCSV,
-  enablePNGExport = true,
 }: ChartCardProps) {
   const chartRef = useRef<any>(null);
-
-  const handleExportPNG = () => {
-    if (!chartRef.current) return;
-    
-    const echartsInstance = chartRef.current.getEchartsInstance();
-    const url = echartsInstance.getDataURL({
-      type: 'png',
-      pixelRatio: 2,
-      backgroundColor: '#fff',
-    });
-    
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${title.replace(/\s+/g, '_').toLowerCase()}.png`;
-    link.click();
-  };
 
   return (
     <Card className={cn('relative', className)}>
@@ -69,19 +48,8 @@ export function ChartCard({
         </div>
       )}
       <CardHeader>
-        <div className="flex items-start justify-between">
-          <div className="flex-1">
-            <CardTitle>{title}</CardTitle>
-            {description ? <CardDescription>{description}</CardDescription> : null}
-          </div>
-          {!isLoading && option && (
-            <ExportButton
-              onExportPNG={enablePNGExport ? handleExportPNG : undefined}
-              onExportCSV={onExportCSV}
-              className="ml-4"
-            />
-          )}
-        </div>
+        <CardTitle>{title}</CardTitle>
+        {description ? <CardDescription>{description}</CardDescription> : null}
       </CardHeader>
       <CardContent>
         {isLoading ? (

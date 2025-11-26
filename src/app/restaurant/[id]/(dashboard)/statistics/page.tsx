@@ -85,18 +85,46 @@ export default function RestaurantStatisticsPage() {
         setLoading(true);
         setError(null);
 
-        const [reservationsResponse, reviewSummary, reviewsResponse, restaurantInfo] = await Promise.all([
+        // Fetch reservations, summary, and restaurant info
+        const [reservationsResponse, reviewSummary, restaurantInfo] = await Promise.all([
           reservationService.getRestaurantReservations(restaurantId, token).catch(() => []),
           reviewService.getRestaurantReviewsSummary(restaurantId).catch(() => null),
-          reviewService
-            .getRestaurantReviews(restaurantId, { page_size: 200 }, token)
-            .catch(() => null),
           establishmentService.getRestaurant(restaurantId, token).catch(() => null),
         ]);
 
+        // Fetch all reviews by loading multiple pages if needed
+        let allReviewsList: Review[] = [];
+        let page = 1;
+        const pageSize = 200;
+        let hasMore = true;
+
+        while (hasMore) {
+          try {
+            const reviewsResponse = await reviewService.getRestaurantReviews(
+              restaurantId,
+              { page, page_size: pageSize },
+              token
+            );
+            
+            if (reviewsResponse.reviews && reviewsResponse.reviews.length > 0) {
+              allReviewsList = [...allReviewsList, ...reviewsResponse.reviews];
+              
+              // Check if there are more pages
+              const total = reviewsResponse.total || 0;
+              hasMore = reviewsResponse.reviews.length === pageSize && allReviewsList.length < total;
+              page++;
+            } else {
+              hasMore = false;
+            }
+          } catch (err) {
+            console.warn('Error loading reviews page:', err);
+            hasMore = false;
+          }
+        }
+
         setAllReservations(reservationsResponse);
         setReviews(reviewSummary ?? null);
-        setAllReviews(reviewsResponse?.reviews ?? []);
+        setAllReviews(allReviewsList);
         setRestaurant(restaurantInfo);
       } catch (err) {
         console.error('Error loading restaurant stats', err);

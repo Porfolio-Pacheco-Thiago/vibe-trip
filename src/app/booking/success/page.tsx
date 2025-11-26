@@ -7,6 +7,7 @@ import { CheckCircle, Calendar, Clock, Users, Mail, Phone, CreditCard, MapPin, D
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
+import { useAuth } from '@/contexts/auth-context';
 import type { RestaurantReservationResponse } from '@/services/bookingService';
 
 interface SuccessData {
@@ -50,6 +51,7 @@ interface SuccessData {
 function SuccessContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { refreshUserProfile } = useAuth();
   const [successData, setSuccessData] = useState<SuccessData | null>(null);
 
   useEffect(() => {
@@ -58,6 +60,9 @@ function SuccessContent() {
       try {
         const parsed = JSON.parse(decodeURIComponent(data));
         setSuccessData(parsed);
+        
+        // Actualizar perfil para reflejar puntos usados o ganados
+        refreshUserProfile();
       } catch (error) {
         console.error('Error al parsear datos de éxito:', error);
         router.push('/');
@@ -65,7 +70,7 @@ function SuccessContent() {
     } else {
       router.push('/');
     }
-  }, [searchParams, router]);
+  }, [searchParams, router, refreshUserProfile]);
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
