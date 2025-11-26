@@ -114,12 +114,12 @@ export function DateRangeFilter({
           <SelectValue placeholder="Seleccionar período" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="last7days">Últimos 7 días</SelectItem>
           <SelectItem value="last30days">Últimos 30 días</SelectItem>
+          <SelectItem value="allTime">Todo el tiempo</SelectItem>
+          <SelectItem value="last7days">Últimos 7 días</SelectItem>
           <SelectItem value="thisMonth">Este mes</SelectItem>
           <SelectItem value="lastMonth">Mes anterior</SelectItem>
           <SelectItem value="thisYear">Este año</SelectItem>
-          <SelectItem value="allTime">Todo el tiempo</SelectItem>
           <SelectItem value="custom">Personalizado</SelectItem>
         </SelectContent>
       </Select>
