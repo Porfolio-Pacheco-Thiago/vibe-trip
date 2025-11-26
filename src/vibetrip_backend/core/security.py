@@ -45,14 +45,12 @@ def create_access_token(
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALG)
 
 
-from fastapi import Depends, HTTPException, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import HTTPBearer
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
-from vibetrip_backend.db.session import get_session
 
-bearer_scheme = HTTPBearer()
+# Use auto_error=False to handle missing token ourselves and return 401 instead of 403
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def decode_access_token(token: str) -> dict:
@@ -66,9 +64,6 @@ def decode_access_token(token: str) -> dict:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido"
         )
-
-
-bearer_scheme = HTTPBearer()
 
 
 def decode_token(token: str) -> Dict[str, Any]:

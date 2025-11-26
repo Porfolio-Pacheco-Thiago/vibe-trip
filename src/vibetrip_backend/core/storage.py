@@ -583,7 +583,7 @@ def validate_pdf_file(file: UploadFile) -> None:
     if file.content_type not in ALLOWED_PDF_MIME_TYPES:
         raise HTTPException(
             status_code=400,
-            detail=f"Tipo de archivo no permitido. Solo se permiten archivos PDF"
+            detail="Tipo de archivo no permitido. Solo se permiten archivos PDF"
         )
 
 

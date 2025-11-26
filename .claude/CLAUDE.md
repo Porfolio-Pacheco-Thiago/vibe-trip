@@ -50,6 +50,91 @@ alembic upgrade head
 alembic downgrade -1
 ```
 
+## Docker Setup
+
+**Prerequisites**: Docker and Docker Compose installed
+
+**Run with Docker**:
+```bash
+# Build and start the application
+docker compose up -d
+
+# View logs
+docker compose logs -f
+
+# Stop the application
+docker compose down
+```
+
+**Environment Variables**:
+The Docker setup uses environment variables from `.env`:
+- `DATABASE_URL`: PostgreSQL connection string
+- `JWT_SECRET`: Secret key for JWT tokens
+- `ENV`: Environment (dev/production)
+- `POPULATE_DB`: Set to `true` to populate database with test data on startup (default: true)
+
+**Database Population**:
+
+The application includes an automatic database population script (`scripts/populate_db.py`) that runs on container startup when `POPULATE_DB=true`. This script creates test data for development:
+
+**Test Accounts:**
+- **Tourist**: `tourist@example.com` / `string.123`
+- **Owner**: `owner@example.com` / `string.123`
+
+**Test Establishments:**
+
+1. **La Parrilla Argentina** (Restaurant)
+   - Location: Av. Córdoba 5436, Palermo Soho, Buenos Aires
+   - Capacity: 80 people
+   - Hours: Mon-Thu (12:00-23:00), Fri-Sat (12:00-00:00), Sun (12:00-22:00)
+   - Cuisine: Argentine steakhouse with premium beef cuts and wine selection
+
+2. **Sushi Zen** (Restaurant)
+   - Location: Av. Santa Fe 4820, Palermo Hollywood, Buenos Aires
+   - Capacity: 50 people
+   - Hours: Mon-Thu (18:00-23:30), Fri-Sat (18:00-00:30), Sun (18:00-23:00)
+   - Cuisine: Modern Japanese with fresh sashimi and creative rolls
+
+3. **Historic Buenos Aires Walking Tour** (Tour)
+   - Location: Av. 9 de Julio (Meeting at Obelisco), Buenos Aires
+   - Capacity: 15 people
+   - Duration: 3 hours
+   - Hours: Mon-Fri (9:00-17:00), Sat-Sun (9:00-18:00)
+   - Description: Explore Plaza de Mayo, Casa Rosada, and San Telmo
+
+4. **Tigre Delta Boat Experience** (Tour)
+   - Location: Paseo Victorica 100, Tigre, Buenos Aires
+   - Capacity: 20 people
+   - Duration: 6 hours (full-day tour)
+   - Hours: Daily (9:00-15:00)
+   - Description: Navigate waterways, visit artisan markets, includes lunch and transportation
+
+**Availability System:**
+
+The application uses two types of models for managing availability:
+
+1. **Opening Hours** (`RestaurantOpeningHours`, `TourOpeningHours`):
+   - Defines weekly operating schedule (open/close times for each day)
+   - Specifies default capacity and slot duration
+   - All test establishments have opening hours configured
+
+2. **Slots** (`RestaurantSlot`, `TourSlot`):
+   - Tracks real-time capacity for specific dates and times
+   - Only created when reservations are made
+   - If no slot exists for a date, use the max capacity from opening hours
+
+**Manual Database Population**:
+```bash
+# Run the populate script manually (inside container)
+docker compose exec vibetrip-backend python scripts/populate_db.py
+
+# Or clear existing data and re-populate
+docker compose down
+docker compose up -d
+```
+
+**Note**: The populate script is idempotent - it checks if test data already exists and skips creation if found. This prevents duplicate entries on multiple runs.
+
 ## Architecture
 
 ### Directory Structure

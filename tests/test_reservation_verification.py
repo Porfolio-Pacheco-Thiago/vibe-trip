@@ -311,7 +311,7 @@ async def test_get_restaurant_reservation_code_requires_auth(
         f"/api/v1/restaurants/reservations/{reservation.id}/code",
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 # ========== Tour Reservation Code Retrieval Tests ==========
@@ -522,7 +522,7 @@ async def test_verify_restaurant_reservation_requires_auth(
         json={"verification_code": "AB12"},
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 # ========== Tour Reservation Verification Tests ==========
@@ -679,7 +679,7 @@ async def test_verify_tour_reservation_requires_auth(
         json={"verification_code": "XY78"},
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 @pytest.mark.asyncio

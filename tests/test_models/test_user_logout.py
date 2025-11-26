@@ -45,7 +45,7 @@ class TestUserLogoutBehavior:
 
         # Simulate logout on this device: client drops token and calls without Authorization header
         me_no_token = await client.get("/api/v1/auth/me")
-        assert me_no_token.status_code == 403  # Not authenticated (HTTPBearer)
+        assert me_no_token.status_code == 401  # Not authenticated (HTTPBearer)
 
     @pytest.mark.asyncio
     async def test_logout_only_affects_current_device(
@@ -75,7 +75,7 @@ class TestUserLogoutBehavior:
 
         # Device A logs out by discarding token (do a call without it)
         me_after_logout_a = await client.get("/api/v1/auth/me")
-        assert me_after_logout_a.status_code == 403
+        assert me_after_logout_a.status_code == 401
 
         # Device B remains authenticated with its own token
         me_b_still_ok = await client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token_b}"})
@@ -94,7 +94,7 @@ class TestUserLogoutBehavior:
 
         # Call without token simulating logout
         me_no_token = await client.get("/api/v1/auth/me")
-        assert me_no_token.status_code == 403
+        assert me_no_token.status_code == 401
 
         # DB: user still exists
         model_class = logged["model_class"]
@@ -126,7 +126,7 @@ class TestUserLogoutBehavior:
 
         # Simulated logout: just don't send token anymore
         me_no_token = await client.get("/api/v1/auth/me")
-        assert me_no_token.status_code == 403
+        assert me_no_token.status_code == 401
 
         # Log in again
         second_login = await client.post("/api/v1/auth/token", data={"username": email, "password": password})

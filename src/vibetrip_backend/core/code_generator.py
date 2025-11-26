@@ -2,7 +2,7 @@
 
 import random
 import string
-from sqlalchemy import select, or_
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation

@@ -179,7 +179,7 @@ async def test_update_owner_name_max_length(
 async def test_update_owner_without_authentication(
     client: AsyncClient, db_session: AsyncSession
 ):
-    """Test that updating without authentication returns 403."""
+    """Test that updating without authentication returns 401."""
     owner = Owner(
         email="restaurant@example.com",
         hashed_password=hash_password("password123"),
@@ -194,7 +194,7 @@ async def test_update_owner_without_authentication(
         data={"name": "Hacked Name"},
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
     await db_session.refresh(owner)
     assert owner.name == "Original Name"

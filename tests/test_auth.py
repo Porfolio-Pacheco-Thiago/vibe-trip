@@ -70,8 +70,9 @@ async def test_get_current_user_as_owner(
 async def test_get_current_user_no_token(client: AsyncClient):
     """Test that accessing /me without a token fails."""
     response = await client.get("/api/v1/auth/me")
-    assert response.status_code == 403
-    assert "Not authenticated" in response.json()["detail"]
+    assert response.status_code == 401
+    # The API returns error message in Spanish
+    assert "Credenciales no provistas" in response.json()["detail"]
 
 
 @pytest.mark.asyncio

@@ -497,7 +497,7 @@ async def test_get_my_restaurant_reservations_without_auth(
         f"/api/v1/restaurants/{restaurant.id}/reservations/me"
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 @pytest.mark.asyncio
@@ -810,7 +810,7 @@ async def test_get_my_tour_reservations_without_auth(
         f"/api/v1/tours/{tour.id}/reservations/me"
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 @pytest.mark.asyncio

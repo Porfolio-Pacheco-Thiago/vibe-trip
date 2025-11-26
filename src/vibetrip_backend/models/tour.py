@@ -1,7 +1,6 @@
 from decimal import Decimal
 from typing import Optional, List, TYPE_CHECKING
 
-from sqlalchemy import Enum as SQLEnum
 from sqlalchemy import Float, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 

@@ -4,6 +4,7 @@ from vibetrip_backend.api.v1 import (
     auth,
     health,
     owner,
+    owner_notifications,
     owner_statistics,
     restaurant_images,
     restaurant_reservations,
@@ -13,6 +14,7 @@ from vibetrip_backend.api.v1 import (
     tour_images,
     tour_videos,
     tour_reservations,
+    tourist_notifications,
     tourists,
     tours,
     tours_agencies,
@@ -58,5 +60,11 @@ api_router.include_router(
 )
 api_router.include_router(tour_reservations.router, prefix="/tours", tags=["tour-reservations"])
 api_router.include_router(reviews.router, tags=["reviews"])
+api_router.include_router(
+    tourist_notifications.router, prefix="/tourists", tags=["tourist-notifications"]
+)
+api_router.include_router(
+    owner_notifications.router, prefix="/establishments", tags=["owner-notifications"]
+)
 
 api_router.include_router(trending.router, tags=["trending"])

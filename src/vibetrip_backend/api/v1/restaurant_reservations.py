@@ -1,3 +1,4 @@
+import logging
 from typing import List
 from datetime import date, datetime, timedelta, timezone
 import asyncio
@@ -10,6 +11,7 @@ from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.models.reservation_status import ReservationStatus
+from vibetrip_backend.models.notification import NotificationType, RelatedEntityType, UserType
 from vibetrip_backend.schemas.restaurant_resevations import (
     RestaurantReservationBase,
     RestaurantReservationOut,
@@ -26,7 +28,10 @@ from vibetrip_backend.core.mailer import (
     create_cancellation_email_html,
 )
 from vibetrip_backend.models.gamification_points import GamificationPointsUsed
+from vibetrip_backend.services.notification_service import NotificationService
 from decimal import Decimal
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -395,6 +400,59 @@ async def create_restaurant_reservation(
 
             traceback.print_exc()
 
+        # Create notifications after successful reservation commit
+        # Notification for tourist: reservation created
+        try:
+            notification_service = NotificationService(db)
+            await notification_service.create_notification(
+                user_id=current_tourist.id,
+                user_type=UserType.TOURIST,
+                notification_type=NotificationType.BOOKING_CREATED,
+                title="Reserva creada",
+                message=f"Tu reserva en {restaurant.title} ha sido creada exitosamente",
+                related_entity_id=new_reservation.id,
+                related_entity_type=RelatedEntityType.BOOKING,
+            )
+            await db.commit()
+            logger.info(f"Created booking notification for tourist {current_tourist.id}")
+        except Exception as e:
+            logger.warning(f"Failed to create tourist notification for reservation: {e}")
+
+        # Notification for owner: new reservation received
+        try:
+            notification_service = NotificationService(db)
+            await notification_service.create_notification(
+                user_id=restaurant.owner_id,
+                user_type=UserType.ESTABLISHMENT_OWNER,
+                notification_type=NotificationType.BOOKING_CREATED,
+                title="Nueva reserva",
+                message=f"Has recibido una nueva reserva en {restaurant.title}",
+                related_entity_id=new_reservation.id,
+                related_entity_type=RelatedEntityType.BOOKING,
+            )
+            await db.commit()
+            logger.info(f"Created booking notification for owner {restaurant.owner_id}")
+        except Exception as e:
+            logger.warning(f"Failed to create owner notification for reservation: {e}")
+
+        # Check if slot is now full and notify owner
+        if slot.current_capacity == 0:
+            try:
+                notification_service = NotificationService(db)
+                await notification_service.create_notification(
+                    user_id=restaurant.owner_id,
+                    user_type=UserType.ESTABLISHMENT_OWNER,
+                    notification_type=NotificationType.SLOT_FULL,
+                    title="Slot lleno",
+                    message=f"El slot de {reservation_in.reservation_time} del {reservation_in.reservation_date} en {restaurant.title} está lleno",
+                    related_entity_id=slot.id,
+                    related_entity_type=RelatedEntityType.BOOKING,
+                )
+                await db.commit()
+                logger.info(f"Created slot full notification for owner {restaurant.owner_id}")
+            except Exception as e:
+                logger.warning(f"Failed to create slot full notification: {e}")
+
         return {
             "message": "Reserva creada exitosamente",
             "reservation_id": new_reservation.id,
@@ -530,6 +588,23 @@ async def cancel_restaurant_reservation(
         # Create background task
         asyncio.create_task(send_cancellation_email_background())
 
+        # Create notification for owner about cancellation by tourist
+        try:
+            notification_service = NotificationService(db)
+            await notification_service.create_notification(
+                user_id=restaurant.owner_id,
+                user_type=UserType.ESTABLISHMENT_OWNER,
+                notification_type=NotificationType.BOOKING_CANCELLED,
+                title="Reserva cancelada",
+                message=f"Una reserva en {restaurant.title} ha sido cancelada por el turista",
+                related_entity_id=reservation.id,
+                related_entity_type=RelatedEntityType.BOOKING,
+            )
+            await db.commit()
+            logger.info(f"Created cancellation notification for owner {restaurant.owner_id}")
+        except Exception as e:
+            logger.warning(f"Failed to create owner cancellation notification: {e}")
+
         return {
             "message": "Reserva cancelada exitosamente",
             "reservation_id": reservation.id,
@@ -664,6 +739,23 @@ async def cancel_restaurant_reservation_by_owner(
 
         # Create background task
         asyncio.create_task(send_cancellation_email_background())
+
+        # Create notification for tourist about cancellation by owner
+        try:
+            notification_service = NotificationService(db)
+            await notification_service.create_notification(
+                user_id=reservation.user_id,
+                user_type=UserType.TOURIST,
+                notification_type=NotificationType.BOOKING_CANCELLED,
+                title="Reserva cancelada",
+                message=f"Tu reserva en {restaurant.title} ha sido cancelada por el establecimiento",
+                related_entity_id=reservation.id,
+                related_entity_type=RelatedEntityType.BOOKING,
+            )
+            await db.commit()
+            logger.info(f"Created cancellation notification for tourist {reservation.user_id}")
+        except Exception as e:
+            logger.warning(f"Failed to create tourist cancellation notification: {e}")
 
         return {
             "message": "Reserva cancelada exitosamente",
@@ -894,6 +986,25 @@ async def verify_restaurant_reservation(
         
         await db.commit()
         await db.refresh(reservation)
+
+        # Create notification for tourist about reservation verification/confirmation
+        # Only send notification if this is the first time being verified
+        if not was_already_verified:
+            try:
+                notification_service = NotificationService(db)
+                await notification_service.create_notification(
+                    user_id=reservation.user_id,
+                    user_type=UserType.TOURIST,
+                    notification_type=NotificationType.BOOKING_CONFIRMED,
+                    title="Reserva confirmada",
+                    message=f"Tu reserva en {restaurant.title} ha sido verificada por el establecimiento",
+                    related_entity_id=reservation.id,
+                    related_entity_type=RelatedEntityType.BOOKING,
+                )
+                await db.commit()
+                logger.info(f"Created verification notification for tourist {reservation.user_id}")
+            except Exception as e:
+                logger.warning(f"Failed to create verification notification: {e}")
 
         return {
             "message": "Reserva verificada exitosamente",

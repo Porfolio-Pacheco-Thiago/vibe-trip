@@ -447,7 +447,7 @@ async def test_get_reservations_without_token(
 
     response = await client.get(f"/api/v1/tourists/reservations/{tourist.id}")
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 @pytest.mark.asyncio

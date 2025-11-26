@@ -16,8 +16,6 @@ from vibetrip_backend.models.reservation_status import ReservationStatus
 import random
 import string
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete
 from sqlalchemy.future import select
 from vibetrip_backend.core.mailer import send_email
@@ -39,7 +37,7 @@ async def delete_expired_tourists(db: AsyncSession):
             .where(Tourist.is_verified == False)
         )
         await db.commit()
-    except Exception as e:
+    except Exception:
         # No fallar el registro si la limpieza falla
         await db.rollback()
         # Log el error pero continuar
@@ -195,7 +193,7 @@ async def get_reservations(
                 list_reservations.append(a_reservation)
 
         if len(list_reservations) == 0:
-            raise HTTPException(status_code=404, detail=f"There are no reservations for this tourist.")
+            raise HTTPException(status_code=404, detail="There are no reservations for this tourist.")
 
         return list_reservations
     except HTTPException:

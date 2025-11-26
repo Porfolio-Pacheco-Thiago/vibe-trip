@@ -192,7 +192,7 @@ async def test_create_tour_reservation_without_token(
         json=reservation_data,
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 @pytest.mark.asyncio
@@ -387,7 +387,7 @@ async def test_get_tour_reservations_without_token(
 
     response = await client.get(f"/api/v1/tours/reservations/{tour.id}")
 
-    assert response.status_code == 403
+    assert response.status_code == 401
 
 
 @pytest.mark.asyncio

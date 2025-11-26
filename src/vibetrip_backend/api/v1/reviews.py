@@ -5,7 +5,7 @@ import logging
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
-from sqlalchemy import desc, func, select, and_, or_, cast, String
+from sqlalchemy import desc, func, select, and_, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -17,18 +17,17 @@ from vibetrip_backend.core.storage import (
     MAX_IMAGES_PER_REVIEW,
 )
 from vibetrip_backend.db.session import get_session
+from vibetrip_backend.models.notification import NotificationType, RelatedEntityType, UserType
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
 from vibetrip_backend.models.review import Review
-from vibetrip_backend.models.review_image import ReviewImage
 from vibetrip_backend.models.review_image import ReviewImage
 from vibetrip_backend.models.review_like import ReviewLike
 from vibetrip_backend.models.review_response import ReviewResponse
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
-from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.schemas.review import (
     ReviewCreate,
     ReviewOut,
@@ -39,6 +38,7 @@ from vibetrip_backend.schemas.review import (
     ReviewResponseOut,
     TopLikedReviewOut,
 )
+from vibetrip_backend.services.notification_service import NotificationService
 
 router = APIRouter()
 
@@ -513,6 +513,23 @@ async def create_restaurant_review(
     )
     review = result.scalar_one()
     
+    # Create notification for restaurant owner about new review
+    try:
+        notification_service = NotificationService(db)
+        await notification_service.create_notification(
+            user_id=restaurant.owner_id,
+            user_type=UserType.ESTABLISHMENT_OWNER,
+            notification_type=NotificationType.REVIEW_RECEIVED,
+            title="Nueva reseña",
+            message=f"Has recibido una nueva reseña en {restaurant.title}",
+            related_entity_id=review.id,
+            related_entity_type=RelatedEntityType.REVIEW,
+        )
+        await db.commit()
+        logger.info(f"Created review notification for restaurant owner {restaurant.owner_id}")
+    except Exception as e:
+        logger.warning(f"Failed to create restaurant review notification: {e}")
+    
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
 
@@ -620,6 +637,31 @@ async def create_tour_review(
         .options(selectinload(Review.tourist), selectinload(Review.images), selectinload(Review.review_likes))
     )
     review = result.scalar_one()
+    
+    # Create notification for tour owner about new review
+    # Get tour's agency to find the owner
+    from vibetrip_backend.models.tours_agency import ToursAgency
+    agency_result = await db.execute(
+        select(ToursAgency).where(ToursAgency.id == tour.agency_id)
+    )
+    tour_agency = agency_result.scalar_one_or_none()
+    
+    if tour_agency:
+        try:
+            notification_service = NotificationService(db)
+            await notification_service.create_notification(
+                user_id=tour_agency.owner_id,
+                user_type=UserType.ESTABLISHMENT_OWNER,
+                notification_type=NotificationType.REVIEW_RECEIVED,
+                title="Nueva reseña",
+                message=f"Has recibido una nueva reseña en {tour.title}",
+                related_entity_id=review.id,
+                related_entity_type=RelatedEntityType.REVIEW,
+            )
+            await db.commit()
+            logger.info(f"Created review notification for tour owner {tour_agency.owner_id}")
+        except Exception as e:
+            logger.warning(f"Failed to create tour review notification: {e}")
     
     return ReviewOut(**await _review_to_dict(review, db, current_tourist.id))
 
@@ -1344,16 +1386,19 @@ async def create_review_response(
             detail="Esta reseña ya tiene una respuesta",
         )
         
-    # Verify ownership
+    # Verify ownership and get establishment name for notification
     is_owner = False
+    establishment_name = ""
     if review.restaurant_id:
         # Check if owner owns the restaurant
         if review.restaurant and review.restaurant.owner_id == current_owner.id:
             is_owner = True
+            establishment_name = review.restaurant.title or "el restaurante"
     elif review.tour_id:
         # Check if owner owns the tour agency
         if review.tour and review.tour.agency and review.tour.agency.owner_id == current_owner.id:
             is_owner = True
+            establishment_name = review.tour.title or "el tour"
             
     if not is_owner:
         raise HTTPException(
@@ -1379,5 +1424,28 @@ async def create_review_response(
             status_code=status.HTTP_409_CONFLICT,
             detail="Esta reseña ya tiene una respuesta",
         )
+    
+    # Create notification for the tourist who wrote the review
+    # NOTE: This is intentionally done in a separate transaction after the response commit.
+    # This ensures:
+    # 1. The review response is persisted even if notification creation fails
+    # 2. Notification failures don't rollback the main operation
+    # 3. The user gets their response regardless of notification system issues
+    try:
+        notification_service = NotificationService(db)
+        await notification_service.create_notification(
+            user_id=review.tourist_id,
+            user_type=UserType.TOURIST,
+            notification_type=NotificationType.REVIEW_RESPONSE,
+            title="Respuesta a tu reseña",
+            message=f"{establishment_name} ha respondido a tu reseña",
+            related_entity_id=review.id,
+            related_entity_type=RelatedEntityType.REVIEW,
+        )
+        await db.commit()
+        logger.info(f"Notification created for tourist {review.tourist_id} about review response")
+    except Exception as e:
+        # Log the error but don't fail the response creation
+        logger.warning(f"Failed to create notification for review response: {e}")
     
     return response
