@@ -1680,4 +1680,55 @@ export const establishmentService = {
   getTourImageFileUrl: (tourId: number, imageId: number): string => {
     return buildApiUrl(`/tours/${tourId}/images/${imageId}/file`);
   },
+
+  // ===================== ELIMINACIÓN DE ESTABLECIMIENTOS =====================
+  // Nota: El backend actualmente NO tiene endpoints DELETE para restaurantes y tours agencies completos.
+  // Estos métodos están preparados para cuando se implementen en el futuro.
+  // Por ahora, retornan un error indicando que la funcionalidad no está disponible.
+
+  // DELETE /api/v1/restaurants/{restaurant_id} - Eliminar restaurante (NO IMPLEMENTADO EN BACKEND)
+  deleteRestaurant: async (restaurantId: number, token: string): Promise<void> => {
+    throw new Error('La eliminación de restaurantes aún no está implementada en el backend. Por favor, contacta al administrador del sistema.');
+    
+    // Código preparado para cuando esté disponible:
+    /*
+    const res = await safeFetch(
+      buildApiUrl(`/restaurants/${restaurantId}`),
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      const errorMsg = await extractErrorMessageFromResponse(res, 'Error al eliminar el restaurante');
+      throw new Error(errorMsg);
+    }
+    */
+  },
+
+  // DELETE /api/v1/tours-agencies/{tours_agency_id} - Eliminar agencia de tours (NO IMPLEMENTADO EN BACKEND)
+  deleteToursAgency: async (toursAgencyId: number, token: string): Promise<void> => {
+    throw new Error('La eliminación de agencias de tours aún no está implementada en el backend. Por favor, contacta al administrador del sistema.');
+    
+    // Código preparado para cuando esté disponible:
+    /*
+    const res = await safeFetch(
+      buildApiUrl(`/tours-agencies/${toursAgencyId}`),
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (!res.ok) {
+      const errorMsg = await extractErrorMessageFromResponse(res, 'Error al eliminar la agencia de tours');
+      throw new Error(errorMsg);
+    }
+    */
+  },
 };

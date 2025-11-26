@@ -218,7 +218,7 @@ export function Navbar() {
               {navItems.map((item) => {
                 const active =
                   pathname === item.href ||
-                  (item.href !== '/' && pathname?.startsWith(item.href));
+                  (item.href !== '/' && item.href !== '/company' && pathname?.startsWith(item.href));
                 return (
                   <Link
                     key={item.href}
