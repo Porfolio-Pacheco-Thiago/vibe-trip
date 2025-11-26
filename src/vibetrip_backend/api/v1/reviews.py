@@ -1,26 +1,27 @@
+import logging
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from enum import Enum
-import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status, UploadFile, File
-from sqlalchemy import desc, func, select, and_, or_
+from fastapi import (APIRouter, Depends, File, HTTPException, Query,
+                     UploadFile, status)
+from sqlalchemy import and_, desc, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 import vibetrip_backend.core.security as security
-from vibetrip_backend.core.storage import (
-    save_review_image_file,
-    validate_image_file,
-    MAX_IMAGES_PER_REVIEW,
-)
+from vibetrip_backend.core.storage import (MAX_IMAGES_PER_REVIEW,
+                                           save_review_image_file,
+                                           validate_image_file)
 from vibetrip_backend.db.session import get_session
-from vibetrip_backend.models.notification import NotificationType, RelatedEntityType, UserType
+from vibetrip_backend.models.notification import (NotificationType,
+                                                  RelatedEntityType, UserType)
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.restaurant import Restaurant
-from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
+from vibetrip_backend.models.restaurant_reservation import \
+    RestaurantReservation
 from vibetrip_backend.models.review import Review
 from vibetrip_backend.models.review_image import ReviewImage
 from vibetrip_backend.models.review_like import ReviewLike
@@ -28,16 +29,10 @@ from vibetrip_backend.models.review_response import ReviewResponse
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
-from vibetrip_backend.schemas.review import (
-    ReviewCreate,
-    ReviewOut,
-    ReviewUpdate,
-    ReviewImageOut,
-    ReviewSummary,
-    ReviewResponseCreate,
-    ReviewResponseOut,
-    TopLikedReviewOut,
-)
+from vibetrip_backend.schemas.review import (ReviewCreate, ReviewImageOut,
+                                             ReviewOut, ReviewResponseCreate,
+                                             ReviewResponseOut, ReviewSummary,
+                                             ReviewUpdate, TopLikedReviewOut)
 from vibetrip_backend.services.notification_service import NotificationService
 
 router = APIRouter()
@@ -779,7 +774,8 @@ async def get_top_liked_reviews(
             TopLikedReviewOut(
                 title=review.title,
                 body=review.description,
-                score=review.likes or 0,
+                likes=review.likes or 0,
+                rating=review.rating or 0,
                 tourist_first_name=tourist.first_name,
                 tourist_last_name=tourist.last_name,
                 tourist_email=tourist.email,

@@ -1,6 +1,7 @@
 from datetime import datetime
-from typing import Optional, List
-from pydantic import BaseModel, Field, field_validator, model_validator, ConfigDict
+from typing import List, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ReviewImageOut(BaseModel):
@@ -50,10 +51,12 @@ class ReviewCreate(BaseModel):
             raise ValueError("Field cannot be empty or only whitespace")
         return v.strip()
 
-    @model_validator(mode='after')
-    def check_reservation_ids(self) -> 'ReviewCreate':
+    @model_validator(mode="after")
+    def check_reservation_ids(self) -> "ReviewCreate":
         if self.restaurant_reservation_id and self.tour_reservation_id:
-            raise ValueError("Review cannot be linked to both restaurant and tour reservations")
+            raise ValueError(
+                "Review cannot be linked to both restaurant and tour reservations"
+            )
         return self
 
 
@@ -86,9 +89,7 @@ class ReviewOut(BaseModel):
     tour_reservation_id: Optional[int] = None
     is_verified: bool = False
     likes: Optional[int] = Field(
-        None,
-        deprecated=True,
-        description="Deprecated, use likes_count"
+        None, deprecated=True, description="Deprecated, use likes_count"
     )
     likes_count: int = 0  # Total number of likes
     user_liked: bool = False  # Whether the current user liked this review
@@ -107,26 +108,21 @@ class ReviewSummary(BaseModel):
     Note: Only verified reviews count towards the average rating.
     Verified reviews require a completed reservation confirmed by the owner.
     """
+
     verified_average_rating: Optional[float] = Field(
         None,
-        description="Average rating from verified reviews only (this is the official rating)"
+        description="Average rating from verified reviews only (this is the official rating)",
     )
     unverified_average_rating: Optional[float] = Field(
-        None,
-        description="Average rating from unverified reviews only (for reference)"
+        None, description="Average rating from unverified reviews only (for reference)"
     )
     verified_reviews_count: int = Field(
-        0,
-        description="Total number of verified reviews"
+        0, description="Total number of verified reviews"
     )
     unverified_reviews_count: int = Field(
-        0,
-        description="Total number of unverified reviews"
+        0, description="Total number of unverified reviews"
     )
-    total_reviews_count: int = Field(
-        0,
-        description="Total number of all reviews"
-    )
+    total_reviews_count: int = Field(0, description="Total number of all reviews")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -134,7 +130,8 @@ class ReviewSummary(BaseModel):
 class TopLikedReviewOut(BaseModel):
     title: str
     body: str
-    score: int
+    likes: int
+    rating: int
     tourist_first_name: str
     tourist_last_name: str
     tourist_email: str
