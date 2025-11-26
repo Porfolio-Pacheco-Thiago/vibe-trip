@@ -18,6 +18,7 @@ from vibetrip_backend.api.v1 import (
     tours_agencies,
     tours_agency_images,
     tours_agency_videos,
+    trending
 )
 
 api_router = APIRouter()
@@ -57,3 +58,5 @@ api_router.include_router(
 )
 api_router.include_router(tour_reservations.router, prefix="/tours", tags=["tour-reservations"])
 api_router.include_router(reviews.router, tags=["reviews"])
+
+api_router.include_router(trending.router, tags=["trending"])
