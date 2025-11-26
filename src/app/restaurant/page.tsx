@@ -387,26 +387,46 @@ export default function RestaurantsPage() {
 
   // Convertir restaurantes al formato de actividades para usar los componentes existentes
   const restaurantsAsActivities = useMemo(() => {
-    return filteredRestaurants.map((restaurant: any) => ({
-      id: restaurant.id,
-      name: restaurant.title,
-      type: 'Restaurante',
-      description: restaurant.description || 'Restaurante',
-      price: 0, // Los restaurantes no tienen precio fijo
-      rating: restaurant.review_score || 0,
-      reviews: 0,
-      location: {
-        city: restaurant.locality || '',
-        country: restaurant.country || '',
-        neighborhood: '',
-        address: restaurant.formatted_address || '',
-        coordinates: {
-          lat: restaurant.latitude || 0,
-          lng: restaurant.longitude || 0,
+    return filteredRestaurants.map((restaurant: any) => {
+      const verifiedRating = restaurant.verified_score ? parseFloat(restaurant.verified_score.toFixed(1)) : 0;
+      const totalRating = restaurant.review_score ? parseFloat(restaurant.review_score.toFixed(1)) : 0;
+      // Calculate unverified rating from total and verified counts
+      const verifiedCount = restaurant.verified_reviews_count || 0;
+      const unverifiedCount = restaurant.unverified_reviews_count || 0;
+      const totalCount = verifiedCount + unverifiedCount;
+      let unverifiedRating = 0;
+      if (unverifiedCount > 0 && totalCount > 0) {
+        // Derive unverified rating: totalRating = (verifiedRating * verifiedCount + unverifiedRating * unverifiedCount) / totalCount
+        unverifiedRating = totalCount > 0 && verifiedCount < totalCount
+          ? parseFloat(((totalRating * totalCount - verifiedRating * verifiedCount) / unverifiedCount).toFixed(1))
+          : 0;
+      }
+      
+      return {
+        id: restaurant.id,
+        name: restaurant.title,
+        type: 'Restaurante',
+        description: restaurant.description || 'Restaurante',
+        price: 0,
+        rating: totalRating,
+        reviews: 0,
+        verifiedRating,
+        unverifiedRating,
+        verifiedReviewsCount: verifiedCount,
+        unverifiedReviewsCount: unverifiedCount,
+        location: {
+          city: restaurant.locality || '',
+          country: restaurant.country || '',
+          neighborhood: '',
+          address: restaurant.formatted_address || '',
+          coordinates: {
+            lat: restaurant.latitude || 0,
+            lng: restaurant.longitude || 0,
+          },
         },
-      },
-      image: restaurant.imageUrl || '/placeholder.svg',
-    }));
+        image: restaurant.imageUrl || '/placeholder.svg',
+      };
+    });
   }, [filteredRestaurants]);
 
   return (

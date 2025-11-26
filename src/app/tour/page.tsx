@@ -461,14 +461,32 @@ export default function ToursPage() {
   const toursAsActivities = useMemo(() => {
     return filteredTours.map((tour) => {
       const agency = agencies[tour.agency_id];
+      const verifiedRating = tour.verified_score ? parseFloat(tour.verified_score.toFixed(1)) : 0;
+      const totalRating = tour.score ? parseFloat(tour.score.toFixed(1)) : 0;
+      // Calculate unverified rating from total and verified counts
+      const verifiedCount = tour.verified_reviews_count || 0;
+      const unverifiedCount = tour.unverified_reviews_count || 0;
+      const totalCount = verifiedCount + unverifiedCount;
+      let unverifiedRating = 0;
+      if (unverifiedCount > 0 && totalCount > 0) {
+        // Derive unverified rating: totalRating = (verifiedRating * verifiedCount + unverifiedRating * unverifiedCount) / totalCount
+        unverifiedRating = totalCount > 0 && verifiedCount < totalCount
+          ? parseFloat(((totalRating * totalCount - verifiedRating * verifiedCount) / unverifiedCount).toFixed(1))
+          : 0;
+      }
+      
       return {
         id: tour.id,
         name: tour.title,
         type: 'Tour',
         description: tour.description || 'Agencia de tours y excursiones',
         price: Number(tour.price) || 0,
-        rating: tour.score || 0,
+        rating: totalRating,
         reviews: 0,
+        verifiedRating,
+        unverifiedRating,
+        verifiedReviewsCount: verifiedCount,
+        unverifiedReviewsCount: unverifiedCount,
         location: {
           city: agency?.locality || '',
           country: agency?.country || '',
