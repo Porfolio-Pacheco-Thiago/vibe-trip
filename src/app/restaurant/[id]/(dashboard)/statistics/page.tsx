@@ -397,43 +397,155 @@ export default function RestaurantStatisticsPage() {
     };
   }, [reviews]);
 
-  const mockRevenueOption: EChartsOption = {
-    color: ['#2563eb', '#10b981', '#a855f7', '#f59e0b'],
-    tooltip: { trigger: 'item' },
-    legend: { top: 0 },
-    series: [
-      {
-        name: 'Maquetado',
-        type: 'pie',
-        radius: ['35%', '70%'],
-        data: [
-          { value: 3400, name: 'Ticket local' },
-          { value: 2100, name: 'Delivery' },
-          { value: 1300, name: 'Eventos' },
-          { value: 800, name: 'Afiliados' },
-        ],
-      },
-    ],
-  };
+  // Chart: Guest distribution
+  const guestDistributionOption: EChartsOption = useMemo(() => {
+    if (!reservations.length) return undefined;
+    
+    const guestCounts: Record<number, number> = {};
+    reservations.forEach((res) => {
+      const guests = res.attendees || 0;
+      guestCounts[guests] = (guestCounts[guests] || 0) + 1;
+    });
 
-  const mockConversionOption: EChartsOption = {
-    color: ['#2563EB'],
-    tooltip: { trigger: 'axis' },
-    grid: { left: 60, right: 20, bottom: 24, top: 32 },
-    xAxis: {
-      type: 'category',
-      data: ['SEO', 'Redes', 'Recomendados', 'Apps'],
-    },
-    yAxis: { type: 'value', name: 'Conversion %' },
-    series: [
-      {
-        type: 'line',
-        smooth: true,
-        data: [3.2, 4.5, 6.1, 5.2],
-        areaStyle: { opacity: 0.1 },
+    const sortedGuests = Object.keys(guestCounts)
+      .map(Number)
+      .sort((a, b) => a - b);
+
+    return {
+      color: ['#3b82f6'],
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: (params: any) => {
+          const item = params[0];
+          return `${item.axisValue} personas<br/>${item.value} reservas`;
+        },
       },
-    ],
-  };
+      grid: {
+        left: 40,
+        right: 20,
+        bottom: 30,
+        top: 32,
+      },
+      xAxis: {
+        type: 'category',
+        data: sortedGuests.map(String),
+        name: 'Número de comensales',
+        nameLocation: 'middle',
+        nameGap: 25,
+      },
+      yAxis: {
+        type: 'value',
+        name: 'Reservas',
+      },
+      series: [
+        {
+          name: 'Reservas',
+          type: 'bar',
+          data: sortedGuests.map((g) => guestCounts[g]),
+          itemStyle: {
+            color: {
+              type: 'linear',
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                { offset: 0, color: '#3b82f6' },
+                { offset: 1, color: '#1d4ed8' },
+              ],
+            },
+            borderRadius: [4, 4, 0, 0],
+          },
+          label: {
+            show: true,
+            position: 'top',
+          },
+          emphasis: {
+            itemStyle: {
+              shadowBlur: 10,
+              shadowColor: 'rgba(59, 130, 246, 0.5)',
+            },
+          },
+          animationDelay: (idx: number) => idx * 30,
+        },
+      ],
+      animationEasing: 'elasticOut',
+    };
+  }, [reservations]);
+
+  // Chart: Hourly distribution
+  const hourlyDistributionOption: EChartsOption = useMemo(() => {
+    if (!reservations.length) return undefined;
+
+    const hourCounts: Record<number, number> = {};
+    reservations.forEach((res) => {
+      const hour = safeParseHour(res.reservation_time);
+      hourCounts[hour] = (hourCounts[hour] || 0) + (res.attendees || 0);
+    });
+
+    const hours = Array.from({ length: 24 }, (_, i) => i);
+    const data = hours.map((h) => hourCounts[h] || 0);
+
+    return {
+      color: ['#10b981'],
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'line' },
+        formatter: (params: any) => {
+          const item = params[0];
+          return `${String(item.axisValue).padStart(2, '0')}:00<br/>👥 ${item.value} comensales`;
+        },
+      },
+      grid: {
+        left: 40,
+        right: 20,
+        bottom: 24,
+        top: 32,
+      },
+      xAxis: {
+        type: 'category',
+        data: hours.map((h) => `${String(h).padStart(2, '0')}:00`),
+        axisLabel: {
+          rotate: 45,
+          interval: 1,
+        },
+      },
+      yAxis: {
+        type: 'value',
+        name: 'Comensales',
+      },
+      series: [
+        {
+          name: 'Comensales',
+          type: 'line',
+          data,
+          smooth: true,
+          itemStyle: {
+            color: '#10b981',
+          },
+          areaStyle: {
+            color: {
+              type: 'linear',
+              x: 0,
+              y: 0,
+              x2: 0,
+              y2: 1,
+              colorStops: [
+                { offset: 0, color: 'rgba(16, 185, 129, 0.3)' },
+                { offset: 1, color: 'rgba(16, 185, 129, 0.05)' },
+              ],
+            },
+          },
+          emphasis: {
+            focus: 'series',
+          },
+          animationDelay: (idx: number) => idx * 20,
+        },
+      ],
+      animationEasing: 'cubicOut',
+    };
+  }, [reservations]);
 
   // Export handlers
   const handleExportReservationsCSV = () => {
@@ -452,17 +564,12 @@ export default function RestaurantStatisticsPage() {
   return (
     <RouteGuard requiredRole="company">
       <div className="container mx-auto py-8 px-4">
-        <div className="mb-4 text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">Nota:</span> las secciones marcadas como{' '}
-          <span className="uppercase tracking-wider">maquetado</span> usan datos de ejemplo hasta que el backend exponga ingresos y canales.
-        </div>
-
         <div className="mb-6">
           <h1 className="text-3xl font-bold tracking-tight mb-2">
             Estadísticas del Restaurante
           </h1>
           <p className="text-muted-foreground mb-4">
-            Reservas reales, comportamiento horario y calidad percibida
+            Análisis completo de reservas, comportamiento de clientes y rendimiento
           </p>
           
           <DateRangeFilter
@@ -482,15 +589,16 @@ export default function RestaurantStatisticsPage() {
           </Card>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        {/* Métricas Principales */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-6">
           {loading ? (
-            <MetricSkeleton count={6} />
+            <MetricSkeleton count={4} />
           ) : (
             <>
               <MetricCardWithTrend
-                title="Reservas totales"
-                value={reservations.length}
-                subtitle={`${confirmed.length} confirmadas / ${cancelled.length} canceladas`}
+                title="Reservas Confirmadas"
+                value={confirmed.length.toLocaleString()}
+                subtitle={`De ${reservations.length} totales`}
                 icon={Calendar}
                 trend={
                   dateRange?.from && dateRange?.to
@@ -503,8 +611,8 @@ export default function RestaurantStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Comensales"
-                value={totalAttendees}
+                title="Total Comensales"
+                value={totalAttendees.toLocaleString()}
                 subtitle={`Promedio ${averageParty.toFixed(1)} por reserva`}
                 icon={Users}
                 trend={
@@ -518,16 +626,16 @@ export default function RestaurantStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Rating promedio"
-                value={reviews?.average_rating ? reviews.average_rating.toFixed(1) : 'N/A'}
+                title="Rating Promedio"
+                value={reviews?.average_rating ? reviews.average_rating.toFixed(2) : 'N/A'}
                 subtitle={`${reviews?.total_reviews ?? 0} reseñas totales`}
                 icon={Star}
               />
 
               <MetricCardWithTrend
-                title="Tasa de cancelación"
+                title="Tasa de Cancelación"
                 value={`${cancellationRate.toFixed(1)}%`}
-                subtitle={`${cancelled.length} canceladas de ${reservations.length}`}
+                subtitle={`${cancelled.length} de ${reservations.length} reservas`}
                 icon={Percent}
                 trend={
                   dateRange?.from && dateRange?.to && comparisonReservations.length > 0
@@ -538,9 +646,18 @@ export default function RestaurantStatisticsPage() {
                     : undefined
                 }
               />
+            </>
+          )}
+        </div>
 
+        {/* Métricas Secundarias */}
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {loading ? (
+            <MetricSkeleton count={4} />
+          ) : (
+            <>
               <MetricCardWithTrend
-                title="Hora pico"
+                title="Hora Pico"
                 value={
                   peakHour
                     ? `${String(peakHour.hour).padStart(2, '0')}:00`
@@ -551,92 +668,168 @@ export default function RestaurantStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Día más popular"
+                title="Día Más Popular"
                 value={peakDay ? weekdayNames[peakDay.day] : 'N/A'}
                 subtitle={peakDay ? `${peakDay.count} comensales` : 'Sin datos'}
                 icon={Calendar}
+              />
+
+              <MetricCardWithTrend
+                title="Promedio Diario"
+                value={(() => {
+                  if (reservations.length === 0) return '0';
+                  const uniqueDates = new Set(reservations.map((r) => r.reservation_date));
+                  return (reservations.length / uniqueDates.size).toFixed(1);
+                })()}
+                subtitle={`${new Set(reservations.map((r) => r.reservation_date)).size} días con reservas`}
+                icon={Calendar}
+              />
+
+              <MetricCardWithTrend
+                title="Capacidad Promedio"
+                value={`${averageParty.toFixed(1)} personas`}
+                subtitle={`Rango: ${Math.min(...reservations.map(r => r.attendees || 0))}-${Math.max(...reservations.map(r => r.attendees || 0))}`}
+                icon={Users}
               />
             </>
           )}
         </div>
 
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
-          <ChartCard
-            title="Reservas por mes"
-            description="Confirmadas vs canceladas (datos reales)"
-            option={monthlyOption}
-            isLoading={loading}
-            emptyMessage="Aún no hay reservas para mostrar"
-            onExportCSV={() => {
-              const data = monthlySeries.map((item) => ({
-                Mes: item.label,
-                Confirmadas: item.confirmed,
-                Canceladas: item.cancelled,
-                Total: item.total,
-              }));
-              exportToCSV(data, 'reservas_mensuales');
-            }}
-          />
-          <ChartCard
-            title="Reservas por día de la semana"
-            description="Carga semanal consolidada"
-            option={dayOfWeekOption}
-            isLoading={loading}
-            emptyMessage="Aún no hay reservas que graficar"
-          />
-          <ChartCard
-            title="Estado de las reservas"
-            description="Distribución actual"
-            option={statusOption}
-            isLoading={loading}
-            emptyMessage="Aún no hay reservas para mostrar"
-            onExportCSV={() => {
-              const data = [
-                { Estado: 'Confirmadas', Cantidad: confirmed.length },
-                { Estado: 'Canceladas', Cantidad: cancelled.length },
-              ];
-              exportToCSV(data, 'estado_reservas');
-            }}
-          />
-          <ChartCard
-            title="Reservas por día y hora"
-            description="Mapa de calor por franja horaria (comensales)"
-            option={heatmapOption}
-            isLoading={loading}
-            emptyMessage="Aún no hay reservas que graficar"
-            onExportCSV={handleExportReservationsCSV}
-          />
-          <ChartCard
-            title="Distribución de rating"
-            description="Reseñas reales por estrellas"
-            option={ratingOption}
-            isLoading={loading}
-            emptyMessage="Todavía no hay reseñas"
-            onExportCSV={() => {
-              if (!reviews?.rating_distribution) return;
-              const data = [5, 4, 3, 2, 1].map((rating) => ({
-                Estrellas: rating,
-                Cantidad: reviews.rating_distribution[rating] || 0,
-              }));
-              exportToCSV(data, 'distribucion_rating');
-            }}
-          />
-          <ChartCard
-            title="Ticket y origen de ventas"
-            description="Placeholder hasta exponer ingresos en la API"
-            option={mockRevenueOption}
-            isMock
-            emptyMessage=""
-            enablePNGExport={false}
-          />
-          <ChartCard
-            title="Conversión por canal"
-            description="Maquetado para preparar embudos por origen"
-            option={mockConversionOption}
-            isMock
-            emptyMessage=""
-            enablePNGExport={false}
-          />
+        <div className="mt-8 space-y-6">
+          {/* Sección: Tendencias Temporales */}
+          <div>
+            <h2 className="text-2xl font-semibold mb-4">Tendencias Temporales</h2>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ChartCard
+                title="Reservas por Mes"
+                description="Evolución mensual de reservas confirmadas y canceladas"
+                option={monthlyOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas para mostrar"
+                height={400}
+                onExportCSV={() => {
+                  const data = monthlySeries.map((item) => ({
+                    Mes: item.label,
+                    Confirmadas: item.confirmed,
+                    Canceladas: item.cancelled,
+                    Total: item.total,
+                  }));
+                  exportToCSV(data, 'reservas_mensuales');
+                }}
+              />
+              <ChartCard
+                title="Reservas por Día de la Semana"
+                description="Patrón semanal de actividad"
+                option={dayOfWeekOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas que graficar"
+                height={400}
+              />
+            </div>
+          </div>
+
+          {/* Sección: Comportamiento de Reservas */}
+          <div>
+            <h2 className="text-2xl font-semibold mb-4">Comportamiento de Reservas</h2>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ChartCard
+                title="Estado de las Reservas"
+                description="Distribución actual de estados"
+                option={statusOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas para mostrar"
+                height={400}
+                onExportCSV={() => {
+                  const data = [
+                    { Estado: 'Confirmadas', Cantidad: confirmed.length },
+                    { Estado: 'Canceladas', Cantidad: cancelled.length },
+                  ];
+                  exportToCSV(data, 'estado_reservas');
+                }}
+              />
+              <ChartCard
+                title="Distribución de Comensales"
+                description="Cantidad de reservas por número de personas"
+                option={guestDistributionOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas que graficar"
+                height={400}
+                onExportCSV={() => {
+                  const guestCounts: Record<number, number> = {};
+                  reservations.forEach((res) => {
+                    const guests = res.attendees || 0;
+                    guestCounts[guests] = (guestCounts[guests] || 0) + 1;
+                  });
+                  const data = Object.entries(guestCounts)
+                    .sort(([a], [b]) => Number(a) - Number(b))
+                    .map(([guests, count]) => ({
+                      'Número de comensales': guests,
+                      'Cantidad de reservas': count,
+                    }));
+                  exportToCSV(data, 'distribucion_comensales');
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Sección: Análisis Horario */}
+          <div>
+            <h2 className="text-2xl font-semibold mb-4">Análisis Horario</h2>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ChartCard
+                title="Distribución por Hora"
+                description="Afluencia de comensales por hora del día"
+                option={hourlyDistributionOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas que graficar"
+                height={400}
+                onExportCSV={() => {
+                  const hourCounts: Record<number, number> = {};
+                  reservations.forEach((res) => {
+                    const hour = safeParseHour(res.reservation_time);
+                    hourCounts[hour] = (hourCounts[hour] || 0) + (res.attendees || 0);
+                  });
+                  const data = Array.from({ length: 24 }, (_, i) => ({
+                    hora: `${String(i).padStart(2, '0')}:00`,
+                    comensales: hourCounts[i] || 0,
+                  }));
+                  exportToCSV(data, 'distribucion_horaria');
+                }}
+              />
+              <ChartCard
+                title="Mapa de Calor Semanal"
+                description="Actividad por día y hora (comensales totales)"
+                option={heatmapOption}
+                isLoading={loading}
+                emptyMessage="Aún no hay reservas que graficar"
+                height={400}
+                onExportCSV={handleExportReservationsCSV}
+              />
+            </div>
+          </div>
+
+          {/* Sección: Calidad y Satisfacción */}
+          <div>
+            <h2 className="text-2xl font-semibold mb-4">Calidad y Satisfacción</h2>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <ChartCard
+                title="Distribución de Rating"
+                description="Reseñas por nivel de calificación"
+                option={ratingOption}
+                isLoading={loading}
+                emptyMessage="Todavía no hay reseñas"
+                height={400}
+                onExportCSV={() => {
+                  if (!reviews?.rating_distribution) return;
+                  const data = [5, 4, 3, 2, 1].map((rating) => ({
+                    Estrellas: rating,
+                    Cantidad: reviews.rating_distribution[rating] || 0,
+                  }));
+                  exportToCSV(data, 'distribucion_rating');
+                }}
+              />
+            </div>
+          </div>
         </div>
       </div>
     </RouteGuard>
