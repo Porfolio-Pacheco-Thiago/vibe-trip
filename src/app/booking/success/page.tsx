@@ -11,6 +11,7 @@ import type { RestaurantReservationResponse } from '@/services/bookingService';
 
 interface SuccessData {
   bookingId: string | number;
+  verificationCode?: string;
   reservationData?: RestaurantReservationResponse;
   restaurant?: {
     id: number;
@@ -385,7 +386,7 @@ function SuccessContent() {
                   ℹ️ Importante:
                 </p>
                 <p style={{ margin: '4px 0 0 0', fontSize: '9px', color: '#333', lineHeight: '1.4' }}>
-                  El monto de reserva se descontará de los gastos del {successData.isTour ? 'tour' : 'restaurante'}. 
+                  El monto de reserva se descontará de los gastos del {successData.isTour ? 'tour' : 'restaurante'}.
                   {successData.discount && successData.discount.amount > 0 && (
                     <> El descuento con puntos se aplicará sobre los consumos del establecimiento.</>
                   )}
@@ -468,13 +469,13 @@ function SuccessContent() {
 
             <div className="print-card print-section" style={{ marginTop: '12px', textAlign: 'center', padding: '15px 12px' }}>
               <p style={{ margin: '0 0 8px 0', fontSize: '11px', fontWeight: 'bold', color: '#06b6d4' }}>
-                CÓDIGO DE RESERVA
+                CÓDIGO DE VERIFICACIÓN
               </p>
-              <div style={{ 
-                width: '70px', 
-                height: '70px', 
-                margin: '0 auto', 
-                border: '2px solid #06b6d4', 
+              <div style={{
+                width: '100px',
+                height: '70px',
+                margin: '0 auto',
+                border: '2px solid #06b6d4',
                 borderRadius: '8px',
                 display: 'flex',
                 alignItems: 'center',
@@ -482,9 +483,10 @@ function SuccessContent() {
                 fontSize: '22px',
                 fontWeight: 'bold',
                 background: '#f0f9ff',
-                color: '#06b6d4'
+                color: '#06b6d4',
+                letterSpacing: '2px'
               }}>
-                {String(successData.bookingId).slice(-4)}
+                {successData.verificationCode || String(successData.bookingId).slice(-4)}
               </div>
               <p style={{ margin: '6px 0 0 0', fontSize: '9px', color: '#666', lineHeight: '1.3' }}>
                 Muestra este código en el establecimiento
@@ -538,12 +540,12 @@ function SuccessContent() {
                     <div className="relative h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg">
                       <Image
                         src={
-                          successData.isTour 
+                          successData.isTour
                             ? (successData.tour?.imageUrl || '/placeholder.svg')
                             : (successData.restaurant?.imageUrl || '/placeholder.svg')
                         }
                         alt={
-                          successData.isTour 
+                          successData.isTour
                             ? (successData.tour?.title || 'Tour')
                             : (successData.restaurant?.title || 'Restaurante')
                         }
@@ -618,7 +620,7 @@ function SuccessContent() {
                       <span className="text-sm text-muted-foreground">Cantidad:</span>
                       <span className="font-medium">× {numberOfPeople}</span>
                     </div>
-                    
+
                     {successData.discount && successData.discount.amount > 0 && (
                       <>
                         <Separator className="my-2" />
@@ -636,13 +638,13 @@ function SuccessContent() {
                         </div>
                       </>
                     )}
-                    
+
                     <Separator className="my-2" />
                     <div className="flex items-center justify-between">
                       <span className="font-bold">Total Pagado:</span>
                       <span className="text-xl font-bold text-primary">${totalAmount.toFixed(2)} USD</span>
                     </div>
-                    
+
                     {successData.discount && successData.discount.amount > 0 && (
                       <div className="flex items-center justify-between mt-2">
                         <span className="text-xs text-muted-foreground">Ahorro total:</span>
@@ -655,7 +657,7 @@ function SuccessContent() {
 
                   <div className="bg-blue-50 dark:bg-blue-950/20 p-3 rounded-lg border border-blue-200 dark:border-blue-800">
                     <p className="text-xs text-blue-800 dark:text-blue-200">
-                      <strong>Importante:</strong> El monto de reserva se descontará de los gastos del {successData.isTour ? 'tour' : 'restaurante'}. 
+                      <strong>Importante:</strong> El monto de reserva se descontará de los gastos del {successData.isTour ? 'tour' : 'restaurante'}.
                       {successData.discount && successData.discount.amount > 0 && (
                         <> El descuento con puntos se aplicará sobre los consumos del establecimiento.</>
                       )}
@@ -715,6 +717,26 @@ function SuccessContent() {
             </div>
 
             <div className="lg:col-span-1 space-y-6">
+              {successData.verificationCode && (
+                <Card className="bg-gradient-to-br from-primary/10 to-primary/5 border-primary/30">
+                  <CardHeader>
+                    <CardTitle className="text-base text-center">Código de Verificación</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex flex-col items-center space-y-3">
+                      <div className="bg-white dark:bg-gray-800 border-2 border-primary rounded-xl p-6 shadow-lg">
+                        <p className="text-4xl font-bold text-primary tracking-widest font-mono">
+                          {successData.verificationCode}
+                        </p>
+                      </div>
+                      <p className="text-xs text-center text-muted-foreground">
+                        Muestra este código en el establecimiento
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
               <Card className="bg-primary/5 border-primary/20">
                 <CardHeader>
                   <CardTitle className="text-base">Confirmación Enviada</CardTitle>
@@ -805,7 +827,7 @@ function SuccessContent() {
                   ¡Gracias por tu reserva!
                 </h3>
                 <p className="text-muted-foreground">
-                  Esperamos que disfrutes de una experiencia inolvidable. 
+                  Esperamos que disfrutes de una experiencia inolvidable.
                   Si tienes alguna pregunta, no dudes en contactarnos.
                 </p>
               </div>

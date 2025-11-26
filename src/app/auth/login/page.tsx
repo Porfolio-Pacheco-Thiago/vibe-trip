@@ -90,6 +90,7 @@ export default function LoginPage() {
         let userPhone = '';
         let userFirstName = '';
         let userLastName = '';
+        let userGamificationPoints = 0;
 
         try {
           const profile = await authService.getCurrentProfile(accessToken);
@@ -107,6 +108,7 @@ export default function LoginPage() {
             userPhone = (profileData.phone as string) || '';
             userFirstName = (profileData.first_name as string) || '';
             userLastName = (profileData.last_name as string) || '';
+            userGamificationPoints = (profileData.gamification_points as number) || 0;
           }
         } catch (err) {
           // Si falla, intentar detectar el role con el método
@@ -120,13 +122,14 @@ export default function LoginPage() {
           phone: userPhone,
           first_name: userFirstName,
           last_name: userLastName,
+          gamification_points: userGamificationPoints,
         };
 
         login(userPayload, accessToken, rememberMe);
 
         // Check if there's a redirect parameter (next or redirect)
         const redirectPath = searchParams.get('next') || searchParams.get('redirect');
-        
+
         if (redirectPath) {
           // Redirect to the original page
           router.push(decodeURIComponent(redirectPath));
@@ -141,14 +144,14 @@ export default function LoginPage() {
       }
     } catch (err) {
       const errorMsg = getErrorMessage(err);
-      
+
       // Check if error is about unverified email
-      if (errorMsg.toLowerCase().includes('no se ha verificado') || 
-          errorMsg.toLowerCase().includes('not verified') ||
-          errorMsg.toLowerCase().includes('verificar')) {
+      if (errorMsg.toLowerCase().includes('no se ha verificado') ||
+        errorMsg.toLowerCase().includes('not verified') ||
+        errorMsg.toLowerCase().includes('verificar')) {
         setIsUnverified(true);
       }
-      
+
       setGeneralError(errorMsg);
     } finally {
       setIsLoading(false);
@@ -366,14 +369,14 @@ export default function LoginPage() {
                     </AlertIcon>
                     <AlertTitle>{generalError}</AlertTitle>
                   </Alert>
-                  
+
                   {/* Botón para verificar email si no está verificado */}
                   {isUnverified && (
                     <button
                       type="button"
                       onClick={() => router.push(`/auth/verify-email?email=${encodeURIComponent(formData.email)}`)}
                       className="w-full py-2.5 text-sm font-medium rounded-xl border-2 transition-all duration-300 hover:scale-[1.02] flex items-center justify-center space-x-2"
-                      style={{ 
+                      style={{
                         borderColor: 'transparent',
                         color: '#30CFCF',
                         backgroundColor: 'transparent'

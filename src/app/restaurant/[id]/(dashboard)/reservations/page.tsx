@@ -18,7 +18,7 @@ export default function RestaurantReservationsPage() {
   const params = useParams();
   const restaurantId = Number(params.id);
   const { token } = useAuth();
-  const { reservations, loading, error, cancelReservation } = useRestaurantReservations(restaurantId);
+  const { reservations, loading, error, cancelReservation, refresh } = useRestaurantReservations(restaurantId);
   const [selectedFilter, setSelectedFilter] = useState<BookingFilterType>('active');
 
   // Filter reservations based on selected filter
@@ -146,6 +146,7 @@ export default function RestaurantReservationsPage() {
                 onCancel={async () => {
                   await cancelReservation(reservation);
                 }}
+                onVerifySuccess={refresh}
               />
             ))}
           </div>

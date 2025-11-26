@@ -11,10 +11,13 @@ import SearchBar from '@/components/search/search-bar';
 import LocationFilter from '@/components/filters/location-filter';
 import RatingFilter from '@/components/filters/rating-filter';
 import PriceFilter from '@/components/filters/price-filter';
+import AvailabilityFilter from '@/components/filters/availability-filter';
 import { ActivityListLoading } from '@/components/activities/shared/activity-loading-states';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
-import { SlidersHorizontal, X, MapPin, Star, Navigation, Compass, DollarSign } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, Navigation, Compass, DollarSign, Calendar } from 'lucide-react';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
 const InteractiveSearchMap = dynamic(
@@ -50,6 +53,11 @@ export default function ToursPage() {
     west: number;
   } | null>(null);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  
+  // Estados para disponibilidad
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [availableTourIds, setAvailableTourIds] = useState<Set<number>>(new Set());
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
   
   // Estados para paginación
   const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
@@ -168,6 +176,36 @@ export default function ToursPage() {
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c;
   }
+
+  // Verificar disponibilidad cuando se selecciona una fecha
+  useEffect(() => {
+    if (!selectedDate) {
+      setAvailableTourIds(new Set());
+      return;
+    }
+
+    setCheckingAvailability(true);
+    const dateStr = format(selectedDate, 'yyyy-MM-dd');
+
+    Promise.allSettled(
+      tours.map(async (tour) => {
+        const slots = await establishmentService.getTourAvailability(tour.id, dateStr);
+        return { 
+          id: tour.id, 
+          hasAvailability: Array.isArray(slots) && slots.some(s => s.capacity > 0) 
+        };
+      })
+    ).then(results => {
+      const available = new Set<number>();
+      results.forEach(result => {
+        if (result.status === 'fulfilled' && result.value.hasAvailability) {
+          available.add(result.value.id);
+        }
+      });
+      setAvailableTourIds(available);
+      setCheckingAvailability(false);
+    });
+  }, [selectedDate, tours]);
 
   // Filtrar tours con TODOS los filtros (búsqueda, rating, precio Y ubicación)
   // Los tours ya tienen información de ubicación, no necesitamos cargar agencias
@@ -289,9 +327,20 @@ export default function ToursPage() {
       }
     }
 
+    // Filtro por disponibilidad en fecha seleccionada
+    if (selectedDate && availableTourIds.size > 0) {
+      const beforeAvailability = result.length;
+      result = result.filter((tour) => 
+        availableTourIds.has(tour.id)
+      );
+      if (beforeAvailability !== result.length) {
+        console.log('  Después de disponibilidad:', result.length);
+      }
+    }
+
     console.log('✅ Total filtrado final:', result.length);
     return result;
-  }, [tours, searchQuery, filters, mapBounds, userLocation]);
+  }, [tours, searchQuery, filters, mapBounds, userLocation, selectedDate, availableTourIds]);
 
   // Ya no necesitamos cargar agencias para filtrar - los filtros ahora trabajan directamente sobre tours
 
@@ -327,8 +376,9 @@ export default function ToursPage() {
     if (filters.price.min !== 0 || filters.price.max !== 10000) count++;
     if (mapBounds) count++;
     if (userLocation && !mapBounds) count++; // Solo contar si no hay mapa activo
+    if (selectedDate) count++;
     return count;
-  }, [filters, mapBounds, userLocation]);
+  }, [filters, mapBounds, userLocation, selectedDate]);
 
   const clearAllFilters = () => {
     setSearchQuery('');
@@ -339,6 +389,7 @@ export default function ToursPage() {
     });
     setMapBounds(null);
     setUserLocation(null);
+    setSelectedDate(null);
     setDisplayedCount(PAGE_SIZE);
   };
 
@@ -540,7 +591,7 @@ export default function ToursPage() {
             </div>
 
             {/* Grid de filtros */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               <LocationFilter
                 country={filters.location.country}
                 city={filters.location.city}
@@ -597,6 +648,11 @@ export default function ToursPage() {
                 onClear={() =>
                   setFilters((f) => ({ ...f, price: { min: 0, max: 10000 } }))
                 }
+              />
+              <AvailabilityFilter
+                selectedDate={selectedDate}
+                onDateChange={setSelectedDate}
+                onClear={() => setSelectedDate(null)}
               />
             </div>
           </div>
@@ -680,6 +736,18 @@ export default function ToursPage() {
                   </button>
                 </span>
               )}
+              {selectedDate && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-100 dark:bg-emerald-900 text-emerald-800 dark:text-emerald-200 rounded-full text-sm font-medium">
+                  <Calendar className="w-3 h-3" />
+                  {format(selectedDate, "d 'de' MMMM", { locale: es })}
+                  <button
+                    onClick={() => setSelectedDate(null)}
+                    className="ml-1 hover:text-emerald-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
             </div>
           </div>
         </section>
@@ -706,6 +774,12 @@ export default function ToursPage() {
                   <span className="font-semibold">
                     &quot;{searchQuery}&quot;
                   </span>
+                </p>
+              )}
+              {checkingAvailability && (
+                <p className="text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+                  <Calendar className="w-4 h-4 animate-pulse" />
+                  Verificando disponibilidad...
                 </p>
               )}
             </div>
@@ -907,14 +981,23 @@ export default function ToursPage() {
           ) : (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
               <div className="w-24 h-24 bg-gradient-to-br from-green-500 to-emerald-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
-                <Compass className="w-12 h-12 text-white" />
+                {selectedDate ? (
+                  <Calendar className="w-12 h-12 text-white" />
+                ) : (
+                  <Compass className="w-12 h-12 text-white" />
+                )}
               </div>
               <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-                No encontramos tours
+                {selectedDate 
+                  ? 'No hay disponibilidad para esta fecha'
+                  : 'No encontramos tours'
+                }
               </h3>
               <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
-                Intentá con otros filtros o términos de búsqueda para descubrir
-                más opciones de tours y excursiones
+                {selectedDate
+                  ? `No hay tours con disponibilidad para el ${format(selectedDate, "d 'de' MMMM", { locale: es })}. Intentá con otra fecha u otros filtros.`
+                  : 'Intentá con otros filtros o términos de búsqueda para descubrir más opciones de tours y excursiones'
+                }
               </p>
               <Button
                 onClick={clearAllFilters}

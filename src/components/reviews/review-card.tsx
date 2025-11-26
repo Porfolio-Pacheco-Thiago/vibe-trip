@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Star, ThumbsUp, Trash2, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Star, ThumbsUp, Trash2, ShieldCheck, ChevronLeft, ChevronRight, MessageSquareReply } from 'lucide-react';
 import type { Review } from '@/types/review';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -19,15 +19,19 @@ import { useAuth } from '@/contexts/auth-context';
 import { toast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { buildImageUrl } from '@/lib/api-config';
+import ReviewResponseDialog from './review-response-dialog';
 
 interface ReviewCardProps {
   review: Review;
   onLike?: (reviewId: number) => Promise<void>;
   onUnlike?: (reviewId: number, likeId: number) => Promise<void>;
   onDelete?: (reviewId: number) => Promise<void>;
+  onResponse?: (reviewId: number, responseText: string) => Promise<void>;
   isTour?: boolean;
   entityId: number; // Restaurant or tour ID
   showDeleteButton?: boolean;
+  isEstablishmentOwner?: boolean; // Whether current user owns the establishment
+  establishmentOwnerId?: number; // ID of the establishment owner
 }
 
 const MAX_DESCRIPTION_LENGTH = 300; // Characters to show before truncating
@@ -38,9 +42,12 @@ export default function ReviewCard({
   onLike,
   onUnlike,
   onDelete,
+  onResponse,
   isTour = false,
   entityId,
   showDeleteButton = false,
+  isEstablishmentOwner = false,
+  establishmentOwnerId,
 }: ReviewCardProps) {
   const { user, isLoggedIn } = useAuth();
   const router = useRouter();
@@ -51,16 +58,23 @@ export default function ReviewCard({
   const [isDeleting, setIsDeleting] = useState(false);
   const [showFullDescription, setShowFullDescription] = useState(false);
   const [selectedImageIndex, setSelectedImageIndex] = useState<number | null>(null);
+  const [showResponseDialog, setShowResponseDialog] = useState(false);
 
   // Check if current user is the review owner
   // Note: In real implementation, this should compare user IDs from the API
   // For now, we'll use a simple check - this will need proper user ID comparison when API is integrated
-  const isOwner = user?.email === review.user_email || false; // Temporary: compare by email
-  const canDelete = showDeleteButton && isOwner;
+  const isReviewOwner = user?.email === review.user_email || false; // Temporary: compare by email
+  const canDelete = showDeleteButton && isReviewOwner;
 
-  // Format date
+  // Check if current user can respond (must be establishment owner and no response exists yet)
+  const canRespond = isEstablishmentOwner && !review.response && user?.role === 'company';
+  
+  // Format dates
   const reviewDate = new Date(review.created_at);
   const timeAgo = formatDistanceToNow(reviewDate, { addSuffix: true, locale: es });
+
+  const responseDate = review.response ? new Date(review.response.published_at) : null;
+  const responseTimeAgo = responseDate ? formatDistanceToNow(responseDate, { addSuffix: true, locale: es }) : null;
 
   // Truncate title if needed (shouldn't happen with API, but safety check)
   const displayTitle = review.title.length > MAX_TITLE_LENGTH
@@ -208,6 +222,27 @@ export default function ReviewCard({
     }
   };
 
+  const handleResponseSubmit = async (text: string) => {
+    if (!onResponse) return;
+
+    try {
+      await onResponse(review.id, text);
+      
+      toast({
+        title: 'Respuesta publicada',
+        description: 'Tu respuesta ha sido publicada correctamente',
+        variant: 'default',
+      });
+    } catch (error) {
+      toast({
+        title: 'Error al publicar respuesta',
+        description: error instanceof Error ? error.message : 'No se pudo publicar la respuesta',
+        variant: 'destructive',
+      });
+      throw error; // Re-throw to keep dialog open
+    }
+  };
+
   // Generate star rating display
   const renderStars = () => {
     return Array.from({ length: 5 }, (_, i) => {
@@ -349,8 +384,51 @@ export default function ReviewCard({
               Haz clic para iniciar sesión
             </span>
           )}
+
+          {/* Response Button - Only for establishment owners when no response exists */}
+          {canRespond && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowResponseDialog(true)}
+              className="gap-2 ml-auto"
+            >
+              <MessageSquareReply className="w-4 h-4" />
+              Responder
+            </Button>
+          )}
         </div>
+
+        {/* Owner Response Display */}
+        {review.response && (
+          <div className="mt-4">
+            <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MessageSquareReply className="w-4 h-4 text-primary flex-shrink-0" />
+                  <span className="font-semibold text-sm text-foreground">Respuesta del propietario</span>
+                </div>
+                {responseTimeAgo && (
+                  <span className="text-xs text-muted-foreground whitespace-nowrap">
+                    {responseTimeAgo}
+                  </span>
+                )}
+              </div>
+              <p className="text-sm text-foreground whitespace-pre-wrap leading-relaxed pl-6">
+                {review.response.text}
+              </p>
+            </div>
+          </div>
+        )}
       </CardContent>
+
+      {/* Response Dialog */}
+      <ReviewResponseDialog
+        open={showResponseDialog}
+        onOpenChange={setShowResponseDialog}
+        onSubmit={handleResponseSubmit}
+        reviewTitle={review.title}
+      />
 
       {/* Image Lightbox Modal */}
       <Dialog open={selectedImageIndex !== null} onOpenChange={(open) => !open && handleCloseLightbox()}>

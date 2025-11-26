@@ -9,10 +9,13 @@ import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
 import LocationFilter from '@/components/filters/location-filter';
 import RatingFilter from '@/components/filters/rating-filter';
+import AvailabilityFilter from '@/components/filters/availability-filter';
 import { ActivityListLoading } from '@/components/activities/shared/activity-loading-states';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
-import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Navigation, UtensilsCrossed } from 'lucide-react';
+import { SlidersHorizontal, X, MapPin, Star, TrendingUp, Navigation, UtensilsCrossed, Calendar } from 'lucide-react';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
 
 // Importar el mapa de forma dinámica para evitar problemas con SSR
 const InteractiveSearchMap = dynamic(
@@ -36,6 +39,11 @@ export default function RestaurantsPage() {
     location: { country: '', city: '', neighborhood: '' },
     rating: { min: 1, max: 5 },
   });
+  
+  // Estados para filtro de disponibilidad
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+  const [availableRestaurantIds, setAvailableRestaurantIds] = useState<Set<number>>(new Set());
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
   
   // Estados para mapa y geolocalización
   const [showMap, setShowMap] = useState(false);
@@ -176,6 +184,36 @@ export default function RestaurantsPage() {
     return R * c;
   }
 
+  // Verificar disponibilidad cuando se selecciona una fecha
+  useEffect(() => {
+    if (!selectedDate) {
+      setAvailableRestaurantIds(new Set());
+      return;
+    }
+
+    setCheckingAvailability(true);
+    const dateStr = format(selectedDate, 'yyyy-MM-dd');
+
+    Promise.allSettled(
+      restaurants.map(async (restaurant) => {
+        const slots = await establishmentService.getRestaurantAvailability(restaurant.id, dateStr);
+        return { 
+          id: restaurant.id, 
+          hasAvailability: Array.isArray(slots) && slots.some(s => s.capacity > 0) 
+        };
+      })
+    ).then(results => {
+      const available = new Set<number>();
+      results.forEach(result => {
+        if (result.status === 'fulfilled' && result.value.hasAvailability) {
+          available.add(result.value.id);
+        }
+      });
+      setAvailableRestaurantIds(available);
+      setCheckingAvailability(false);
+    });
+  }, [selectedDate, restaurants]);
+
   // Filtrar restaurantes
   const filteredRestaurants = useMemo(() => {
     let result = [...restaurants];
@@ -245,8 +283,15 @@ export default function RestaurantsPage() {
       });
     }
 
+    // Filtro por disponibilidad en fecha seleccionada
+    if (selectedDate && availableRestaurantIds.size > 0) {
+      result = result.filter((restaurant) => 
+        availableRestaurantIds.has(restaurant.id)
+      );
+    }
+
     return result;
-  }, [restaurants, searchQuery, filters, mapBounds, userLocation]);
+  }, [restaurants, searchQuery, filters, mapBounds, userLocation, selectedDate, availableRestaurantIds]);
 
   // Restaurantes paginados
   const paginatedRestaurants = useMemo(() => {
@@ -280,6 +325,7 @@ export default function RestaurantsPage() {
     if (filters.rating.min !== 1 || filters.rating.max !== 5) count++;
     if (mapBounds) count++;
     if (userLocation && !mapBounds) count++; // Solo contar si no hay mapa activo
+    if (selectedDate) count++;
     return count;
   }, [filters, mapBounds, userLocation]);
 
@@ -472,7 +518,7 @@ export default function RestaurantsPage() {
             </div>
 
             {/* Grid de filtros */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               <LocationFilter
                 country={filters.location.country}
                 city={filters.location.city}
@@ -516,6 +562,11 @@ export default function RestaurantsPage() {
                 onClear={() =>
                   setFilters((f) => ({ ...f, rating: { min: 1, max: 5 } }))
                 }
+              />
+              <AvailabilityFilter
+                selectedDate={selectedDate}
+                onDateChange={setSelectedDate}
+                onClear={() => setSelectedDate(null)}
               />
             </div>
           </div>
@@ -602,6 +653,18 @@ export default function RestaurantsPage() {
                   </button>
                 </span>
               )}
+              {selectedDate && (
+                <span className="inline-flex items-center gap-1 px-3 py-1 bg-teal-100 dark:bg-teal-900 text-teal-800 dark:text-teal-200 rounded-full text-sm font-medium">
+                  <Calendar className="w-3 h-3" />
+                  {format(selectedDate, "d 'de' MMMM", { locale: es })}
+                  <button
+                    onClick={() => setSelectedDate(null)}
+                    className="ml-1 hover:text-teal-600"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </span>
+              )}
             </div>
           </div>
         </section>
@@ -628,6 +691,12 @@ export default function RestaurantsPage() {
                   <span className="font-semibold">
                     &quot;{searchQuery}&quot;
                   </span>
+                </p>
+              )}
+              {checkingAvailability && (
+                <p className="text-teal-600 dark:text-teal-400 flex items-center gap-2">
+                  <Calendar className="w-4 h-4 animate-pulse" />
+                  Verificando disponibilidad...
                 </p>
               )}
             </div>
@@ -833,14 +902,23 @@ export default function RestaurantsPage() {
           ) : (
             <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-orange-50 to-red-50 dark:from-orange-950/20 dark:to-red-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
               <div className="w-24 h-24 bg-gradient-to-br from-orange-500 to-red-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
-                <UtensilsCrossed className="w-12 h-12 text-white" />
+                {selectedDate ? (
+                  <Calendar className="w-12 h-12 text-white" />
+                ) : (
+                  <UtensilsCrossed className="w-12 h-12 text-white" />
+                )}
               </div>
               <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-                No encontramos restaurantes
+                {selectedDate 
+                  ? 'No hay disponibilidad para esta fecha'
+                  : 'No encontramos restaurantes'
+                }
               </h3>
               <p className="text-gray-600 dark:text-gray-400 mb-6 text-center max-w-md">
-                Intentá con otros filtros o términos de búsqueda para descubrir
-                más opciones gastronómicas
+                {selectedDate
+                  ? `No hay restaurantes con disponibilidad para el ${format(selectedDate, "d 'de' MMMM", { locale: es })}. Intentá con otra fecha u otros filtros.`
+                  : 'Intentá con otros filtros o términos de búsqueda para descubrir más opciones gastronómicas'
+                }
               </p>
               <Button
                 onClick={clearAllFilters}

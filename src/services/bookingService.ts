@@ -35,23 +35,29 @@ export interface RestaurantReservationRequest {
   email: string;
   phone: string;
   special_requests?: string;
+  gamification_points_used?: number;
 }
 
 export interface RestaurantReservationResponse {
-  id: number;
-  user_id: number;
-  restaurant_id: number;
-  reservation_date: string;
-  reservation_time: string;
-  attendees: number;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string;
+  id?: number;
+  user_id?: number;
+  restaurant_id?: number;
+  reservation_date?: string;
+  reservation_time?: string;
+  attendees?: number;
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  phone?: string;
   special_requests?: string;
   reservation_code?: string; // 4-letter reservation code
   created_at?: string;
   status?: string;
+  // Campos de la respuesta real del backend
+  message?: string;
+  reservation_id?: number;
+  verification_code?: string;
+  total_price?: number;
 }
 
 export interface TourReservationRequest {
@@ -64,23 +70,29 @@ export interface TourReservationRequest {
   email: string;
   phone: string;
   special_requests?: string;
+  gamification_points_used?: number;
 }
 
 export interface TourReservationResponse {
-  id: number;
-  user_id: number;
-  tour_id: number;
-  reservation_date: string;
-  reservation_time: string;
-  attendees: number;
-  first_name: string;
-  last_name: string;
-  email: string;
-  phone: string;
+  id?: number;
+  user_id?: number;
+  tour_id?: number;
+  reservation_date?: string;
+  reservation_time?: string;
+  attendees?: number;
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  phone?: string;
   special_requests?: string;
   reservation_code?: string; // 4-letter reservation code
   created_at?: string;
   status?: string;
+  // Campos de la respuesta real del backend
+  message?: string;
+  reservation_id?: number;
+  verification_code?: string;
+  total_price?: number;
 }
 
 // Helper function to get authentication token from localStorage or cookies
@@ -107,15 +119,15 @@ export const bookingService = {
   getBookingType: (searchParams: URLSearchParams): { type: BookingType; id: number } | null => {
     const restaurantId = searchParams.get('restaurantId');
     const tourId = searchParams.get('tourId');
-    
+
     if (restaurantId) {
       return { type: 'restaurant', id: parseInt(restaurantId) };
     }
-    
+
     if (tourId) {
       return { type: 'tour', id: parseInt(tourId) };
     }
-    
+
     return null;
   },
 
@@ -189,9 +201,9 @@ export const bookingService = {
   // Procesar los slots de tiempo para mostrar en la UI
   processTimeSlots: (availabilityResponse: AvailabilityResponse): ProcessedTimeSlot[] => {
     const slots: ProcessedTimeSlot[] = [];
-    
+
     console.log('[processTimeSlots] 📊 Procesando respuesta:', availabilityResponse);
-    
+
     // Verificar si la respuesta es directamente un array de TimeSlot
     if (Array.isArray(availabilityResponse)) {
       // Respuesta directa del endpoint /availability/slots con fecha
@@ -217,10 +229,10 @@ export const bookingService = {
         });
       } else {
         // Si slots es un objeto con días de la semana (DaySlots)
-        const today = new Date().toLocaleDateString('en-CA', { 
-          weekday: 'long' 
+        const today = new Date().toLocaleDateString('en-CA', {
+          weekday: 'long'
         }).toLowerCase();
-        
+
         const todaySlots = availabilityResponse.slots[today];
         if (Array.isArray(todaySlots)) {
           todaySlots.forEach((slot: string | TimeSlot) => {
@@ -245,7 +257,7 @@ export const bookingService = {
         }
       }
     }
-    
+
     console.log('[processTimeSlots] ✅ Slots procesados:', slots);
     return slots.sort((a, b) => a.time.localeCompare(b.time));
   },
@@ -263,7 +275,7 @@ export const bookingService = {
       if (!token) {
         throw new Error('No se encontró token de autenticación. Por favor, inicia sesión.');
       }
-      
+
       const response = await fetch(
         buildApiUrl('/restaurants/reservations'),
         {
@@ -287,7 +299,7 @@ export const bookingService = {
           const textError = await response.text();
           console.error('[createRestaurantReservation] ❌ Error text:', textError);
         }
-        
+
         throw new Error(
           errorData?.detail || errorData?.message || `Error al crear reserva: ${response.status} ${response.statusText}`
         );
@@ -295,7 +307,7 @@ export const bookingService = {
 
       const reservation = await response.json();
       console.log('[createRestaurantReservation] ✅ Reserva creada:', reservation);
-      
+
       return reservation;
     } catch (error) {
       console.error('[createRestaurantReservation] ❌ Error completo:', error);
@@ -319,7 +331,7 @@ export const bookingService = {
       if (!token) {
         throw new Error('No se encontró token de autenticación. Por favor, inicia sesión.');
       }
-      
+
       const response = await fetch(
         buildApiUrl('/tours/reservations'),
         {
@@ -343,7 +355,7 @@ export const bookingService = {
           const textError = await response.text();
           console.error('[createTourReservation] ❌ Error text:', textError);
         }
-        
+
         throw new Error(
           errorData?.detail || errorData?.message || `Error al crear reserva de tour: ${response.status} ${response.statusText}`
         );
@@ -351,7 +363,7 @@ export const bookingService = {
 
       const reservation = await response.json();
       console.log('[createTourReservation] ✅ Reserva de tour creada:', reservation);
-      
+
       return reservation;
     } catch (error) {
       console.error('[createTourReservation] ❌ Error completo:', error);
@@ -378,7 +390,7 @@ export const bookingService = {
     } catch (error) {
       console.warn(`No images found for ${type} ${id}:`, error);
     }
-    
+
     return null;
   },
 
@@ -404,10 +416,10 @@ export const bookingService = {
     // Obtener el nombre del día en inglés (lowercase)
     const dayNames = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
     const dayName = dayNames[date.getDay()];
-    
+
     // Verificar si existe configuración para ese día
     const daySchedule = openingHours[dayName];
-    
+
     // Si no hay horario definido para ese día, está cerrado
     return daySchedule !== undefined && daySchedule !== null;
   },
