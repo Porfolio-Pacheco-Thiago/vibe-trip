@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { Utensils, Plane, MapPin, Star, TrendingUp, Search, ChevronRight, Award, Clock, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import TrendingCarousel from '@/components/activities/trending-carousel';
 
 interface RestaurantWithImages extends RestaurantOut {
   imageUrl?: string;
@@ -531,7 +532,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* RESTAURANTES Y TOURS DESTACADOS */}
+      {/* TRENDING - US-08: Ver restaurantes/tours más populares */}
       <section className="py-20 bg-gradient-to-b from-white via-gray-50/50 to-white dark:from-gray-950 dark:via-gray-900/50 dark:to-gray-950">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
@@ -545,230 +546,53 @@ export default function HomePage() {
               </h2>
             </div>
             <p className="text-xl text-gray-600 dark:text-gray-300">
-              Las experiencias favoritas de nuestros usuarios
+              Top 3 experiencias basadas en valoraciones verificadas
             </p>
           </div>
 
-          {loadingData ? (
-            <CenteredLoading size="lg" showText={false} />
-          ) : (
-            <div className="space-y-16">
-              {/* Restaurantes Destacados */}
-              {restaurants.length > 0 && (
-                <div>
-                  <div className="flex items-center gap-3 mb-8">
-                    <Utensils className="w-8 h-8 text-orange-500" />
-                    <h3 className="text-3xl font-bold text-gray-900 dark:text-white">
-                      Restaurantes Destacados
-                    </h3>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {restaurants.slice(0, 3).map((restaurant) => (
-                      <Link
-                        key={restaurant.id}
-                        href={`/restaurant/${restaurant.id}`}
-                        className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-500 hover:-translate-y-3 overflow-hidden border border-gray-100 dark:border-gray-700"
-                      >
-                        {/* Image Container with Overlay */}
-                        <div className="aspect-[4/3] relative overflow-hidden bg-gradient-to-br from-orange-100 to-red-100 dark:from-orange-900/20 dark:to-red-900/20">
-                          {restaurant.imageUrl ? (
-                            <>
-                              <Image
-                                src={restaurant.imageUrl}
-                                alt={restaurant.title}
-                                fill
-                                className="object-cover group-hover:scale-110 transition-transform duration-700"
-                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                              />
-                              {/* Gradient Overlay */}
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-300" />
-                            </>
-                          ) : (
-                            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-orange-500/10 to-red-500/10">
-                              <Utensils className="w-24 h-24 text-orange-300 dark:text-orange-700" />
-                            </div>
-                          )}
-                          
-                          {/* Floating Badge */}
-                          {restaurant.review_score && (
-                            <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm rounded-full px-3 py-1.5 shadow-lg flex items-center gap-1.5">
-                              <Star className="w-4 h-4 fill-yellow-500 text-yellow-500" />
-                              <span className="font-bold text-sm text-gray-900 dark:text-white">
-                                {restaurant.review_score.toFixed(1)}
-                              </span>
-                            </div>
-                          )}
-                          
-                          {/* Category Badge */}
-                          <div className="absolute top-4 left-4">
-                            <Badge className="bg-orange-500 hover:bg-orange-600 text-white border-0 shadow-lg">
-                              <Utensils className="w-3 h-3 mr-1" />
-                              Restaurante
-                            </Badge>
-                          </div>
-                        </div>
-
-                        {/* Content */}
-                        <div className="p-6">
-                          <h4 className="text-2xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-orange-500 transition-colors line-clamp-1">
-                            {restaurant.title}
-                          </h4>
-                          <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2 leading-relaxed">
-                            {restaurant.description || 'Descubre una experiencia gastronómica única con los mejores sabores de la región.'}
-                          </p>
-                          
-                          {/* Info Row */}
-                          <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-700">
-                            <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                              <MapPin className="w-4 h-4 text-orange-500" />
-                              <span className="font-medium">{restaurant.locality || 'Buenos Aires'}</span>
-                            </div>
-                            {restaurant.capacity && (
-                              <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
-                                <Users className="w-4 h-4" />
-                                <span>{restaurant.capacity} pax</span>
-                              </div>
-                            )}
-                          </div>
-                          
-                          {/* CTA */}
-                          <div className="mt-4 flex items-center text-orange-500 font-semibold text-sm group-hover:gap-2 transition-all">
-                            Ver detalles
-                            <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                          </div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                  <div className="text-center mt-8">
-                    <Link href="/restaurant">
-                      <Button 
-                        size="lg" 
-                        className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold px-8"
-                      >
-                        Ver todos los restaurantes
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              )}
-
-              {/* Tours Destacados */}
-              {tours.length > 0 && (
-                <div>
-                  <div className="flex items-center gap-3 mb-8">
-                    <Plane className="w-8 h-8 text-green-500" />
-                    <h3 className="text-3xl font-bold text-gray-900 dark:text-white">
-                      Tours & Excursiones
-                    </h3>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                    {tours.slice(0, 3).map((tour) => (
-                      <Link
-                        key={tour.id}
-                        href={`/tour/${tour.id}`}
-                        className="group relative bg-white dark:bg-gray-800 rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-500 hover:-translate-y-3 overflow-hidden border border-gray-100 dark:border-gray-700"
-                      >
-                        {/* Image Container with Overlay */}
-                        <div className="aspect-[4/3] relative overflow-hidden bg-gradient-to-br from-green-100 to-emerald-100 dark:from-green-900/20 dark:to-emerald-900/20">
-                          {tour.imageUrl ? (
-                            <>
-                              <Image
-                                src={tour.imageUrl}
-                                alt={tour.title}
-                                fill
-                                className="object-cover group-hover:scale-110 transition-transform duration-700"
-                                sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                              />
-                              {/* Gradient Overlay */}
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent opacity-60 group-hover:opacity-40 transition-opacity duration-300" />
-                            </>
-                          ) : (
-                            <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-green-500/10 to-emerald-500/10">
-                              <Plane className="w-24 h-24 text-green-300 dark:text-green-700" />
-                            </div>
-                          )}
-                          
-                          {/* Price Badge */}
-                          {tour.price && (
-                            <div className="absolute top-4 right-4 bg-white/95 dark:bg-gray-900/95 backdrop-blur-sm rounded-full px-4 py-2 shadow-lg">
-                              <span className="font-bold text-lg text-green-600 dark:text-green-400">
-                                ${tour.price}
-                              </span>
-                            </div>
-                          )}
-                          
-                          {/* Category Badge */}
-                          <div className="absolute top-4 left-4">
-                            <Badge className="bg-green-500 hover:bg-green-600 text-white border-0 shadow-lg">
-                              <Plane className="w-3 h-3 mr-1" />
-                              Tour
-                            </Badge>
-                          </div>
-                        </div>
-
-                        {/* Content */}
-                        <div className="p-6">
-                          <h4 className="text-2xl font-bold text-gray-900 dark:text-white mb-3 group-hover:text-green-500 transition-colors line-clamp-1">
-                            {tour.title}
-                          </h4>
-                          <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2 leading-relaxed">
-                            {tour.description || 'Vive una aventura inolvidable explorando los destinos más fascinantes.'}
-                          </p>
-                          
-                          {/* Info Row */}
-                          <div className="flex items-center justify-between pt-4 border-t border-gray-100 dark:border-gray-700">
-                            <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                              <MapPin className="w-4 h-4 text-green-500" />
-                              <span className="font-medium">{tour.locality || tour.country || 'Argentina'}</span>
-                            </div>
-                            {tour.duration && (
-                              <div className="flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
-                                <Clock className="w-4 h-4" />
-                                <span>{tour.duration}h</span>
-                              </div>
-                            )}
-                          </div>
-                          
-                          {/* CTA */}
-                          <div className="mt-4 flex items-center text-green-500 font-semibold text-sm group-hover:gap-2 transition-all">
-                            Ver detalles
-                            <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                          </div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                  <div className="text-center mt-12">
-                    <Link href="/tour">
-                      <Button 
-                        size="lg" 
-                        className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white font-bold px-10 py-6 text-lg rounded-full shadow-xl hover:shadow-2xl transition-all duration-300 hover:scale-105"
-                      >
-                        Ver todos los tours
-                        <ChevronRight className="w-5 h-5 ml-2" />
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              )}
-
-              {/* Empty State */}
-              {restaurants.length === 0 && tours.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-20 bg-gradient-to-br from-cyan-50 to-teal-50 dark:from-cyan-950/20 dark:to-teal-950/20 rounded-3xl border border-gray-200 dark:border-gray-700">
-                  <div className="w-24 h-24 bg-gradient-to-br from-cyan-500 to-teal-500 rounded-full flex items-center justify-center mb-6 shadow-xl">
-                    <Search className="w-12 h-12 text-white" />
-                  </div>
-                  <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-3">
-                    No hay contenido disponible
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400 mb-8 text-center max-w-md">
-                    Estamos trabajando para traerte las mejores experiencias. Vuelve pronto para descubrir restaurantes y tours increíbles.
-                  </p>
-                </div>
-              )}
+          <div className="space-y-16">
+            {/* Top 3 Restaurantes Trending */}
+            <div>
+              <div className="flex items-center gap-3 mb-8">
+                <Utensils className="w-8 h-8 text-orange-500" />
+                <h3 className="text-3xl font-bold text-gray-900 dark:text-white">
+                  Top 3 Restaurantes
+                </h3>
+              </div>
+              <TrendingCarousel type="restaurants" token={''} />
+              <div className="text-center mt-8">
+                <Link href="/restaurant">
+                  <Button 
+                    size="lg" 
+                    className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold px-8"
+                  >
+                    Ver todos los restaurantes
+                  </Button>
+                </Link>
+              </div>
             </div>
-          )}
+
+            {/* Top 3 Tours Trending */}
+            <div>
+              <div className="flex items-center gap-3 mb-8">
+                <Plane className="w-8 h-8 text-green-500" />
+                <h3 className="text-3xl font-bold text-gray-900 dark:text-white">
+                  Top 3 Tours
+                </h3>
+              </div>
+              <TrendingCarousel type="tours" token={''} />
+              <div className="text-center mt-8">
+                <Link href="/tour">
+                  <Button 
+                    size="lg" 
+                    className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white font-bold px-8"
+                  >
+                    Ver todos los tours
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

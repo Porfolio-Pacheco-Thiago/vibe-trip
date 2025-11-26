@@ -53,6 +53,10 @@ export interface RestaurantOut {
   social_networks?: string[];
   website?: string;
   review_score?: number;
+  verified_score?: number | null; // Average rating from verified reviews only
+  total_score?: number | null;
+  verified_reviews_count: number; // Total number of verified reviews (default: 0)
+  unverified_reviews_count: number; // Total number of unverified reviews (default: 0)
   menu_pdf_url?: string;
   menu_pdf_filename?: string;
   menu_pdf_size?: number;
@@ -123,6 +127,10 @@ export interface TourOut {
   capacity: number;
   price: string;
   score?: number | null;
+  verified_score?: number | null; // Average rating from verified reviews only
+  total_score?: number | null;
+  verified_reviews_count: number; // Total number of verified reviews (default: 0)
+  unverified_reviews_count: number; // Total number of unverified reviews (default: 0)
   country: string;
   locality: string;
   place_id: string;
