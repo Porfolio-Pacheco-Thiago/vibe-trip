@@ -82,6 +82,8 @@ interface EstablishmentData {
   type: 'restaurant' | 'tours_agency';
   reservations: ReservationType[];
   avgRating: number;
+  verifiedAvgRating: number;
+  unverifiedAvgRating: number;
   totalReviews: number;
 }
 
@@ -145,11 +147,9 @@ export default function CompanyStatisticsPage() {
 
         // Fetch data for each establishment in parallel
         const restaurantDataPromises = restaurants.map(async (restaurant: RestaurantOut) => {
-          const [reservations, reviewsData] = await Promise.all([
+          const [reservations, reviewSummary] = await Promise.all([
             reservationService.getRestaurantReservations(restaurant.id, token).catch(() => []),
-            reviewService
-              .getRestaurantReviews(restaurant.id, { page_size: 200 }, token)
-              .catch(() => null),
+            reviewService.getRestaurantReviewsSummary(restaurant.id).catch(() => null),
           ]);
 
           return {
@@ -157,19 +157,17 @@ export default function CompanyStatisticsPage() {
             name: restaurant.title,
             type: 'restaurant' as const,
             reservations,
-            avgRating: reviewsData?.summary?.average_rating || 0,
-            verifiedAvgRating: reviewsData?.summary?.verified_average_rating || 0,
-            unverifiedAvgRating: reviewsData?.summary?.unverified_average_rating || 0,
-            totalReviews: reviewsData?.summary?.total_reviews || 0,
+            avgRating: reviewSummary?.average_rating || 0,
+            verifiedAvgRating: reviewSummary?.verified_average_rating || 0,
+            unverifiedAvgRating: reviewSummary?.unverified_average_rating || 0,
+            totalReviews: reviewSummary?.total_reviews || 0,
           };
         });
 
         const agencyDataPromises = agencies.map(async (agency: ToursAgencyOut) => {
-          const [toursData, reviewsData] = await Promise.all([
+          const [toursData, reviewSummary] = await Promise.all([
             establishmentService.getAgencyTours(agency.id).catch(() => []),
-            reviewService
-              .getTourReviews(agency.id, { page_size: 200 }, token)
-              .catch(() => null),
+            reviewService.getTourReviewsSummary(agency.id).catch(() => null),
           ]);
 
           // Aggregate reservations from all tours
@@ -184,10 +182,10 @@ export default function CompanyStatisticsPage() {
             name: agency.title,
             type: 'tours_agency' as const,
             reservations: allReservations.flat(),
-            avgRating: reviewsData?.summary?.average_rating || 0,
-            verifiedAvgRating: reviewsData?.summary?.verified_average_rating || 0,
-            unverifiedAvgRating: reviewsData?.summary?.unverified_average_rating || 0,
-            totalReviews: reviewsData?.summary?.total_reviews || 0,
+            avgRating: reviewSummary?.average_rating || 0,
+            verifiedAvgRating: reviewSummary?.verified_average_rating || 0,
+            unverifiedAvgRating: reviewSummary?.unverified_average_rating || 0,
+            totalReviews: reviewSummary?.total_reviews || 0,
           };
         });
 
@@ -515,35 +513,41 @@ export default function CompanyStatisticsPage() {
         {
           name: 'Verificadas',
           type: 'bar',
-          data: data.map((d) => d.avgRating),
+          data: data.map((d) => d.avgRating || 0),
           itemStyle: {
-            color: '#10b981',
+            color: '#eab308',
             borderRadius: [0, 8, 8, 0],
           },
           emphasis: {
             itemStyle: {
               shadowBlur: 10,
-              shadowColor: 'rgba(16, 185, 129, 0.5)',
+              shadowColor: 'rgba(234, 179, 8, 0.5)',
             },
           },
           label: {
             show: true,
             position: 'right',
-            formatter: (params: any) => `${params.value.toFixed(2)}`,
+            formatter: (params: any) => params.value > 0 ? `⭐ ${params.value.toFixed(2)}` : '',
           },
         },
         {
           name: 'No Verificadas',
           type: 'bar',
-          data: data.map(() => 0),
+          data: data.map((d) => d.unverifiedAvgRating || 0),
           itemStyle: {
-            color: '#f59e0b',
+            color: '#9ca3af',
             borderRadius: [0, 8, 8, 0],
+          },
+          emphasis: {
+            itemStyle: {
+              shadowBlur: 10,
+              shadowColor: 'rgba(156, 163, 175, 0.5)',
+            },
           },
           label: {
             show: true,
             position: 'right',
-            formatter: (params: any) => `${params.value.toFixed(2)}`,
+            formatter: (params: any) => params.value > 0 ? `${params.value.toFixed(2)}` : '',
           },
         },
       ],
@@ -893,12 +897,14 @@ export default function CompanyStatisticsPage() {
                 value={(meanRating || 0).toFixed(2)}
                 subtitle="Solo reseñas verificadas"
                 icon={Star}
+                iconColor="text-yellow-400 fill-yellow-400"
               />
               <MetricCardWithTrend
                 title="Rating Promedio (No Verificadas)"
                 value={(unverifiedMeanRating || 0).toFixed(2)}
                 subtitle="Solo reseñas no verificadas"
                 icon={Star}
+                iconColor="text-gray-400 fill-gray-400"
               />
             </div>
 
@@ -1123,9 +1129,30 @@ export default function CompanyStatisticsPage() {
                           </div>
                           <div className="flex items-center justify-between text-sm">
                             <span className="text-muted-foreground">Rating</span>
-                            <span className="font-semibold">
-                              ⭐ {est.avgRating && est.avgRating > 0 ? est.avgRating.toFixed(2) : 'N/A'}
-                            </span>
+                            <div className="flex flex-col items-end gap-0.5">
+                              {/* Verified Rating - Gold Star */}
+                              {est.verifiedAvgRating > 0 && (
+                                <div className="flex items-center gap-1">
+                                  <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
+                                  <span className="font-semibold text-sm">
+                                    {est.verifiedAvgRating.toFixed(2)}
+                                  </span>
+                                </div>
+                              )}
+                              {/* Unverified Rating - Gray Star */}
+                              {est.unverifiedAvgRating > 0 && (
+                                <div className="flex items-center gap-1 opacity-60">
+                                  <Star className="h-3 w-3 fill-gray-400 text-gray-400" />
+                                  <span className="font-medium text-xs">
+                                    {est.unverifiedAvgRating.toFixed(2)}
+                                  </span>
+                                </div>
+                              )}
+                              {/* Fallback if no ratings */}
+                              {est.verifiedAvgRating === 0 && est.unverifiedAvgRating === 0 && (
+                                <span className="font-semibold text-sm text-muted-foreground">N/A</span>
+                              )}
+                            </div>
                           </div>
                         </CardContent>
                       </Card>

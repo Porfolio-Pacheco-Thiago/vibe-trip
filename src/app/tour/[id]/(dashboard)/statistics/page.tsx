@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import type { EChartsOption } from 'echarts';
-import { Calendar, TrendingUp, Users, Star, Percent, Clock, DollarSign } from 'lucide-react';
+import { Calendar, TrendingUp, Users, Star, Percent, Clock, DollarSign, Gauge } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
 
 import { RouteGuard } from '@/components/auth/route-guard';
@@ -81,16 +81,14 @@ export default function TourStatisticsPage() {
         setLoading(true);
         setError(null);
 
-        const [reservationsResponse, reviewsResponse, tourInfo] = await Promise.all([
+        const [reservationsResponse, reviewSummary, tourInfo] = await Promise.all([
           reservationService.getTourReservations(tourId, token).catch(() => []),
-          reviewService
-            .getTourReviews(tourId, { page_size: 200 }, token)
-            .catch(() => null),
+          reviewService.getTourReviewsSummary(tourId).catch(() => null),
           tourService.getTourById(tourId).catch(() => null),
         ]);
 
         setAllReservations(reservationsResponse);
-        setReviews(reviewsResponse?.summary ?? null);
+        setReviews(reviewSummary ?? null);
         setTour(tourInfo);
       } catch (err) {
         console.error('Error loading tour stats', err);
@@ -707,7 +705,7 @@ export default function TourStatisticsPage() {
                   if (!reviews?.rating_distribution) return;
                   const data = [5, 4, 3, 2, 1].map((rating) => ({
                     Estrellas: rating,
-                    Cantidad: reviews.rating_distribution[rating] || 0,
+                    Cantidad: reviews.rating_distribution?.[rating] || 0,
                   }));
                   exportToCSV(data, 'distribucion_rating');
                 }}

@@ -9,6 +9,7 @@ interface MetricCardWithTrendProps {
   value: string | number;
   subtitle?: string;
   icon?: LucideIcon;
+  iconColor?: string; // Custom icon color (e.g., 'text-yellow-400' for gold, 'text-gray-400' for gray)
   trend?: {
     value: number; // Percentage change
     label?: string;
@@ -22,6 +23,7 @@ export function MetricCardWithTrend({
   value,
   subtitle,
   icon,
+  iconColor = 'text-muted-foreground',
   trend,
   className,
 }: MetricCardWithTrendProps) {
@@ -51,7 +53,7 @@ export function MetricCardWithTrend({
     <Card className={className}>
       <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
         <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
+        {Icon && <Icon className={`h-4 w-4 ${iconColor}`} />}
       </CardHeader>
       <CardContent>
         <div className="text-2xl font-bold">{value}</div>

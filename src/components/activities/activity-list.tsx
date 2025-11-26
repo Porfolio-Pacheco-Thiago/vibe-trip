@@ -157,11 +157,42 @@ export default function ActivityList({
                   </div>
                   <div className="flex items-center justify-between mt-4">
                     <div className="flex items-center gap-4">
-                      <div className="flex items-center gap-1">
-                        <span className="font-semibold text-foreground">
-                          {activity.rating}
-                        </span>
-                        <span className="text-secondary">★</span>
+                      <div className="flex flex-col gap-1">
+                        {/* Verified Rating - Gold Stars (Prominent) */}
+                        {activity.verifiedRating !== undefined && activity.verifiedRating > 0 && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-foreground text-base">
+                              {activity.verifiedRating}
+                            </span>
+                            <span className="text-yellow-400 text-lg">★</span>
+                            {activity.verifiedReviewsCount !== undefined && activity.verifiedReviewsCount > 0 && (
+                              <span className="text-xs text-muted-foreground">({activity.verifiedReviewsCount})</span>
+                            )}
+                          </div>
+                        )}
+                        {/* Unverified Rating - Silver Stars (Smaller) */}
+                        {activity.unverifiedRating !== undefined && activity.unverifiedRating > 0 && (
+                          <div className="flex items-center gap-1 opacity-60">
+                            <span className="font-medium text-foreground text-xs">
+                              {activity.unverifiedRating}
+                            </span>
+                            <span className="text-gray-400 text-xs">★</span>
+                            {activity.unverifiedReviewsCount !== undefined && activity.unverifiedReviewsCount > 0 && (
+                              <span className="text-[10px] text-muted-foreground">({activity.unverifiedReviewsCount})</span>
+                            )}
+                          </div>
+                        )}
+                        {/* Fallback to old rating display if no verified/unverified data */}
+                        {(activity.verifiedRating === undefined || activity.verifiedRating === 0) && 
+                         (activity.unverifiedRating === undefined || activity.unverifiedRating === 0) && 
+                         activity.rating > 0 && (
+                          <div className="flex items-center gap-1">
+                            <span className="font-semibold text-foreground">
+                              {activity.rating}
+                            </span>
+                            <span className="text-secondary">★</span>
+                          </div>
+                        )}
                       </div>
                       {activity.price > 0 && (
                         <div className="font-bold text-primary">
