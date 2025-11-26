@@ -827,9 +827,8 @@ export default function CompanyStatisticsPage() {
         animationDuration: 1000,
       };
     } else {
-      // Modo establecimientos: líneas por establecimiento
+      // Modo establecimientos: barras apiladas por establecimiento
       const dayCountsByEst: Record<string, Record<number, number>> = {};
-      const totalByDay: Record<number, number> = {};
       
       filteredEstablishments.forEach((est) => {
         const estReservations = filterByDateRange(est.reservations, dateRange);
@@ -840,61 +839,48 @@ export default function CompanyStatisticsPage() {
             const date = new Date(`${res.reservation_date}T00:00:00`);
             const dayOfWeek = date.getDay();
             dayCountsByEst[est.name][dayOfWeek] = (dayCountsByEst[est.name][dayOfWeek] || 0) + 1;
-            totalByDay[dayOfWeek] = (totalByDay[dayOfWeek] || 0) + 1;
           }
         });
       });
-      
-      const generalSeries = {
-        name: 'General (Confirmadas)',
-        type: 'line' as const,
-        smooth: true,
-        data: dayIndices.map(i => totalByDay[i] || 0),
-        itemStyle: { color: '#8b5cf6' },
-        lineStyle: { width: 3 },
-        areaStyle: {
-          color: {
-            type: 'linear' as const,
-            x: 0, y: 0, x2: 0, y2: 1,
-            colorStops: [
-              { offset: 0, color: 'rgba(139, 92, 246, 0.3)' },
-              { offset: 1, color: 'rgba(139, 92, 246, 0.05)' },
-            ],
-          },
-        },
-        emphasis: { focus: 'series' as 'series' },
-        z: 10,
-      };
 
       const establishmentSeries = filteredEstablishments.map((est) => {
-        const baseColor = getEstablishmentColor(est.id);
-        const rgbaColor = baseColor.startsWith('#') ? `${baseColor}cc` : baseColor;
-        
         return {
           name: est.name,
-          type: 'line' as const,
-          smooth: true,
+          type: 'bar' as const,
+          stack: 'total',
           data: dayIndices.map(i => dayCountsByEst[est.name][i] || 0),
-          itemStyle: { color: rgbaColor },
-          lineStyle: { width: 2, opacity: 0.8 },
-          emphasis: { focus: 'series' as 'series' },
-          z: 5,
+          itemStyle: { color: getEstablishmentColor(est.id) },
+          emphasis: {
+            focus: 'series' as 'series',
+            itemStyle: {
+              shadowBlur: 10,
+              shadowColor: 'rgba(0, 0, 0, 0.3)',
+            },
+          },
         };
       });
 
       return {
         tooltip: {
           trigger: 'axis',
-          axisPointer: { type: 'line' },
+          axisPointer: { type: 'shadow' },
+          formatter: (params: any) => {
+            let tooltip = `<strong>${params[0].axisValue}</strong><br/>`;
+            let total = 0;
+            params.forEach((item: any) => {
+              if (item.value > 0) {
+                tooltip += `${item.marker} ${item.seriesName}: ${item.value}<br/>`;
+                total += item.value;
+              }
+            });
+            tooltip += `<br/><strong>Total: ${total}</strong>`;
+            return tooltip;
+          },
         },
         legend: {
-          data: ['General (Confirmadas)', ...filteredEstablishments.map(e => e.name)],
+          data: filteredEstablishments.map(e => e.name),
           bottom: 0,
           type: 'scroll',
-          selected: {
-            'General (Confirmadas)': true,
-            ...Object.fromEntries(filteredEstablishments.slice(0, 5).map(e => [e.name, true])),
-          },
         },
         grid: {
           left: '3%',
@@ -905,7 +891,7 @@ export default function CompanyStatisticsPage() {
         },
         xAxis: { type: 'category', data: days },
         yAxis: { type: 'value', name: 'Reservas Confirmadas' },
-        series: [generalSeries, ...establishmentSeries],
+        series: establishmentSeries,
         animationEasing: 'elasticOut',
         animationDuration: 1000,
       };
@@ -1128,10 +1114,9 @@ export default function CompanyStatisticsPage() {
         animationDuration: 1000,
       };
     } else {
-      // Modo establecimientos: líneas por establecimiento
+      // Modo establecimientos: barras apiladas por establecimiento
       const now = new Date();
       const estData: Record<string, number[]> = {};
-      const totalByRange: number[] = new Array(ranges.length).fill(0);
 
       filteredEstablishments.forEach((est) => {
         const estReservations = filterByDateRange(est.reservations, dateRange);
@@ -1141,58 +1126,58 @@ export default function CompanyStatisticsPage() {
           return daysDiff > 0 ? daysDiff : simulateLeadTime();
         });
 
-        estData[est.name] = ranges.map((range, idx) => {
-          const count = leadTimes.filter(lt => lt >= range.min && lt <= range.max).length;
-          totalByRange[idx] += count;
-          return count;
+        estData[est.name] = ranges.map((range) => {
+          return leadTimes.filter(lt => lt >= range.min && lt <= range.max).length;
         });
       });
 
-      const generalSeries = {
-        name: 'General',
-        type: 'line' as const,
-        smooth: true,
-        data: totalByRange,
-        itemStyle: { color: '#8b5cf6' },
-        lineStyle: { width: 3 },
-        emphasis: { focus: 'series' as 'series' },
-        z: 10,
-      };
-
       const establishmentSeries = filteredEstablishments.map((est) => {
-        const baseColor = getEstablishmentColor(est.id);
-        const rgbaColor = baseColor.startsWith('#') ? `${baseColor}cc` : baseColor;
         return {
           name: est.name,
-          type: 'line' as const,
-          smooth: true,
+          type: 'bar' as const,
+          stack: 'total',
           data: estData[est.name],
-          itemStyle: { color: rgbaColor },
-          lineStyle: { width: 2, opacity: 0.8 },
-          emphasis: { focus: 'series' as 'series' },
-          z: 5,
+          itemStyle: { color: getEstablishmentColor(est.id) },
+          emphasis: {
+            focus: 'series' as 'series',
+            itemStyle: {
+              shadowBlur: 10,
+              shadowColor: 'rgba(0, 0, 0, 0.3)',
+            },
+          },
         };
       });
 
       return {
-        tooltip: { trigger: 'axis', axisPointer: { type: 'line' } },
-        legend: {
-          data: ['General', ...filteredEstablishments.map(e => e.name)],
-          bottom: 0,
-          type: 'scroll',
-          selected: {
-            'General': true,
-            ...Object.fromEntries(filteredEstablishments.slice(0, 5).map(e => [e.name, true])),
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: (params: any) => {
+            let tooltip = `<strong>${params[0].axisValue}</strong><br/>`;
+            let total = 0;
+            params.forEach((item: any) => {
+              if (item.value > 0) {
+                tooltip += `${item.marker} ${item.seriesName}: ${item.value}<br/>`;
+                total += item.value;
+              }
+            });
+            tooltip += `<br/><strong>Total: ${total}</strong>`;
+            return tooltip;
           },
         },
-        grid: { left: 50, right: 20, bottom: 60, top: 40 },
+        legend: {
+          data: filteredEstablishments.map(e => e.name),
+          bottom: 0,
+          type: 'scroll',
+        },
+        grid: { left: 50, right: 20, bottom: 70, top: 40 },
         xAxis: {
           type: 'category',
           data: ranges.map(r => r.label),
           axisLabel: { rotate: 45, interval: 0 },
         },
         yAxis: { type: 'value', name: 'Cantidad de Reservas' },
-        series: [generalSeries, ...establishmentSeries],
+        series: establishmentSeries,
         animationEasing: 'cubicOut',
         animationDuration: 1000,
       };
@@ -1340,26 +1325,13 @@ export default function CompanyStatisticsPage() {
         formatter: (params: any) => {
           const isRestaurant = params.seriesName === 'Restaurantes';
           const metrics = isRestaurant ? restaurantMetrics : tourMetrics;
-          const establishments = isRestaurant ? restaurants : tours;
           
           let tooltip = `<strong>${params.seriesName}</strong><br/><br/>`;
           tooltip += `⭐ Rating Promedio: ${metrics.avgRating.toFixed(2)}<br/>`;
-          tooltip += `👥 Total Asistentes: ${metrics.totalAttendees}<br/>`;
+          tooltip += `👥 Total Asistentes: ${metrics.totalAttendees.toLocaleString()}<br/>`;
           tooltip += `🚫 Tasa Cancelación: ${metrics.cancellationRate.toFixed(1)}%<br/>`;
-          tooltip += `💬 Total Reseñas: ${metrics.totalReviews}<br/>`;
-          tooltip += `📊 Reservas Promedio: ${metrics.avgReservations.toFixed(1)}<br/><br/>`;
-          
-          // Top 3 establecimientos por rating
-          const topByRating = [...establishments]
-            .sort((a, b) => (b.verifiedAvgRating || 0) - (a.verifiedAvgRating || 0))
-            .slice(0, 3);
-          
-          if (topByRating.length > 0) {
-            tooltip += '<strong>Top por Rating:</strong><br/>';
-            topByRating.forEach((est, idx) => {
-              tooltip += `${idx + 1}. ${est.name}: ${(est.verifiedAvgRating || 0).toFixed(2)}⭐<br/>`;
-            });
-          }
+          tooltip += `💬 Total Reseñas: ${metrics.totalReviews.toLocaleString()}<br/>`;
+          tooltip += `📊 Reservas Promedio: ${metrics.avgReservations.toFixed(1)}`;
           
           return tooltip;
         },
