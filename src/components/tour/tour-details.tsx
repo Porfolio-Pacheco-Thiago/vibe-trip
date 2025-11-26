@@ -32,6 +32,7 @@ export default function TourDetails({ tour }: TourDetailsProps) {
   const [ownerName, setOwnerName] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [isReserving, setIsReserving] = useState(false);
+  const [failedVideos, setFailedVideos] = useState<Set<string>>(new Set());
 
   // Determine if current user is the owner of this tour's agency
   const isEstablishmentOwner = useMemo(() => {
@@ -274,18 +275,32 @@ export default function TourDetails({ tour }: TourDetailsProps) {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {allVideos.map((videoUrl, index) => {
                     const fullVideoUrl = buildImageUrl(videoUrl);
+                    const hasFailed = failedVideos.has(fullVideoUrl);
+                    
                     return (
                       <div key={index} className="relative rounded-lg overflow-hidden bg-black">
-                        <video
-                          controls
-                          className="w-full h-auto"
-                          src={fullVideoUrl}
-                          onError={(e) => {
-                            console.error('❌ Video failed to load:', fullVideoUrl);
-                          }}
-                        >
-                          Tu navegador no soporta videos
-                        </video>
+                        {hasFailed ? (
+                          <div className="flex flex-col items-center justify-center h-64 bg-gray-900 text-white p-6">
+                            <AlertCircle className="w-12 h-12 text-gray-400 mb-3" />
+                            <p className="text-sm font-medium text-gray-300 mb-1">
+                              Video no disponible
+                            </p>
+                            <p className="text-xs text-gray-500 text-center">
+                              No se pudo cargar el video
+                            </p>
+                          </div>
+                        ) : (
+                          <video
+                            controls
+                            className="w-full h-auto"
+                            src={fullVideoUrl}
+                            onError={() => {
+                              setFailedVideos(prev => new Set(prev).add(fullVideoUrl));
+                            }}
+                          >
+                            Tu navegador no soporta videos
+                          </video>
+                        )}
                       </div>
                     );
                   })}
