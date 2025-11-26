@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
-import { establishmentService, type RestaurantOut } from '@/services/establishmentService';
+import { establishmentService, type RestaurantOut, type RestaurantFilters } from '@/services/establishmentService';
 import { getErrorMessage } from '@/lib/error-handler';
 import { useAlert } from '@/hooks/use-alert';
 import ActivityList from '@/components/activities/activity-list';
@@ -56,7 +56,9 @@ export default function RestaurantsPage() {
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   
   // Estados para paginación
-  const [displayedCount, setDisplayedCount] = useState(PAGE_SIZE);
+  const [skip, setSkip] = useState(0);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   
   // Callback estable para manejar cambios de bounds del mapa
   const handleBoundsChange = useCallback((bounds: { north: number; south: number; east: number; west: number } | null) => {
@@ -65,53 +67,105 @@ export default function RestaurantsPage() {
     setShowMap(false);
   }, []);
 
-  // Cargar restaurantes
-  useEffect(() => {
-    let mounted = true;
-    setLoading(true);
-
-    establishmentService.listRestaurants('')
-      .then(async (restaurantsData) => {
-        if (!mounted) return;
-        
-        // Cargar imágenes para cada restaurante
-        const restaurantsWithImages = await Promise.all(
-          restaurantsData.map(async (restaurant) => {
-            try {
-              const images = await establishmentService.getRestaurantImages(restaurant.id);
-              return {
-                ...restaurant,
-                images,
-                imageUrl: images.length > 0 
-                  ? establishmentService.getRestaurantImageUrl(restaurant.id, images[0].id)
-                  : null
-              };
-            } catch (error) {
-              return { ...restaurant, images: [], imageUrl: null };
-            }
-          })
-        );
-        
-        if (mounted) {
-          setRestaurants(restaurantsWithImages as any);
-          setError(null);
-        }
-      })
-      .catch((err: unknown) => {
-        if (mounted) {
-          setError(getErrorMessage(err));
-        }
-      })
-      .finally(() => {
-        if (mounted) {
-          setLoading(false);
-        }
-      });
-      
-    return () => {
-      mounted = false;
+  // Construir filtros para la API
+  const buildApiFilters = useCallback((): RestaurantFilters => {
+    const apiFilters: RestaurantFilters = {
+      skip: 0, // Se actualizará según la paginación
+      limit: PAGE_SIZE,
     };
-  }, []);
+
+    // Búsqueda
+    if (searchQuery) {
+      apiFilters.search = searchQuery;
+    }
+
+    // Rating/Score
+    if (filters.rating.min > 1) {
+      apiFilters.min_score = filters.rating.min;
+    }
+    if (filters.rating.max < 5) {
+      apiFilters.max_score = filters.rating.max;
+    }
+
+    // Bounding box del mapa
+    if (mapBounds) {
+      apiFilters.min_lat = mapBounds.south;
+      apiFilters.max_lat = mapBounds.north;
+      apiFilters.min_lng = mapBounds.west;
+      apiFilters.max_lng = mapBounds.east;
+    }
+
+    return apiFilters;
+  }, [searchQuery, filters, mapBounds]);
+
+  // Cargar restaurantes con paginación
+  const loadRestaurants = useCallback(async (reset: boolean = false, currentSkip?: number) => {
+    const skipValue = reset ? 0 : (currentSkip ?? skip);
+    const apiFilters = buildApiFilters();
+    apiFilters.skip = skipValue;
+    apiFilters.limit = PAGE_SIZE;
+
+    try {
+      if (reset) {
+        setLoading(true);
+        setError(null);
+      } else {
+        setLoadingMore(true);
+      }
+
+      console.log('🔄 Cargando restaurantes con filtros:', apiFilters);
+      const restaurantsData = await establishmentService.listRestaurants('', apiFilters);
+      
+      console.log('✅ Restaurantes cargados:', restaurantsData.length);
+
+      // Cargar imágenes para cada restaurante
+      const restaurantsWithImages = await Promise.all(
+        restaurantsData.map(async (restaurant) => {
+          try {
+            const images = await establishmentService.getRestaurantImages(restaurant.id);
+            return {
+              ...restaurant,
+              images,
+              imageUrl: images.length > 0 
+                ? establishmentService.getRestaurantImageUrl(restaurant.id, images[0].id)
+                : null
+            };
+          } catch (error) {
+            return { ...restaurant, images: [], imageUrl: null };
+          }
+        })
+      );
+
+      if (reset) {
+        setRestaurants(restaurantsWithImages as any);
+        setSkip(PAGE_SIZE);
+      } else {
+        setRestaurants(prev => [...prev, ...restaurantsWithImages as any]);
+        setSkip(prev => prev + PAGE_SIZE);
+      }
+
+      // Si recibimos menos restaurantes que el límite, no hay más
+      setHasMore(restaurantsData.length === PAGE_SIZE);
+      setError(null);
+    } catch (err: unknown) {
+      console.error('❌ Error cargando restaurantes:', err);
+      setError(getErrorMessage(err));
+      if (reset) {
+        setRestaurants([]);
+      }
+    } finally {
+      setLoading(false);
+      setLoadingMore(false);
+    }
+  }, [skip, buildApiFilters]);
+
+  // Cargar restaurantes iniciales cuando cambien los filtros
+  useEffect(() => {
+    setSkip(0);
+    setHasMore(true);
+    loadRestaurants(true, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, filters.rating, mapBounds]); // Recargar cuando cambien filtros que se envían al servidor
 
   // Función para obtener ubicación del usuario
   const getUserLocation = () => {
@@ -293,22 +347,12 @@ export default function RestaurantsPage() {
     return result;
   }, [restaurants, searchQuery, filters, mapBounds, userLocation, selectedDate, availableRestaurantIds]);
 
-  // Restaurantes paginados
-  const paginatedRestaurants = useMemo(() => {
-    return filteredRestaurants.slice(0, displayedCount);
-  }, [filteredRestaurants, displayedCount]);
-
-  const hasMore = displayedCount < filteredRestaurants.length;
-
-  // Resetear paginación cuando cambien los filtros
-  useEffect(() => {
-    setDisplayedCount(PAGE_SIZE);
-  }, [searchQuery, filters, mapBounds]);
-
-  // Cargar más restaurantes
+  // Cargar más restaurantes desde la API
   const loadMoreRestaurants = useCallback(() => {
-    setDisplayedCount((prev) => prev + PAGE_SIZE);
-  }, []);
+    if (!loadingMore && hasMore) {
+      loadRestaurants(false);
+    }
+  }, [loadRestaurants, loadingMore, hasMore]);
 
   // Top 10 más populares
   const topPopular = useMemo(() => {
@@ -337,12 +381,13 @@ export default function RestaurantsPage() {
     });
     setMapBounds(null);
     setUserLocation(null);
-    setDisplayedCount(PAGE_SIZE);
+    setSkip(0);
+    setHasMore(true);
   };
 
   // Convertir restaurantes al formato de actividades para usar los componentes existentes
   const restaurantsAsActivities = useMemo(() => {
-    return paginatedRestaurants.map((restaurant: any) => {
+    return filteredRestaurants.map((restaurant: any) => {
       const verifiedRating = restaurant.verified_score ? parseFloat(restaurant.verified_score.toFixed(1)) : 0;
       const totalRating = restaurant.review_score ? parseFloat(restaurant.review_score.toFixed(1)) : 0;
       // Calculate unverified rating from total and verified counts
@@ -382,7 +427,7 @@ export default function RestaurantsPage() {
         image: restaurant.imageUrl || '/placeholder.svg',
       };
     });
-  }, [paginatedRestaurants]);
+  }, [filteredRestaurants]);
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
@@ -898,23 +943,33 @@ export default function RestaurantsPage() {
                 <div className="flex justify-center mt-16 pb-8">
                   <Button
                     onClick={loadMoreRestaurants}
+                    disabled={loadingMore}
                     size="lg"
-                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95"
+                    className="px-10 py-6 text-base font-semibold bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <svg
-                      className="w-5 h-5 ml-2 inline"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                        d="M19 9l-7 7-7-7"
-                      />
-                    </svg>
-                    <span>Cargar más restaurantes</span>
+                    {loadingMore ? (
+                      <>
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
+                        <span>Cargando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <svg
+                          className="w-5 h-5 ml-2 inline"
+                          fill="none"
+                          stroke="currentColor"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth="2"
+                            d="M19 9l-7 7-7-7"
+                          />
+                        </svg>
+                        <span>Cargar más restaurantes</span>
+                      </>
+                    )}
                   </Button>
                 </div>
               )}

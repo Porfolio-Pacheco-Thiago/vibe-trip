@@ -54,9 +54,9 @@ export default function NotificationBell() {
   }, [token, user]);
 
   // Marcar como leída
-  const handleMarkAsRead = async (notificationId: number, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleMarkAsRead = async (notificationId: number, e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     
     if (!token || !user) return;
     
@@ -74,9 +74,9 @@ export default function NotificationBell() {
   };
 
   // Marcar como no leída
-  const handleMarkAsUnread = async (notificationId: number, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleMarkAsUnread = async (notificationId: number, e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     
     if (!token || !user) return;
     
@@ -94,9 +94,9 @@ export default function NotificationBell() {
   };
 
   // Eliminar notificación
-  const handleDelete = async (notificationId: number, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleDelete = async (notificationId: number, e?: React.MouseEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     
     if (!token || !user) return;
     
@@ -220,9 +220,9 @@ export default function NotificationBell() {
                 <Link
                   key={notification.id}
                   href={getNotificationLink(notification)}
-                  onClick={() => {
+                  onClick={(e) => {
                     if (!notification.is_read && token) {
-                      handleMarkAsRead(notification.id, {} as React.MouseEvent);
+                      handleMarkAsRead(notification.id, e);
                     }
                     setIsOpen(false);
                   }}
