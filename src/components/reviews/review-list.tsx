@@ -550,22 +550,64 @@ export default function ReviewList({
                   </Button>
                 </div>
               ) : displaySummary.total_reviews > 0 ? (
-                <div className="space-y-3 mt-2">
-                  {/* Main Statistics - Only show if there are verified reviews */}
+                <div className="space-y-4 mt-2">
+                  {/* Main Statistics - VERIFIED RATING (Most Prominent) */}
                   {verifiedStats.verified.count > 0 && (
                     <div className="flex items-center gap-3 flex-wrap">
-                      <div className="flex items-center gap-2">
-                        <Star className="w-8 h-8 fill-yellow-400 text-yellow-400" />
-                        <span className="text-3xl font-bold text-foreground">
-                          {verifiedStats.verified.average.toFixed(1)}
-                        </span>
+                      <div className="flex items-center gap-3 bg-gradient-to-br from-yellow-50 to-orange-50 dark:from-yellow-950/20 dark:to-orange-950/20 px-6 py-4 rounded-2xl border-2 border-yellow-400/30">
+                        <Star className="w-12 h-12 fill-yellow-400 text-yellow-400 drop-shadow-md" />
+                        <div>
+                          <span className="text-5xl font-black text-foreground block leading-none">
+                            {verifiedStats.verified.average.toFixed(1)}
+                          </span>
+                          <span className="text-xs font-semibold text-yellow-700 dark:text-yellow-400 uppercase tracking-wide mt-1 block">
+                            ✓ Verificadas
+                          </span>
+                        </div>
                       </div>
-                      <span className="text-muted-foreground">
-                        ({verifiedStats.verified.count} {verifiedStats.verified.count === 1 ? 'reseña verificada' : 'reseñas verificadas'})
+                      <span className="text-base text-muted-foreground font-medium">
+                        {verifiedStats.verified.count} {verifiedStats.verified.count === 1 ? 'reseña verificada' : 'reseñas verificadas'}
                       </span>
                       {isLoadingSummary && (
                         <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
                       )}
+                    </div>
+                  )}
+                  
+                  {/* Secondary Statistics - Non-Verified (Smaller, Less Prominent) */}
+                  {verifiedStats.nonVerified.count > 0 && (
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground pl-2">
+                      {verifiedStats.nonVerified.average > 0 && (
+                        <div className="flex items-center gap-1.5 opacity-70">
+                          <Star className="w-4 h-4 fill-gray-400 text-gray-400" />
+                          <span className="font-semibold">
+                            {verifiedStats.nonVerified.average.toFixed(1)}
+                          </span>
+                          <span className="text-xs">
+                            ({verifiedStats.nonVerified.count} no verificada{verifiedStats.nonVerified.count > 1 ? 's' : ''})
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  
+                  {/* If NO verified reviews, show unverified as main (but still less prominent than verified style) */}
+                  {verifiedStats.verified.count === 0 && verifiedStats.nonVerified.count > 0 && (
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <div className="flex items-center gap-2 bg-gray-50 dark:bg-gray-800/50 px-4 py-3 rounded-xl border border-gray-300 dark:border-gray-700">
+                        <Star className="w-8 h-8 fill-gray-400 text-gray-400" />
+                        <div>
+                          <span className="text-3xl font-bold text-foreground block leading-none">
+                            {verifiedStats.nonVerified.average.toFixed(1)}
+                          </span>
+                          <span className="text-xs text-muted-foreground uppercase tracking-wide mt-0.5 block">
+                            No verificadas
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-sm text-muted-foreground">
+                        {verifiedStats.nonVerified.count} {verifiedStats.nonVerified.count === 1 ? 'reseña' : 'reseñas'}
+                      </span>
                     </div>
                   )}
                   
@@ -576,24 +618,10 @@ export default function ReviewList({
                     </p>
                   )}
 
-                  {/* Secondary Display - Show total breakdown */}
-                  {displaySummary.total_reviews > 0 && (
-                    <div className="text-sm text-muted-foreground">
-                      {verifiedStats.verified.count > 0 ? (
-                        <>
-                          Total: {displaySummary.total_reviews} {displaySummary.total_reviews === 1 ? 'reseña' : 'reseñas'}
-                          {verifiedStats.nonVerified.count > 0 && (
-                            <> ({verifiedStats.nonVerified.count} no verificada{verifiedStats.nonVerified.count > 1 ? 's' : ''})</>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          {displaySummary.total_reviews} {displaySummary.total_reviews === 1 ? 'reseña no verificada' : 'reseñas no verificadas'}
-                          {verifiedStats.nonVerified.average > 0 && (
-                            <> • {verifiedStats.nonVerified.average.toFixed(1)} ⭐</>
-                          )}
-                        </>
-                      )}
+                  {/* Total count info */}
+                  {displaySummary.total_reviews > 0 && verifiedStats.verified.count > 0 && (
+                    <div className="text-xs text-muted-foreground pl-2 italic">
+                      Total: {displaySummary.total_reviews} {displaySummary.total_reviews === 1 ? 'reseña' : 'reseñas'}
                     </div>
                   )}
                 </div>

@@ -27,6 +27,10 @@ export interface Activity {
     videos?: string[];
   };
   reviewsList?: Review[];
+  verifiedRating?: number; // Rating from verified reviews
+  unverifiedRating?: number; // Rating from unverified reviews
+  verifiedReviewsCount?: number; // Count of verified reviews
+  unverifiedReviewsCount?: number; // Count of unverified reviews
 }
 
 export interface Review {
