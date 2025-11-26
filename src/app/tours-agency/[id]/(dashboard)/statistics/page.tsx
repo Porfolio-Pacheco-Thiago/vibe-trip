@@ -73,8 +73,8 @@ const aggregateRatings = (data: TourStats[]) => {
 
   data.forEach(({ reviews }) => {
     if (!reviews) return;
-    totalReviews += reviews.total_reviews;
-    weightedSum += (reviews.average_rating || 0) * reviews.total_reviews;
+    totalReviews += reviews.total_reviews ?? 0;
+    weightedSum += (reviews.average_rating || 0) * (reviews.total_reviews ?? 0);
     Object.entries(reviews.rating_distribution || {}).forEach(([k, v]) => {
       const key = Number(k);
       distribution[key] = (distribution[key] || 0) + (v || 0);
@@ -115,17 +115,15 @@ export default function EstablishmentStatisticsPage() {
         const tours = await establishmentService.getAgencyTours(agencyId);
         const detailed = await Promise.all(
           tours.map(async (tour) => {
-            const [reservations, reviewsResponse] = await Promise.all([
+            const [reservations, reviewSummary] = await Promise.all([
               reservationService.getTourReservations(tour.id, token).catch(() => []),
-              reviewService
-                .getTourReviews(tour.id, { page_size: 200 }, token)
-                .catch(() => null),
+              reviewService.getTourReviewsSummary(tour.id).catch(() => null),
             ]);
 
             return {
               tour,
               reservations,
-              reviews: reviewsResponse?.summary ?? null,
+              reviews: reviewSummary ?? null,
             };
           })
         );

@@ -85,8 +85,9 @@ export default function RestaurantStatisticsPage() {
         setLoading(true);
         setError(null);
 
-        const [reservationsResponse, reviewsResponse, restaurantInfo] = await Promise.all([
+        const [reservationsResponse, reviewSummary, reviewsResponse, restaurantInfo] = await Promise.all([
           reservationService.getRestaurantReservations(restaurantId, token).catch(() => []),
+          reviewService.getRestaurantReviewsSummary(restaurantId).catch(() => null),
           reviewService
             .getRestaurantReviews(restaurantId, { page_size: 200 }, token)
             .catch(() => null),
@@ -94,7 +95,7 @@ export default function RestaurantStatisticsPage() {
         ]);
 
         setAllReservations(reservationsResponse);
-        setReviews(reviewsResponse?.summary ?? null);
+        setReviews(reviewSummary ?? null);
         setAllReviews(reviewsResponse?.reviews ?? []);
         setRestaurant(restaurantInfo);
       } catch (err) {
@@ -383,7 +384,7 @@ export default function RestaurantStatisticsPage() {
     });
     
     return {
-      color: ['#10b981'],
+      color: ['#eab308'],
       tooltip: { 
         trigger: 'axis',
         axisPointer: { type: 'shadow' }
@@ -417,7 +418,7 @@ export default function RestaurantStatisticsPage() {
     });
     
     return {
-      color: ['#f59e0b'],
+      color: ['#9ca3af'],
       tooltip: { 
         trigger: 'axis',
         axisPointer: { type: 'shadow' }
