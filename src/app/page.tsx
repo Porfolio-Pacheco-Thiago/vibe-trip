@@ -634,18 +634,33 @@ export default function HomePage() {
             {topReviews.length > 0 ? (
               topReviews.slice(0, 3).map((review, idx) => {
                 // El rating ya representa la cantidad de estrellas (1-5)
-                const rating = review.rating || 5; // Default a 5 si no hay rating
-                // Obtener nombre del turista o usar email
-                const displayName = review.tourist_first_name && review.tourist_last_name
+                const rating = review.rating || 5;
+                
+                // Obtener nombre del turista o usar username del email
+                const hasName = review.tourist_first_name && review.tourist_last_name;
+                const displayName = hasName
                   ? `${review.tourist_first_name} ${review.tourist_last_name}`
                   : review.tourist_first_name || review.tourist_email.split('@')[0];
-                // Avatar mockeado - usar diferentes imágenes para cada índice
-                const avatarImages = [
-                  'https://i.pravatar.cc/150?img=1',
-                  'https://i.pravatar.cc/150?img=12',
-                  'https://i.pravatar.cc/150?img=5',
+                
+                // Generar iniciales para el avatar
+                const getInitials = (name: string) => {
+                  const parts = name.split(' ');
+                  if (parts.length >= 2) {
+                    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+                  }
+                  return name.substring(0, 2).toUpperCase();
+                };
+                const initials = getInitials(displayName);
+                
+                // Colores de fondo para avatares generados
+                const avatarColors = [
+                  'bg-gradient-to-br from-blue-500 to-cyan-500',
+                  'bg-gradient-to-br from-purple-500 to-pink-500',
+                  'bg-gradient-to-br from-green-500 to-emerald-500',
+                  'bg-gradient-to-br from-orange-500 to-red-500',
+                  'bg-gradient-to-br from-indigo-500 to-blue-500',
                 ];
-                const avatarUrl = avatarImages[idx % avatarImages.length];
+                const avatarColor = avatarColors[idx % avatarColors.length];
 
                 return (
                   <div
@@ -654,21 +669,22 @@ export default function HomePage() {
                     style={{ animationDelay: `${idx * 0.2}s` }}
                   >
                     <div className="flex items-center gap-4 mb-6">
-                      <div className="relative w-16 h-16 rounded-full overflow-hidden ring-4 ring-blue-100 dark:ring-blue-900">
-                        <Image
-                          src={avatarUrl}
-                          alt={displayName}
-                          fill
-                          className="object-cover"
-                        />
+                      {/* Avatar con iniciales */}
+                      <div className={`relative w-16 h-16 rounded-full flex items-center justify-center text-white font-bold text-xl ring-4 ring-blue-100 dark:ring-blue-900 ${avatarColor}`}>
+                        {initials}
                       </div>
                       <div>
                         <h4 className="font-bold text-lg text-gray-900 dark:text-white">
                           {displayName}
                         </h4>
-                        <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Viajero
-                        </p>
+                        <div className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+                          <span>Viajero verificado</span>
+                          {review.likes > 0 && (
+                            <Badge variant="secondary" className="text-xs">
+                              👍 {review.likes}
+                            </Badge>
+                          )}
+                        </div>
                       </div>
                     </div>
 
