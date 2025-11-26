@@ -17,21 +17,24 @@ import { es } from 'date-fns/locale';
 import Link from 'next/link';
 
 export default function NotificationBell() {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
+  // Determinar el rol del usuario ('tourist' o 'company')
+  const userRole: 'tourist' | 'company' = user?.role === 'tourist' ? 'tourist' : 'company';
+
   // Cargar notificaciones
   const loadNotifications = async () => {
-    if (!token) return;
+    if (!token || !user) return;
     
     try {
       setLoading(true);
       const [notifs, stats] = await Promise.all([
-        notificationService.getNotifications(token, false),
-        notificationService.getNotificationStats(token),
+        notificationService.getNotifications(token, userRole, false),
+        notificationService.getNotificationStats(token, userRole),
       ]);
       
       setNotifications(notifs);
@@ -48,17 +51,17 @@ export default function NotificationBell() {
     loadNotifications();
     const interval = setInterval(loadNotifications, 30000);
     return () => clearInterval(interval);
-  }, [token]);
+  }, [token, user]);
 
   // Marcar como leída
   const handleMarkAsRead = async (notificationId: number, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     
-    if (!token) return;
+    if (!token || !user) return;
     
     try {
-      await notificationService.markAsRead(notificationId, token);
+      await notificationService.markAsRead(notificationId, token, userRole);
       setNotifications(prev =>
         prev.map(n =>
           n.id === notificationId ? { ...n, is_read: true, read_at: new Date().toISOString() } : n
@@ -75,10 +78,10 @@ export default function NotificationBell() {
     e.preventDefault();
     e.stopPropagation();
     
-    if (!token) return;
+    if (!token || !user) return;
     
     try {
-      await notificationService.markAsUnread(notificationId, token);
+      await notificationService.markAsUnread(notificationId, token, userRole);
       setNotifications(prev =>
         prev.map(n =>
           n.id === notificationId ? { ...n, is_read: false, read_at: undefined } : n
@@ -95,11 +98,11 @@ export default function NotificationBell() {
     e.preventDefault();
     e.stopPropagation();
     
-    if (!token) return;
+    if (!token || !user) return;
     
     try {
       const notification = notifications.find(n => n.id === notificationId);
-      await notificationService.deleteNotification(notificationId, token);
+      await notificationService.deleteNotification(notificationId, token, userRole);
       setNotifications(prev => prev.filter(n => n.id !== notificationId));
       
       if (notification && !notification.is_read) {
@@ -112,10 +115,10 @@ export default function NotificationBell() {
 
   // Marcar todas como leídas
   const handleMarkAllAsRead = async () => {
-    if (!token) return;
+    if (!token || !user) return;
     
     try {
-      await notificationService.markAllAsRead(token);
+      await notificationService.markAllAsRead(token, userRole);
       setNotifications(prev =>
         prev.map(n => ({ ...n, is_read: true, read_at: new Date().toISOString() }))
       );
@@ -159,7 +162,7 @@ export default function NotificationBell() {
     return '#';
   };
 
-  if (!token) return null;
+  if (!token || !user) return null;
 
   return (
     <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
