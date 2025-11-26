@@ -43,7 +43,22 @@ export default function TourBookingConfirmation({
   time
 }: TourBookingConfirmationProps) {
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, refreshUserProfile } = useAuth();
+
+  // Refrescar perfil al montar para obtener puntos actualizados (solo una vez)
+  useEffect(() => {
+    let mounted = true;
+    refreshUserProfile().catch((err) => {
+      // Silenciar errores de red para no interrumpir el formulario
+      if (mounted) {
+        console.warn('Could not refresh user profile:', err);
+      }
+    });
+    return () => {
+      mounted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Solo ejecutar una vez al montar
 
   // Puntos del usuario (obtenidos desde el contexto de autenticación)
   const userPoints = user?.gamification_points || 0;
@@ -95,18 +110,20 @@ export default function TourBookingConfirmation({
     }
   }, [tour?.id]);
 
-  // Autocompletar datos del usuario autenticado
+  // Autocompletar datos del usuario autenticado (solo si los campos están vacíos)
   useEffect(() => {
     if (user) {
       setForm(prev => ({
         ...prev,
-        firstName: user.first_name || '',
-        lastName: user.last_name || '',
-        email: user.email || '',
-        phone: user.phone || ''
+        // Solo autocompletar si el campo está vacío para no sobrescribir lo que el usuario escriba
+        firstName: prev.firstName || user.first_name || '',
+        lastName: prev.lastName || user.last_name || '',
+        email: prev.email || user.email || '',
+        phone: prev.phone || user.phone || ''
       }));
     }
-  }, [user]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Solo ejecutar una vez al montar
 
   const handleInputChange = (field: keyof BookingForm, value: string | number) => {
     setForm(prev => ({

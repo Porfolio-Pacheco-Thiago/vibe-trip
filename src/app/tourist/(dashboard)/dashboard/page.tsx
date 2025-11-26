@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import {
   Calendar,
@@ -18,8 +18,13 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { useTouristReservations } from '@/hooks/use-reservations';
 
 export default function TouristDashboard() {
-  const { user } = useAuth();
+  const { user, refreshUserProfile } = useAuth();
   const { reservations, loading, error } = useTouristReservations();
+
+  // Refrescar perfil al montar para obtener puntos actualizados
+  useEffect(() => {
+    refreshUserProfile();
+  }, [refreshUserProfile]);
 
   // Calculate stats from real API data
   const dashboardStats = useMemo(() => {
@@ -27,7 +32,7 @@ export default function TouristDashboard() {
       return {
         upcomingReservations: 0,
         completedExperiences: 0,
-        accumulatedPoints: 450, // Mock data - no API endpoint available yet
+        accumulatedPoints: user?.gamification_points || 0,
       };
     }
 
@@ -50,9 +55,9 @@ export default function TouristDashboard() {
     return {
       upcomingReservations,
       completedExperiences,
-      accumulatedPoints: 450, // Mock data - no API endpoint available yet
+      accumulatedPoints: user?.gamification_points || 0,
     };
-  }, [reservations]);
+  }, [reservations, user?.gamification_points]);
 
   if (loading) {
     return (
@@ -149,12 +154,11 @@ export default function TouristDashboard() {
           <CardContent>
             <div className="flex items-center gap-2">
               <div className="text-3xl font-bold text-gray-900 dark:text-white">
-                {dashboardStats.accumulatedPoints}
+                {dashboardStats.accumulatedPoints.toLocaleString()}
               </div>
-              {renderMockBadge()}
             </div>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-              Canjeables por beneficios {renderMockBadge()}
+              Canjeables por beneficios
             </p>
           </CardContent>
         </Card>
