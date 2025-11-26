@@ -336,19 +336,48 @@ export default function EstablishmentProfilePage() {
                     Información completa de tu establecimiento registrado en VibeTrip
                   </p>
                 </div>
-                <Button 
-                  onClick={() => {
-                    if (establishmentId && establishmentType) {
-                      router.push(getEstablishmentRoute(establishmentId, establishmentType, '/profile/edit'));
-                    }
-                  }}
-                  size="lg"
-                  className="gap-2"
-                  disabled={!establishmentId || !establishmentType}
-                >
-                  <Edit2 className="h-4 w-4" />
-                  Editar Datos
-                </Button>
+                <div className="flex gap-3">
+                  <Button 
+                    onClick={() => {
+                      if (establishmentId && establishmentType) {
+                        router.push(getEstablishmentRoute(establishmentId, establishmentType, '/profile/edit'));
+                      }
+                    }}
+                    size="lg"
+                    className="gap-2"
+                    disabled={!establishmentId || !establishmentType}
+                  >
+                    <Edit2 className="h-4 w-4" />
+                    Editar Datos
+                  </Button>
+                  <Button 
+                    onClick={async () => {
+                      if (!confirm('¿Estás seguro de que deseas eliminar este establecimiento? Esta acción no se puede deshacer.')) {
+                        return;
+                      }
+                      
+                      try {
+                        if (establishmentType === 'restaurant') {
+                          await establishmentService.deleteRestaurant(establishmentId!, token!);
+                        } else {
+                          await establishmentService.deleteToursAgency(establishmentId!, token!);
+                        }
+                        
+                        // Redirigir a la lista de establecimientos después de eliminar
+                        router.push('/company/establishments');
+                      } catch (error) {
+                        setLoadError(error instanceof Error ? error.message : 'Error al eliminar el establecimiento');
+                      }
+                    }}
+                    size="lg"
+                    variant="destructive"
+                    className="gap-2"
+                    disabled={!establishmentId || !establishmentType}
+                  >
+                    <CircleAlert className="h-4 w-4" />
+                    Eliminar Establecimiento
+                  </Button>
+                </div>
               </div>
 
               <div className="space-y-6">

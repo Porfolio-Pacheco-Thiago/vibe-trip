@@ -298,19 +298,48 @@ export default function EstablishmentProfilePage() {
                     Información completa de tu establecimiento registrado en VibeTrip
                   </p>
                 </div>
-                <Button 
-                  onClick={() => {
-                    if (establishmentId && establishmentType) {
-                      router.push(getEstablishmentRoute(establishmentId, establishmentType, '/profile/edit'));
-                    }
-                  }}
-                  size="lg"
-                  className="gap-2"
-                  disabled={!establishmentId || !establishmentType}
-                >
-                  <Edit2 className="h-4 w-4" />
-                  Editar Datos
-                </Button>
+                <div className="flex gap-3">
+                  <Button 
+                    onClick={() => {
+                      if (establishmentId && establishmentType) {
+                        router.push(getEstablishmentRoute(establishmentId, establishmentType, '/profile/edit'));
+                      }
+                    }}
+                    size="lg"
+                    className="gap-2"
+                    disabled={!establishmentId || !establishmentType}
+                  >
+                    <Edit2 className="h-4 w-4" />
+                    Editar Datos
+                  </Button>
+                  <Button 
+                    onClick={async () => {
+                      if (!confirm('¿Estás seguro de que deseas eliminar este establecimiento? Esta acción no se puede deshacer.')) {
+                        return;
+                      }
+                      
+                      try {
+                        if (establishmentType === 'restaurant') {
+                          await establishmentService.deleteRestaurant(establishmentId!, token!);
+                        } else {
+                          await establishmentService.deleteToursAgency(establishmentId!, token!);
+                        }
+                        
+                        // Redirigir a la lista de establecimientos después de eliminar
+                        router.push('/company/establishments');
+                      } catch (error) {
+                        setLoadError(error instanceof Error ? error.message : 'Error al eliminar el establecimiento');
+                      }
+                    }}
+                    size="lg"
+                    variant="destructive"
+                    className="gap-2"
+                    disabled={!establishmentId || !establishmentType}
+                  >
+                    <CircleAlert className="h-4 w-4" />
+                    Eliminar Establecimiento
+                  </Button>
+                </div>
               </div>
 
               <div className="space-y-6">
@@ -538,7 +567,8 @@ export default function EstablishmentProfilePage() {
                   </CardContent>
                 </Card>
 
-                {/* Fotos, Videos removed for tours-agency view */}
+                {/* Multimedia - Fotos y Videos */}
+                <MultimediaPreview establishmentId={establishmentId} establishmentType={establishmentType} token={token} />
 
                 {/* Horarios de Atención removed for tours-agency view */}
               </div>
@@ -547,5 +577,214 @@ export default function EstablishmentProfilePage() {
         </div>
       </div>
     </RouteGuard>
+  );
+}
+
+// Componente para previsualizar multimedia (fotos y videos)
+function MultimediaPreview({ 
+  establishmentId, 
+  establishmentType, 
+  token 
+}: { 
+  establishmentId: number | null, 
+  establishmentType: 'restaurant' | 'tours_agency' | null, 
+  token: string | null 
+}) {
+  const [images, setImages] = useState<any[]>([]);
+  const [videos, setVideos] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!establishmentId || !establishmentType || !token) return;
+
+    const loadMedia = async () => {
+      setLoading(true);
+      setError(null);
+      
+      try {
+        // Cargar imágenes
+        const imagesData = await establishmentMediaService.getImages(
+          establishmentId,
+          establishmentType,
+          token
+        );
+        setImages(imagesData);
+
+        // Cargar videos
+        const videosData = await establishmentMediaService.getVideos(
+          establishmentId,
+          establishmentType,
+          token
+        );
+        setVideos(videosData);
+      } catch (err) {
+        console.error('Error cargando multimedia:', err);
+        setError('No se pudo cargar el contenido multimedia');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadMedia();
+  }, [establishmentId, establishmentType, token]);
+
+  if (loading) {
+    return (
+      <Card className="border-2">
+        <CardHeader className="bg-gradient-to-r from-violet-50 to-purple-50 dark:from-violet-950/20 dark:to-purple-950/20 border-b py-6">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-purple-500 flex items-center justify-center shadow-lg flex-shrink-0">
+              <ImageIcon className="h-6 w-6 text-white" />
+            </div>
+            <div className="flex-1">
+              <CardTitle className="text-xl mb-1">Multimedia</CardTitle>
+              <CardDescription>Fotos y videos del establecimiento</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-6">
+          <div className="flex items-center justify-center py-8">
+            <LoadingSpinner size="md" color="#30CFCF" showText text="Cargando multimedia..." />
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="border-2 border-red-200/50 dark:border-red-900/30">
+        <CardHeader className="bg-red-50 dark:bg-red-950/20 border-b py-6">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-red-500 flex items-center justify-center shadow-lg flex-shrink-0">
+              <CircleAlert className="h-6 w-6 text-white" />
+            </div>
+            <div className="flex-1">
+              <CardTitle className="text-xl mb-1 text-red-700 dark:text-red-300">Error</CardTitle>
+              <CardDescription>{error}</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+      </Card>
+    );
+  }
+
+  const hasMedia = images.length > 0 || videos.length > 0;
+
+  if (!hasMedia) {
+    return (
+      <Card className="border-2 border-dashed border-border/50">
+        <CardHeader className="bg-muted/30 border-b py-6">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-muted flex items-center justify-center flex-shrink-0">
+              <ImageIcon className="h-6 w-6 text-muted-foreground" />
+            </div>
+            <div className="flex-1">
+              <CardTitle className="text-xl mb-1">Multimedia</CardTitle>
+              <CardDescription>No hay fotos ni videos agregados aún</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-6">
+          <div className="flex items-center gap-3 p-4 rounded-lg border border-dashed border-border/50 bg-muted/30">
+            <Info className="h-5 w-5 text-muted-foreground/40 flex-shrink-0" />
+            <p className="text-muted-foreground text-sm">
+              Puedes agregar fotos y videos desde la página de edición del perfil
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="border-2 border-violet-200/50 dark:border-violet-900/30">
+      <CardHeader className="bg-gradient-to-r from-violet-50 via-purple-50 to-fuchsia-50 dark:from-violet-950/20 dark:via-purple-950/20 dark:to-fuchsia-950/20 border-b py-6">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 via-purple-500 to-fuchsia-500 flex items-center justify-center shadow-lg flex-shrink-0">
+            <ImageIcon className="h-6 w-6 text-white" />
+          </div>
+          <div className="flex-1">
+            <CardTitle className="text-xl mb-1">Multimedia</CardTitle>
+            <CardDescription>
+              {images.length} {images.length === 1 ? 'foto' : 'fotos'} y {videos.length} {videos.length === 1 ? 'video' : 'videos'}
+            </CardDescription>
+          </div>
+        </div>
+      </CardHeader>
+      <CardContent className="pt-6">
+        {/* Fotos */}
+        {images.length > 0 && (
+          <div className="mb-6">
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-4">
+              <ImageIcon className="h-4 w-4 text-violet-600" />
+              Fotos ({images.length})
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {images.map((img) => (
+                <div
+                  key={img.id}
+                  className="relative aspect-square rounded-lg overflow-hidden border-2 border-border hover:border-primary/50 transition-all group shadow-md hover:shadow-xl"
+                >
+                  <Image
+                    src={img.image_url}
+                    alt={img.original_filename || 'Foto del establecimiento'}
+                    fill
+                    className="object-cover group-hover:scale-110 transition-transform duration-300"
+                    sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div className="absolute bottom-0 left-0 right-0 p-3">
+                      <p className="text-white text-xs font-medium truncate">
+                        {img.original_filename}
+                      </p>
+                      <p className="text-white/70 text-xs">
+                        {(img.file_size / 1024).toFixed(0)} KB
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Videos */}
+        {videos.length > 0 && (
+          <div>
+            <h3 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-4">
+              <Video className="h-4 w-4 text-fuchsia-600" />
+              Videos ({videos.length})
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {videos.map((vid) => (
+                <div
+                  key={vid.id}
+                  className="relative rounded-lg overflow-hidden border-2 border-border hover:border-primary/50 transition-all shadow-md hover:shadow-xl"
+                >
+                  <video
+                    src={vid.video_url}
+                    controls
+                    className="w-full aspect-video bg-black"
+                    preload="metadata"
+                  >
+                    Tu navegador no soporta la reproducción de videos.
+                  </video>
+                  <div className="p-3 bg-card border-t border-border">
+                    <p className="text-sm font-medium truncate text-foreground">
+                      {vid.original_filename}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {(vid.file_size / 1024 / 1024).toFixed(1)} MB · {vid.duration}s
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
