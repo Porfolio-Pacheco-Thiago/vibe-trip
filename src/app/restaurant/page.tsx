@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import { establishmentService, type RestaurantOut, type RestaurantFilters } from '@/services/establishmentService';
 import { getErrorMessage } from '@/lib/error-handler';
 import { useAlert } from '@/hooks/use-alert';
+import { buildImageUrl } from '@/lib/api-config';
 import ActivityList from '@/components/activities/activity-list';
 import SearchBar from '@/components/search/search-bar';
 import LocationFilter from '@/components/filters/location-filter';
@@ -126,8 +127,8 @@ export default function RestaurantsPage() {
             return {
               ...restaurant,
               images,
-              imageUrl: images.length > 0 
-                ? establishmentService.getRestaurantImageUrl(restaurant.id, images[0].id)
+              imageUrl: images.length > 0 && images[0].image_url
+                ? buildImageUrl(images[0].image_url)
                 : null
             };
           } catch (error) {
