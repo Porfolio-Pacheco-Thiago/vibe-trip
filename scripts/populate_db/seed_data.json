@@ -46,7 +46,7 @@
       "country": "Argentina",
       "locality": "Buenos Aires",
       "postal_code": "",
-      "profile_picture_path": null
+      "profile_picture_path": "scripts/populate_db/source_images/owners/owner_1.jpg"
     },
     {
       "email": "owner2@example.com",
@@ -62,7 +62,7 @@
       "country": "Argentina",
       "locality": "Buenos Aires",
       "postal_code": "",
-      "profile_picture_path": null
+      "profile_picture_path": "scripts/populate_db/source_images/owners/owner_2.jpg"
     },
     {
       "email": "owner3@example.com",
@@ -78,7 +78,7 @@
       "country": "Argentina",
       "locality": "Buenos Aires",
       "postal_code": "",
-      "profile_picture_path": null
+      "profile_picture_path": "scripts/populate_db/source_images/owners/owner_3.jpg"
     }
   ],
   "restaurants": [
@@ -117,7 +117,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_1.jpg"
+      ]
     },
     {
       "owner_email": "owner2@example.com",
@@ -154,7 +156,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_2.jpg"
+      ]
     },
     {
       "owner_email": "owner3@example.com",
@@ -191,7 +195,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_3.jpg"
+      ]
     },
     {
       "owner_email": "owner1@example.com",
@@ -228,7 +234,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_4.jpg"
+      ]
     },
     {
       "owner_email": "owner2@example.com",
@@ -265,7 +273,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_5.jpg"
+      ]
     },
     {
       "owner_email": "owner3@example.com",
@@ -302,7 +312,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_6.jpg"
+      ]
     },
     {
       "owner_email": "owner1@example.com",
@@ -339,7 +351,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_7.jpg"
+      ]
     },
     {
       "owner_email": "owner2@example.com",
@@ -376,7 +390,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_8.jpg"
+      ]
     },
     {
       "owner_email": "owner3@example.com",
@@ -413,7 +429,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_9.jpg"
+      ]
     },
     {
       "owner_email": "owner1@example.com",
@@ -450,7 +468,9 @@
         "sunday_open": "12:00",
         "sunday_close": "22:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_10.jpg"
+      ]
     }
   ],
   "tour_agencies": [
@@ -470,7 +490,9 @@
       "place_id": "",
       "postal_code": "",
       "additional_info": "",
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_1.jpg"
+      ]
     },
     {
       "owner_email": "owner2@example.com",
@@ -488,7 +510,9 @@
       "place_id": "",
       "postal_code": "",
       "additional_info": "",
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_2.jpg"
+      ]
     }
   ],
   "tours": [
@@ -524,7 +548,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_1.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 1",
@@ -558,7 +584,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_2.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 1",
@@ -592,7 +620,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_3.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 1",
@@ -626,7 +656,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_4.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 1",
@@ -660,7 +692,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_5.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 1",
@@ -694,7 +728,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_6.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 1",
@@ -728,7 +764,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_7.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 1",
@@ -762,7 +800,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_8.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 1",
@@ -796,7 +836,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_9.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 1",
@@ -830,7 +872,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_10.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -864,7 +908,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_11.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -898,7 +944,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_12.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -932,7 +980,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_13.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -966,7 +1016,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_14.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -1000,7 +1052,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_15.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -1034,7 +1088,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_16.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -1068,7 +1124,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_17.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -1102,7 +1160,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_18.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -1136,7 +1196,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_19.jpg"
+      ]
     },
     {
       "agency_title": "Tour Agency 2",
@@ -1170,7 +1232,9 @@
         "sunday_open": "09:00",
         "sunday_close": "18:00"
       },
-      "images": []
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_20.jpg"
+      ]
     }
   ]
 }
