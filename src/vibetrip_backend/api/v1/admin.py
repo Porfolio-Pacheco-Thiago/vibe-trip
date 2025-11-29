@@ -5,7 +5,7 @@ by explicitly providing the tourist_id parameter.
 """
 
 import logging
-from datetime import datetime, date, timedelta, timezone
+from datetime import datetime, timedelta, timezone, time as time_type
 from decimal import Decimal
 from typing import List, Optional
 
@@ -50,6 +50,9 @@ from vibetrip_backend.services.notification_service import NotificationService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
+
+# Base price for restaurant reservations
+RESTAURANT_RESERVATION_BASE_PRICE = Decimal("1.0")
 
 
 def get_discount_percentage(points_used: GamificationPointsUsed) -> float:
@@ -557,8 +560,6 @@ async def admin_create_restaurant_reservation(
     """
     Admin endpoint: Create a restaurant reservation on behalf of a tourist.
     """
-    from datetime import time as time_type
-
     # Validate tourist exists
     tourist = await _validate_tourist_exists(db, tourist_id)
 
@@ -671,7 +672,7 @@ async def admin_create_restaurant_reservation(
     slot.current_capacity -= reservation_in.attendees
 
     # Handle gamification points usage
-    base_price = Decimal("1.0")
+    base_price = RESTAURANT_RESERVATION_BASE_PRICE
     points_to_use = 0
     final_price = base_price
 
@@ -816,8 +817,6 @@ async def admin_create_tour_reservation(
     """
     Admin endpoint: Create a tour reservation on behalf of a tourist.
     """
-    from datetime import time as time_type
-
     # Validate tourist exists
     tourist = await _validate_tourist_exists(db, tourist_id)
 

@@ -145,14 +145,20 @@ async def get_current_tourist(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> Tourist:
     """Get current user, ensuring they are a tourist (admin cannot bypass)."""
-    user = await _get_current_user(token)
+    if not token or not token.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token no proporcionado",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
     sub, role = get_subject_and_role(token.credentials)
     if role != "tourist":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Usuario no autorizado. Se requiere rol: tourist",
         )
-    return user
+    return Tourist(id=int(sub))
 
 
 # Optional authentication
@@ -250,11 +256,17 @@ async def get_current_admin(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> Admin:
     """Get current user, ensuring they are an admin."""
-    user = await _get_current_user(token)
+    if not token or not token.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token no proporcionado",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
     sub, role = get_subject_and_role(token.credentials)
     if role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Usuario no autorizado. Se requiere rol: admin",
         )
-    return user
+    return Admin(id=int(sub))
