@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from vibetrip_backend.api.v1 import (
+    admin,
     auth,
     health,
     owner,
@@ -27,6 +28,7 @@ api_router = APIRouter()
 
 api_router.include_router(health.router, tags=["health"])
 api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 api_router.include_router(tourists.router, prefix="/tourists", tags=["tourists"])
 api_router.include_router(owner.router, prefix="/owners", tags=["owners"])
 api_router.include_router(owner_statistics.router, prefix="/owners", tags=["owner-statistics"])

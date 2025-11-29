@@ -7,6 +7,7 @@ class UserRole(str, Enum):
 
     TOURIST = "tourist"
     OWNER = "owner"
+    ADMIN = "admin"
 
 
 # Convenience constants for easy access

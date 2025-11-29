@@ -1,3 +1,4 @@
+from .admin import Admin
 from .notification import Notification, NotificationType, RelatedEntityType, UserType
 from .owner import Owner
 from .payment_method import PaymentMethod
