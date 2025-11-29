@@ -32,10 +32,14 @@ os.makedirs("data", exist_ok=True)
 
 # Create uploads directory structure if it doesn't exist
 # Note: These directories are NOT in git (.gitignore) and must be created at runtime
+# Subdirectories (restaurants, tours, tour_agencies, owners, reviews) are created
+# dynamically by the storage module when needed
 UPLOADS_DIR = "uploads"
-os.makedirs(UPLOADS_DIR, exist_ok=True)
-os.makedirs(f"{UPLOADS_DIR}/establishments", exist_ok=True)
-os.makedirs(f"{UPLOADS_DIR}/activities", exist_ok=True)
+try:
+    os.makedirs(UPLOADS_DIR, exist_ok=True)
+except PermissionError:
+    # Directory might already exist or be created by Docker
+    pass
 
 # Mount uploads directory to serve static files
 app.mount(f"/{UPLOADS_DIR}", StaticFiles(directory=UPLOADS_DIR), name="uploads")
