@@ -37,9 +37,10 @@ HEALTHCHECK --interval=10m --timeout=30m --start-period=5m --retries=3 \
     CMD curl -f http://localhost:8000/api/v1/health || exit 1
 
 # Create data and uploads directories and make scripts executable
-RUN mkdir -p /app/data /app/uploads/establishments /app/uploads/activities && \
+RUN mkdir -p /app/data /app/uploads && \
     chmod +x /app/start.sh && \
     chmod +x /app/scripts/*.py && \
+    chmod -R 755 /app/uploads && \
     chown -R app:app /app/data /app/uploads
 
 # Start the application
