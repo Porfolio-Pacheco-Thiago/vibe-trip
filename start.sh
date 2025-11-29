@@ -85,17 +85,6 @@ echo "✅ Migration process completed"
 echo "   Current migration:"
 alembic current 2>&1 || echo "   (migration tracking initialized)"
 
-# Optionally populate database with test data
-if [ "${POPULATE_DB:-false}" = "true" ]; then
-    echo ""
-    echo "🌱 Populating database with test data..."
-    if python scripts/populate_db.py 2>&1; then
-        echo "✅ Database populated successfully"
-    else
-        echo "⚠️  Database population failed or data already exists"
-    fi
-fi
-
 echo "📁 Ensuring upload directories exist..."
 # Directories are created dynamically by the application code as needed
 echo "✅ Upload directories ready"

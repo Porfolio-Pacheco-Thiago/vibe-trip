@@ -13,7 +13,7 @@ from typing import Dict, List, Optional
 import shutil
 
 # Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
 
 from sqlalchemy import select
 from vibetrip_backend.core.security import hash_password
@@ -83,7 +83,7 @@ async def copy_image_if_exists(image_path: Optional[str], dest_dir: Path, prefix
     mime_type = mime_types.get(ext.lower(), 'image/jpeg')
 
     return {
-        'url': f"/uploads/{dest_dir.name}/{filename}",
+        'url': f"uploads/{dest_dir.name}/{filename}",
         'filename': source_path.name,
         'size': file_size,
         'mime_type': mime_type
@@ -137,8 +137,10 @@ async def populate_from_json(json_path: str = "data/seed_data.json"):
                 result = await session.execute(
                     select(Owner).where(Owner.email == owner_data['email'])
                 )
-                if result.scalar_one_or_none():
-                    print(f"   ⚠️  Owner {owner_data['email']} already exists - skipping")
+                existing_owner = result.scalar_one_or_none()
+                if existing_owner:
+                    print(f"   ⚠️  Owner {owner_data['email']} already exists - mapping ID")
+                    owner_map[owner_data['email']] = existing_owner.id
                     continue
 
                 owner = Owner(
@@ -411,5 +413,7 @@ async def populate_from_json(json_path: str = "data/seed_data.json"):
 
 if __name__ == "__main__":
     import sys
-    json_path = sys.argv[1] if len(sys.argv) > 1 else "data/seed_data.json"
+    # Default to seed_data.json in the same directory as the script
+    default_json = str(Path(__file__).parent / "seed_data.json")
+    json_path = sys.argv[1] if len(sys.argv) > 1 else default_json
     asyncio.run(populate_from_json(json_path))

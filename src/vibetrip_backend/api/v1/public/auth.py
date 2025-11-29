@@ -16,11 +16,14 @@ from vibetrip_backend.core.security import (
     create_access_token,
     get_current_user,
     get_subject_and_role,
+    hash_password,
     verify_password,
 )
 from vibetrip_backend.db.session import get_session
+from vibetrip_backend.models.admin import Admin
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
+from vibetrip_backend.schemas.admin import AdminCreate, AdminOut, AdminWithRoleOut
 from vibetrip_backend.schemas.auth import (
     OwnerWithRoleOut,
     TokenResponse,
@@ -46,17 +49,25 @@ async def login_for_access_token(
 ):
     """
     Usa OAuth2PasswordRequestForm para que /docs funcione con el botón "Authorize".
-    form_data.username = email, form_data.password = password
+    form_data.username = email (or username for admin), form_data.password = password
     """
-    email = form_data.username
+    username = form_data.username
     password = form_data.password
 
-    result = await db.execute(select(Tourist).where(Tourist.email == email))
+    # Check if user is an admin first (by username)
+    result = await db.execute(select(Admin).where(Admin.username == username))
     user = result.scalar_one_or_none()
-    role = ROLES.TOURIST
+    role = ROLES.ADMIN if user else None
 
     if not user:
-        result = await db.execute(select(Owner).where(Owner.email == email))
+        # Check if user is a tourist (by email)
+        result = await db.execute(select(Tourist).where(Tourist.email == username))
+        user = result.scalar_one_or_none()
+        role = ROLES.TOURIST if user else None
+
+    if not user:
+        # Check if user is an owner (by email)
+        result = await db.execute(select(Owner).where(Owner.email == username))
         user = result.scalar_one_or_none()
         role = ROLES.OWNER if user else None
 
@@ -65,15 +76,13 @@ async def login_for_access_token(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Credenciales inválidas"
         )
 
-    ################ ESTO SE COMENTA PARA ANULAR LA VERIFICACION DE CUENTA AL LOGEAR##############################
-
-    if not user.is_verified:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="El mail no se ha verificado",
-        )
-
-    ##############################################################################################################
+    # Skip email verification for admin accounts
+    if role != ROLES.ADMIN:
+        if not user.is_verified:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="El mail no se ha verificado",
+            )
 
     token = create_access_token(sub=str(user.id), role=role)
     return {"access_token": token, "token_type": "bearer"}
@@ -82,11 +91,11 @@ async def login_for_access_token(
 @router.get(
     "/me",
     summary="Get current user",
-    response_model=Union[TouristWithRoleOut, OwnerWithRoleOut],
+    response_model=Union[TouristWithRoleOut, OwnerWithRoleOut, AdminWithRoleOut],
 )
 async def read_users_me(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
-    current_user: Union[Tourist, Owner] = Depends(get_current_user),
+    current_user: Union[Tourist, Owner, Admin] = Depends(get_current_user),
 ):
     """Get the currently authenticated user's information with role."""
     _, role = get_subject_and_role(token.credentials)
@@ -94,6 +103,9 @@ async def read_users_me(
     if isinstance(current_user, Tourist):
         data = {**current_user.__dict__, "role": role}
         return TouristWithRoleOut(**data)
+    elif isinstance(current_user, Admin):
+        data = {**current_user.__dict__, "role": role}
+        return AdminWithRoleOut(**data)
     else:
         data = {**current_user.__dict__, "role": role}
         return OwnerWithRoleOut(**data)
@@ -179,3 +191,36 @@ async def resend_verification_code(email: str, db: AsyncSession = Depends(get_se
     )
 
     return {"message": "Código de verificación reenviado correctamente"}
+
+
+@router.post(
+    "/admin/register",
+    response_model=AdminOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Registrar cuenta de administrador",
+)
+async def register_admin(
+    data: AdminCreate,
+    db: AsyncSession = Depends(get_session),
+):
+    """
+    Create an admin account with username and password.
+    
+    Note: No password security rules are enforced for admin accounts.
+    """
+    # Check if username already exists
+    result = await db.execute(select(Admin).where(Admin.username == data.username))
+    existing = result.scalar_one_or_none()
+    if existing:
+        raise HTTPException(status_code=409, detail="Username ya registrado")
+
+    # Create admin without password validation rules
+    admin = Admin(
+        username=data.username,
+        hashed_password=hash_password(data.password),
+    )
+    db.add(admin)
+    await db.commit()
+    await db.refresh(admin)
+
+    return admin

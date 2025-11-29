@@ -10,6 +10,7 @@ from sqlalchemy.future import select
 
 from vibetrip_backend.core.config import settings
 from vibetrip_backend.db.session import get_session
+from vibetrip_backend.models.admin import Admin
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tourist import Tourist
 
@@ -92,16 +93,16 @@ def get_subject_and_role(token: str) -> tuple[str, Optional[str]]:
 async def _get_current_user(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     required_role: str = None,
-) -> Tourist | Owner:
+) -> Tourist | Owner | Admin:
     """
     Get current user from token, optionally checking for specific role.
 
     Args:
         token: JWT token from Authorization header
-        required_role: If provided, user must have this role
+        required_role: If provided, user must have this role (admin can bypass)
 
     Returns:
-        Tourist or Owner object based on token role
+        Tourist, Owner, or Admin object based on token role
     """
     if not token or not token.credentials:
         raise HTTPException(
@@ -119,7 +120,8 @@ async def _get_current_user(
             detail="Token no contiene rol de usuario.",
         )
 
-    if required_role and role != required_role:
+    # Admin can bypass role requirements (except for tourist role - admin only has GET access)
+    if required_role and role != required_role and role != "admin":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Usuario no autorizado. Se requiere rol: {required_role}",
@@ -129,10 +131,12 @@ async def _get_current_user(
         return Tourist(id=int(sub))
     elif role == "owner":
         return Owner(id=int(sub))
+    elif role == "admin":
+        return Admin(id=int(sub))
     else:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Rol de usuario no válido: {role}. Roles válidos: tourist, owner",
+            detail=f"Rol de usuario no válido: {role}. Roles válidos: tourist, owner, admin",
         )
 
 
@@ -140,9 +144,21 @@ async def _get_current_user(
 async def get_current_tourist(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> Tourist:
-    """Get current user, ensuring they are a tourist."""
-    user = await _get_current_user(token, required_role="tourist")
-    return user
+    """Get current user, ensuring they are a tourist (admin cannot bypass)."""
+    if not token or not token.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token no proporcionado",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    sub, role = get_subject_and_role(token.credentials)
+    if role != "tourist":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Usuario no autorizado. Se requiere rol: tourist",
+        )
+    return Tourist(id=int(sub))
 
 
 # Optional authentication
@@ -157,8 +173,10 @@ async def get_current_tourist_optional(
         return None
     
     try:
-        user = await _get_current_user(token, required_role="tourist")
-        return user
+        sub, role = get_subject_and_role(token.credentials)
+        if role == "tourist":
+            return Tourist(id=int(sub))
+        return None
     except HTTPException:
         return None
 
@@ -166,8 +184,11 @@ async def get_current_tourist_optional(
 async def get_current_owner(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
 ) -> Owner:
-    """Get current user, ensuring they are an owner."""
+    """Get current user, ensuring they are an owner (admin can bypass)."""
     user = await _get_current_user(token, required_role="owner")
+    if isinstance(user, Admin):
+        # Admin can act as owner - return a placeholder Owner with admin's id
+        return Owner(id=user.id)
     return user
 
 
@@ -175,16 +196,16 @@ async def get_current_owner(
 async def get_current_user(
     token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_session),
-) -> Union[Tourist, Owner]:
+) -> Union[Tourist, Owner, Admin]:
     """
-    Get current user from token. Returns Tourist or Owner based on token role.
+    Get current user from token. Returns Tourist, Owner or Admin based on token role.
 
     Args:
         token: JWT token from Authorization header
         db: Database session
 
     Returns:
-        Tourist or Owner object based on token role
+        Tourist, Owner or Admin object based on token role
     """
     if token is None or not token.credentials:
         raise HTTPException(
@@ -198,7 +219,7 @@ async def get_current_user(
     sub = payload.get("sub")
     role = payload.get("role")
 
-    if sub is None or role not in ("tourist", "owner"):
+    if sub is None or role not in ("tourist", "owner", "admin"):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido"
         )
@@ -210,7 +231,7 @@ async def get_current_user(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Token inválido"
         )
 
-    user: Optional[Union[Tourist, Owner]] = None
+    user: Optional[Union[Tourist, Owner, Admin]] = None
 
     # Selecciona la tabla según el role
     if role == "tourist":
@@ -219,6 +240,9 @@ async def get_current_user(
     elif role == "owner":
         q = await db.execute(select(Owner).where(Owner.id == user_id))
         user = q.scalar_one_or_none()
+    elif role == "admin":
+        q = await db.execute(select(Admin).where(Admin.id == user_id))
+        user = q.scalar_one_or_none()
 
     if user is None:
         raise HTTPException(
@@ -226,3 +250,23 @@ async def get_current_user(
         )
 
     return user
+
+
+async def get_current_admin(
+    token: HTTPAuthorizationCredentials = Depends(bearer_scheme),
+) -> Admin:
+    """Get current user, ensuring they are an admin."""
+    if not token or not token.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token no proporcionado",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    sub, role = get_subject_and_role(token.credentials)
+    if role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Usuario no autorizado. Se requiere rol: admin",
+        )
+    return Admin(id=int(sub))
