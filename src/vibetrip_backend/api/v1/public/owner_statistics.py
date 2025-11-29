@@ -8,7 +8,7 @@ from sqlalchemy import func, select, asc
 from sqlalchemy.orm import selectinload
 from sqlalchemy.ext.asyncio import AsyncSession
 from vibetrip_backend.db.session import get_session
-from vibetrip_backend.api.v1.reviews import _reservation_datetime_passed
+from vibetrip_backend.api.v1.public.reviews import _reservation_datetime_passed
 from vibetrip_backend.models.owner import Owner
 from vibetrip_backend.models.tours_agency import ToursAgency
 from vibetrip_backend.models.tour import Tour
