@@ -101,7 +101,7 @@ async def admin_create_restaurant_review(
     - restaurant_id: ID of the restaurant
     """
     # Import here to avoid circular dependencies
-    from vibetrip_backend.api.v1.reviews import (
+    from vibetrip_backend.api.v1.public.reviews import (
         _review_to_dict,
         _update_restaurant_scores,
         _validate_restaurant_reservation,
@@ -204,7 +204,7 @@ async def admin_create_tour_review(
     - tourist_id: ID of the tourist to create the review for
     - tour_id: ID of the tour
     """
-    from vibetrip_backend.api.v1.reviews import (
+    from vibetrip_backend.api.v1.public.reviews import (
         _review_to_dict,
         _update_tour_scores,
         _validate_tour_reservation,
@@ -302,7 +302,7 @@ async def admin_update_review(
     
     Note: Admin can bypass the 1-day edit restriction.
     """
-    from vibetrip_backend.api.v1.reviews import (
+    from vibetrip_backend.api.v1.public.reviews import (
         _review_to_dict,
         _update_restaurant_scores,
         _update_tour_scores,
@@ -376,7 +376,7 @@ async def admin_delete_review(
     """
     Admin endpoint: Delete a review on behalf of a tourist.
     """
-    from vibetrip_backend.api.v1.reviews import (
+    from vibetrip_backend.api.v1.public.reviews import (
         _update_restaurant_scores,
         _update_tour_scores,
     )
@@ -1146,7 +1146,7 @@ async def admin_get_tourist_reviews(
     """
     Admin endpoint: Get all reviews by a tourist.
     """
-    from vibetrip_backend.api.v1.reviews import _review_to_dict
+    from vibetrip_backend.api.v1.public.reviews import _review_to_dict
 
     # Validate tourist exists
     await _validate_tourist_exists(db, tourist_id)
