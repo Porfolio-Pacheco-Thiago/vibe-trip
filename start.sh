@@ -97,7 +97,7 @@ if [ "${POPULATE_DB:-false}" = "true" ]; then
 fi
 
 echo "📁 Ensuring upload directories exist..."
-mkdir -p /app/uploads/establishments /app/uploads/activities
+# Directories are created dynamically by the application code as needed
 echo "✅ Upload directories ready"
 
 echo "🌐 Starting FastAPI server..."

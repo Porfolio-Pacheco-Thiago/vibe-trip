@@ -13,6 +13,6 @@ services:
       - SUPPRESS_SEND=${SUPPRESS_SEND:-false}
       - POPULATE_DB=${POPULATE_DB:-true} 
     volumes:
-      - ./data:/app/data  # Persist database data
-      - ./uploads:/app/uploads  # Persist uploaded images
+      - ../files/data:/app/data  # Persist database data
+      - ../files/uploads:/app/uploads  # Persist uploaded images
     restart: unless-stopped
