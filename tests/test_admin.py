@@ -390,3 +390,200 @@ async def test_admin_endpoint_validates_tourist_exists(client: AsyncClient, db_s
 
     assert response.status_code == 404
     assert "Turista con id 99999 no encontrado" in response.json()["detail"]
+
+
+# =====================
+# Admin Owner Endpoint Tests
+# =====================
+
+@pytest.mark.asyncio
+async def test_admin_create_restaurant_on_behalf_of_owner(client: AsyncClient, db_session: AsyncSession):
+    """Test admin can create a restaurant on behalf of an owner."""
+    # Create admin
+    admin = Admin(
+        username="testadmin",
+        hashed_password=hash_password("adminpass"),
+    )
+    db_session.add(admin)
+    await db_session.commit()
+    await db_session.refresh(admin)
+
+    # Create owner
+    owner = Owner(
+        email="owner@example.com",
+        hashed_password=hash_password("password123"),
+        name="Test Owner",
+        is_verified=True,
+    )
+    db_session.add(owner)
+    await db_session.commit()
+    await db_session.refresh(owner)
+
+    # Create access token for admin
+    admin_token = create_access_token(sub=str(admin.id), role=ROLES.ADMIN)
+
+    # Admin creates restaurant on behalf of owner
+    response = await client.post(
+        f"/api/v1/admin/owners/{owner.id}/restaurants",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "title": "Test Restaurant",
+            "description": "A great restaurant",
+            "capacity": 50,
+            "contact_email": "test@restaurant.com",
+            "country": "Argentina",
+            "locality": "Buenos Aires",
+            "place_id": "ChIJ1234567890",
+            "postal_code": "C1234ABC",
+            "additional_info": "Near the park",
+            "formatted_address": "123 Main Street, Buenos Aires, Argentina",
+            "latitude": -34.6037,
+            "longitude": -58.3816,
+        },
+    )
+
+    assert response.status_code == 201
+    data = response.json()
+    assert data["title"] == "Test Restaurant"
+    assert data["owner_id"] == owner.id
+
+
+@pytest.mark.asyncio
+async def test_admin_update_restaurant(client: AsyncClient, db_session: AsyncSession):
+    """Test admin can update a restaurant."""
+    # Create admin
+    admin = Admin(
+        username="testadmin",
+        hashed_password=hash_password("adminpass"),
+    )
+    db_session.add(admin)
+    await db_session.commit()
+    await db_session.refresh(admin)
+
+    # Create owner
+    owner = Owner(
+        email="owner@example.com",
+        hashed_password=hash_password("password123"),
+        name="Test Owner",
+        is_verified=True,
+    )
+    db_session.add(owner)
+    await db_session.commit()
+    await db_session.refresh(owner)
+
+    # Create restaurant with required fields
+    restaurant = Restaurant(
+        owner_id=owner.id,
+        title="Old Title",
+        description="Old Description",
+        capacity=50,
+        contact_email="test@restaurant.com",
+        country="Argentina",
+        locality="Buenos Aires",
+        place_id="ChIJ1234567890",
+        postal_code="C1234ABC",
+        additional_info="Near the park",
+        formatted_address="123 Main Street, Buenos Aires, Argentina",
+        latitude=-34.6037,
+        longitude=-58.3816,
+    )
+    db_session.add(restaurant)
+    await db_session.commit()
+    await db_session.refresh(restaurant)
+
+    # Create access token for admin
+    admin_token = create_access_token(sub=str(admin.id), role=ROLES.ADMIN)
+
+    # Admin updates restaurant
+    response = await client.put(
+        f"/api/v1/admin/restaurants/{restaurant.id}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "title": "New Title",
+            "description": "New Description",
+        },
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["title"] == "New Title"
+    assert data["description"] == "New Description"
+
+
+@pytest.mark.asyncio
+async def test_admin_owner_endpoint_requires_admin_role(client: AsyncClient, db_session: AsyncSession):
+    """Test that admin owner endpoints require admin role."""
+    # Create owner
+    owner = Owner(
+        email="owner@example.com",
+        hashed_password=hash_password("password123"),
+        name="Test Owner",
+        is_verified=True,
+    )
+    db_session.add(owner)
+    await db_session.commit()
+    await db_session.refresh(owner)
+
+    # Create access token for owner (not admin)
+    owner_token = create_access_token(sub=str(owner.id), role=ROLES.OWNER)
+
+    # Owner tries to use admin endpoint (should fail)
+    response = await client.post(
+        f"/api/v1/admin/owners/{owner.id}/restaurants",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={
+            "title": "Test Restaurant",
+            "description": "A great restaurant",
+            "capacity": 50,
+            "contact_email": "test@restaurant.com",
+            "country": "Argentina",
+            "locality": "Buenos Aires",
+            "place_id": "ChIJ1234567890",
+            "postal_code": "C1234ABC",
+            "additional_info": "Near the park",
+            "formatted_address": "123 Main Street, Buenos Aires, Argentina",
+            "latitude": -34.6037,
+            "longitude": -58.3816,
+        },
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_admin_owner_endpoint_validates_owner_exists(client: AsyncClient, db_session: AsyncSession):
+    """Test that admin endpoints validate owner_id exists."""
+    # Create admin
+    admin = Admin(
+        username="testadmin",
+        hashed_password=hash_password("adminpass"),
+    )
+    db_session.add(admin)
+    await db_session.commit()
+    await db_session.refresh(admin)
+
+    # Create access token for admin
+    admin_token = create_access_token(sub=str(admin.id), role=ROLES.ADMIN)
+
+    # Try to access non-existent owner
+    response = await client.post(
+        "/api/v1/admin/owners/99999/restaurants",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "title": "Test Restaurant",
+            "description": "A great restaurant",
+            "capacity": 50,
+            "contact_email": "test@restaurant.com",
+            "country": "Argentina",
+            "locality": "Buenos Aires",
+            "place_id": "ChIJ1234567890",
+            "postal_code": "C1234ABC",
+            "additional_info": "Near the park",
+            "formatted_address": "123 Main Street, Buenos Aires, Argentina",
+            "latitude": -34.6037,
+            "longitude": -58.3816,
+        },
+    )
+
+    assert response.status_code == 404
+    assert "Dueño con id 99999 no encontrado" in response.json()["detail"]
