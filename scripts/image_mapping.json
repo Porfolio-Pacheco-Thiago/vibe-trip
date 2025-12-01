@@ -11,6 +11,31 @@
   },
   {
     "type": "restaurant",
+    "id": "4",
+    "file_name": "jardin_japones.JPG"
+  },
+  {
+    "type": "restaurant",
+    "id": "5",
+    "file_name": "club_milanesa.jpg"
+  },
+  {
+    "type": "restaurant",
+    "id": "7",
+    "file_name": "rufino.jpg"
+  },
+  {
+    "type": "restaurant",
+    "id": "9",
+    "file_name": "nicky_harrison.jpg"
+  },
+  {
+    "type": "restaurant",
+    "id": "10",
+    "file_name": "bodegon_del_fuerte.jpg"
+  },
+  {
+    "type": "restaurant",
     "id": "11",
     "file_name": "sushi_koi.jpg"
   },
