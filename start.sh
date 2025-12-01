@@ -32,12 +32,23 @@ echo "📊 Database URL: $DATABASE_URL"
 # IDEMPOTENT DATABASE MIGRATION STRATEGY
 # ============================================================================
 # This approach ensures deployments NEVER fail due to migration conflicts:
-# 1. Automatically merge multiple migration heads if they exist
-# 2. Apply Alembic migrations (proper way with history tracking)
-# 3. Fully idempotent - safe to run multiple times
+# 1. Fix any invalid revision references in the database
+# 2. Automatically merge multiple migration heads if they exist
+# 3. Apply Alembic migrations (proper way with history tracking)
+# 4. Fully idempotent - safe to run multiple times
 # ============================================================================
 
-echo "📊 Step 1: Automatically resolving migration head conflicts..."
+echo "📊 Step 1: Checking for invalid revision references..."
+
+# Fix invalid alembic version references (handles cases where DB references deleted migrations)
+# This is idempotent - if the revision is valid, it does nothing
+if ! python scripts/fix_invalid_revision.py; then
+    echo "⚠️  Invalid revision check had issues, but continuing..."
+    echo "   This may be normal for fresh databases"
+fi
+
+echo ""
+echo "📊 Step 2: Automatically resolving migration head conflicts..."
 
 # Automatically merge any multiple heads (idempotent operation)
 if ! python scripts/auto_merge_migrations.py; then
@@ -46,7 +57,7 @@ if ! python scripts/auto_merge_migrations.py; then
 fi
 
 echo ""
-echo "📊 Step 2: Applying Alembic migrations (tracked changes)..."
+echo "📊 Step 3: Applying Alembic migrations (tracked changes)..."
 
 # Apply migrations (idempotent - safe to run multiple times)
 # Use retry logic for robustness

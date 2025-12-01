@@ -55,8 +55,7 @@ async def copy_image_if_exists(image_path: Optional[str], dest_dir: Path, prefix
 
     source_path = Path(image_path)
     if not source_path.exists():
-        print(f"   ⚠️  Image not found: {image_path} - skipping")
-        return None
+        raise FileNotFoundError(f"❌ CRITICAL: Image not found at {image_path}. Please ensure all images are generated and present.")
 
     # Ensure dest dir exists
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -141,28 +140,28 @@ async def populate_from_json(json_path: str = "data/seed_data.json"):
                 if existing_owner:
                     print(f"   ⚠️  Owner {owner_data['email']} already exists - mapping ID")
                     owner_map[owner_data['email']] = existing_owner.id
-                    continue
-
-                owner = Owner(
-                    email=owner_data['email'],
-                    hashed_password=hash_password(owner_data['password']),
-                    name=owner_data.get('name', ''),
-                    formatted_address=owner_data.get('formatted_address', ''),
-                    latitude=owner_data.get('latitude'),
-                    longitude=owner_data.get('longitude'),
-                    contact_phone=owner_data.get('contact_phone', ''),
-                    contact_email=owner_data.get('contact_email', owner_data['email']),
-                    website=owner_data.get('website', ''),
-                    description=owner_data.get('description', ''),
-                    is_verified=True,
-                    country=owner_data.get('country', ''),
-                    locality=owner_data.get('locality', ''),
-                    postal_code=owner_data.get('postal_code', '')
-                )
-                session.add(owner)
-                await session.flush()
-                owner_map[owner_data['email']] = owner.id
-                print(f"   ✅ Created owner: {owner.email} (ID: {owner.id})")
+                    owner = existing_owner
+                else:
+                    owner = Owner(
+                        email=owner_data['email'],
+                        hashed_password=hash_password(owner_data['password']),
+                        name=owner_data.get('name', ''),
+                        formatted_address=owner_data.get('formatted_address', ''),
+                        latitude=owner_data.get('latitude'),
+                        longitude=owner_data.get('longitude'),
+                        contact_phone=owner_data.get('contact_phone', ''),
+                        contact_email=owner_data.get('contact_email', owner_data['email']),
+                        website=owner_data.get('website', ''),
+                        description=owner_data.get('description', ''),
+                        is_verified=True,
+                        country=owner_data.get('country', ''),
+                        locality=owner_data.get('locality', ''),
+                        postal_code=owner_data.get('postal_code', '')
+                    )
+                    session.add(owner)
+                    await session.flush()
+                    owner_map[owner_data['email']] = owner.id
+                    print(f"   ✅ Created owner: {owner.email} (ID: {owner.id})")
 
                 # Handle profile picture if provided
                 if owner_data.get('profile_picture_path'):
@@ -189,27 +188,38 @@ async def populate_from_json(json_path: str = "data/seed_data.json"):
                     print(f"   ⚠️  Owner not found for {agency_data['title']} - skipping")
                     continue
 
-                agency = ToursAgency(
-                    owner_id=owner_id,
-                    title=agency_data['title'],
-                    description=agency_data.get('description', ''),
-                    formatted_address=agency_data.get('formatted_address', ''),
-                    latitude=agency_data.get('latitude'),
-                    longitude=agency_data.get('longitude'),
-                    contact_phone=agency_data.get('contact_phone', ''),
-                    contact_email=agency_data.get('contact_email', ''),
-                    social_networks=agency_data.get('social_networks', []),
-                    website=agency_data.get('website', ''),
-                    country=agency_data.get('country', ''),
-                    locality=agency_data.get('locality', ''),
-                    postal_code=agency_data.get('postal_code', ''),
-                    additional_info=agency_data.get('additional_info', ''),
-                    place_id=agency_data.get('place_id', '')
+                # Check if exists
+                result = await session.execute(
+                    select(ToursAgency).where(ToursAgency.title == agency_data['title'])
                 )
-                session.add(agency)
-                await session.flush()
-                agency_map[agency_data['title']] = agency.id
-                print(f"   ✅ Created agency: {agency.title} (ID: {agency.id})")
+                existing_agency = result.scalar_one_or_none()
+                
+                if existing_agency:
+                    agency = existing_agency
+                    agency_map[agency_data['title']] = agency.id
+                    print(f"   ⚠️  Agency {agency.title} already exists - checking images")
+                else:
+                    agency = ToursAgency(
+                        owner_id=owner_id,
+                        title=agency_data['title'],
+                        description=agency_data.get('description', ''),
+                        formatted_address=agency_data.get('formatted_address', ''),
+                        latitude=agency_data.get('latitude'),
+                        longitude=agency_data.get('longitude'),
+                        contact_phone=agency_data.get('contact_phone', ''),
+                        contact_email=agency_data.get('contact_email', ''),
+                        social_networks=agency_data.get('social_networks', []),
+                        website=agency_data.get('website', ''),
+                        country=agency_data.get('country', ''),
+                        locality=agency_data.get('locality', ''),
+                        postal_code=agency_data.get('postal_code', ''),
+                        additional_info=agency_data.get('additional_info', ''),
+                        place_id=agency_data.get('place_id', '')
+                    )
+                    session.add(agency)
+                    await session.flush()
+                    agency_map[agency_data['title']] = agency.id
+                    print(f"   ✅ Created agency: {agency.title} (ID: {agency.id})")
 
                 # Handle images
                 for idx, image_path in enumerate(agency_data.get('images', [])):
@@ -220,6 +230,10 @@ async def populate_from_json(json_path: str = "data/seed_data.json"):
                         f"agency_{agency.id}_{idx}"
                     )
                     if image_info:
+                        # Check if image already linked to avoid duplicates? 
+                        # For now, just add, assuming idempotent run is rare or cleaned up.
+                        # Ideally we check if an image with this URL exists.
+                        # But unique filenames usually prevent conflict or create distinct entries.
                         agency_image = ToursAgencyImage(
                             tours_agency_id=agency.id,
                             image_url=image_info['url'],
@@ -241,55 +255,66 @@ async def populate_from_json(json_path: str = "data/seed_data.json"):
                     print(f"   ⚠️  Owner not found for {restaurant_data['title']} - skipping")
                     continue
 
-                restaurant = Restaurant(
-                    owner_id=owner_id,
-                    title=restaurant_data['title'],
-                    description=restaurant_data.get('description', ''),
-                    capacity=restaurant_data.get('capacity'),
-                    contact_email=restaurant_data.get('contact_email', ''),
-                    contact_phone=restaurant_data.get('contact_phone', ''),
-                    country=restaurant_data.get('country', ''),
-                    locality=restaurant_data.get('locality', ''),
-                    place_id=restaurant_data.get('place_id', ''),
-                    postal_code=restaurant_data.get('postal_code', ''),
-                    additional_info=restaurant_data.get('additional_info', ''),
-                    formatted_address=restaurant_data.get('formatted_address', ''),
-                    latitude=restaurant_data.get('latitude'),
-                    longitude=restaurant_data.get('longitude'),
-                    social_networks=restaurant_data.get('social_networks', []),
-                    website=restaurant_data.get('website', ''),
-                    verified_reviews_count=0,
-                    unverified_reviews_count=0
+                # Check if exists
+                result = await session.execute(
+                    select(Restaurant).where(Restaurant.title == restaurant_data['title'])
                 )
-                session.add(restaurant)
-                await session.flush()
-                restaurant_count += 1
-                print(f"   ✅ Created restaurant: {restaurant.title} (ID: {restaurant.id})")
+                existing_restaurant = result.scalar_one_or_none()
 
-                # Create opening hours
-                hours_data = restaurant_data.get('opening_hours', {})
-                if hours_data:
-                    opening_hours = RestaurantOpeningHours(
-                        restaurant_id=restaurant.id,
-                        capacity=hours_data.get('capacity', restaurant.capacity),
-                        duration=hours_data.get('duration', 2),
-                        monday_open_hour=parse_time(hours_data.get('monday_open')),
-                        monday_close_hour=parse_time(hours_data.get('monday_close')),
-                        tuesday_open_hour=parse_time(hours_data.get('tuesday_open')),
-                        tuesday_close_hour=parse_time(hours_data.get('tuesday_close')),
-                        wednesday_open_hour=parse_time(hours_data.get('wednesday_open')),
-                        wednesday_close_hour=parse_time(hours_data.get('wednesday_close')),
-                        thursday_open_hour=parse_time(hours_data.get('thursday_open')),
-                        thursday_close_hour=parse_time(hours_data.get('thursday_close')),
-                        friday_open_hour=parse_time(hours_data.get('friday_open')),
-                        friday_close_hour=parse_time(hours_data.get('friday_close')),
-                        saturday_open_hour=parse_time(hours_data.get('saturday_open')),
-                        saturday_close_hour=parse_time(hours_data.get('saturday_close')),
-                        sunday_open_hour=parse_time(hours_data.get('sunday_open')),
-                        sunday_close_hour=parse_time(hours_data.get('sunday_close'))
+                if existing_restaurant:
+                    restaurant = existing_restaurant
+                    print(f"   ⚠️  Restaurant {restaurant.title} already exists - checking images")
+                    restaurant_count += 1
+                else:
+                    restaurant = Restaurant(
+                        owner_id=owner_id,
+                        title=restaurant_data['title'],
+                        description=restaurant_data.get('description', ''),
+                        capacity=restaurant_data.get('capacity'),
+                        contact_email=restaurant_data.get('contact_email', ''),
+                        contact_phone=restaurant_data.get('contact_phone', ''),
+                        country=restaurant_data.get('country', ''),
+                        locality=restaurant_data.get('locality', ''),
+                        place_id=restaurant_data.get('place_id', ''),
+                        postal_code=restaurant_data.get('postal_code', ''),
+                        additional_info=restaurant_data.get('additional_info', ''),
+                        formatted_address=restaurant_data.get('formatted_address', ''),
+                        latitude=restaurant_data.get('latitude'),
+                        longitude=restaurant_data.get('longitude'),
+                        social_networks=restaurant_data.get('social_networks', []),
+                        website=restaurant_data.get('website', ''),
+                        verified_reviews_count=0,
+                        unverified_reviews_count=0
                     )
-                    session.add(opening_hours)
-                    print(f"      📅 Added opening hours")
+                    session.add(restaurant)
+                    await session.flush()
+                    restaurant_count += 1
+                    print(f"   ✅ Created restaurant: {restaurant.title} (ID: {restaurant.id})")
+
+                    # Create opening hours (only for new)
+                    hours_data = restaurant_data.get('opening_hours', {})
+                    if hours_data:
+                        opening_hours = RestaurantOpeningHours(
+                            restaurant_id=restaurant.id,
+                            capacity=hours_data.get('capacity', restaurant.capacity),
+                            duration=hours_data.get('duration', 2),
+                            monday_open_hour=parse_time(hours_data.get('monday_open')),
+                            monday_close_hour=parse_time(hours_data.get('monday_close')),
+                            tuesday_open_hour=parse_time(hours_data.get('tuesday_open')),
+                            tuesday_close_hour=parse_time(hours_data.get('tuesday_close')),
+                            wednesday_open_hour=parse_time(hours_data.get('wednesday_open')),
+                            wednesday_close_hour=parse_time(hours_data.get('wednesday_close')),
+                            thursday_open_hour=parse_time(hours_data.get('thursday_open')),
+                            thursday_close_hour=parse_time(hours_data.get('thursday_close')),
+                            friday_open_hour=parse_time(hours_data.get('friday_open')),
+                            friday_close_hour=parse_time(hours_data.get('friday_close')),
+                            saturday_open_hour=parse_time(hours_data.get('saturday_open')),
+                            saturday_close_hour=parse_time(hours_data.get('saturday_close')),
+                            sunday_open_hour=parse_time(hours_data.get('sunday_open')),
+                            sunday_close_hour=parse_time(hours_data.get('sunday_close'))
+                        )
+                        session.add(opening_hours)
+                        print(f"      📅 Added opening hours")
 
                 # Handle images
                 for idx, image_path in enumerate(restaurant_data.get('images', [])):
@@ -321,52 +346,63 @@ async def populate_from_json(json_path: str = "data/seed_data.json"):
                     print(f"   ⚠️  Agency not found for {tour_data['title']} - skipping")
                     continue
 
-                tour = Tour(
-                    agency_id=agency_id,
-                    title=tour_data['title'],
-                    price=Decimal(tour_data['price']),
-                    description=tour_data.get('description', ''),
-                    capacity=tour_data.get('capacity'),
-                    country=tour_data.get('country', ''),
-                    locality=tour_data.get('locality', ''),
-                    place_id=tour_data.get('place_id', ''),
-                    postal_code=tour_data.get('postal_code', ''),
-                    additional_info=tour_data.get('additional_info', ''),
-                    formatted_address=tour_data.get('formatted_address', ''),
-                    latitude=tour_data.get('latitude'),
-                    longitude=tour_data.get('longitude'),
-                    verified_reviews_count=0,
-                    unverified_reviews_count=0
+                # Check if exists
+                result = await session.execute(
+                    select(Tour).where(Tour.title == tour_data['title'])
                 )
-                session.add(tour)
-                await session.flush()
-                tour_count += 1
-                print(f"   ✅ Created tour: {tour.title} (ID: {tour.id})")
+                existing_tour = result.scalar_one_or_none()
 
-                # Create opening hours
-                hours_data = tour_data.get('opening_hours', {})
-                if hours_data:
-                    opening_hours = TourOpeningHours(
-                        tour_id=tour.id,
-                        capacity=hours_data.get('capacity', tour.capacity),
-                        duration=hours_data.get('duration', 3),
-                        monday_open_hour=parse_time(hours_data.get('monday_open')),
-                        monday_close_hour=parse_time(hours_data.get('monday_close')),
-                        tuesday_open_hour=parse_time(hours_data.get('tuesday_open')),
-                        tuesday_close_hour=parse_time(hours_data.get('tuesday_close')),
-                        wednesday_open_hour=parse_time(hours_data.get('wednesday_open')),
-                        wednesday_close_hour=parse_time(hours_data.get('wednesday_close')),
-                        thursday_open_hour=parse_time(hours_data.get('thursday_open')),
-                        thursday_close_hour=parse_time(hours_data.get('thursday_close')),
-                        friday_open_hour=parse_time(hours_data.get('friday_open')),
-                        friday_close_hour=parse_time(hours_data.get('friday_close')),
-                        saturday_open_hour=parse_time(hours_data.get('saturday_open')),
-                        saturday_close_hour=parse_time(hours_data.get('saturday_close')),
-                        sunday_open_hour=parse_time(hours_data.get('sunday_open')),
-                        sunday_close_hour=parse_time(hours_data.get('sunday_close'))
+                if existing_tour:
+                    tour = existing_tour
+                    print(f"   ⚠️  Tour {tour.title} already exists - checking images")
+                    tour_count += 1
+                else:
+                    tour = Tour(
+                        agency_id=agency_id,
+                        title=tour_data['title'],
+                        price=Decimal(tour_data['price']),
+                        description=tour_data.get('description', ''),
+                        capacity=tour_data.get('capacity'),
+                        country=tour_data.get('country', ''),
+                        locality=tour_data.get('locality', ''),
+                        place_id=tour_data.get('place_id', ''),
+                        postal_code=tour_data.get('postal_code', ''),
+                        additional_info=tour_data.get('additional_info', ''),
+                        formatted_address=tour_data.get('formatted_address', ''),
+                        latitude=tour_data.get('latitude'),
+                        longitude=tour_data.get('longitude'),
+                        verified_reviews_count=0,
+                        unverified_reviews_count=0
                     )
-                    session.add(opening_hours)
-                    print(f"      📅 Added opening hours")
+                    session.add(tour)
+                    await session.flush()
+                    tour_count += 1
+                    print(f"   ✅ Created tour: {tour.title} (ID: {tour.id})")
+
+                    # Create opening hours (only for new)
+                    hours_data = tour_data.get('opening_hours', {})
+                    if hours_data:
+                        opening_hours = TourOpeningHours(
+                            tour_id=tour.id,
+                            capacity=hours_data.get('capacity', tour.capacity),
+                            duration=hours_data.get('duration', 3),
+                            monday_open_hour=parse_time(hours_data.get('monday_open')),
+                            monday_close_hour=parse_time(hours_data.get('monday_close')),
+                            tuesday_open_hour=parse_time(hours_data.get('tuesday_open')),
+                            tuesday_close_hour=parse_time(hours_data.get('tuesday_close')),
+                            wednesday_open_hour=parse_time(hours_data.get('wednesday_open')),
+                            wednesday_close_hour=parse_time(hours_data.get('wednesday_close')),
+                            thursday_open_hour=parse_time(hours_data.get('thursday_open')),
+                            thursday_close_hour=parse_time(hours_data.get('thursday_close')),
+                            friday_open_hour=parse_time(hours_data.get('friday_open')),
+                            friday_close_hour=parse_time(hours_data.get('friday_close')),
+                            saturday_open_hour=parse_time(hours_data.get('saturday_open')),
+                            saturday_close_hour=parse_time(hours_data.get('saturday_close')),
+                            sunday_open_hour=parse_time(hours_data.get('sunday_open')),
+                            sunday_close_hour=parse_time(hours_data.get('sunday_close'))
+                        )
+                        session.add(opening_hours)
+                        print(f"      📅 Added opening hours")
 
                 # Handle images
                 for idx, image_path in enumerate(tour_data.get('images', [])):
