@@ -69,6 +69,9 @@ export default function ReviewCard({
   // Check if current user can respond (must be establishment owner and no response exists yet)
   const canRespond = isEstablishmentOwner && !review.response && user?.role === 'company';
   
+  // Owners (company users) cannot like reviews - they can only see the count
+  const isOwner = user?.role === 'company';
+  
   // Format dates
   const reviewDate = new Date(review.created_at);
   const timeAgo = formatDistanceToNow(reviewDate, { addSuffix: true, locale: es });
@@ -361,12 +364,15 @@ export default function ReviewCard({
             variant={isLiked ? 'default' : 'outline'}
             size="sm"
             onClick={handleLikeToggle}
-            disabled={isLiking}
-            className={`gap-2 transition-all duration-200 cursor-pointer active:scale-95 ${
-              isLiked
-                ? 'bg-primary text-primary-foreground hover:bg-primary/90'
-                : 'hover:bg-accent'
+            disabled={isLiking || isOwner}
+            className={`gap-2 transition-all duration-200 ${
+              isOwner
+                ? 'cursor-not-allowed opacity-60'
+                : isLiked
+                ? 'bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer active:scale-95'
+                : 'hover:bg-accent cursor-pointer active:scale-95'
             } ${isLiking ? 'opacity-70 cursor-wait' : ''}`}
+            title={isOwner ? 'Los propietarios no pueden dar like a las reseñas' : undefined}
           >
             <ThumbsUp
               className={`w-4 h-4 transition-transform duration-200 ${
