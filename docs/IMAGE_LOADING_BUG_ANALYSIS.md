@@ -31,6 +31,7 @@ This document summarizes the process and issues encountered while identifying, d
     *   **Fix:** Switched to downloading `.png` versions of the icons.
 *   **Issue 2: File Size:** The API has a 5MB limit. High-res Wikimedia images often exceeded this.
     *   **Fix:** Created `scripts/resize_images.py` using `PIL` (Pillow) to resize images > 4.5MB to a max dimension of 1920px and compress them.
+*   **Addition:** Populated images for 7 additional restaurants (Rufino, Nicky Harrison, Los Remanseros, Bodegon del Fuerte, El Club de la Milanesa, El Patio Porteño, Jardin Japones) using generic/representative images where specific ones were unavailable.
 
 ### 5. Population
 *   **Tool:** `scripts/populate_images.py`

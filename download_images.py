@@ -3,7 +3,8 @@ import json
 import os
 import urllib.parse
 
-DOCS_DIR = "/home/muribe/CursorProjects/VibeTripFront/docs"
+DOCS_DIR = "/home/muribe/CursorProjects/VibeTripFront/scripts/img"
+SCRIPTS_DIR = "/home/muribe/CursorProjects/VibeTripFront/scripts"
 os.makedirs(DOCS_DIR, exist_ok=True)
 
 # Map of logical names to Wikimedia filenames (or direct URLs)
@@ -22,7 +23,13 @@ IMAGE_SOURCES = {
     "pancheria": "Pancho_(Argentine_Hot_Dog)_con_salsa_de_palta,_tomates_y_cebollas.jpg",
     "bar_aleman": "Masskrug.jpg",
     "casa_palanti": "Buenos_Aires_-_Palacio_Barolo_-_Hall_principal.jpg", # Casa Palanti is related to Palacio Barolo architect
-    
+    "rufino": "Asado_argentino.jpg", # Generic Asado/Steakhouse
+    "nicky_harrison": "View_into_Speakeasy.jpg", # Speakeasy vibe
+    "los_remanseros": "Restaurante_en_Palermo.jpg", # Generic restaurant
+    "bodegon_del_fuerte": "Bife_de_chorizo.jpg", # Bodegon food
+    "club_milanesa": "Milanesa_napolitana_(1).jpg",
+    "patio_porteno": "San_Telmo_patio.jpg", # Representative
+
     # Tours - Buenos Aires
     "palermo": "Jardín_japonés_de_Buenos_Aires_-_3.JPG",
     "casa_rosada": "Casa_Rosada_buenos_aires.JPG",
@@ -64,15 +71,15 @@ IMAGE_SOURCES = {
 ENTITY_MAPPING = {
     "restaurant": {
         "1": "siga_la_vaca",
-        "2": "epoca_de_quesos",
+        "2": "patio_porteno",
         "3": "pulperia_cacho",
-        "4": "tierra_azafranes",
-        "5": "generic_food",
+        "4": "jardin_japones",
+        "5": "club_milanesa",
         "6": "generic_food",
-        "7": "generic_food",
-        "8": "generic_food",
-        "9": "generic_food",
-        "10": "generic_food",
+        "7": "rufino",
+        "8": "los_remanseros",
+        "9": "nicky_harrison",
+        "10": "bodegon_del_fuerte",
         "11": "sushi_koi",
         "14": "pancheria",
         "16": "bar_aleman",
