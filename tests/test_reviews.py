@@ -1415,6 +1415,20 @@ async def test_get_top_liked_reviews_returns_top_3(
         assert "tourist_last_name" in review
         assert "tourist_email" in review
         assert "rating" in review
+        # Verify restaurant field is present (should be populated for restaurant reviews)
+        assert "restaurant" in review
+        assert "tour" in review
+        # All reviews in this test are restaurant reviews
+        assert review["restaurant"] is not None
+        assert review["tour"] is None
+        # Verify restaurant data structure (only id, owner_id, title)
+        restaurant_data = review["restaurant"]
+        assert "id" in restaurant_data
+        assert "owner_id" in restaurant_data
+        assert "title" in restaurant_data
+        assert restaurant_data["id"] == restaurant.id
+        assert restaurant_data["owner_id"] == restaurant.owner_id
+        assert restaurant_data["title"] == restaurant.title
 
 
 @pytest.mark.asyncio
@@ -1459,6 +1473,14 @@ async def test_get_top_liked_reviews_returns_fewer_than_3_when_less_exist(
     assert len(data) == 2
     assert data[0]["likes"] == 10
     assert data[1]["likes"] == 5
+    
+    # Verify restaurant fields are populated
+    for review in data:
+        assert review["restaurant"] is not None
+        assert review["tour"] is None
+        assert review["restaurant"]["id"] == restaurant.id
+        assert review["restaurant"]["owner_id"] == restaurant.owner_id
+        assert review["restaurant"]["title"] == restaurant.title
 
 
 @pytest.mark.asyncio
@@ -1532,6 +1554,14 @@ async def test_get_top_liked_reviews_handles_ties_by_created_at(
     assert data[0]["title"] == "Review 2 (newest)"  # Newest first
     assert data[1]["title"] == "Review 3 (middle)"
     assert data[2]["title"] == "Review 1 (oldest)"  # Oldest last
+    
+    # Verify restaurant fields are populated
+    for review in data:
+        assert review["restaurant"] is not None
+        assert review["tour"] is None
+        assert review["restaurant"]["id"] == restaurant.id
+        assert review["restaurant"]["owner_id"] == restaurant.owner_id
+        assert review["restaurant"]["title"] == restaurant.title
 
 
 @pytest.mark.asyncio
@@ -1569,6 +1599,13 @@ async def test_get_top_liked_reviews_includes_tourist_info(
     assert review_data["tourist_first_name"] == tourist.first_name
     assert review_data["tourist_last_name"] == tourist.last_name
     assert review_data["tourist_email"] == tourist.email
+    
+    # Verify restaurant field is populated
+    assert review_data["restaurant"] is not None
+    assert review_data["tour"] is None
+    assert review_data["restaurant"]["id"] == restaurant.id
+    assert review_data["restaurant"]["owner_id"] == restaurant.owner_id
+    assert review_data["restaurant"]["title"] == restaurant.title
 
 
 @pytest.mark.asyncio
@@ -1600,6 +1637,13 @@ async def test_get_top_liked_reviews_works_without_authentication(
     data = response.json()
     assert len(data) == 1
     assert data[0]["title"] == "Public Review"
+    
+    # Verify restaurant field is populated
+    assert data[0]["restaurant"] is not None
+    assert data[0]["tour"] is None
+    assert data[0]["restaurant"]["id"] == restaurant.id
+    assert data[0]["restaurant"]["owner_id"] == restaurant.owner_id
+    assert data[0]["restaurant"]["title"] == restaurant.title
 
 
 @pytest.mark.asyncio
@@ -1653,3 +1697,23 @@ async def test_get_top_liked_reviews_includes_restaurant_and_tour_reviews(
     assert data[1]["title"] == "Tour Review"
     assert data[1]["likes"] == 10
     assert data[1]["rating"] == 4
+    
+    # Verify restaurant review has restaurant data and tour is None
+    assert data[0]["restaurant"] is not None
+    assert data[0]["tour"] is None
+    assert data[0]["restaurant"]["id"] == restaurant.id
+    assert data[0]["restaurant"]["owner_id"] == restaurant.owner_id
+    assert data[0]["restaurant"]["title"] == restaurant.title
+    
+    # Verify tour review has tour data and restaurant is None
+    assert data[1]["restaurant"] is None
+    assert data[1]["tour"] is not None
+    assert data[1]["tour"]["id"] == tour.id
+    assert data[1]["tour"]["title"] == tour.title
+    # Tour owner_id comes from agency - verify it's present
+    assert "owner_id" in data[1]["tour"]
+    # Get the agency to verify owner_id (tour.agency_id should be set from fixture)
+    from vibetrip_backend.models.tours_agency import ToursAgency
+    result = await db_session.execute(select(ToursAgency).where(ToursAgency.id == tour.agency_id))
+    agency = result.scalar_one()
+    assert data[1]["tour"]["owner_id"] == agency.owner_id

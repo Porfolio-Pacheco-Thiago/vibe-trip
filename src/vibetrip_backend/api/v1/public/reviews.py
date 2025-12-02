@@ -29,8 +29,9 @@ from vibetrip_backend.models.review_response import ReviewResponse
 from vibetrip_backend.models.tour import Tour
 from vibetrip_backend.models.tour_reservation import TourReservation
 from vibetrip_backend.models.tourist import Tourist
-from vibetrip_backend.schemas.review import (ReviewCreate, ReviewImageOut,
-                                             ReviewOut, ReviewResponseCreate,
+from vibetrip_backend.schemas.review import (ExperienceInfo, ReviewCreate,
+                                             ReviewImageOut, ReviewOut,
+                                             ReviewResponseCreate,
                                              ReviewResponseOut, ReviewSummary,
                                              ReviewUpdate, TopLikedReviewOut)
 from vibetrip_backend.services.notification_service import NotificationService
@@ -756,7 +757,11 @@ async def get_top_liked_reviews(
     """
     query = (
         select(Review)
-        .options(selectinload(Review.tourist))
+        .options(
+            selectinload(Review.tourist),
+            selectinload(Review.restaurant),
+            selectinload(Review.tour).selectinload(Tour.agency),
+        )
         .order_by(desc(Review.likes), desc(Review.created_at))
         .limit(3)
     )
@@ -770,8 +775,31 @@ async def get_top_liked_reviews(
         if not tourist:
             # Tourist should always be present; skip gracefully if missing
             continue
+        # Extract restaurant info if present
+        restaurant_info = None
+        if review.restaurant:
+            restaurant_info = ExperienceInfo(
+                id=review.restaurant.id,
+                owner_id=review.restaurant.owner_id,
+                title=review.restaurant.title,
+            )
+        
+        # Extract tour info if present
+        tour_info = None
+        if review.tour:
+            # Get owner_id from agency if agency exists
+            owner_id = review.tour.agency.owner_id if review.tour.agency else None
+            if owner_id is not None:
+                tour_info = ExperienceInfo(
+                    id=review.tour.id,
+                    owner_id=owner_id,
+                    title=review.tour.title,
+                )
+        
         top_reviews.append(
             TopLikedReviewOut(
+                restaurant=restaurant_info,
+                tour=tour_info,
                 title=review.title,
                 body=review.description,
                 likes=review.likes or 0,

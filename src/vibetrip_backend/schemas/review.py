@@ -127,6 +127,15 @@ class ReviewSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ExperienceInfo(BaseModel):
+    """Minimal experience information (restaurant or tour)."""
+    id: int
+    owner_id: int
+    title: str
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class TopLikedReviewOut(BaseModel):
     title: str
     body: str
@@ -135,5 +144,7 @@ class TopLikedReviewOut(BaseModel):
     tourist_first_name: str
     tourist_last_name: str
     tourist_email: str
+    restaurant: Optional[ExperienceInfo] = None
+    tour: Optional[ExperienceInfo] = None
 
     model_config = ConfigDict(from_attributes=True)
