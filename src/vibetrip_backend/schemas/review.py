@@ -135,5 +135,19 @@ class TopLikedReviewOut(BaseModel):
     tourist_first_name: str
     tourist_last_name: str
     tourist_email: str
+    restaurant: Optional["RestaurantOut"] = None
+    tour: Optional["TourOut"] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# Resolve forward references
+def _resolve_forward_refs():
+    """Resolve forward references to avoid circular imports."""
+    from vibetrip_backend.schemas.restaurant import RestaurantOut
+    from vibetrip_backend.schemas.tour import TourOut
+
+    TopLikedReviewOut.model_rebuild()
+
+
+_resolve_forward_refs()
