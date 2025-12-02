@@ -33,6 +33,8 @@ from vibetrip_backend.schemas.review import (ReviewCreate, ReviewImageOut,
                                              ReviewOut, ReviewResponseCreate,
                                              ReviewResponseOut, ReviewSummary,
                                              ReviewUpdate, TopLikedReviewOut)
+from vibetrip_backend.schemas.restaurant import RestaurantOut
+from vibetrip_backend.schemas.tour import TourOut
 from vibetrip_backend.services.notification_service import NotificationService
 
 router = APIRouter()
@@ -756,7 +758,11 @@ async def get_top_liked_reviews(
     """
     query = (
         select(Review)
-        .options(selectinload(Review.tourist))
+        .options(
+            selectinload(Review.tourist),
+            selectinload(Review.restaurant),
+            selectinload(Review.tour),
+        )
         .order_by(desc(Review.likes), desc(Review.created_at))
         .limit(3)
     )
@@ -772,6 +778,8 @@ async def get_top_liked_reviews(
             continue
         top_reviews.append(
             TopLikedReviewOut(
+                restaurant=RestaurantOut.model_validate(review.restaurant) if review.restaurant else None,
+                tour=TourOut.model_validate(review.tour) if review.tour else None,
                 title=review.title,
                 body=review.description,
                 likes=review.likes or 0,
