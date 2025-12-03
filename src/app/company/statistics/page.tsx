@@ -39,6 +39,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/auth-context';
 import {
   reservationService,
@@ -115,6 +122,7 @@ export default function CompanyStatisticsPage() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [preset, setPreset] = useState<DateRangePreset>('allTime');
   const [typeFilter, setTypeFilter] = useState<'all' | 'restaurant' | 'tours_agency'>('all');
+  const [selectedEstablishments, setSelectedEstablishments] = useState<Set<number>>(new Set());
   const [dayOfWeekView, setDayOfWeekView] = useState<'aggregate' | 'establishments'>('aggregate');
   const [leadTimeView, setLeadTimeView] = useState<'aggregate' | 'establishments'>('aggregate');
 
@@ -277,6 +285,9 @@ export default function CompanyStatisticsPage() {
         setUnverifiedMeanRating(calculatedUnverifiedMeanRating);
 
         setEstablishments(allEstablishments);
+        
+        // Initialize selected establishments with all IDs
+        setSelectedEstablishments(new Set(allEstablishments.map(e => e.id)));
       } catch (err) {
         console.error('Error loading company statistics:', err);
         setError('Error al cargar las estadísticas');
@@ -288,11 +299,20 @@ export default function CompanyStatisticsPage() {
     fetchData();
   }, [token]);
 
-  // Filter establishments by type
+  // Filter establishments by type and selection
   const filteredEstablishments = useMemo(() => {
-    if (typeFilter === 'all') return establishments;
-    return establishments.filter((est) => est.type === typeFilter);
-  }, [establishments, typeFilter]);
+    let filtered = establishments;
+    
+    // Filter by type
+    if (typeFilter !== 'all') {
+      filtered = filtered.filter((est) => est.type === typeFilter);
+    }
+    
+    // Filter by selected establishments
+    filtered = filtered.filter((est) => selectedEstablishments.has(est.id));
+    
+    return filtered;
+  }, [establishments, typeFilter, selectedEstablishments]);
 
   // Aggregate all reservations with date filtering
   const allReservations = useMemo(() => {
@@ -1673,12 +1693,98 @@ export default function CompanyStatisticsPage() {
           </div>
         </div>
 
-        <DateRangeFilter
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-          preset={preset}
-          onPresetChange={setPreset}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <DateRangeFilter
+            dateRange={dateRange}
+            onDateRangeChange={setDateRange}
+            preset={preset}
+            onPresetChange={setPreset}
+          />
+          
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="outline" className="gap-2">
+                <Building2 className="h-4 w-4" />
+                Establecimientos
+                <Badge variant="secondary" className="ml-1">
+                  {selectedEstablishments.size}/{establishments.length}
+                </Badge>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-80" align="start">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-medium text-sm">Seleccionar Establecimientos</h4>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedEstablishments(new Set(establishments.map(e => e.id)))}
+                    >
+                      Todos
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedEstablishments(new Set())}
+                    >
+                      Ninguno
+                    </Button>
+                  </div>
+                </div>
+                <div className="max-h-[300px] overflow-y-auto space-y-2">
+                  {establishments.map((est) => {
+                    const isSelected = selectedEstablishments.has(est.id);
+                    return (
+                      <div
+                        key={est.id}
+                        className="flex items-center space-x-2 p-2 rounded hover:bg-accent cursor-pointer"
+                        onClick={() => {
+                          const newSelected = new Set(selectedEstablishments);
+                          if (isSelected) {
+                            newSelected.delete(est.id);
+                          } else {
+                            newSelected.add(est.id);
+                          }
+                          setSelectedEstablishments(newSelected);
+                        }}
+                      >
+                        <Checkbox
+                          id={`est-${est.id}`}
+                          checked={isSelected}
+                          onCheckedChange={(checked) => {
+                            const newSelected = new Set(selectedEstablishments);
+                            if (checked) {
+                              newSelected.add(est.id);
+                            } else {
+                              newSelected.delete(est.id);
+                            }
+                            setSelectedEstablishments(newSelected);
+                          }}
+                        />
+                        <div className="flex items-center gap-2 flex-1">
+                          <div
+                            className="w-3 h-3 rounded-full"
+                            style={{ backgroundColor: getEstablishmentColor(est.id) }}
+                          />
+                          <label
+                            htmlFor={`est-${est.id}`}
+                            className="text-sm font-medium leading-none cursor-pointer flex-1"
+                          >
+                            {est.name}
+                          </label>
+                          <Badge variant="outline" className="text-xs">
+                            {est.type === 'restaurant' ? 'Rest.' : 'Tour'}
+                          </Badge>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
 
         {loading ? (
           <MetricSkeleton count={9} />
