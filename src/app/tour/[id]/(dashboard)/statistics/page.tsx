@@ -25,7 +25,7 @@ import {
 } from '@/services/reservationService';
 import { reviewService } from '@/services/reviewService';
 import { tourService, type TourOut } from '@/services/tourService';
-import type { ReviewSummary } from '@/types/review';
+import type { ReviewSummary, Review } from '@/types/review';
 import {
   filterByDateRange,
   calculatePeriodComparison,
@@ -64,6 +64,7 @@ export default function TourStatisticsPage() {
   const { token } = useAuth();
 
   const [allReservations, setAllReservations] = useState<TourReservationOut[]>([]);
+  const [allReviews, setAllReviews] = useState<Review[]>([]);
   const [reviews, setReviews] = useState<ReviewSummary | null>(null);
   const [tour, setTour] = useState<TourOut | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,7 +88,36 @@ export default function TourStatisticsPage() {
           tourService.getTourById(tourId).catch(() => null),
         ]);
 
+        // Fetch all individual reviews for date filtering
+        const allReviewsList: Review[] = [];
+        try {
+          let page = 1;
+          const pageSize = 100; // API maximum
+          let hasMore = true;
+
+          while (hasMore) {
+            const reviewsResponse = await reviewService.getTourReviews(
+              tourId,
+              { page, page_size: pageSize },
+              token
+            ).catch(() => null);
+
+            if (reviewsResponse?.reviews && reviewsResponse.reviews.length > 0) {
+              allReviewsList.push(...reviewsResponse.reviews);
+              
+              const total = reviewsResponse.total || 0;
+              hasMore = reviewsResponse.reviews.length === pageSize && allReviewsList.length < total;
+              page++;
+            } else {
+              hasMore = false;
+            }
+          }
+        } catch (err) {
+          console.warn(`Error loading reviews for tour ${tourId}:`, err);
+        }
+
         setAllReservations(reservationsResponse);
+        setAllReviews(allReviewsList);
         setReviews(reviewSummary ?? null);
         setTour(tourInfo);
       } catch (err) {
@@ -107,6 +137,46 @@ export default function TourStatisticsPage() {
   const reservations = useMemo(
     () => filterByDateRange(allReservations, dateRange),
     [allReservations, dateRange]
+  );
+
+  // Filter reviews by date range (using created_at field)
+  const filteredReviews = useMemo(() => {
+    if (!dateRange?.from || !dateRange?.to) return allReviews;
+    
+    // Create end of day for 'to' date to include full day
+    const endOfDay = new Date(dateRange.to);
+    endOfDay.setHours(23, 59, 59, 999);
+    
+    return allReviews.filter((review) => {
+      if (!review.created_at) return false;
+      const reviewDate = new Date(review.created_at);
+      return reviewDate >= dateRange.from! && reviewDate <= endOfDay;
+    });
+  }, [allReviews, dateRange]);
+
+  // Calculate dynamic rating metrics from filtered reviews
+  const verifiedAverageRating = useMemo(() => {
+    const verifiedReviews = filteredReviews.filter(review => review.is_verified);
+    if (verifiedReviews.length === 0) return null;
+    const sum = verifiedReviews.reduce((acc, review) => acc + review.rating, 0);
+    return sum / verifiedReviews.length;
+  }, [filteredReviews]);
+
+  const unverifiedAverageRating = useMemo(() => {
+    const unverifiedReviews = filteredReviews.filter(review => !review.is_verified);
+    if (unverifiedReviews.length === 0) return null;
+    const sum = unverifiedReviews.reduce((acc, review) => acc + review.rating, 0);
+    return sum / unverifiedReviews.length;
+  }, [filteredReviews]);
+
+  const verifiedReviewsCount = useMemo(() => 
+    filteredReviews.filter(review => review.is_verified).length,
+    [filteredReviews]
+  );
+
+  const unverifiedReviewsCount = useMemo(() => 
+    filteredReviews.filter(review => !review.is_verified).length,
+    [filteredReviews]
   );
 
   // Get comparison period data
@@ -378,8 +448,16 @@ export default function TourStatisticsPage() {
   }, [reservations.length, bookingHeatmap]);
 
   const ratingOption = useMemo<EChartsOption | undefined>(() => {
-    if (!reviews?.total_reviews) return undefined;
+    if (filteredReviews.length === 0) return undefined;
+    
     const ratings = [5, 4, 3, 2, 1];
+    const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    
+    // Calculate distribution from filtered reviews
+    filteredReviews.forEach((review) => {
+      distribution[review.rating] = (distribution[review.rating] || 0) + 1;
+    });
+    
     return {
       color: ['#f59e0b'],
       tooltip: { 
@@ -392,7 +470,7 @@ export default function TourStatisticsPage() {
       series: [
         {
           type: 'bar',
-          data: ratings.map((r) => reviews.rating_distribution?.[r] || 0),
+          data: ratings.map((r) => distribution[r]),
           label: { show: true, position: 'top' },
           itemStyle: {
             borderRadius: [4, 4, 0, 0],
@@ -402,7 +480,7 @@ export default function TourStatisticsPage() {
       ],
       animationEasing: 'elasticOut',
     };
-  }, [reviews]);
+  }, [filteredReviews]);
 
   const revenueOption = useMemo<EChartsOption | undefined>(() => {
     if (!tour?.price || !monthlySeries.length) return undefined;
@@ -551,8 +629,8 @@ export default function TourStatisticsPage() {
 
               <MetricCardWithTrend
                 title="Rating Promedio Verificadas"
-                value={reviews?.verified_average_rating ? reviews.verified_average_rating.toFixed(2) : 'N/A'}
-                subtitle={`${reviews?.verified_reviews_count ?? 0} reseñas verificadas`}
+                value={verifiedAverageRating !== null ? verifiedAverageRating.toFixed(2) : 'N/A'}
+                subtitle={`${verifiedReviewsCount} reseñas verificadas`}
                 icon={Star}
               />
             </>
@@ -567,8 +645,8 @@ export default function TourStatisticsPage() {
             <>
               <MetricCardWithTrend
                 title="Rating Promedio No Verificadas"
-                value={reviews?.unverified_average_rating ? reviews.unverified_average_rating.toFixed(2) : 'N/A'}
-                subtitle={`${reviews?.unverified_reviews_count ?? 0} reseñas no verificadas`}
+                value={unverifiedAverageRating !== null ? unverifiedAverageRating.toFixed(2) : 'N/A'}
+                subtitle={`${unverifiedReviewsCount} reseñas no verificadas`}
                 icon={Star}
               />
 
@@ -694,10 +772,14 @@ export default function TourStatisticsPage() {
                 emptyMessage="Todavía no hay reseñas"
                 height={400}
                 onExportCSV={() => {
-                  if (!reviews?.rating_distribution) return;
+                  if (filteredReviews.length === 0) return;
+                  const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                  filteredReviews.forEach((review) => {
+                    distribution[review.rating] = (distribution[review.rating] || 0) + 1;
+                  });
                   const data = [5, 4, 3, 2, 1].map((rating) => ({
                     Estrellas: rating,
-                    Cantidad: reviews.rating_distribution?.[rating] || 0,
+                    Cantidad: distribution[rating],
                   }));
                   exportToCSV(data, 'distribucion_rating');
                 }}
