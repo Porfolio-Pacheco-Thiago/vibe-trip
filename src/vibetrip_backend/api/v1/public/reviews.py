@@ -676,6 +676,7 @@ async def list_restaurant_reviews(
     order: SortOrder = Query(SortOrder.desc, description="Sort order: 'asc' or 'desc'"),
     min_rating: Optional[int] = Query(None, ge=1, le=5, description="Filter by minimum rating"),
     verified_only: Optional[bool] = Query(None, description="Filter verified reviews only"),
+    from_date: Optional[datetime] = Query(None, description="Filter reviews created on or after this date (ISO 8601 format)"),
 ):
     """
     Get reviews for a restaurant with pagination, sorting, and filtering.
@@ -686,6 +687,7 @@ async def list_restaurant_reviews(
     - **order**: Sort order 'asc' or 'desc' (default: desc)
     - **min_rating**: Filter by minimum rating (1-5)
     - **verified_only**: Show only verified reviews (linked to reservations)
+    - **from_date**: Filter reviews created on or after this date (ISO 8601 format)
     """
     # Check if restaurant exists
     result = await db.execute(
@@ -712,6 +714,13 @@ async def list_restaurant_reviews(
     # Apply filters
     if min_rating is not None:
         query = query.where(Review.rating >= min_rating)
+
+    if from_date is not None:
+        # Ensure timezone-aware datetime for comparison
+        filter_date = from_date
+        if filter_date.tzinfo is None:
+            filter_date = filter_date.replace(tzinfo=timezone.utc)
+        query = query.where(Review.created_at >= filter_date)
 
     if verified_only:
         # Filter for verified reviews (where reservation date has passed AND owner confirmed)
@@ -827,6 +836,7 @@ async def list_tour_reviews(
     order: SortOrder = Query(SortOrder.desc, description="Sort order: 'asc' or 'desc'"),
     min_rating: Optional[int] = Query(None, ge=1, le=5, description="Filter by minimum rating"),
     verified_only: Optional[bool] = Query(None, description="Filter verified reviews only"),
+    from_date: Optional[datetime] = Query(None, description="Filter reviews created on or after this date (ISO 8601 format)"),
 ):
     """
     Get reviews for a tour with pagination, sorting, and filtering.
@@ -837,6 +847,7 @@ async def list_tour_reviews(
     - **order**: Sort order 'asc' or 'desc' (default: desc)
     - **min_rating**: Filter by minimum rating (1-5)
     - **verified_only**: Show only verified reviews (linked to reservations)
+    - **from_date**: Filter reviews created on or after this date (ISO 8601 format)
     """
     # Check if tour exists
     result = await db.execute(select(Tour).where(Tour.id == tour_id))
@@ -861,6 +872,13 @@ async def list_tour_reviews(
     # Apply filters
     if min_rating is not None:
         query = query.where(Review.rating >= min_rating)
+
+    if from_date is not None:
+        # Ensure timezone-aware datetime for comparison
+        filter_date = from_date
+        if filter_date.tzinfo is None:
+            filter_date = filter_date.replace(tzinfo=timezone.utc)
+        query = query.where(Review.created_at >= filter_date)
 
     if verified_only:
         # Filter for verified reviews (where reservation date has passed AND owner confirmed)
