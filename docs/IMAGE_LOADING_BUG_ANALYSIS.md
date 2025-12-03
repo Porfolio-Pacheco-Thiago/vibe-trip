@@ -47,3 +47,4 @@ This document summarizes the process and issues encountered while identifying, d
 3.  **Resize Before Upload:** Implement client-side or script-side resizing to ensure files are within limits (aim for < 4MB).
 4.  **Map Early:** Create a solid mapping of Entity ID -> Image Source before starting the download process.
 5.  **Handle 404s:** Some entities in the list might be deleted or invalid; the script should gracefully handle 404 errors during upload.
+

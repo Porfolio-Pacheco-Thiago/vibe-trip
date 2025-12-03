@@ -58,6 +58,7 @@ export interface Reservation {
   reservation_code?: string; // 4-letter reservation code
   verification_code?: string; // 4-letter verification code (for owner view)
   verificated?: boolean; // Whether reservation has been verified (owner view only)
+  review_id?: number | null; // ID of the review linked to this reservation (null if no review exists)
 }
 
 export default function ReservationCard({
@@ -749,8 +750,8 @@ export default function ReservationCard({
           </div>
         )}
 
-        {/* Verified Badge - show if already verified */}
-        {!isTourist && reservation.verificated && (
+        {/* Verified Badge - show if already verified (for both owners and tourists) */}
+        {reservation.verificated && (
           <div className="pt-2 border-t">
             <div className="flex items-center justify-center gap-2 text-sm text-green-600 dark:text-green-400 py-2">
               <CheckCircle2 className="h-4 w-4" />
@@ -761,6 +762,7 @@ export default function ReservationCard({
 
         {/* Cancel Button - only show if onCancel is provided and reservation is not cancelled */}
         {/* Owners can cancel past reservations, but tourists cannot */}
+        {/* Cannot cancel if a review already exists for this reservation */}
         {onCancel && !isCancelledReservation && (
           <div className={!isTourist && (reservation.verificated || (isPastReservation && !reservation.verificated)) ? 'pt-2' : 'pt-2 border-t'}>
             <Button
@@ -768,8 +770,14 @@ export default function ReservationCard({
               variant="outline"
               className="w-full gap-2 text-destructive hover:bg-destructive hover:text-destructive-foreground disabled:opacity-50 disabled:cursor-not-allowed"
               onClick={handleCancelClick}
-              disabled={isCancelling || (isTourist && isPastReservation)}
-              title={isTourist && isPastReservation ? 'No se pueden cancelar reservas pasadas' : ''}
+              disabled={isCancelling || (isTourist && isPastReservation) || (reservation.review_id !== null && reservation.review_id !== undefined)}
+              title={
+                reservation.review_id !== null && reservation.review_id !== undefined
+                  ? 'No se puede cancelar una reserva que ya tiene una reseña'
+                  : isTourist && isPastReservation
+                  ? 'No se pueden cancelar reservas pasadas'
+                  : ''
+              }
             >
               <Trash2 className="h-4 w-4" />
               {isCancelling ? 'Cancelando...' : 'Cancelar reserva'}
@@ -777,7 +785,7 @@ export default function ReservationCard({
           </div>
         )}
 
-        {/* Leave Review Button - only show for tourists with past, verified reservations */}
+        {/* Leave Review Button - only show for tourists with past reservations */}
         {isTourist && user?.role === 'tourist' && token && getReservationId() && isPastReservation && !isCancelledReservation && (
           <div className={onCancel ? 'pt-2' : 'pt-2 border-t'}>
             {checkingReview ? (
@@ -790,18 +798,20 @@ export default function ReservationCard({
                 <LoadingSpinner size="sm" />
                 Verificando...
               </Button>
-            ) : hasReview ? (
+            ) : (reservation.review_id !== null && reservation.review_id !== undefined) || hasReview ? (
+              // First priority: Check if review already exists
               <Button
                 size="sm"
                 variant="outline"
                 className="w-full gap-2 cursor-not-allowed opacity-60"
                 disabled
-                title="Ya has dejado una reseña para esta reserva"
+                title="Ya existe una reseña para esta reserva"
               >
                 <MessageSquare className="h-4 w-4" />
-                Reseña enviada
+                Reseña ya creada
               </Button>
             ) : !reservation.verificated ? (
+              // Second priority: Check if reservation is verified
               <Button
                 size="sm"
                 variant="outline"
@@ -813,6 +823,7 @@ export default function ReservationCard({
                 Pendiente de verificación
               </Button>
             ) : (
+              // Third: Verified and no review - allow review creation
               <Button
                 size="sm"
                 variant="outline"
