@@ -569,38 +569,26 @@ function PaymentContent() {
                     </span>
                   </div>
 
-                  {bookingData.discount && bookingData.discount.amount > 0 && (
-                    <>
-                      <Separator />
-                      <div className="flex items-center justify-between">
-                        <span className="text-muted-foreground">Subtotal:</span>
-                        <span className="font-medium">${bookingData.discount.subtotal.toFixed(2)} USD</span>
-                      </div>
-                      <div className="flex items-center justify-between text-green-600 dark:text-green-400">
-                        <span>Descuento ({bookingData.discount.discount}%):</span>
-                        <span className="font-medium">-${bookingData.discount.amount.toFixed(2)} USD</span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-muted-foreground">Puntos usados:</span>
-                        <span className="text-muted-foreground">{bookingData.discount.points.toLocaleString()} pts</span>
-                      </div>
-                    </>
-                  )}
-
                   <Separator />
                   <div className="flex items-center justify-between">
-                    <span className="font-bold">Total:</span>
+                    <span className="font-bold">Total a Pagar Ahora:</span>
                     <span className="text-lg font-bold text-primary">
-                      ${(bookingData.discount ? bookingData.discount.total : (bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1))).toFixed(2)} USD
+                      ${(bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1)).toFixed(2)} USD
                     </span>
                   </div>
 
-                  {bookingData.discount && bookingData.discount.amount > 0 && (
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-muted-foreground">Ahorro total:</span>
-                      <span className="font-semibold text-green-600 dark:text-green-400">
-                        ${bookingData.discount.amount.toFixed(2)} USD
-                      </span>
+
+                  <div className="p-3 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+                    <p className="text-xs text-blue-800 dark:text-blue-200">
+                      💡 Este monto se descontará de tu consumo total en el {bookingData.isTour ? 'tour' : 'restaurante'}
+                    </p>
+                  </div>
+
+                  {bookingData.discount && bookingData.discount.discount > 0 && (
+                    <div className="px-3 py-2 bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded">
+                      <p className="text-xs text-green-700 dark:text-green-300">
+                        ✨ <strong>{bookingData.discount.discount}% de descuento</strong> se aplicará sobre tus consumos en el {bookingData.isTour ? 'tour' : 'restaurante'}
+                      </p>
                     </div>
                   )}
                 </div>
