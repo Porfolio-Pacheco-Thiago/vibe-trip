@@ -550,9 +550,9 @@ export default function TourStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Rating Promedio"
-                value={reviews?.average_rating ? reviews.average_rating.toFixed(2) : 'N/A'}
-                subtitle={`${reviews?.total_reviews ?? 0} reseñas totales`}
+                title="Rating Promedio Verificadas"
+                value={reviews?.verified_average_rating ? reviews.verified_average_rating.toFixed(2) : 'N/A'}
+                subtitle={`${reviews?.verified_reviews_count ?? 0} reseñas verificadas`}
                 icon={Star}
               />
             </>
@@ -566,18 +566,10 @@ export default function TourStatisticsPage() {
           ) : (
             <>
               <MetricCardWithTrend
-                title="Tasa de Cancelación"
-                value={`${cancellationRate.toFixed(1)}%`}
-                subtitle={`${cancelled.length} de ${reservations.length} reservas`}
-                icon={Percent}
-                trend={
-                  dateRange?.from && dateRange?.to && comparisonReservations.length > 0
-                    ? {
-                        value: prevCancellationRate - cancellationRate,
-                        period: 'vs anterior',
-                      }
-                    : undefined
-                }
+                title="Rating Promedio No Verificadas"
+                value={reviews?.unverified_average_rating ? reviews.unverified_average_rating.toFixed(2) : 'N/A'}
+                subtitle={`${reviews?.unverified_reviews_count ?? 0} reseñas no verificadas`}
+                icon={Star}
               />
 
               <MetricCardWithTrend

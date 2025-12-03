@@ -188,6 +188,44 @@ export default function EstablishmentStatisticsPage() {
     [allReservationsRaw, dateRange]
   );
 
+  // Filter reviews by date range (using created_at field)
+  const filteredReviews = useMemo(() => {
+    if (!dateRange?.from || !dateRange?.to) return allReviews;
+    
+    // Create end of day for 'to' date to include full day
+    const endOfDay = new Date(dateRange.to);
+    endOfDay.setHours(23, 59, 59, 999);
+    
+    return allReviews.filter((review) => {
+      if (!review.created_at) return false;
+      const reviewDate = new Date(review.created_at);
+      return reviewDate >= dateRange.from! && reviewDate <= endOfDay;
+    });
+  }, [allReviews, dateRange]);
+
+  // Calculate average rating from filtered reviews
+  const currentAverageRating = useMemo(() => {
+    if (filteredReviews.length === 0) return null;
+    const sum = filteredReviews.reduce((acc, review) => acc + review.rating, 0);
+    return sum / filteredReviews.length;
+  }, [filteredReviews]);
+
+  // Calculate average rating for verified reviews
+  const verifiedAverageRating = useMemo(() => {
+    const verifiedReviews = filteredReviews.filter(review => review.is_verified);
+    if (verifiedReviews.length === 0) return null;
+    const sum = verifiedReviews.reduce((acc, review) => acc + review.rating, 0);
+    return sum / verifiedReviews.length;
+  }, [filteredReviews]);
+
+  // Calculate average rating for unverified reviews
+  const unverifiedAverageRating = useMemo(() => {
+    const unverifiedReviews = filteredReviews.filter(review => !review.is_verified);
+    if (unverifiedReviews.length === 0) return null;
+    const sum = unverifiedReviews.reduce((acc, review) => acc + review.rating, 0);
+    return sum / unverifiedReviews.length;
+  }, [filteredReviews]);
+
   // Get comparison period data
   const comparisonReservations = useMemo(() => {
     if (!dateRange?.from || !dateRange?.to) return [];
@@ -497,9 +535,17 @@ export default function EstablishmentStatisticsPage() {
         trigger: 'axis',
         axisPointer: { type: 'shadow' }
       },
-      grid: { left: 40, right: 20, bottom: 24, top: 20 },
-      xAxis: { type: 'category', data: ratings.map((r) => `${r} ⭐`) },
-      yAxis: { type: 'value', name: 'Reseñas' },
+      grid: { left: 60, right: 30, bottom: 40, top: 40 },
+      xAxis: { 
+        type: 'category', 
+        data: ratings.map((r) => `${r} ⭐`),
+        axisLabel: { fontSize: 12 }
+      },
+      yAxis: { 
+        type: 'value', 
+        name: 'Reseñas',
+        nameTextStyle: { fontSize: 12 }
+      },
       series: [
         {
           type: 'bar',
@@ -516,7 +562,7 @@ export default function EstablishmentStatisticsPage() {
   }, [aggregatedRatings]);
 
   const verifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
-    const verifiedReviews = allReviews.filter((r) => r.is_verified);
+    const verifiedReviews = filteredReviews.filter((r) => r.is_verified);
     if (verifiedReviews.length === 0) return undefined;
     
     const ratings = [5, 4, 3, 2, 1];
@@ -531,9 +577,17 @@ export default function EstablishmentStatisticsPage() {
         trigger: 'axis',
         axisPointer: { type: 'shadow' }
       },
-      grid: { left: 40, right: 20, bottom: 24, top: 20 },
-      xAxis: { type: 'category', data: ratings.map((r) => `${r} ⭐`) },
-      yAxis: { type: 'value', name: 'Reseñas' },
+      grid: { left: 60, right: 30, bottom: 40, top: 40 },
+      xAxis: { 
+        type: 'category', 
+        data: ratings.map((r) => `${r} ⭐`),
+        axisLabel: { fontSize: 12 }
+      },
+      yAxis: { 
+        type: 'value', 
+        name: 'Reseñas',
+        nameTextStyle: { fontSize: 12 }
+      },
       series: [
         {
           type: 'bar',
@@ -547,10 +601,10 @@ export default function EstablishmentStatisticsPage() {
       ],
       animationEasing: 'elasticOut',
     };
-  }, [allReviews]);
+  }, [filteredReviews]);
 
   const unverifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
-    const unverifiedReviews = allReviews.filter((r) => !r.is_verified);
+    const unverifiedReviews = filteredReviews.filter((r) => !r.is_verified);
     if (unverifiedReviews.length === 0) return undefined;
     
     const ratings = [5, 4, 3, 2, 1];
@@ -565,9 +619,17 @@ export default function EstablishmentStatisticsPage() {
         trigger: 'axis',
         axisPointer: { type: 'shadow' }
       },
-      grid: { left: 40, right: 20, bottom: 24, top: 20 },
-      xAxis: { type: 'category', data: ratings.map((r) => `${r} ⭐`) },
-      yAxis: { type: 'value', name: 'Reseñas' },
+      grid: { left: 60, right: 30, bottom: 40, top: 40 },
+      xAxis: { 
+        type: 'category', 
+        data: ratings.map((r) => `${r} ⭐`),
+        axisLabel: { fontSize: 12 }
+      },
+      yAxis: { 
+        type: 'value', 
+        name: 'Reseñas',
+        nameTextStyle: { fontSize: 12 }
+      },
       series: [
         {
           type: 'bar',
@@ -581,7 +643,7 @@ export default function EstablishmentStatisticsPage() {
       ],
       animationEasing: 'elasticOut',
     };
-  }, [allReviews]);
+  }, [filteredReviews]);
 
   // Export handlers
   const handleExportReservationsCSV = () => {
@@ -675,9 +737,9 @@ export default function EstablishmentStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Rating Promedio"
-                value={aggregatedRatings.average ? aggregatedRatings.average.toFixed(2) : 'N/A'}
-                subtitle={`${aggregatedRatings.totalReviews} reseñas totales`}
+                title="Rating Promedio Verificadas"
+                value={verifiedAverageRating !== null ? verifiedAverageRating.toFixed(2) : 'N/A'}
+                subtitle={`${filteredReviews.filter(r => r.is_verified).length} reseñas verificadas`}
                 icon={Star}
               />
             </>
@@ -691,22 +753,14 @@ export default function EstablishmentStatisticsPage() {
           ) : (
             <>
               <MetricCardWithTrend
-                title="Tasa de Cancelación"
-                value={`${cancellationRate.toFixed(1)}%`}
-                subtitle={`${cancelled.length} de ${allReservations.length} reservas`}
-                icon={Percent}
-                trend={
-                  dateRange?.from && dateRange?.to && comparisonReservations.length > 0
-                    ? {
-                        value: prevCancellationRate - cancellationRate,
-                        period: 'vs anterior',
-                      }
-                    : undefined
-                }
+                title="Rating Promedio No Verificadas"
+                value={unverifiedAverageRating !== null ? unverifiedAverageRating.toFixed(2) : 'N/A'}
+                subtitle={`${filteredReviews.filter(r => !r.is_verified).length} reseñas no verificadas`}
+                icon={Star}
               />
 
               <MetricCardWithTrend
-                title="Promedio Diario"
+                title="Reservas Promedio Diario"
                 value={(() => {
                   if (allReservations.length === 0) return '0';
                   const uniqueDates = new Set(allReservations.map((r) => r.reservation_date));
@@ -853,7 +907,7 @@ export default function EstablishmentStatisticsPage() {
                 emptyMessage="Todavía no hay reseñas verificadas"
                 height={400}
                 onExportCSV={() => {
-                  const verifiedReviews = allReviews.filter((r) => r.is_verified);
+                  const verifiedReviews = filteredReviews.filter((r) => r.is_verified);
                   const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
                   verifiedReviews.forEach((r) => {
                     distribution[r.rating] = (distribution[r.rating] || 0) + 1;
@@ -873,7 +927,7 @@ export default function EstablishmentStatisticsPage() {
                 emptyMessage="Todavía no hay reseñas no verificadas"
                 height={400}
                 onExportCSV={() => {
-                  const unverifiedReviews = allReviews.filter((r) => !r.is_verified);
+                  const unverifiedReviews = filteredReviews.filter((r) => !r.is_verified);
                   const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
                   unverifiedReviews.forEach((r) => {
                     distribution[r.rating] = (distribution[r.rating] || 0) + 1;
