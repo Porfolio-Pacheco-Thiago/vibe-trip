@@ -32,15 +32,33 @@ export default function NotificationBell() {
     
     try {
       setLoading(true);
-      const [notifs, stats] = await Promise.all([
+      // Use Promise.allSettled to handle partial failures gracefully
+      const [notifsResult, statsResult] = await Promise.allSettled([
         notificationService.getNotifications(token, userRole, false),
         notificationService.getNotificationStats(token, userRole),
       ]);
       
-      setNotifications(notifs);
-      setUnreadCount(stats.unread_count);
+      // Handle notifications result
+      if (notifsResult.status === 'fulfilled') {
+        setNotifications(notifsResult.value);
+      } else {
+        console.warn('Failed to load notifications:', notifsResult.reason);
+      }
+      
+      // Handle stats result
+      if (statsResult.status === 'fulfilled') {
+        setUnreadCount(statsResult.value.unread_count);
+      } else {
+        console.warn('Failed to load notification stats:', statsResult.reason);
+        // If we have notifications but stats failed, try to calculate unread count from notifications
+        if (notifsResult.status === 'fulfilled') {
+          const unread = notifsResult.value.filter(n => !n.is_read).length;
+          setUnreadCount(unread);
+        }
+      }
     } catch (error) {
-      console.error('Error loading notifications:', error);
+      // Fallback error handling for unexpected errors
+      console.error('Unexpected error loading notifications:', error);
     } finally {
       setLoading(false);
     }
@@ -48,10 +66,12 @@ export default function NotificationBell() {
 
   // Cargar al montar y cada 30 segundos
   useEffect(() => {
+    if (!token || !user) return;
+    
     loadNotifications();
     const interval = setInterval(loadNotifications, 30000);
     return () => clearInterval(interval);
-  }, [token, user]);
+  }, [token, user, userRole]);
 
   // Marcar como leída
   const handleMarkAsRead = async (notificationId: number, e?: React.MouseEvent) => {
