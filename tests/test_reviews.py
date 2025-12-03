@@ -732,6 +732,49 @@ async def test_list_restaurant_reviews_with_date_filter(
     assert response.status_code == 200
     data = response.json()
     assert len(data) == 0
+    
+    # Test: Date range filter - from 3 days ago to 1 day ago (should include only review2)
+    from_date = (base_date - timedelta(days=3)).isoformat()
+    to_date = (base_date - timedelta(days=1)).isoformat()
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        params={"from_date": from_date, "to_date": to_date}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["title"] == "Recent review"
+    
+    # Test: Date range filter - from 6 days ago to 3 days ago (should include only review1)
+    from_date = (base_date - timedelta(days=6)).isoformat()
+    to_date = (base_date - timedelta(days=3)).isoformat()
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        params={"from_date": from_date, "to_date": to_date}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["title"] == "Old review"
+    
+    # Test: Same date filter (from_date == to_date) - should return reviews from that specific date
+    # Set review2 to a specific date (2 days ago at noon)
+    specific_date = base_date - timedelta(days=2)
+    review2.created_at = specific_date
+    await db_session.commit()
+    
+    # Filter for that specific date
+    from_date_str = specific_date.date().isoformat() + "T00:00:00Z"
+    to_date_str = specific_date.date().isoformat() + "T23:59:59Z"
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        params={"from_date": from_date_str, "to_date": to_date_str}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    # Should include review2 (created on that date)
+    titles = [review["title"] for review in data]
+    assert "Recent review" in titles
 
 
 @pytest.mark.asyncio
@@ -841,6 +884,34 @@ async def test_list_tour_reviews_with_date_filter(
     assert response.status_code == 200
     data = response.json()
     assert len(data) == 2
+    
+    # Test: Date range filter - from 2 days ago to now (should include only review2)
+    from_date = (base_date - timedelta(days=2)).isoformat()
+    to_date = base_date.isoformat()
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/reviews",
+        params={"from_date": from_date, "to_date": to_date}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["title"] == "Recent tour review"
+    
+    # Test: Same date filter (from_date == to_date) for tour reviews
+    specific_date = base_date - timedelta(days=1)
+    review2.created_at = specific_date
+    await db_session.commit()
+    
+    from_date_str = specific_date.date().isoformat() + "T00:00:00Z"
+    to_date_str = specific_date.date().isoformat() + "T23:59:59Z"
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/reviews",
+        params={"from_date": from_date_str, "to_date": to_date_str}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["title"] == "Recent tour review"
 
 
 @pytest.mark.asyncio
@@ -925,6 +996,19 @@ async def test_list_restaurant_reviews_date_filter_with_other_filters(
     response = await client.get(
         f"/api/v1/restaurants/{restaurant.id}/reviews",
         params={"from_date": from_date, "min_rating": 4}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["title"] == "Recent high rating"
+    assert data[0]["rating"] == 5
+    
+    # Test: Date range filter + min_rating filter
+    from_date = (base_date - timedelta(days=5)).isoformat()
+    to_date = base_date.isoformat()
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        params={"from_date": from_date, "to_date": to_date, "min_rating": 4}
     )
     assert response.status_code == 200
     data = response.json()
