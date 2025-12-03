@@ -8,6 +8,7 @@ from sqlalchemy import select, asc
 from sqlalchemy.orm import selectinload
 from vibetrip_backend.db.session import get_session
 from vibetrip_backend.models.restaurant_reservation import RestaurantReservation
+from vibetrip_backend.models.review import Review
 from vibetrip_backend.models.restaurant_slot import RestaurantSlot
 from vibetrip_backend.models.restaurant_opening_hours import RestaurantOpeningHours
 from vibetrip_backend.models.reservation_status import ReservationStatus
@@ -821,11 +822,50 @@ async def get_my_restaurant_reservations(
 
         list_reservations = reservations.scalars().all()
 
+        # Query review_id for each reservation fresh from the database
+        # Get all reservation IDs first
+        reservation_ids = [reservation.id for reservation in list_reservations]
+        
+        # Query all review_ids in a single query for efficiency
+        review_id_map = {}
+        if reservation_ids:
+            reviews_result = await db.execute(
+                select(Review.id, Review.restaurant_reservation_id)
+                .where(Review.restaurant_reservation_id.in_(reservation_ids))
+            )
+            reviews = reviews_result.all()
+            # Create a map: reservation_id -> review_id
+            review_id_map = {review.restaurant_reservation_id: review.id for review in reviews}
+        
+        # Build response with review_id queried fresh from database
+        result_list = []
+        for reservation in list_reservations:
+            # Get review_id from the map (searched fresh from DB on each GET)
+            review_id = review_id_map.get(reservation.id)
+            
+            # Create the output object with explicit review_id
+            reservation_dict = {
+                "id": reservation.id,
+                "user_id": reservation.user_id,
+                "first_name": reservation.first_name,
+                "last_name": reservation.last_name,
+                "email": reservation.email,
+                "phone": reservation.phone,
+                "restaurant_id": reservation.restaurant_id,
+                "reservation_date": reservation.reservation_date,
+                "reservation_time": reservation.reservation_time,
+                "reservation_duration": reservation.reservation_duration,
+                "attendees": reservation.attendees,
+                "special_requests": reservation.special_requests,
+                "review_id": review_id,
+                "status": reservation.status,
+                "cancelled_at": reservation.cancelled_at,
+                "verificated": reservation.verificated,
+            }
+            result_list.append(RestaurantReservationOut(**reservation_dict))
+
         # Return empty list if no reservations found (not an error - tourist just hasn't made any)
-        return [
-            RestaurantReservationOut.model_validate(reservation)
-            for reservation in list_reservations
-        ]
+        return result_list
 
     except HTTPException:
         raise
