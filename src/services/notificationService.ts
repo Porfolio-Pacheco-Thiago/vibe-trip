@@ -9,6 +9,10 @@ async function safeFetch(input: RequestInfo, init?: RequestInit) {
   try {
     return await fetch(input, init);
   } catch (err) {
+    // Distinguish between network errors and other errors
+    if (err instanceof TypeError && err.message.includes('fetch')) {
+      throw new Error('No se pudo conectar al servidor. Verifica que el backend está corriendo.');
+    }
     throw new Error('El servidor no responde. Intente más tarde.');
   }
 }

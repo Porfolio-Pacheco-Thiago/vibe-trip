@@ -21,6 +21,8 @@ interface ReviewInputProps {
     images: File[];
     reservation_id?: number;
   }) => Promise<void>;
+  skipReservationSelector?: boolean; // If true, skip the initial flow and show form directly
+  initialReservationId?: number; // Pre-set reservation ID when called from booking card
 }
 
 interface UploadingImage {
@@ -38,6 +40,8 @@ export default function ReviewInput({
   entityId,
   isTour = false,
   onReviewSubmit,
+  skipReservationSelector = false,
+  initialReservationId,
 }: ReviewInputProps) {
   const { user, isLoggedIn, token } = useAuth();
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -47,7 +51,7 @@ export default function ReviewInput({
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loadingReservations, setLoadingReservations] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null);
-  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(skipReservationSelector);
   
   // Form states
   const [rating, setRating] = useState<number>(1);
@@ -92,10 +96,39 @@ export default function ReviewInput({
         ? await reservationService.getMyTourReservations(entityId, token)
         : await reservationService.getMyRestaurantReservations(entityId, token);
 
-      // Filter out reservations that already have reviews
-      const availableReservations = reservationsData.filter(
-        (r) => r.review_id === null && r.status === 'confirmed'
-      );
+      console.log('[ReviewInput] Fetched reservations:', {
+        entityId,
+        isTour,
+        count: reservationsData.length,
+        reservations: reservationsData.map(r => ({
+          id: r.id,
+          restaurant_id: 'restaurant_id' in r ? r.restaurant_id : undefined,
+          tour_id: 'tour_id' in r ? r.tour_id : undefined,
+          reservation_date: r.reservation_date,
+          reservation_time: r.reservation_time,
+          status: r.status,
+          verificated: r.verificated,
+          review_id: r.review_id,
+        }))
+      });
+
+      // Filter reservations: only show confirmed reservations that match entityId
+      // We'll show all of them but disable non-verified ones
+      const availableReservations = reservationsData.filter((r) => {
+        const matchesEntity = isTour 
+          ? ('tour_id' in r && r.tour_id === entityId)
+          : ('restaurant_id' in r && r.restaurant_id === entityId);
+        
+        return matchesEntity && r.status === 'confirmed';
+      });
+
+      if (availableReservations.length !== reservationsData.filter(r => r.status === 'confirmed').length) {
+        console.warn('[ReviewInput] Some reservations were filtered out due to entityId mismatch:', {
+          entityId,
+          total: reservationsData.length,
+          filtered: availableReservations.length,
+        });
+      }
 
       // Sort by date (most recent first) and auto-select the latest verified reservation
       const sortedReservations = availableReservations.sort((a, b) => {
@@ -106,13 +139,10 @@ export default function ReviewInput({
 
       setReservations(sortedReservations);
 
-      // Auto-select the latest verified reservation if available
-      const latestVerified = sortedReservations.find((r) => canBeVerified(r));
-      if (latestVerified) {
-        setSelectedReservation(latestVerified);
-        setShowReservationSelector(false);
-        setShowReviewForm(true);
-      }
+      // Don't auto-select reservations - let the user choose which reservation to review
+      // This prevents confusion when a verified past reservation is auto-selected but
+      // doesn't appear in the "active" filter of the reservations list
+      // The user can see all available reservations and choose the one they want to review
 
       // Don't show error toast - user can still write a review without a reservation
       // Just keep the dialog open so they can choose to write without a reservation
@@ -141,30 +171,48 @@ export default function ReviewInput({
     return isPastReservation(reservation) && (reservation.verificated === true);
   };
 
-  // Format date for display
+  // Format date for display - use literal value from API without timezone conversion
   const formatDate = (dateString: string): string => {
-    return new Date(dateString).toLocaleDateString('es-AR', {
-      weekday: 'short',
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+    // Parse date string (YYYY-MM-DD) as literal values
+    const [year, month, day] = dateString.split('-').map(Number);
+    const date = new Date(year, month - 1, day); // month is 0-indexed, creates local date
+    
+    // Get weekday name
+    const weekdays = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    const weekday = weekdays[date.getDay()];
+    
+    // Get month name
+    const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const monthName = months[month - 1];
+    
+    // Return formatted date using literal values
+    return `${weekday}, ${day} ${monthName} ${year}`;
   };
 
-  // Format time for display
+  // Format time for display - use literal value from API
   const formatTime = (timeString: string): string => {
-    const [hours, minutes] = timeString.split(':');
-    const hour = parseInt(hours);
+    // Extract hours and minutes from literal time string (HH:MM:SS or HH:MM)
+    const timeParts = timeString.split(':');
+    const hour = parseInt(timeParts[0], 10);
+    const minutes = timeParts[1] || '00';
     const ampm = hour >= 12 ? 'PM' : 'AM';
     const displayHour = hour % 12 || 12;
     return `${displayHour}:${minutes} ${ampm}`;
   };
 
-  // Handle reservation selection
+  // Handle reservation selection - use review_id from API as source of truth
   const handleSelectReservation = (reservation: Reservation) => {
-    if (reservation.review_id) {
-      return; // Already reviewed, don't allow selection
+    // Check if reservation already has a review using review_id from API
+    if (reservation.review_id !== null && reservation.review_id !== undefined) {
+      toast({
+        title: 'Reserva ya reseñada',
+        description: 'Esta reserva ya tiene una reseña asociada. No podés crear otra.',
+        variant: 'destructive',
+      });
+      return;
     }
+
+    // All checks passed, allow selection
     setSelectedReservation(reservation);
     setShowReservationSelector(false);
     setShowReviewForm(true);
@@ -297,24 +345,28 @@ export default function ReviewInput({
 
     try {
       if (onReviewSubmit) {
+        // Use initialReservationId if provided (from booking card), otherwise use selectedReservation
+        const reservationId = initialReservationId || selectedReservation?.id;
+        console.log('[ReviewInput] Submitting review:', {
+          reservationId,
+          hasInitialReservationId: !!initialReservationId,
+          hasSelectedReservation: !!selectedReservation,
+          rating,
+          imageCount: images.length
+        });
+
         await onReviewSubmit({
           rating,
           title: title.trim(),
           description: description.trim(),
           images: images.map(img => img.file),
-          reservation_id: selectedReservation?.id,
+          reservation_id: reservationId,
         });
+
+        console.log('[ReviewInput] Review submitted successfully');
       }
 
-      if (images.length === 0) {
-        toast({
-          title: '¡Reseña enviada!',
-          description: selectedReservation && canBeVerified(selectedReservation)
-            ? 'Tu reseña se ha publicado correctamente y está verificada.'
-            : 'Tu reseña se ha publicado correctamente.',
-        });
-      }
-
+      // Clean up image previews
       images.forEach(img => URL.revokeObjectURL(img.preview));
 
       // Reset form
@@ -414,19 +466,29 @@ export default function ReviewInput({
                   const hasReview = !!reservation.review_id;
                   const isVerified = canBeVerified(reservation);
                   const isPastButNotVerified = isPast && !isVerified;
+                  const isFuture = !isPast;
+                  
+                  // Only verified reservations without reviews are selectable
+                  const isSelectable = isVerified && !hasReview;
+                  // Verified but already reviewed - show green but dimmed
+                  const isVerifiedWithReview = isVerified && hasReview;
 
                   return (
                     <button
                       key={reservation.id}
-                      onClick={() => !hasReview && handleSelectReservation(reservation)}
-                      disabled={hasReview || isSubmitting}
+                      onClick={() => {
+                        if (isSelectable && !isSubmitting) {
+                          handleSelectReservation(reservation);
+                        }
+                      }}
+                      disabled={!isSelectable || isSubmitting}
                       className={cn(
                         "w-full text-left p-4 rounded-lg border-2 transition-all",
-                        hasReview
-                          ? "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 opacity-60 cursor-not-allowed"
-                          : "border-gray-300 dark:border-gray-600 hover:border-primary dark:hover:border-primary hover:shadow-md cursor-pointer",
-                        isVerified && !hasReview && "bg-green-50 dark:bg-green-900/10 border-green-300 dark:border-green-700",
-                        isPastButNotVerified && !hasReview && "bg-yellow-50 dark:bg-yellow-900/10 border-yellow-300 dark:border-yellow-700"
+                        isSelectable
+                          ? "bg-green-50 dark:bg-green-900/10 border-green-300 dark:border-green-700 hover:border-green-400 dark:hover:border-green-600 hover:shadow-md cursor-pointer"
+                          : isVerifiedWithReview
+                          ? "bg-green-50 dark:bg-green-900/10 border-green-300 dark:border-green-700 opacity-50 cursor-not-allowed"
+                          : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 opacity-60 cursor-not-allowed"
                       )}
                     >
                       <div className="flex items-start justify-between gap-4">
@@ -448,21 +510,25 @@ export default function ReviewInput({
                           </div>
                         </div>
                         <div className="flex flex-col items-end gap-2">
-                          {hasReview ? (
+                          {isVerifiedWithReview ? (
+                            <span className="px-3 py-1 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium opacity-70">
+                              Ya reseñada
+                            </span>
+                          ) : hasReview ? (
                             <span className="px-3 py-1 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 text-xs font-medium">
                               Ya reseñada
                             </span>
-                          ) : isVerified ? (
+                          ) : isSelectable ? (
                             <span className="px-3 py-1 rounded-full bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs font-medium flex items-center gap-1">
                               <CheckCircle2 className="w-3 h-3" />
                               Verificada
                             </span>
                           ) : isPastButNotVerified ? (
-                            <span className="px-3 py-1 rounded-full bg-yellow-100 dark:bg-yellow-900/30 text-yellow-700 dark:text-yellow-400 text-xs font-medium">
+                            <span className="px-3 py-1 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 text-xs font-medium">
                               Pendiente confirmación
                             </span>
                           ) : (
-                            <span className="px-3 py-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-xs font-medium">
+                            <span className="px-3 py-1 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400 text-xs font-medium">
                               Visita futura
                             </span>
                           )}

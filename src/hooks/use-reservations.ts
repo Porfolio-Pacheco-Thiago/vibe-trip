@@ -403,10 +403,121 @@ export function useTouristReservations(): UseTouristReservationsResult {
     try {
       setLoading(true);
       setError(null);
-      const response = await reservationService.getTouristReservations(touristId, token);
+      
+      // First, get all reservations with place_name from the general endpoint
+      const generalReservations = await reservationService.getTouristReservations(touristId, token);
+
+      console.log('[useTouristReservations] Fetched general reservations:', {
+        touristId,
+        count: generalReservations.length,
+        reservations: generalReservations.map(r => ({
+          reservation_id: r.reservation_id,
+          restaurant_id: r.restaurant_id,
+          tour_id: r.tour_id,
+          place_name: r.place_name,
+          reservation_date: r.reservation_date,
+          reservation_time: r.reservation_time,
+          status: r.status,
+          verificated: r.verificated,
+        }))
+      });
+
+      // Extract unique restaurant_ids and tour_ids
+      const restaurantIds = new Set<number>();
+      const tourIds = new Set<number>();
+      
+      generalReservations.forEach(res => {
+        if (res.restaurant_id) {
+          restaurantIds.add(res.restaurant_id);
+        }
+        if (res.tour_id) {
+          tourIds.add(res.tour_id);
+        }
+      });
+
+      // Fetch detailed reservations with review_id for each restaurant
+      const restaurantReservationsMap = new Map<number, RestaurantReservationOut>();
+      await Promise.all(
+        Array.from(restaurantIds).map(async (restaurantId) => {
+          try {
+            const reservations = await reservationService.getMyRestaurantReservations(
+              restaurantId,
+              token
+            );
+            reservations.forEach(res => {
+              restaurantReservationsMap.set(res.id, res);
+            });
+          } catch (err) {
+            console.warn(`[useTouristReservations] Failed to fetch reservations for restaurant ${restaurantId}:`, err);
+            // Continue with other restaurants even if one fails
+          }
+        })
+      );
+
+      // Fetch detailed reservations with review_id for each tour
+      const tourReservationsMap = new Map<number, TourReservationOut>();
+      await Promise.all(
+        Array.from(tourIds).map(async (tourId) => {
+          try {
+            const reservations = await reservationService.getMyTourReservations(
+              tourId,
+              token
+            );
+            reservations.forEach(res => {
+              tourReservationsMap.set(res.id, res);
+            });
+          } catch (err) {
+            console.warn(`[useTouristReservations] Failed to fetch reservations for tour ${tourId}:`, err);
+            // Continue with other tours even if one fails
+          }
+        })
+      );
+
+      // Merge the data: use place_name from general reservations, review_id from detailed reservations
+      const mergedReservations: TouristReservation[] = generalReservations.map(generalRes => {
+        const reservationId = generalRes.reservation_id;
+        let reviewId: number | null | undefined = generalRes.review_id;
+        let verificated = generalRes.verificated;
+
+        // Try to get review_id from detailed reservation
+        if (generalRes.restaurant_id) {
+          const detailedRes = restaurantReservationsMap.get(reservationId);
+          if (detailedRes) {
+            reviewId = detailedRes.review_id ?? null;
+            verificated = detailedRes.verificated ?? verificated;
+          }
+        } else if (generalRes.tour_id) {
+          const detailedRes = tourReservationsMap.get(reservationId);
+          if (detailedRes) {
+            reviewId = detailedRes.review_id ?? null;
+            verificated = detailedRes.verificated ?? verificated;
+          }
+        }
+
+        return {
+          ...generalRes,
+          review_id: reviewId,
+          verificated: verificated,
+        };
+      });
+
+      console.log('[useTouristReservations] Merged reservations with review_id:', {
+        count: mergedReservations.length,
+        reservations: mergedReservations.map(r => ({
+          reservation_id: r.reservation_id,
+          restaurant_id: r.restaurant_id,
+          tour_id: r.tour_id,
+          place_name: r.place_name,
+          reservation_date: r.reservation_date,
+          reservation_time: r.reservation_time,
+          status: r.status,
+          verificated: r.verificated,
+          review_id: r.review_id,
+        }))
+      });
 
       // Return all reservations - let component handle filtering
-      setReservations(response);
+      setReservations(mergedReservations);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Error al cargar las reservas'

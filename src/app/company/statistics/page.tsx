@@ -25,6 +25,7 @@ import { ChartCard } from '@/components/statistics/echart-card';
 import { MetricCardWithTrend, MetricSkeleton } from '@/components/statistics/metric-card-with-trend';
 import { DateRangeFilter, type DateRangePreset } from '@/components/statistics/date-range-filter';
 import { exportToCSV } from '@/components/statistics/export-button';
+import { StatisticsGuideButton } from '@/components/statistics/statistics-guide-button';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -313,6 +314,19 @@ export default function CompanyStatisticsPage() {
     fetchData();
   }, [token]);
 
+  // Sync selectedEstablishments when typeFilter changes
+  useEffect(() => {
+    if (establishments.length === 0) return;
+    
+    // Filter establishments by the current type
+    const filteredByType = typeFilter === 'all' 
+      ? establishments 
+      : establishments.filter((est) => est.type === typeFilter);
+    
+    // Update selectedEstablishments to include only those matching the current filter
+    setSelectedEstablishments(new Set(filteredByType.map(e => e.id)));
+  }, [typeFilter, establishments]);
+
   // Filter establishments by type and selection
   const filteredEstablishments = useMemo(() => {
     let filtered = establishments;
@@ -327,6 +341,37 @@ export default function CompanyStatisticsPage() {
     
     return filtered;
   }, [establishments, typeFilter, selectedEstablishments]);
+
+  // Calculate dynamic ratings based on filtered establishments
+  const dynamicMeanRating = useMemo(() => {
+    const establishmentsWithVerifiedRating = filteredEstablishments.filter(
+      (est) => est.verifiedAvgRating && est.verifiedAvgRating > 0
+    );
+    
+    if (establishmentsWithVerifiedRating.length === 0) return 0;
+    
+    const verifiedRatingSum = establishmentsWithVerifiedRating.reduce(
+      (sum, est) => sum + est.verifiedAvgRating,
+      0
+    );
+    
+    return verifiedRatingSum / establishmentsWithVerifiedRating.length;
+  }, [filteredEstablishments]);
+
+  const dynamicUnverifiedMeanRating = useMemo(() => {
+    const establishmentsWithUnverifiedRating = filteredEstablishments.filter(
+      (est) => est.unverifiedAvgRating && est.unverifiedAvgRating > 0
+    );
+    
+    if (establishmentsWithUnverifiedRating.length === 0) return 0;
+    
+    const unverifiedRatingSum = establishmentsWithUnverifiedRating.reduce(
+      (sum, est) => sum + est.unverifiedAvgRating,
+      0
+    );
+    
+    return unverifiedRatingSum / establishmentsWithUnverifiedRating.length;
+  }, [filteredEstablishments]);
 
   // Recalculate establishment ratings based on date range
   // This updates ratings/reviews counts when date range changes
@@ -386,6 +431,8 @@ export default function CompanyStatisticsPage() {
     }
 
     const updateRatings = async () => {
+      if (!dateRange.from || !dateRange.to) return;
+      
       const fromDateStr = toISODateString(dateRange.from);
       const toDateStr = toISODateString(dateRange.to);
 
@@ -1913,129 +1960,24 @@ export default function CompanyStatisticsPage() {
     }
   };
 
+  // Establishments to display in the popover (filtered by type)
+  const displayedEstablishments = useMemo(() => {
+    if (typeFilter === 'all') {
+      return establishments;
+    }
+    return establishments.filter((est) => est.type === typeFilter);
+  }, [establishments, typeFilter]);
+
   return (
     <RouteGuard requiredRole="company">
       <div className="container mx-auto space-y-8 py-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               <h1 className="text-3xl font-bold">Estadísticas Generales</h1>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <Info className="h-5 w-5 text-muted-foreground hover:text-foreground" />
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                      <Info className="h-5 w-5" />
-                      Guía de Estadísticas
-                    </DialogTitle>
-                    <DialogDescription>
-                      Aprende a usar todas las funcionalidades del panel de estadísticas
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <div className="space-y-6 text-sm">
-                    {/* Filtros */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <Calendar className="h-4 w-4" />
-                        Filtros de Fecha
-                      </h3>
-                      <p className="text-muted-foreground">
-                        Usa el selector de rango de fechas para analizar períodos específicos. Puedes elegir presets rápidos (Este Mes, Mes Anterior, etc.) o seleccionar un rango personalizado.
-                      </p>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li><strong>Sin filtro:</strong> Muestra todos los datos históricos</li>
-                        <li><strong>Con filtro:</strong> Las métricas de reseñas y ratings se recalculan para el período seleccionado</li>
-                        <li><strong>Reservas:</strong> Siempre se filtran por el rango de fechas seleccionado</li>
-                      </ul>
-                    </div>
-
-                    {/* Tipos */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <Building2 className="h-4 w-4" />
-                        Filtros por Tipo y Establecimiento
-                      </h3>
-                      <p className="text-muted-foreground">
-                        <strong>Filtro por Tipo:</strong> Elige ver solo Restaurantes, solo Agencias de Tours, o ambos.
-                      </p>
-                      <p className="text-muted-foreground">
-                        <strong>Filtro por Establecimiento:</strong> Haz clic en el botón "Establecimientos" para seleccionar/deseleccionar establecimientos específicos. Esto te permite comparar solo los que te interesan.
-                      </p>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li>Todos están seleccionados por defecto</li>
-                        <li>Cada establecimiento tiene su color único en los gráficos</li>
-                        <li>Los colores se mantienen consistentes en todas las visualizaciones</li>
-                      </ul>
-                    </div>
-
-                    {/* Comparaciones */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <TrendingUp className="h-4 w-4" />
-                        Comparaciones de Período
-                      </h3>
-                      <p className="text-muted-foreground">
-                        Los indicadores como <Badge variant="secondary" className="mx-1">+1.2%</Badge> comparan el período actual con el anterior del mismo tamaño:
-                      </p>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li><strong>Verde con ↑:</strong> Mejora respecto al período anterior</li>
-                        <li><strong>Rojo con ↓:</strong> Disminución respecto al período anterior</li>
-                        <li><strong>"vs periodo":</strong> Comparación automática con el período equivalente previo</li>
-                      </ul>
-                      <p className="text-muted-foreground mt-2">
-                        <strong>Ejemplo:</strong> Si filtras "Este Mes" (1-30 Nov), se compara con "Mes Anterior" (1-30 Oct)
-                      </p>
-                    </div>
-
-                    {/* Métricas Clave */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <Star className="h-4 w-4" />
-                        Métricas de Reseñas
-                      </h3>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li><strong>Rating Verificado:</strong> Solo de usuarios con reservas confirmadas</li>
-                        <li><strong>Rating No Verificado:</strong> De usuarios sin reserva verificada</li>
-                        <li><strong>Total de Reseñas:</strong> Suma de todas las reseñas (verificadas + no verificadas)</li>
-                      </ul>
-                    </div>
-
-                    {/* Gráficos Interactivos */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <BarChart3 className="h-4 w-4" />
-                        Gráficos Interactivos
-                      </h3>
-                      <p className="text-muted-foreground">
-                        Todos los gráficos son interactivos:
-                      </p>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li><strong>Hover:</strong> Pasa el mouse sobre los elementos para ver detalles</li>
-                        <li><strong>Leyendas:</strong> Haz clic en las leyendas para mostrar/ocultar series</li>
-                        <li><strong>Zoom:</strong> En algunos gráficos puedes hacer zoom arrastrando</li>
-                      </ul>
-                    </div>
-
-                    {/* Navegación */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <ArrowRight className="h-4 w-4" />
-                        Acceso Rápido
-                      </h3>
-                      <p className="text-muted-foreground">
-                        Al final de la página, encontrarás tarjetas de "Acceso Rápido" para cada establecimiento. Haz clic para ver sus estadísticas detalladas individuales.
-                      </p>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
+              <StatisticsGuideButton showEstablishmentFilters={true} />
             </div>
-            <p className="mt-1 text-muted-foreground">
+            <p className="mt-2 text-muted-foreground">
               Análisis comparativo de todos tus establecimientos
             </p>
           </div>
@@ -2067,7 +2009,7 @@ export default function CompanyStatisticsPage() {
                 <Building2 className="h-4 w-4" />
                 Establecimientos
                 <Badge variant="secondary" className="ml-1">
-                  {selectedEstablishments.size}/{establishments.length}
+                  {selectedEstablishments.size}/{displayedEstablishments.length}
                 </Badge>
               </Button>
             </PopoverTrigger>
@@ -2075,7 +2017,7 @@ export default function CompanyStatisticsPage() {
               <div className="space-y-4">
                 <h4 className="font-medium text-sm">Seleccionar Establecimientos</h4>
                 <div className="max-h-[300px] overflow-y-auto space-y-2">
-                  {establishments.map((est) => {
+                  {displayedEstablishments.map((est) => {
                     const isSelected = selectedEstablishments.has(est.id);
                     return (
                       <div
@@ -2169,7 +2111,7 @@ export default function CompanyStatisticsPage() {
               />
               <MetricCardWithTrend
                 title="Rating Promedio (Verificadas)"
-                value={(meanRating || 0).toFixed(2)}
+                value={(dynamicMeanRating || 0).toFixed(2)}
                 subtitle={`De ${totalVerifiedReviews.toLocaleString()} reseñas`}
                 icon={Star}
                 iconColor="text-yellow-400 fill-yellow-400"
@@ -2185,7 +2127,7 @@ export default function CompanyStatisticsPage() {
               />
               <MetricCardWithTrend
                 title="Rating Promedio (No Verificadas)"
-                value={(unverifiedMeanRating || 0).toFixed(2)}
+                value={(dynamicUnverifiedMeanRating || 0).toFixed(2)}
                 subtitle={`De ${totalUnverifiedReviews.toLocaleString()} reseñas`}
                 icon={Star}
                 iconColor="text-gray-400 fill-gray-400"

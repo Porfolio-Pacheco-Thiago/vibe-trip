@@ -86,6 +86,8 @@ export interface TouristReservation {
   status: ReservationStatus;
   cancelled_at?: string;
   reservation_code?: string; // 4-letter reservation code
+  verificated?: boolean; // Owner confirmation of tourist attendance
+  review_id?: number | null; // ID of the review linked to this reservation (null if no review exists)
 }
 
 // Helper para normalizar errores de red

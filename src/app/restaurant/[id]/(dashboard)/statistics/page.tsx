@@ -11,6 +11,7 @@ import { ChartCard } from '@/components/statistics/echart-card';
 import { MetricCardWithTrend, MetricSkeleton } from '@/components/statistics/metric-card-with-trend';
 import { DateRangeFilter, type DateRangePreset } from '@/components/statistics/date-range-filter';
 import { exportToCSV } from '@/components/statistics/export-button';
+import { StatisticsGuideButton } from '@/components/statistics/statistics-guide-button';
 import {
   Card,
   CardContent,
@@ -697,9 +698,12 @@ export default function RestaurantStatisticsPage() {
     <RouteGuard requiredRole="company">
       <div className="container mx-auto py-8 px-4">
         <div className="mb-6">
-          <h1 className="text-3xl font-bold tracking-tight mb-2">
-            Estadísticas del Restaurante
-          </h1>
+          <div className="flex items-center gap-3 mb-2">
+            <h1 className="text-3xl font-bold tracking-tight">
+              Estadísticas del Restaurante
+            </h1>
+            <StatisticsGuideButton />
+          </div>
           <p className="text-muted-foreground mb-4">
             Análisis completo de reservas, comportamiento de clientes y rendimiento
           </p>
