@@ -66,7 +66,7 @@ export interface ReviewSummary {
   verified_reviews_count: number; // Total number of verified reviews
   unverified_reviews_count: number; // Total number of unverified reviews
   total_reviews_count: number; // Total number of all reviews
-  
+
   // Legacy fields for backward compatibility (calculated from above)
   total_reviews?: number; // Alias for total_reviews_count
   average_rating?: number; // Calculated: weighted average of verified and unverified ratings
@@ -118,3 +118,27 @@ export interface ReviewResponseCreate {
   text: string; // Response text content (min 1 character)
 }
 
+/**
+ * Establishment info in top reviews
+ */
+export interface TopReviewEstablishment {
+  id: number;
+  owner_id: number;
+  title: string;
+}
+
+/**
+ * Top liked review - includes establishment information
+ * Used in the homepage to show top reviews with links to establishments
+ */
+export interface TopLikedReview {
+  title: string;
+  body: string;
+  likes: number;
+  rating: number;
+  tourist_first_name: string;
+  tourist_last_name: string;
+  tourist_email: string;
+  restaurant: TopReviewEstablishment | null;
+  tour: TopReviewEstablishment | null;
+}

@@ -3,7 +3,7 @@
 
 import { buildApiUrl } from '@/lib/api-config';
 import { extractErrorMessageFromResponse } from '@/lib/error-handler';
-import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewCreate, ReviewImageOut, ReviewResponseCreate, ReviewResponse, ReviewSummary } from '@/types/review';
+import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewCreate, ReviewImageOut, ReviewResponseCreate, ReviewResponse, ReviewSummary, TopLikedReview } from '@/types/review';
 
 // Helper for safe fetch
 async function safeFetch(input: RequestInfo, init?: RequestInit) {
@@ -682,14 +682,14 @@ export const reviewService = {
         (review: any) => {
           const reviewReservationId = review[reservationIdField];
           const reviewUserId = review.tourist_id; // Backend returns tourist_id in review
-          
+
           // Match reservation ID
           const reservationMatch = reviewReservationId === reservationId;
-          
+
           // If userId is provided, also check that the review belongs to this user
           // This ensures a user can only review once per reservation
           const userMatch = userId ? reviewUserId === userId : true;
-          
+
           const match = reservationMatch && userMatch;
           if (match) {
             console.log(`Found review for reservation ${reservationId} by user ${userId}:`, review.id);
@@ -836,7 +836,7 @@ export const reviewService = {
       let allReviews: any[] = [];
       let page = 1;
       let hasMore = true;
-      
+
       while (hasMore) {
         const response = await reviewService.getRestaurantReviews(restaurantId, {
           page: page,
@@ -844,13 +844,13 @@ export const reviewService = {
           from_date: fromDate,
           to_date: toDate,
         });
-        
+
         allReviews = allReviews.concat(response.reviews);
-        
+
         // Check if there are more pages
         hasMore = response.reviews.length === 100;
         page++;
-        
+
         // Safety limit to avoid infinite loops
         if (page > 50) break; // Max 5000 reviews
       }
@@ -918,7 +918,7 @@ export const reviewService = {
       let allReviews: any[] = [];
       let page = 1;
       let hasMore = true;
-      
+
       while (hasMore) {
         const response = await reviewService.getTourReviews(tourId, {
           page: page,
@@ -926,13 +926,13 @@ export const reviewService = {
           from_date: fromDate,
           to_date: toDate,
         });
-        
+
         allReviews = allReviews.concat(response.reviews);
-        
+
         // Check if there are more pages
         hasMore = response.reviews.length === 100;
         page++;
-        
+
         // Safety limit to avoid infinite loops
         if (page > 50) break; // Max 5000 reviews
       }
@@ -1036,15 +1036,7 @@ export const reviewService = {
    * Endpoint: GET /api/v1/reviews/top-liked
    * Response: Array of reviews with title, body, rating, likes, tourist info
    */
-  getTopLikedReviews: async (): Promise<Array<{
-    title: string;
-    body: string;
-    rating: number;
-    likes: number;
-    tourist_first_name: string;
-    tourist_last_name: string;
-    tourist_email: string;
-  }>> => {
+  getTopLikedReviews: async (): Promise<TopLikedReview[]> => {
     try {
       const url = buildApiUrl('/reviews/top-liked');
       const headers: HeadersInit = { 'Content-Type': 'application/json' };

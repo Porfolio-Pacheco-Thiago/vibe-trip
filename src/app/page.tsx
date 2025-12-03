@@ -6,6 +6,7 @@ import { establishmentService, type RestaurantOut, type ToursAgencyOut, type Est
 import { tourService, type TourOut } from '@/services/tourService';
 import { tourMediaService } from '@/services/tourMediaService';
 import { reviewService } from '@/services/reviewService';
+import { type TopLikedReview } from '@/types/review';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/auth-context';
 import { useRouter } from 'next/navigation';
@@ -22,22 +23,14 @@ interface TourWithImages extends TourOut {
   imageUrl?: string;
 }
 
-interface TopReview {
-  title: string;
-  body: string;
-  rating: number;
-  likes: number;
-  tourist_first_name: string;
-  tourist_last_name: string;
-  tourist_email: string;
-}
+
 
 export default function HomePage() {
   const { isLoggedIn, user, loading } = useAuth();
   const router = useRouter();
   const [restaurants, setRestaurants] = useState<RestaurantWithImages[]>([]);
   const [tours, setTours] = useState<TourWithImages[]>([]);
-  const [topReviews, setTopReviews] = useState<TopReview[]>([]);
+  const [topReviews, setTopReviews] = useState<TopLikedReview[]>([]);
   const [loadingData, setLoadingData] = useState(true);
 
   // Redirigir establecimientos al dashboard
@@ -548,8 +541,8 @@ export default function HomePage() {
               <TrendingCarousel type="restaurants" token={''} />
               <div className="text-center mt-8">
                 <Link href="/restaurant">
-                  <Button 
-                    size="lg" 
+                  <Button
+                    size="lg"
                     className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold px-8"
                   >
                     Ver todos los restaurantes
@@ -569,8 +562,8 @@ export default function HomePage() {
               <TrendingCarousel type="tours" token={''} />
               <div className="text-center mt-8">
                 <Link href="/tour">
-                  <Button 
-                    size="lg" 
+                  <Button
+                    size="lg"
                     className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white font-bold px-8"
                   >
                     Ver todos los tours
@@ -602,13 +595,13 @@ export default function HomePage() {
               topReviews.slice(0, 3).map((review, idx) => {
                 // El rating ya representa la cantidad de estrellas (1-5)
                 const rating = review.rating || 5;
-                
+
                 // Obtener nombre del turista o usar username del email
                 const hasName = review.tourist_first_name && review.tourist_last_name;
                 const displayName = hasName
                   ? `${review.tourist_first_name} ${review.tourist_last_name}`
                   : review.tourist_first_name || review.tourist_email.split('@')[0];
-                
+
                 // Generar iniciales para el avatar
                 const getInitials = (name: string) => {
                   const parts = name.split(' ');
@@ -618,7 +611,7 @@ export default function HomePage() {
                   return name.substring(0, 2).toUpperCase();
                 };
                 const initials = getInitials(displayName);
-                
+
                 // Colores de fondo para avatares generados
                 const avatarColors = [
                   'bg-gradient-to-br from-blue-500 to-cyan-500',
@@ -629,18 +622,55 @@ export default function HomePage() {
                 ];
                 const avatarColor = avatarColors[idx % avatarColors.length];
 
-                return (
+                // Determinar la URL del establecimiento
+                const establishmentUrl = review.restaurant
+                  ? `/restaurant/${review.restaurant.id}`
+                  : review.tour
+                    ? `/tour/${review.tour.id}`
+                    : null;
+
+                const establishmentName = review.restaurant?.title || review.tour?.title;
+                const establishmentType = review.restaurant ? 'restaurant' : review.tour ? 'tour' : null;
+
+                const content = (
                   <div
-                    key={`${review.tourist_email}-${idx}`}
-                    className="bg-white dark:bg-gray-800 rounded-3xl p-8 shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 animate-fadeInUp"
+                    className="bg-white dark:bg-gray-800 rounded-3xl p-8 shadow-xl hover:shadow-2xl transition-all duration-300 hover:-translate-y-2 animate-fadeInUp cursor-pointer border-2 border-transparent hover:border-cyan-400"
                     style={{ animationDelay: `${idx * 0.2}s` }}
                   >
+                    {/* Establecimiento info - Destacado al inicio */}
+                    {establishmentName && (
+                      <div className="mb-6 pb-4 border-b border-gray-200 dark:border-gray-700">
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-lg ${review.restaurant ? 'bg-orange-100 dark:bg-orange-900/30' : 'bg-green-100 dark:bg-green-900/30'}`}>
+                            {review.restaurant ? (
+                              <Utensils className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                            ) : (
+                              <Plane className="w-5 h-5 text-green-600 dark:text-green-400" />
+                            )}
+                          </div>
+                          <div className="flex-1">
+                            <Badge
+                              variant="secondary"
+                              className={`text-xs mb-1 ${review.restaurant ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400' : 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'}`}
+                            >
+                              {review.restaurant ? 'Restaurante' : 'Tour'}
+                            </Badge>
+                            <h3 className="font-bold text-lg text-gray-900 dark:text-white line-clamp-1">
+                              {establishmentName}
+                            </h3>
+                          </div>
+                          <ChevronRight className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Información del reviewer */}
                     <div className="flex items-center gap-4 mb-6">
                       {/* Avatar con iniciales */}
                       <div className={`relative w-16 h-16 rounded-full flex items-center justify-center text-white font-bold text-xl ring-4 ring-blue-100 dark:ring-blue-900 ${avatarColor}`}>
                         {initials}
                       </div>
-                      <div>
+                      <div className="flex-1">
                         <h4 className="font-bold text-lg text-gray-900 dark:text-white">
                           {displayName}
                         </h4>
@@ -655,6 +685,7 @@ export default function HomePage() {
                       </div>
                     </div>
 
+                    {/* Rating */}
                     <div className="flex gap-1 mb-4">
                       {[...Array(rating)].map((_, i) => (
                         <svg
@@ -668,13 +699,30 @@ export default function HomePage() {
                       ))}
                     </div>
 
+                    {/* Título de la review */}
                     <h5 className="font-bold text-base text-gray-900 dark:text-white mb-2">
                       {review.title}
                     </h5>
 
+                    {/* Cuerpo de la review */}
                     <p className="text-gray-700 dark:text-gray-300 leading-relaxed italic line-clamp-4">
                       &ldquo;{review.body}&rdquo;
                     </p>
+                  </div>
+                );
+
+                // Si hay URL, envolver en Link, sino mostrar solo el contenido
+                return establishmentUrl ? (
+                  <Link
+                    key={`${review.tourist_email}-${idx}`}
+                    href={establishmentUrl}
+                    className="block"
+                  >
+                    {content}
+                  </Link>
+                ) : (
+                  <div key={`${review.tourist_email}-${idx}`}>
+                    {content}
                   </div>
                 );
               })
