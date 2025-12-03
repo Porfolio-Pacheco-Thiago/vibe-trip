@@ -448,12 +448,12 @@ export default function InteractiveSearchMap({
                         </div>
                         
                         <h3 className="font-bold text-base mb-2 text-gray-900">
-                          {establishment.name || 'Sin nombre'}
+                          {(establishment as any).title || (establishment as any).name || 'Sin nombre'}
                         </h3>
                         
-                        {establishment.description && (
+                        {((establishment as any).description) && (
                           <p className="text-xs text-gray-600 mb-3 line-clamp-2">
-                            {establishment.description}
+                            {(establishment as any).description}
                           </p>
                         )}
                         

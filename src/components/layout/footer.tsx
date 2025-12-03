@@ -2,48 +2,51 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Github, Instagram, Twitter, Linkedin, Heart } from 'lucide-react';
-import UserMenu from '@/components/layout/user-menu';
-import { useEffect, useState } from 'react';
-
-const links = [
-  { href: '/activity', label: 'Actividades' },
-  { href: '/booking', label: 'Reservas' },
-  { href: '/#explorar', label: 'Explorar' },
-  { href: '/#contacto', label: 'Contacto' },
-];
+import { useMemo } from 'react';
+import { useAuth } from '@/contexts/auth-context';
 
 export function Footer() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      const match = document.cookie.match(/(?:^|; )access_token=([^;]*)/);
-      setIsAuthenticated(!!match);
+  const { isLoggedIn, user, loading } = useAuth();
+
+  // Links dinámicos según el rol del usuario
+  const links = useMemo(() => {
+    if (isLoggedIn && user?.role === 'company') {
+      return [
+        { href: '/company', label: 'Inicio' },
+        { href: '/company/statistics', label: 'Estadísticas' },
+        { href: '/company/restaurants', label: 'Restaurantes' },
+        { href: '/company/agencies', label: 'Tours' },
+      ];
     }
-  }, []);
+    // Para turistas y no autenticados
+    return [
+      { href: '/', label: 'Inicio' },
+      { href: '/restaurant', label: 'Restaurantes' },
+      { href: '/tour', label: 'Tours' },
+    ];
+  }, [isLoggedIn, user?.role]);
 
   return (
     <footer className="relative mt-12 border-t">
       {/* ambient gradient full-width */}
       <div className="pointer-events-none absolute -top-14 left-0 -z-10 h-20 w-full bg-[radial-gradient(ellipse_at_top,theme(colors.primary/18),transparent_60%)] blur-2xl" />
 
-      {/* CTA strip */}
-      <div className="w-full bg-gradient-to-r from-primary/10 via-tertiary/10 to-secondary/10">
-        <div className="flex w-full items-center justify-between gap-3 px-3 py-3 sm:px-6">
-          <p className="text-sm text-foreground/80">
-            ¿Listo para tu próxima experiencia?
-          </p>
-          {isAuthenticated ? (
-            <UserMenu />
-          ) : (
+      {/* CTA strip - solo mostrar si NO está autenticado */}
+      {!loading && !isLoggedIn && (
+        <div className="w-full bg-gradient-to-r from-primary/10 via-tertiary/10 to-secondary/10">
+          <div className="flex w-full items-center justify-between gap-3 px-3 py-3 sm:px-6">
+            <p className="text-sm text-foreground/80">
+              ¿Listo para tu próxima experiencia?
+            </p>
             <Link
               href="/auth/register"
               className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition hover:bg-primary-hover"
             >
               Crear cuenta
             </Link>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="w-full px-0">
         <div className="w-full px-3 py-8 sm:px-6 md:py-10">
@@ -68,14 +71,13 @@ export function Footer() {
                 />
               </div>
               <p className="mt-3 max-w-md text-sm text-foreground/70">
-                Tu compañero para descubrir, planificar y vivir experiencias
-                inolvidables. Diseño cuidado, micro-animaciones y performance de
-                primera.
+                Descubrí, reservá y viví las mejores experiencias gastronómicas
+                y turísticas de Argentina. Tu próxima aventura comienza acá.
               </p>
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold">Mapa del sitio</h3>
+              <h3 className="text-sm font-semibold">Navegación</h3>
               <ul className="mt-3 space-y-2 text-sm">
                 {links.map((l) => (
                   <li key={l.href}>
@@ -91,8 +93,7 @@ export function Footer() {
               </ul>
             </div>
 
-            <div>
-              <h3 className="text-sm font-semibold">Seguinos</h3>
+            <div className="hidden">
               <div className="mt-3 flex gap-2">
                 {[
                   { Icon: Github, name: 'github', label: 'github profile' },

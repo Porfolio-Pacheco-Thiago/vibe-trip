@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { MapPin, Star, MessageCircle, Building2, UtensilsCrossed, ArrowRight, Plane, Users } from 'lucide-react';
+import { MapPin, Building2, UtensilsCrossed, ArrowRight, Plane } from 'lucide-react';
 import { getEstablishmentRoute } from '@/lib/establishment-routes';
 
 interface CompanyEstablishmentsListProps {
@@ -127,18 +127,6 @@ export default function CompanyEstablishmentsList({ establishments }: CompanyEst
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <MapPin className="w-4 h-4 flex-shrink-0" />
               <span className="truncate">{establishment.city}, {establishment.country}</span>
-            </div>
-
-            {/* Rating and Reviews */}
-            <div className="flex items-center gap-4 text-sm">
-              <div className="flex items-center gap-1">
-                <Star className="w-4 h-4 fill-primary text-primary" />
-                <span className="font-semibold text-foreground">{establishment.rating.toFixed(1)}</span>
-              </div>
-              <div className="flex items-center gap-1 text-muted-foreground">
-                <MessageCircle className="w-4 h-4" />
-                <span>{establishment.reviews} reseñas</span>
-              </div>
             </div>
 
             {/* Action Button */}

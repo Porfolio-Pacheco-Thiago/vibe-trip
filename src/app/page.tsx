@@ -278,40 +278,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            {/* Estadísticas rápidas */}
-            <div className="animate-fadeInUp opacity-0 delay-400" style={{ animationFillMode: 'forwards' }}>
-              <div className="flex flex-wrap items-center justify-center gap-8 text-white/90">
-                <div className="flex items-center gap-2">
-                  <div className="w-10 h-10 bg-gradient-to-br from-orange-500 to-red-500 rounded-full flex items-center justify-center shadow-lg">
-                    <Utensils className="w-5 h-5 text-white" />
-                  </div>
-                  <div className="text-left">
-                    <div className="text-2xl font-bold">6+</div>
-                    <div className="text-xs text-gray-300">Restaurantes</div>
-                  </div>
-                </div>
-                <div className="h-8 w-px bg-white/20" />
-                <div className="flex items-center gap-2">
-                  <div className="w-10 h-10 bg-gradient-to-br from-green-500 to-emerald-500 rounded-full flex items-center justify-center shadow-lg">
-                    <Plane className="w-5 h-5 text-white" />
-                  </div>
-                  <div className="text-left">
-                    <div className="text-2xl font-bold">5+</div>
-                    <div className="text-xs text-gray-300">Tours</div>
-                  </div>
-                </div>
-                <div className="h-8 w-px bg-white/20" />
-                <div className="flex items-center gap-2">
-                  <div className="w-10 h-10 bg-gradient-to-br from-yellow-500 to-orange-500 rounded-full flex items-center justify-center shadow-lg">
-                    <Star className="w-5 h-5 text-white fill-white" />
-                  </div>
-                  <div className="text-left">
-                    <div className="text-2xl font-bold">4.8</div>
-                    <div className="text-xs text-gray-300">Rating promedio</div>
-                  </div>
-                </div>
-              </div>
-            </div>
+
 
             {/* CTAs mejorados */}
             <div className="animate-fadeInUp opacity-0 delay-500" style={{ animationFillMode: 'forwards' }}>

@@ -13,6 +13,10 @@ interface ActivityCardGridProps {
     location: {
       city: string;
     };
+    verifiedRating?: number;
+    unverifiedRating?: number;
+    verifiedReviewsCount?: number;
+    unverifiedReviewsCount?: number;
   };
   images: string[];
   showEditButton?: boolean;

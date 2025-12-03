@@ -461,18 +461,41 @@ export default function ToursPage() {
   const toursAsActivities = useMemo(() => {
     return filteredTours.map((tour) => {
       const agency = agencies[tour.agency_id];
-      const verifiedRating = tour.verified_score ? parseFloat(tour.verified_score.toFixed(1)) : 0;
-      const totalRating = tour.score ? parseFloat(tour.score.toFixed(1)) : 0;
-      // Calculate unverified rating from total and verified counts
       const verifiedCount = tour.verified_reviews_count || 0;
       const unverifiedCount = tour.unverified_reviews_count || 0;
       const totalCount = verifiedCount + unverifiedCount;
+      
+      // NO redondear antes del cálculo, solo al final para display
+      const totalRating = tour.total_score || 0;
+      const rawVerifiedScore = tour.verified_score || 0;
+      
+      // Solo mostrar rating verificado si:
+      // 1. Tiene verified_score
+      // 2. Tiene al menos 1 reseña verificada
+      // 3. El verified_score es razonable (>= 3.0 o es el único rating disponible)
+      let verifiedRating = 0;
+      let showVerified = false;
+      if (rawVerifiedScore && verifiedCount > 0) {
+        const vScore = parseFloat(rawVerifiedScore.toFixed(1));
+        if (vScore >= 3.0 || unverifiedCount === 0) {
+          verifiedRating = vScore;
+          showVerified = true;
+        }
+      }
+      
+      // Calcular rating no verificado
       let unverifiedRating = 0;
-      if (unverifiedCount > 0 && totalCount > 0) {
-        // Derive unverified rating: totalRating = (verifiedRating * verifiedCount + unverifiedRating * unverifiedCount) / totalCount
-        unverifiedRating = totalCount > 0 && verifiedCount < totalCount
-          ? parseFloat(((totalRating * totalCount - verifiedRating * verifiedCount) / unverifiedCount).toFixed(1))
-          : 0;
+      if (unverifiedCount > 0) {
+        if (showVerified && verifiedCount > 0 && totalRating > 0) {
+          // Si mostramos verificadas, derivar las no verificadas excluyéndolas
+          unverifiedRating = parseFloat(((totalRating * totalCount - rawVerifiedScore * verifiedCount) / unverifiedCount).toFixed(1));
+        } else if (verifiedCount > 0 && totalRating > 0) {
+          // Si NO mostramos verificadas pero existen, excluirlas del cálculo
+          unverifiedRating = parseFloat(((totalRating * totalCount - rawVerifiedScore * verifiedCount) / unverifiedCount).toFixed(1));
+        } else {
+          // Si no hay verificadas, usar total_score directamente
+          unverifiedRating = totalRating;
+        }
       }
       
       return {
@@ -481,7 +504,7 @@ export default function ToursPage() {
         type: 'Tour',
         description: tour.description || 'Agencia de tours y excursiones',
         price: Number(tour.price) || 0,
-        rating: totalRating,
+        rating: parseFloat(totalRating.toFixed(1)),
         reviews: 0,
         verifiedRating,
         unverifiedRating,
