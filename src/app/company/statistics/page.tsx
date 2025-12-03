@@ -314,6 +314,19 @@ export default function CompanyStatisticsPage() {
     fetchData();
   }, [token]);
 
+  // Sync selectedEstablishments when typeFilter changes
+  useEffect(() => {
+    if (establishments.length === 0) return;
+    
+    // Filter establishments by the current type
+    const filteredByType = typeFilter === 'all' 
+      ? establishments 
+      : establishments.filter((est) => est.type === typeFilter);
+    
+    // Update selectedEstablishments to include only those matching the current filter
+    setSelectedEstablishments(new Set(filteredByType.map(e => e.id)));
+  }, [typeFilter, establishments]);
+
   // Filter establishments by type and selection
   const filteredEstablishments = useMemo(() => {
     let filtered = establishments;
@@ -328,6 +341,37 @@ export default function CompanyStatisticsPage() {
     
     return filtered;
   }, [establishments, typeFilter, selectedEstablishments]);
+
+  // Calculate dynamic ratings based on filtered establishments
+  const dynamicMeanRating = useMemo(() => {
+    const establishmentsWithVerifiedRating = filteredEstablishments.filter(
+      (est) => est.verifiedAvgRating && est.verifiedAvgRating > 0
+    );
+    
+    if (establishmentsWithVerifiedRating.length === 0) return 0;
+    
+    const verifiedRatingSum = establishmentsWithVerifiedRating.reduce(
+      (sum, est) => sum + est.verifiedAvgRating,
+      0
+    );
+    
+    return verifiedRatingSum / establishmentsWithVerifiedRating.length;
+  }, [filteredEstablishments]);
+
+  const dynamicUnverifiedMeanRating = useMemo(() => {
+    const establishmentsWithUnverifiedRating = filteredEstablishments.filter(
+      (est) => est.unverifiedAvgRating && est.unverifiedAvgRating > 0
+    );
+    
+    if (establishmentsWithUnverifiedRating.length === 0) return 0;
+    
+    const unverifiedRatingSum = establishmentsWithUnverifiedRating.reduce(
+      (sum, est) => sum + est.unverifiedAvgRating,
+      0
+    );
+    
+    return unverifiedRatingSum / establishmentsWithUnverifiedRating.length;
+  }, [filteredEstablishments]);
 
   // Recalculate establishment ratings based on date range
   // This updates ratings/reviews counts when date range changes
@@ -1914,6 +1958,14 @@ export default function CompanyStatisticsPage() {
     }
   };
 
+  // Establishments to display in the popover (filtered by type)
+  const displayedEstablishments = useMemo(() => {
+    if (typeFilter === 'all') {
+      return establishments;
+    }
+    return establishments.filter((est) => est.type === typeFilter);
+  }, [establishments, typeFilter]);
+
   return (
     <RouteGuard requiredRole="company">
       <div className="container mx-auto space-y-8 py-8">
@@ -1955,7 +2007,7 @@ export default function CompanyStatisticsPage() {
                 <Building2 className="h-4 w-4" />
                 Establecimientos
                 <Badge variant="secondary" className="ml-1">
-                  {selectedEstablishments.size}/{establishments.length}
+                  {selectedEstablishments.size}/{displayedEstablishments.length}
                 </Badge>
               </Button>
             </PopoverTrigger>
@@ -1963,7 +2015,7 @@ export default function CompanyStatisticsPage() {
               <div className="space-y-4">
                 <h4 className="font-medium text-sm">Seleccionar Establecimientos</h4>
                 <div className="max-h-[300px] overflow-y-auto space-y-2">
-                  {establishments.map((est) => {
+                  {displayedEstablishments.map((est) => {
                     const isSelected = selectedEstablishments.has(est.id);
                     return (
                       <div
@@ -2057,7 +2109,7 @@ export default function CompanyStatisticsPage() {
               />
               <MetricCardWithTrend
                 title="Rating Promedio (Verificadas)"
-                value={(meanRating || 0).toFixed(2)}
+                value={(dynamicMeanRating || 0).toFixed(2)}
                 subtitle={`De ${totalVerifiedReviews.toLocaleString()} reseñas`}
                 icon={Star}
                 iconColor="text-yellow-400 fill-yellow-400"
@@ -2073,7 +2125,7 @@ export default function CompanyStatisticsPage() {
               />
               <MetricCardWithTrend
                 title="Rating Promedio (No Verificadas)"
-                value={(unverifiedMeanRating || 0).toFixed(2)}
+                value={(dynamicUnverifiedMeanRating || 0).toFixed(2)}
                 subtitle={`De ${totalUnverifiedReviews.toLocaleString()} reseñas`}
                 icon={Star}
                 iconColor="text-gray-400 fill-gray-400"
