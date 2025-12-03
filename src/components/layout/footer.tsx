@@ -91,8 +91,7 @@ export function Footer() {
               </ul>
             </div>
 
-            <div>
-              <h3 className="text-sm font-semibold">Seguinos</h3>
+            <div className="hidden">
               <div className="mt-3 flex gap-2">
                 {[
                   { Icon: Github, name: 'github', label: 'github profile' },

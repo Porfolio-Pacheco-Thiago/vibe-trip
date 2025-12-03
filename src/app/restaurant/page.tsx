@@ -389,18 +389,41 @@ export default function RestaurantsPage() {
   // Convertir restaurantes al formato de actividades para usar los componentes existentes
   const restaurantsAsActivities = useMemo(() => {
     return filteredRestaurants.map((restaurant: any) => {
-      const verifiedRating = restaurant.verified_score ? parseFloat(restaurant.verified_score.toFixed(1)) : 0;
-      const totalRating = restaurant.review_score ? parseFloat(restaurant.review_score.toFixed(1)) : 0;
-      // Calculate unverified rating from total and verified counts
       const verifiedCount = restaurant.verified_reviews_count || 0;
       const unverifiedCount = restaurant.unverified_reviews_count || 0;
       const totalCount = verifiedCount + unverifiedCount;
+      
+      // NO redondear antes del cálculo, solo al final para display
+      const totalRating = restaurant.total_score || 0;
+      const rawVerifiedScore = restaurant.verified_score || 0;
+      
+      // Solo mostrar rating verificado si:
+      // 1. Tiene verified_score
+      // 2. Tiene al menos 1 reseña verificada
+      // 3. El verified_score es razonable (>= 3.0 o es el único rating disponible)
+      let verifiedRating = 0;
+      let showVerified = false;
+      if (rawVerifiedScore && verifiedCount > 0) {
+        const vScore = parseFloat(rawVerifiedScore.toFixed(1));
+        if (vScore >= 3.0 || unverifiedCount === 0) {
+          verifiedRating = vScore;
+          showVerified = true;
+        }
+      }
+      
+      // Calcular rating no verificado
       let unverifiedRating = 0;
-      if (unverifiedCount > 0 && totalCount > 0) {
-        // Derive unverified rating: totalRating = (verifiedRating * verifiedCount + unverifiedRating * unverifiedCount) / totalCount
-        unverifiedRating = totalCount > 0 && verifiedCount < totalCount
-          ? parseFloat(((totalRating * totalCount - verifiedRating * verifiedCount) / unverifiedCount).toFixed(1))
-          : 0;
+      if (unverifiedCount > 0) {
+        if (showVerified && verifiedCount > 0 && totalRating > 0) {
+          // Si mostramos verificadas, derivar las no verificadas excluyéndolas
+          unverifiedRating = parseFloat(((totalRating * totalCount - rawVerifiedScore * verifiedCount) / unverifiedCount).toFixed(1));
+        } else if (verifiedCount > 0 && totalRating > 0) {
+          // Si NO mostramos verificadas pero existen, excluirlas del cálculo
+          unverifiedRating = parseFloat(((totalRating * totalCount - rawVerifiedScore * verifiedCount) / unverifiedCount).toFixed(1));
+        } else {
+          // Si no hay verificadas, usar total_score directamente
+          unverifiedRating = totalRating;
+        }
       }
       
       return {
@@ -409,7 +432,7 @@ export default function RestaurantsPage() {
         type: 'Restaurante',
         description: restaurant.description || 'Restaurante',
         price: 0,
-        rating: totalRating,
+        rating: parseFloat(totalRating.toFixed(1)),
         reviews: 0,
         verifiedRating,
         unverifiedRating,
