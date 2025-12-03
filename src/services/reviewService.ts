@@ -560,14 +560,18 @@ export const reviewService = {
     };
 
     // Build request body according to backend schema
-    const body = JSON.stringify({
+    const requestBody = {
       rating: data.rating,
       title: data.title,
       description: data.description,
       // Include reservation_id with the correct field name based on review type
       ...(data.reservation_id && isTour && { tour_reservation_id: data.reservation_id }),
       ...(data.reservation_id && !isTour && { restaurant_reservation_id: data.reservation_id }),
-    });
+    };
+
+    console.log(`Creating review: endpoint=${endpoint}, isTour=${isTour}, reservation_id=${data.reservation_id}, requestBody=`, requestBody);
+
+    const body = JSON.stringify(requestBody);
 
     const res = await safeFetch(url, {
       method: 'POST',
@@ -582,6 +586,7 @@ export const reviewService = {
     }
 
     const backendReview = await res.json();
+    console.log('Backend review response:', backendReview);
 
     // Map backend response to frontend Review type
     const review: Review = {
@@ -622,7 +627,8 @@ export const reviewService = {
     reservationId: number,
     isTour: boolean = false,
     token: string,
-    activityId?: number
+    activityId?: number,
+    userId?: number
   ): Promise<boolean> => {
     try {
       // If activityId is not provided, we cannot check without it
@@ -656,19 +662,43 @@ export const reviewService = {
       }
 
       if (!res.ok) {
-        console.error('Error checking reservation review:', res.status);
+        console.error('Error checking reservation review:', res.status, res.statusText);
         return false; // Assume no review on error
       }
 
       const reviews = await res.json();
 
-      // Check if any review has this reservation_id
+      // Handle both array response and paginated response
+      let reviewsArray: any[] = [];
+      if (Array.isArray(reviews)) {
+        reviewsArray = reviews;
+      } else if (reviews.reviews && Array.isArray(reviews.reviews)) {
+        reviewsArray = reviews.reviews;
+      }
+
+      // Check if any review has this reservation_id AND belongs to the current user
       const reservationIdField = isTour ? 'tour_reservation_id' : 'restaurant_reservation_id';
-      const hasReview = Array.isArray(reviews) && reviews.some(
-        (review: { restaurant_reservation_id?: number; tour_reservation_id?: number }) =>
-          review[reservationIdField] === reservationId
+      const hasReview = reviewsArray.some(
+        (review: any) => {
+          const reviewReservationId = review[reservationIdField];
+          const reviewUserId = review.tourist_id; // Backend returns tourist_id in review
+          
+          // Match reservation ID
+          const reservationMatch = reviewReservationId === reservationId;
+          
+          // If userId is provided, also check that the review belongs to this user
+          // This ensures a user can only review once per reservation
+          const userMatch = userId ? reviewUserId === userId : true;
+          
+          const match = reservationMatch && userMatch;
+          if (match) {
+            console.log(`Found review for reservation ${reservationId} by user ${userId}:`, review.id);
+          }
+          return match;
+        }
       );
 
+      console.log(`checkReservationReview: reservationId=${reservationId}, isTour=${isTour}, activityId=${activityId}, userId=${userId}, hasReview=${hasReview}, totalReviews=${reviewsArray.length}`);
       return hasReview;
     } catch (error) {
       console.error('Error checking reservation review:', error);

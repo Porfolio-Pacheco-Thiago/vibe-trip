@@ -21,6 +21,8 @@ interface ReviewInputProps {
     images: File[];
     reservation_id?: number;
   }) => Promise<void>;
+  skipReservationSelector?: boolean; // If true, skip the initial flow and show form directly
+  initialReservationId?: number; // Pre-set reservation ID when called from booking card
 }
 
 interface UploadingImage {
@@ -38,6 +40,8 @@ export default function ReviewInput({
   entityId,
   isTour = false,
   onReviewSubmit,
+  skipReservationSelector = false,
+  initialReservationId,
 }: ReviewInputProps) {
   const { user, isLoggedIn, token } = useAuth();
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -47,7 +51,7 @@ export default function ReviewInput({
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loadingReservations, setLoadingReservations] = useState(false);
   const [selectedReservation, setSelectedReservation] = useState<Reservation | null>(null);
-  const [showReviewForm, setShowReviewForm] = useState(false);
+  const [showReviewForm, setShowReviewForm] = useState(skipReservationSelector);
   
   // Form states
   const [rating, setRating] = useState<number>(1);
@@ -297,24 +301,28 @@ export default function ReviewInput({
 
     try {
       if (onReviewSubmit) {
+        // Use initialReservationId if provided (from booking card), otherwise use selectedReservation
+        const reservationId = initialReservationId || selectedReservation?.id;
+        console.log('[ReviewInput] Submitting review:', {
+          reservationId,
+          hasInitialReservationId: !!initialReservationId,
+          hasSelectedReservation: !!selectedReservation,
+          rating,
+          imageCount: images.length
+        });
+
         await onReviewSubmit({
           rating,
           title: title.trim(),
           description: description.trim(),
           images: images.map(img => img.file),
-          reservation_id: selectedReservation?.id,
+          reservation_id: reservationId,
         });
+
+        console.log('[ReviewInput] Review submitted successfully');
       }
 
-      if (images.length === 0) {
-        toast({
-          title: '¡Reseña enviada!',
-          description: selectedReservation && canBeVerified(selectedReservation)
-            ? 'Tu reseña se ha publicado correctamente y está verificada.'
-            : 'Tu reseña se ha publicado correctamente.',
-        });
-      }
-
+      // Clean up image previews
       images.forEach(img => URL.revokeObjectURL(img.preview));
 
       // Reset form

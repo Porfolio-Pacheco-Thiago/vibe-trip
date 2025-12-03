@@ -31,6 +31,7 @@ import { establishmentService } from '@/services/establishmentService';
 import { tourService } from '@/services/tourService';
 import { reviewService } from '@/services/reviewService';
 import { reservationService } from '@/services/reservationService';
+import { authService } from '@/services/authService';
 import { useState, useEffect } from 'react';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/auth-context';
@@ -87,9 +88,34 @@ export default function ReservationCard({
   const [loadingCode, setLoadingCode] = useState(false);
   const [showVerifyDialog, setShowVerifyDialog] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [userId, setUserId] = useState<number | null>(null);
 
   // Helper to get reservation ID (supports both formats)
   const getReservationId = () => reservation.reservation_id || reservation.id;
+
+  // Fetch user ID for review checking
+  useEffect(() => {
+    async function fetchUserId() {
+      if (!token || !user || user.role !== 'tourist') {
+        setUserId(null);
+        return;
+      }
+
+      try {
+        const profile = await authService.getCurrentProfile(token);
+        if (profile && typeof profile === 'object') {
+          const profileData = profile as Record<string, unknown>;
+          const id = profileData.id as number;
+          setUserId(id);
+        }
+      } catch (err) {
+        console.error('Error fetching user ID:', err);
+        setUserId(null);
+      }
+    }
+
+    fetchUserId();
+  }, [token, user]);
 
   const reservationDate = new Date(`${reservation.reservation_date}T${reservation.reservation_time}`);
   const isPastReservation = reservationDate < new Date(); // Check if reservation is in the past
@@ -129,6 +155,7 @@ export default function ReservationCard({
     title: string;
     description: string;
     images: File[];
+    reservation_id?: number;
   }) => {
     if (!token || !user) {
       toast({
@@ -149,15 +176,35 @@ export default function ReservationCard({
         throw new Error('No se pudo identificar el establecimiento');
       }
 
+      // Use reservation_id from reviewData if provided (from ReviewInput), otherwise get from reservation
+      const reservationId = reviewData.reservation_id || getReservationId();
+      console.log('[handleReviewSubmit] Starting review submission:', {
+        reservationId,
+        entityId,
+        isTour,
+        hasReservationIdInData: !!reviewData.reservation_id,
+        rating: reviewData.rating,
+        title: reviewData.title
+      });
+
+      if (!reservationId) {
+        throw new Error('No se pudo identificar la reserva');
+      }
+      
       const reviewCreateData: ReviewCreate = {
         rating: reviewData.rating,
         title: reviewData.title,
         description: reviewData.description,
         ...(isTour ? { tour_id: entityId } : { restaurant_id: entityId }),
-        reservation_id: getReservationId(), // Link to reservation
+        reservation_id: reservationId, // Link to reservation
       };
 
-      await reviewService.createReview(
+      console.log('Review data being sent:', {
+        ...reviewCreateData,
+        reservation_id: reservationId,
+      });
+
+      const createdReview = await reviewService.createReview(
         entityId,
         reviewCreateData,
         isTour,
@@ -165,6 +212,12 @@ export default function ReservationCard({
         `${user.first_name} ${user.last_name}`.trim() || user.name,
         user.email
       );
+
+      console.log('[handleReviewSubmit] Review created successfully:', {
+        reviewId: createdReview.id,
+        reservationId: reservationId,
+        is_verified: createdReview.is_verified,
+      });
 
       // Actualizar perfil para reflejar puntos de gamificación ganados
       await refreshUserProfile();
@@ -177,7 +230,9 @@ export default function ReservationCard({
       // Update state to reflect that review has been submitted
       setHasReview(true);
       setShowReviewDialog(false);
+      console.log('[handleReviewSubmit] UI state updated: hasReview=true, dialog closed');
     } catch (error) {
+      console.error('[handleReviewSubmit] Error submitting review:', error);
       const errorMessage = error instanceof Error ? error.message : 'No se pudo enviar la reseña';
       toast({
         title: 'Error',
@@ -284,15 +339,16 @@ export default function ReservationCard({
   useEffect(() => {
     async function checkReview() {
       const reservationId = getReservationId();
-      
+
       // Only check for tourists with a valid reservation ID
       if (!isTourist || !reservationId || !token || !user || user.role !== 'tourist') {
         setCheckingReview(false);
+        setHasReview(false);
         return;
       }
 
-      // Only check for past reservations
-      if (!isPastReservation) {
+      // Only check for past, verified reservations that are not cancelled
+      if (!isPastReservation || isCancelledReservation || !reservation.verificated) {
         setCheckingReview(false);
         setHasReview(false);
         return;
@@ -310,12 +366,15 @@ export default function ReservationCard({
           return;
         }
         
+        console.log(`Checking review for reservation ${reservationId}, activityId=${activityId}, isTour=${isTour}, userId=${userId}`);
         const reviewExists = await reviewService.checkReservationReview(
           reservationId,
           isTour,
           token,
-          activityId
+          activityId,
+          userId || undefined
         );
+        console.log(`Review check result for reservation ${reservationId}: ${reviewExists}`);
         setHasReview(reviewExists);
       } catch (err) {
         console.error('Error checking review:', err);
@@ -328,7 +387,7 @@ export default function ReservationCard({
     }
 
     checkReview();
-  }, [reservation.reservation_id, reservation.id, reservation.tour_id, isTourist, token, user, isPastReservation]);
+  }, [reservation.reservation_id, reservation.id, reservation.tour_id, reservation.restaurant_id, isTourist, token, user, isPastReservation, isCancelledReservation, userId]);
 
   // Fetch verification code for tourist view when code section is expanded
   useEffect(() => {
@@ -718,8 +777,8 @@ export default function ReservationCard({
           </div>
         )}
 
-        {/* Leave Review Button - only show for tourists with past reservations */}
-        {isTourist && user?.role === 'tourist' && getReservationId() && isPastReservation && !isCancelledReservation && (
+        {/* Leave Review Button - only show for tourists with past, verified reservations */}
+        {isTourist && user?.role === 'tourist' && token && getReservationId() && isPastReservation && !isCancelledReservation && (
           <div className={onCancel ? 'pt-2' : 'pt-2 border-t'}>
             {checkingReview ? (
               <Button
@@ -741,6 +800,17 @@ export default function ReservationCard({
               >
                 <MessageSquare className="h-4 w-4" />
                 Reseña enviada
+              </Button>
+            ) : !reservation.verificated ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full gap-2 cursor-not-allowed opacity-60"
+                disabled
+                title="El establecimiento debe verificar tu asistencia antes de que puedas dejar una reseña"
+              >
+                <MessageSquare className="h-4 w-4" />
+                Pendiente de verificación
               </Button>
             ) : (
               <Button
@@ -857,6 +927,8 @@ export default function ReservationCard({
             <ReviewInput
               entityId={reservation.tour_id || reservation.restaurant_id || 0}
               isTour={!!reservation.tour_id}
+              skipReservationSelector={true}
+              initialReservationId={getReservationId()}
               onReviewSubmit={handleReviewSubmit}
             />
           ) : (
