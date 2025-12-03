@@ -115,8 +115,6 @@ export default function CompanyStatisticsPage() {
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [preset, setPreset] = useState<DateRangePreset>('allTime');
   const [typeFilter, setTypeFilter] = useState<'all' | 'restaurant' | 'tours_agency'>('all');
-  const [selectedEstablishmentId, setSelectedEstablishmentId] = useState<number | null>(null);
-  const [radarView, setRadarView] = useState<'type' | 'establishment'>('type');
   const [dayOfWeekView, setDayOfWeekView] = useState<'aggregate' | 'establishments'>('aggregate');
   const [leadTimeView, setLeadTimeView] = useState<'aggregate' | 'establishments'>('aggregate');
 
@@ -175,10 +173,7 @@ export default function CompanyStatisticsPage() {
         });
 
         const agencyDataPromises = agencies.map(async (agency: ToursAgencyOut) => {
-          const [toursData, reviewSummary] = await Promise.all([
-            establishmentService.getAgencyTours(agency.id).catch(() => []),
-            reviewService.getTourReviewsSummary(agency.id).catch(() => null),
-          ]);
+          const toursData = await establishmentService.getAgencyTours(agency.id).catch(() => []);
 
           // Aggregate reservations from all tours
           const allReservations = await Promise.all(
@@ -187,15 +182,46 @@ export default function CompanyStatisticsPage() {
             )
           );
 
+          // Aggregate reviews from all tours
+          const tourReviewSummaries = await Promise.all(
+            toursData.map((tour: any) =>
+              reviewService.getTourReviewsSummary(tour.id).catch(() => null)
+            )
+          );
+
+          // Calculate aggregated review metrics
+          let totalVerifiedRatingSum = 0;
+          let totalUnverifiedRatingSum = 0;
+          let totalVerifiedCount = 0;
+          let totalUnverifiedCount = 0;
+
+          tourReviewSummaries.forEach(summary => {
+            if (summary) {
+              if (summary.verified_average_rating && summary.verified_reviews_count > 0) {
+                totalVerifiedRatingSum += summary.verified_average_rating * summary.verified_reviews_count;
+                totalVerifiedCount += summary.verified_reviews_count;
+              }
+              if (summary.unverified_average_rating && summary.unverified_reviews_count > 0) {
+                totalUnverifiedRatingSum += summary.unverified_average_rating * summary.unverified_reviews_count;
+                totalUnverifiedCount += summary.unverified_reviews_count;
+              }
+            }
+          });
+
+          const verifiedAvg = totalVerifiedCount > 0 ? totalVerifiedRatingSum / totalVerifiedCount : 0;
+          const unverifiedAvg = totalUnverifiedCount > 0 ? totalUnverifiedRatingSum / totalUnverifiedCount : 0;
+          const totalReviews = totalVerifiedCount + totalUnverifiedCount;
+          const overallAvg = totalReviews > 0 ? (totalVerifiedRatingSum + totalUnverifiedRatingSum) / totalReviews : 0;
+
           return {
             id: agency.id,
             name: agency.title,
             type: 'tours_agency' as const,
             reservations: allReservations.flat(),
-            avgRating: reviewSummary?.average_rating || 0,
-            verifiedAvgRating: reviewSummary?.verified_average_rating || 0,
-            unverifiedAvgRating: reviewSummary?.unverified_average_rating || 0,
-            totalReviews: reviewSummary?.total_reviews || 0,
+            avgRating: overallAvg,
+            verifiedAvgRating: verifiedAvg,
+            unverifiedAvgRating: unverifiedAvg,
+            totalReviews: totalReviews,
           };
         });
 
@@ -482,64 +508,153 @@ export default function CompanyStatisticsPage() {
 
   // Chart: Monthly trend comparison
   const monthlyTrendOption: EChartsOption = useMemo(() => {
-    const monthlyData: Record<string, Record<string, number>> = {};
+    // Determinar si mostrar vista diaria o mensual
+    const shouldShowDaily = (() => {
+      if (!dateRange?.from || !dateRange?.to) return false;
+      const daysDiff = Math.ceil((dateRange.to.getTime() - dateRange.from.getTime()) / (1000 * 60 * 60 * 24));
+      return daysDiff <= 31; // Si es un mes o menos, mostrar diario
+    })();
 
-    filteredEstablishments.forEach((est) => {
-      const estReservations = filterByDateRange(est.reservations, dateRange);
-      estReservations.forEach((res) => {
-        if (res.status === 'confirmed') {
-          const monthKey = toMonthKey(res.reservation_date);
-          if (!monthlyData[monthKey]) monthlyData[monthKey] = {};
-          monthlyData[monthKey][est.name] = (monthlyData[monthKey][est.name] || 0) + 1;
-        }
+    if (shouldShowDaily) {
+      // Vista DIARIA
+      const dailyData: Record<string, Record<string, number>> = {};
+
+      filteredEstablishments.forEach((est) => {
+        const estReservations = filterByDateRange(est.reservations, dateRange);
+        estReservations.forEach((res) => {
+          if (res.status === 'confirmed') {
+            const dateKey = res.reservation_date; // YYYY-MM-DD
+            if (!dailyData[dateKey]) dailyData[dateKey] = {};
+            dailyData[dateKey][est.name] = (dailyData[dateKey][est.name] || 0) + 1;
+          }
+        });
       });
-    });
 
-    const sortedMonths = Object.keys(monthlyData).sort();
-    const establishmentNames = filteredEstablishments.map((e) => e.name);
+      const sortedDates = Object.keys(dailyData).sort();
+      const establishmentNames = filteredEstablishments.map((e) => e.name);
 
-    return {
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'cross' },
-      },
-      legend: {
-        data: establishmentNames,
-        bottom: 0,
-        type: 'scroll',
-      },
-      grid: {
-        left: '3%',
-        right: '4%',
-        bottom: '15%',
-        top: '10%',
-        containLabel: true,
-      },
-      xAxis: {
-        type: 'category',
-        data: sortedMonths.map(toMonthLabel),
-        boundaryGap: false,
-      },
-      yAxis: {
-        type: 'value',
-      },
-      series: filteredEstablishments.map((est, idx) => ({
-        name: est.name,
-        type: 'line',
-        smooth: true,
-        data: sortedMonths.map((month) => monthlyData[month]?.[est.name] || 0),
-        itemStyle: {
-          color: getEstablishmentColor(est.id),
+      return {
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'cross' },
+          formatter: (params: any) => {
+            if (!params || params.length === 0) return '';
+            const date = new Date(params[0].axisValue);
+            let tooltip = `<strong>${date.toLocaleDateString('es-AR', { day: '2-digit', month: 'short', year: 'numeric' })}</strong><br/>`;
+            params.forEach((item: any) => {
+              if (item.value > 0) {
+                tooltip += `${item.marker} ${item.seriesName}: ${item.value}<br/>`;
+              }
+            });
+            return tooltip;
+          },
         },
-        emphasis: {
-          focus: 'series',
+        legend: {
+          data: establishmentNames,
+          bottom: 0,
+          type: 'scroll',
         },
-        animationDelay: idx * 100,
-      })),
-      animationEasing: 'cubicOut',
-      animationDuration: 1500,
-    };
-  }, [filteredEstablishments, dateRange]);
+        grid: {
+          left: '3%',
+          right: '4%',
+          bottom: '15%',
+          top: '10%',
+          containLabel: true,
+        },
+        xAxis: {
+          type: 'category',
+          data: sortedDates,
+          boundaryGap: false,
+          axisLabel: {
+            formatter: (value: string) => {
+              const date = new Date(value);
+              return `${date.getDate()}/${date.getMonth() + 1}`;
+            },
+            rotate: 45,
+          },
+        },
+        yAxis: {
+          type: 'value',
+          name: 'Reservas',
+        },
+        series: filteredEstablishments.map((est, idx) => ({
+          name: est.name,
+          type: 'line',
+          smooth: true,
+          data: sortedDates.map((date) => dailyData[date]?.[est.name] || 0),
+          itemStyle: {
+            color: getEstablishmentColor(est.id),
+          },
+          emphasis: {
+            focus: 'series',
+          },
+          animationDelay: idx * 100,
+        })),
+        animationEasing: 'cubicOut',
+        animationDuration: 1500,
+      };
+    } else {
+      // Vista MENSUAL (original)
+      const monthlyData: Record<string, Record<string, number>> = {};
+
+      filteredEstablishments.forEach((est) => {
+        const estReservations = filterByDateRange(est.reservations, dateRange);
+        estReservations.forEach((res) => {
+          if (res.status === 'confirmed') {
+            const monthKey = toMonthKey(res.reservation_date);
+            if (!monthlyData[monthKey]) monthlyData[monthKey] = {};
+            monthlyData[monthKey][est.name] = (monthlyData[monthKey][est.name] || 0) + 1;
+          }
+        });
+      });
+
+      const sortedMonths = Object.keys(monthlyData).sort();
+      const establishmentNames = filteredEstablishments.map((e) => e.name);
+
+      return {
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'cross' },
+        },
+        legend: {
+          data: establishmentNames,
+          bottom: 0,
+          type: 'scroll',
+        },
+        grid: {
+          left: '3%',
+          right: '4%',
+          bottom: '15%',
+          top: '10%',
+          containLabel: true,
+        },
+        xAxis: {
+          type: 'category',
+          data: sortedMonths.map(toMonthLabel),
+          boundaryGap: false,
+        },
+        yAxis: {
+          type: 'value',
+          name: 'Reservas',
+        },
+        series: filteredEstablishments.map((est, idx) => ({
+          name: est.name,
+          type: 'line',
+          smooth: true,
+          data: sortedMonths.map((month) => monthlyData[month]?.[est.name] || 0),
+          itemStyle: {
+            color: getEstablishmentColor(est.id),
+          },
+          emphasis: {
+            focus: 'series',
+          },
+          animationDelay: idx * 100,
+        })),
+        animationEasing: 'cubicOut',
+        animationDuration: 1500,
+      };
+    }
+  }, [filteredEstablishments, dateRange, getEstablishmentColor]);
 
   // Chart: Verified vs Unverified Ratings by establishment
   const verifiedRatingsByEstablishmentOption: EChartsOption = useMemo(() => {
@@ -1184,212 +1299,112 @@ export default function CompanyStatisticsPage() {
     }
   }, [reservations, filteredEstablishments, dateRange, getEstablishmentColor, leadTimeView]);
 
-  // Chart: Restaurantes vs Tours - Radar Comparison (con vista por establecimiento)
+  // Chart: Performance Comparison - Visualización mejorada del rendimiento
   const restaurantsVsToursRadarOption: EChartsOption | undefined = useMemo(() => {
     if (filteredEstablishments.length === 0) return undefined;
 
-    const restaurants = filteredEstablishments.filter(e => e.type === 'restaurant');
-    const tours = filteredEstablishments.filter(e => e.type === 'tours_agency');
-
-    if (restaurants.length === 0 && tours.length === 0) return undefined;
-    
-    // Vista por establecimiento - TODOS los establecimientos
-    if (radarView === 'establishment') {
-      // Calcular métricas para cada establecimiento
-      const allEstablishmentsData = filteredEstablishments.map(est => {
-        const estReservations = filterByDateRange(est.reservations, dateRange);
-        const confirmed = estReservations.filter(r => r.status === 'confirmed');
-        const cancelled = estReservations.filter(r => r.status === 'cancelled');
-        
-        return {
-          id: est.id,
-          name: est.name,
-          rating: est.verifiedAvgRating || 0,
-          attendees: confirmed.reduce((sum, r) => sum + (r.attendees || 0), 0),
-          cancellationRate: (cancelled.length / Math.max(1, estReservations.length)) * 100,
-          reviews: est.totalReviews || 0,
-          reservations: estReservations.length,
-        };
-      });
-      
-      // Calcular máximos para normalización
-      const maxAttendees = Math.max(...allEstablishmentsData.map(e => e.attendees), 1);
-      const maxReviews = Math.max(...allEstablishmentsData.map(e => e.reviews), 1);
-      const maxReservations = Math.max(...allEstablishmentsData.map(e => e.reservations), 1);
+    // Calcular métricas para cada establecimiento
+    const allEstablishmentsData = filteredEstablishments.map(est => {
+      const estReservations = filterByDateRange(est.reservations, dateRange);
+      const confirmed = estReservations.filter(r => r.status === 'confirmed');
+      const cancelled = estReservations.filter(r => r.status === 'cancelled');
+      const totalAttendees = estReservations.reduce((sum, r) => sum + (r.attendees || 0), 0);
       
       return {
-        tooltip: {
-          trigger: 'item',
-          axisPointer: { type: 'line' },
-          formatter: (params: any) => {
-            if (!params.value) return '';
-            let tooltip = `<strong>${params.name}</strong><br/>`;
-            const indicators = ['Rating', 'Asistentes', 'Tasa Cancel.', 'Reseñas', 'Reservas'];
-            params.value.forEach((val: number, idx: number) => {
-              tooltip += `${indicators[idx]}: ${val.toFixed(1)}<br/>`;
-            });
-            return tooltip;
-          },
-        },
-        legend: {
-          data: allEstablishmentsData.map(e => e.name),
-          bottom: 0,
-          type: 'scroll',
-        },
-        radar: {
-          indicator: [
-            { name: 'Rating', max: 5 },
-            { name: 'Asistentes', max: 100 },
-            { name: 'Tasa Cancelación', max: 100, inverse: true },
-            { name: 'Reseñas', max: 100 },
-            { name: 'Reservas', max: 100 },
-          ],
-          radius: '65%',
-          splitNumber: 4,
-        },
-        series: [
-          {
-            name: 'Comparación',
-            type: 'radar',
-            data: allEstablishmentsData.map(est => ({
-              value: [
-                est.rating,
-                (est.attendees / maxAttendees) * 100,
-                100 - est.cancellationRate,
-                (est.reviews / maxReviews) * 100,
-                (est.reservations / maxReservations) * 100,
-              ],
-              name: est.name,
-              itemStyle: { color: getEstablishmentColor(est.id) },
-              areaStyle: { opacity: 0.15 },
-            })),
-            emphasis: {
-              lineStyle: { width: 3 },
-              areaStyle: { opacity: 0.4 },
-            },
-          },
-        ],
-        animationEasing: 'elasticOut',
-        animationDuration: 1500,
+        name: est.name,
+        type: est.type === 'restaurant' ? 'Restaurante' : 'Tour',
+        rating: est.verifiedAvgRating || 0,
+        attendees: totalAttendees,
+        reservations: confirmed.length,
+        reviews: est.totalReviews || 0,
+        retention: estReservations.length > 0 ? 100 - (cancelled.length / estReservations.length) * 100 : 100,
+        color: getEstablishmentColor(est.id),
       };
-    }
-    
-    // Vista por tipo (Restaurantes vs Tours)
+    });
 
-    // Calcular métricas para restaurantes
-    const restaurantMetrics = {
-      avgRating: restaurants.reduce((sum, r) => sum + (r.verifiedAvgRating || 0), 0) / Math.max(1, restaurants.length),
-      totalAttendees: restaurants.reduce((sum, r) => {
-        const estReservations = filterByDateRange(r.reservations, dateRange);
-        return sum + estReservations.reduce((s, res) => s + (res.attendees || 0), 0);
-      }, 0),
-      cancellationRate: restaurants.reduce((sum, r) => {
-        const estReservations = filterByDateRange(r.reservations, dateRange);
-        const cancelled = estReservations.filter(res => res.status === 'cancelled').length;
-        return sum + (cancelled / Math.max(1, estReservations.length)) * 100;
-      }, 0) / Math.max(1, restaurants.length),
-      totalReviews: restaurants.reduce((sum, r) => sum + (r.totalReviews || 0), 0),
-      avgReservations: restaurants.reduce((sum, r) => {
-        const estReservations = filterByDateRange(r.reservations, dateRange);
-        return sum + estReservations.length;
-      }, 0) / Math.max(1, restaurants.length),
-    };
-
-    // Calcular métricas para tours
-    const tourMetrics = {
-      avgRating: tours.reduce((sum, t) => sum + (t.verifiedAvgRating || 0), 0) / Math.max(1, tours.length),
-      totalAttendees: tours.reduce((sum, t) => {
-        const estReservations = filterByDateRange(t.reservations, dateRange);
-        return sum + estReservations.reduce((s, res) => s + (res.attendees || 0), 0);
-      }, 0),
-      cancellationRate: tours.reduce((sum, t) => {
-        const estReservations = filterByDateRange(t.reservations, dateRange);
-        const cancelled = estReservations.filter(res => res.status === 'cancelled').length;
-        return sum + (cancelled / Math.max(1, estReservations.length)) * 100;
-      }, 0) / Math.max(1, tours.length),
-      totalReviews: tours.reduce((sum, t) => sum + (t.totalReviews || 0), 0),
-      avgReservations: tours.reduce((sum, t) => {
-        const estReservations = filterByDateRange(t.reservations, dateRange);
-        return sum + estReservations.length;
-      }, 0) / Math.max(1, tours.length),
-    };
-
-    // Normalizar valores para el radar (0-100)
-    const maxAttendees = Math.max(restaurantMetrics.totalAttendees, tourMetrics.totalAttendees, 1);
-    const maxReviews = Math.max(restaurantMetrics.totalReviews, tourMetrics.totalReviews, 1);
-    const maxReservations = Math.max(restaurantMetrics.avgReservations, tourMetrics.avgReservations, 1);
+    // Encontrar máximos para normalizar
+    const maxAttendees = Math.max(...allEstablishmentsData.map(e => e.attendees), 1);
+    const maxReservations = Math.max(...allEstablishmentsData.map(e => e.reservations), 1);
+    const maxReviews = Math.max(...allEstablishmentsData.map(e => e.reviews), 1);
 
     return {
       tooltip: {
         trigger: 'item',
         formatter: (params: any) => {
-          const isRestaurant = params.seriesName === 'Restaurantes';
-          const metrics = isRestaurant ? restaurantMetrics : tourMetrics;
+          const idx = params.dataIndex;
+          const est = allEstablishmentsData[idx];
           
-          let tooltip = `<strong>${params.seriesName}</strong><br/><br/>`;
-          tooltip += `⭐ Rating Promedio: ${metrics.avgRating.toFixed(2)}<br/>`;
-          tooltip += `👥 Total Asistentes: ${metrics.totalAttendees.toLocaleString()}<br/>`;
-          tooltip += `🚫 Tasa Cancelación: ${metrics.cancellationRate.toFixed(1)}%<br/>`;
-          tooltip += `💬 Total Reseñas: ${metrics.totalReviews.toLocaleString()}<br/>`;
-          tooltip += `📊 Reservas Promedio: ${metrics.avgReservations.toFixed(1)}`;
-          
-          return tooltip;
+          return `
+            <div style="font-weight: bold; margin-bottom: 8px; font-size: 14px;">${est.name}</div>
+            <div style="font-size: 11px; color: #888; margin-bottom: 6px;">${est.type}</div>
+            <div style="line-height: 1.8; font-size: 12px;">
+              ⭐ Rating: <strong>${est.rating.toFixed(2)}</strong><br/>
+              👥 Asistentes: <strong>${est.attendees.toLocaleString()}</strong><br/>
+              📊 Reservas: <strong>${est.reservations}</strong><br/>
+              💬 Reseñas: <strong>${est.reviews.toLocaleString()}</strong><br/>
+              ✓ Retención: <strong>${est.retention.toFixed(1)}%</strong>
+            </div>
+          `;
         },
       },
       legend: {
-        data: ['Restaurantes', 'Tours'],
-        bottom: 0,
+        data: allEstablishmentsData.map(e => e.name),
+        type: 'scroll',
+        orient: 'vertical',
+        right: 10,
+        top: 20,
+        bottom: 20,
+        textStyle: { fontSize: 11 },
       },
       radar: {
         indicator: [
-          { name: 'Rating Promedio', max: 5 },
+          { name: 'Rating\\n(0-5)', max: 5 },
           { name: 'Asistentes', max: 100 },
-          { name: 'Tasa Cancelación', max: 100, inverse: true },
-          { name: 'Total Reseñas', max: 100 },
-          { name: 'Reservas Promedio', max: 100 },
+          { name: 'Reservas', max: 100 },
+          { name: 'Reseñas', max: 100 },
+          { name: 'Retención\\n(%)', max: 100 },
         ],
-        radius: '65%',
+        radius: '60%',
+        center: ['40%', '50%'],
         splitNumber: 4,
+        axisName: {
+          color: '#666',
+          fontSize: 11,
+          fontWeight: 'bold',
+        },
+        splitArea: {
+          areaStyle: {
+            color: ['rgba(59, 130, 246, 0.02)', 'rgba(59, 130, 246, 0.04)', 'rgba(59, 130, 246, 0.06)', 'rgba(59, 130, 246, 0.08)'],
+          },
+        },
       },
       series: [
         {
-          name: 'Comparación',
+          name: 'Métricas',
           type: 'radar',
-          data: [
-            {
-              value: [
-                restaurantMetrics.avgRating,
-                (restaurantMetrics.totalAttendees / maxAttendees) * 100,
-                100 - restaurantMetrics.cancellationRate,
-                (restaurantMetrics.totalReviews / maxReviews) * 100,
-                (restaurantMetrics.avgReservations / maxReservations) * 100,
-              ],
-              name: 'Restaurantes',
-              itemStyle: { color: '#f97316' },
-              areaStyle: { opacity: 0.3 },
-            },
-            {
-              value: [
-                tourMetrics.avgRating,
-                (tourMetrics.totalAttendees / maxAttendees) * 100,
-                100 - tourMetrics.cancellationRate,
-                (tourMetrics.totalReviews / maxReviews) * 100,
-                (tourMetrics.avgReservations / maxReservations) * 100,
-              ],
-              name: 'Tours',
-              itemStyle: { color: '#10b981' },
-              areaStyle: { opacity: 0.3 },
-            },
-          ],
+          data: allEstablishmentsData.map(est => ({
+            value: [
+              est.rating,
+              (est.attendees / maxAttendees) * 100,
+              (est.reservations / maxReservations) * 100,
+              (est.reviews / maxReviews) * 100,
+              est.retention,
+            ],
+            name: est.name,
+            itemStyle: { color: est.color },
+            areaStyle: { opacity: 0.15 },
+            lineStyle: { width: 2 },
+          })),
           emphasis: {
-            lineStyle: { width: 4 },
+            lineStyle: { width: 3 },
+            areaStyle: { opacity: 0.35 },
           },
         },
       ],
       animationEasing: 'elasticOut',
       animationDuration: 1500,
     };
-  }, [filteredEstablishments, dateRange, radarView, getEstablishmentColor]);
+  }, [filteredEstablishments, dateRange, getEstablishmentColor]);
 
   // Chart: Cancellation Trend Over Time (más útil que gauge)
   const cancellationTrendOption: EChartsOption | undefined = useMemo(() => {
@@ -1814,8 +1829,18 @@ export default function CompanyStatisticsPage() {
             )}
 
             <ChartCard
-              title="Tendencia Mensual Comparada"
-              description="Evolución de reservas confirmadas por establecimiento"
+              title={(() => {
+                if (!dateRange?.from || !dateRange?.to) return 'Tendencia Comparada';
+                const daysDiff = Math.ceil((dateRange.to.getTime() - dateRange.from.getTime()) / (1000 * 60 * 60 * 24));
+                return daysDiff <= 31 ? 'Tendencia Diaria Comparada' : 'Tendencia Mensual Comparada';
+              })()}
+              description={(() => {
+                if (!dateRange?.from || !dateRange?.to) return 'Evolución de reservas confirmadas por establecimiento';
+                const daysDiff = Math.ceil((dateRange.to.getTime() - dateRange.from.getTime()) / (1000 * 60 * 60 * 24));
+                return daysDiff <= 31 
+                  ? 'Evolución día a día de reservas confirmadas' 
+                  : 'Evolución mensual de reservas confirmadas por establecimiento';
+              })()}
               option={monthlyTrendOption}
               height={450}
             />
@@ -1827,40 +1852,12 @@ export default function CompanyStatisticsPage() {
               height={450}
             />
 
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Horas Pico</CardTitle>
-                    <CardDescription>Distribución de huéspedes por hora del día</CardDescription>
-                  </div>
-                  <Select
-                    value={selectedEstablishmentId?.toString() || 'all'}
-                    onValueChange={(value) => setSelectedEstablishmentId(value === 'all' ? null : Number(value))}
-                  >
-                    <SelectTrigger className="w-[250px]">
-                      <SelectValue placeholder="Todos los establecimientos" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">Todos los establecimientos</SelectItem>
-                      {filteredEstablishments.map((est) => (
-                        <SelectItem key={est.id} value={est.id.toString()}>
-                          {est.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <ChartCard
-                  title=""
-                  description=""
-                  option={peakHoursOption}
-                  height={450}
-                />
-              </CardContent>
-            </Card>
+            <ChartCard
+              title="Horas Pico"
+              description="Distribución de huéspedes por hora del día - Todos los establecimientos"
+              option={peakHoursOption}
+              height={450}
+            />
 
             {/* Gráficos de Patrones Semanales */}
             <div className="grid gap-6 lg:grid-cols-2">
@@ -1938,29 +1935,10 @@ export default function CompanyStatisticsPage() {
               {restaurantsVsToursRadarOption && (
                 <Card>
                   <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <CardTitle>Comparación Multi-métrica</CardTitle>
-                        <CardDescription>
-                          {radarView === 'type' 
-                            ? 'Análisis de fortalezas y debilidades por tipo de establecimiento'
-                            : 'Análisis detallado por establecimiento individual'
-                          }
-                        </CardDescription>
-                      </div>
-                      <Select
-                        value={radarView}
-                        onValueChange={(value: 'type' | 'establishment') => setRadarView(value)}
-                      >
-                        <SelectTrigger className="w-[200px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="type">Restaurantes vs Tours</SelectItem>
-                          <SelectItem value="establishment">Todos los Establecimientos</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
+                    <CardTitle>Análisis de Rendimiento Comparativo</CardTitle>
+                    <CardDescription>
+                      Comparación visual de métricas clave entre todos los establecimientos (restaurantes y agencias)
+                    </CardDescription>
                   </CardHeader>
                   <CardContent>
                     <ChartCard
