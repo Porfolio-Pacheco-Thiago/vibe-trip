@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Star, MessageSquare, Filter, X, ShieldCheck, Loader2 } from 'lucide-react';
+import { Star, MessageSquare, Filter, X, ShieldCheck, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import ReviewCard from './review-card';
 import ReviewInput from './review-input';
 import type { Review, ReviewListResponse, ReviewFilterOptions, ReviewSummary, ReviewCreate } from '@/types/review';
@@ -43,10 +43,10 @@ export default function ReviewList({
   const [reviews, setReviews] = useState<Review[]>([]);
   const [summary, setSummary] = useState<ReviewSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isLoadingSummary, setIsLoadingSummary] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [totalReviews, setTotalReviews] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const PAGE_SIZE = 10;
 
@@ -61,6 +61,8 @@ export default function ReviewList({
         
         if (summaryData) {
           setSummary(summaryData);
+          // Update total reviews count from summary (this is the accurate total)
+          setTotalReviews(summaryData.total_reviews_count || 0);
         } else {
           // Endpoint not available - will calculate from reviews instead
           // Set summary to null so component knows to calculate from reviews
@@ -79,10 +81,14 @@ export default function ReviewList({
     fetchSummary();
   }, [entityId, isTour]);
 
-  // Fetch reviews on mount and when filters change
+  // Track if this is initial load (to show full loading state) vs pagination (keep reviews visible)
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
+
+  // Fetch reviews - resets to page 1 when filters change
   useEffect(() => {
     const fetchReviews = async () => {
       setIsLoading(true);
+      setIsInitialLoad(true);
       setError(null);
       setPage(1);
       setHasMore(true);
@@ -102,7 +108,73 @@ export default function ReviewList({
           : await reviewService.getRestaurantReviews(entityId, filters, token || undefined);
 
         setReviews(response.reviews);
-        setHasMore(response.reviews.length >= PAGE_SIZE && (response.total || 0) > response.reviews.length);
+        // Never override totalReviews if summary has already loaded (it has the accurate count)
+        // Only set it from response if summary hasn't loaded yet AND we have a valid total
+        if (!summary && response.total && response.total > response.reviews.length) {
+          setTotalReviews(response.total);
+        }
+        // Don't set hasMore here - let the useEffect handle it based on actual totalReviews
+        // Update ref to track current filters
+        prevFiltersRef.current = { sortBy, selectedRating, entityId, isTour };
+      } catch (err) {
+        const message = getErrorMessage(err);
+        setError(message);
+        toast({
+          title: 'Error',
+          description: message,
+          variant: 'destructive',
+        });
+      } finally {
+        setIsLoading(false);
+        setIsInitialLoad(false);
+      }
+    };
+
+    fetchReviews();
+  }, [entityId, isTour, sortBy, selectedRating, token]);
+
+  // Track if we're changing filters (to avoid double fetch)
+  const prevFiltersRef = useRef({ sortBy, selectedRating, entityId, isTour });
+  
+  // Load more reviews when page changes (append instead of replace)
+  useEffect(() => {
+    // Skip if page is 1 (handled by the filter effect above)
+    if (page === 1) return;
+    
+    // Skip if filters changed (handled by the filter effect above)
+    const filtersChanged = 
+      prevFiltersRef.current.sortBy !== sortBy ||
+      prevFiltersRef.current.selectedRating !== selectedRating ||
+      prevFiltersRef.current.entityId !== entityId ||
+      prevFiltersRef.current.isTour !== isTour;
+    
+    if (filtersChanged) {
+      prevFiltersRef.current = { sortBy, selectedRating, entityId, isTour };
+      return;
+    }
+
+    const loadMoreReviews = async () => {
+      setIsLoading(true);
+      setIsInitialLoad(false); // This is loading more, not initial load
+      setError(null);
+
+      try {
+        const filters: ReviewFilterOptions = {
+          sort_by: sortBy,
+          page: page,
+          page_size: PAGE_SIZE,
+        };
+        if (selectedRating !== undefined) {
+          filters.min_rating = selectedRating;
+        }
+
+        const response = isTour
+          ? await reviewService.getTourReviews(entityId, filters, token || undefined)
+          : await reviewService.getRestaurantReviews(entityId, filters, token || undefined);
+
+        // Append new reviews to existing ones
+        // hasMore will be updated by the useEffect that watches reviews.length and totalReviews
+        setReviews(prevReviews => [...prevReviews, ...response.reviews]);
       } catch (err) {
         const message = getErrorMessage(err);
         setError(message);
@@ -116,41 +188,35 @@ export default function ReviewList({
       }
     };
 
-    fetchReviews();
-  }, [entityId, isTour, sortBy, selectedRating, token]);
+    loadMoreReviews();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, sortBy, selectedRating, entityId, isTour, token]);
 
-  // Load more reviews
-  const handleLoadMore = async () => {
-    if (isLoadingMore || !hasMore) return;
+  // Calculate total pages (ensure at least 1 page even if no reviews)
+  const totalPages = Math.max(1, Math.ceil(totalReviews / PAGE_SIZE));
 
-    setIsLoadingMore(true);
-    try {
-      const nextPage = page + 1;
-      const filters: ReviewFilterOptions = {
-        sort_by: sortBy,
-        page: nextPage,
-        page_size: PAGE_SIZE,
-      };
-      if (selectedRating !== undefined) {
-        filters.min_rating = selectedRating;
-      }
+  // Update hasMore when reviews or totalReviews change
+  useEffect(() => {
+    // Use summary total if available, otherwise use totalReviews state
+    const actualTotal = summary?.total_reviews_count ?? totalReviews;
+    
+    if (actualTotal > 0 && reviews.length > 0) {
+      // Show button if we have fewer reviews than the total
+      setHasMore(reviews.length < actualTotal);
+    } else if (actualTotal === 0 && summary && summary.total_reviews_count > 0) {
+      // If totalReviews is 0 but summary has a count, update it
+      setTotalReviews(summary.total_reviews_count);
+      setHasMore(reviews.length < summary.total_reviews_count);
+    } else if (reviews.length === 0) {
+      // If no reviews loaded yet, assume there might be more (will be updated when reviews load)
+      setHasMore(true);
+    }
+  }, [reviews.length, totalReviews, summary]);
 
-      const response = isTour
-        ? await reviewService.getTourReviews(entityId, filters, token || undefined)
-        : await reviewService.getRestaurantReviews(entityId, filters, token || undefined);
-
-      setReviews((prev) => [...prev, ...response.reviews]);
-      setPage(nextPage);
-      setHasMore(response.reviews.length >= PAGE_SIZE && (response.total || 0) > reviews.length + response.reviews.length);
-    } catch (err) {
-      const message = getErrorMessage(err);
-      toast({
-        title: 'Error',
-        description: message,
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoadingMore(false);
+  // Navigation handlers - load more reviews
+  const handleLoadMore = () => {
+    if (hasMore && !isLoading) {
+      setPage(prevPage => prevPage + 1);
     }
   };
 
@@ -704,7 +770,8 @@ export default function ReviewList({
       )}
 
       {/* Reviews List */}
-      {isLoading ? (
+      <div data-reviews-section>
+      {isLoading && isInitialLoad ? (
         <Card>
           <CardContent className="py-12 text-center">
             <Loader2 className="w-8 h-8 animate-spin text-muted-foreground mx-auto mb-4" />
@@ -728,7 +795,13 @@ export default function ReviewList({
           </CardContent>
         </Card>
       ) : filteredAndSortedReviews.length > 0 ? (
-        <div className="space-y-4">
+        <div className="space-y-4 relative">
+          {/* Show subtle loading overlay during pagination */}
+          {isLoading && !isInitialLoad && (
+            <div className="absolute inset-0 bg-background/50 backdrop-blur-sm z-10 flex items-center justify-center rounded-lg">
+              <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+            </div>
+          )}
           {filteredAndSortedReviews.map((review, index) => (
             <div
               key={review.id}
@@ -752,22 +825,35 @@ export default function ReviewList({
 
           {/* Load More Button */}
           {hasMore && (
-            <div className="flex justify-center pt-4">
+            <div className="flex justify-center pt-6 border-t border-gray-200 dark:border-gray-700">
               <Button
                 variant="outline"
+                size="lg"
                 onClick={handleLoadMore}
-                disabled={isLoadingMore}
+                disabled={isLoading}
                 className="gap-2"
               >
-                {isLoadingMore ? (
+                {isLoading ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Cargando...
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Cargando más reseñas...</span>
                   </>
                 ) : (
-                  'Cargar más reseñas'
+                  <>
+                    <ChevronRight className="w-5 h-5" />
+                    <span>Cargar más reseñas</span>
+                  </>
                 )}
               </Button>
+            </div>
+          )}
+          
+          {/* Show count when all reviews are loaded */}
+          {!hasMore && reviews.length > 0 && (
+            <div className="text-center pt-6 border-t border-gray-200 dark:border-gray-700">
+              <p className="text-sm text-muted-foreground">
+                Mostrando {reviews.length} de {totalReviews} reseñas
+              </p>
             </div>
           )}
         </div>
@@ -801,6 +887,7 @@ export default function ReviewList({
           </CardContent>
         </Card>
       )}
+      </div>
     </section>
   );
 }
