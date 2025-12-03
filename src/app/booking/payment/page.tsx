@@ -296,17 +296,50 @@ function PaymentContent() {
         description: 'Tu reserva ha sido confirmada'
       });
 
-      // Redirigir a página de éxito con el ID real de la reserva
-      const successData = encodeURIComponent(JSON.stringify({
+      // Calcular montos para el descuento si existe
+      const numberOfPeople = bookingData.isTour ? (bookingData.participants || 1) : (bookingData.guests || 1);
+      const subtotal = numberOfPeople * 1.00;
+      let finalDiscount = bookingData.discount;
+
+      // Si hay descuento, asegurar que tenga todos los campos calculados
+      if (bookingData.discount && bookingData.discount.discount > 0) {
+        const discountAmount = (subtotal * bookingData.discount.discount) / 100;
+        const total = subtotal - discountAmount;
+        
+        finalDiscount = {
+          points: bookingData.discount.points,
+          discount: bookingData.discount.discount,
+          amount: discountAmount,
+          subtotal: subtotal,
+          total: total
+        };
+      }
+
+      // Preparar datos para la página de éxito
+      const successPayload = {
         ...bookingData,
+        discount: finalDiscount, // Usar el descuento con todos los campos calculados
         bookingId: reservation?.reservation_id || reservation?.id, // ID de la reserva del backend
         verificationCode: reservation?.verification_code, // Código de verificación
         reservationData: reservation, // Datos completos de la reserva
         paymentDate: new Date().toISOString(),
         cardLastDigits: form.cardNumber.replace(/\s/g, '').slice(-4)
-      }));
+      };
 
-      router.push(`/booking/success?data=${successData}`);
+      console.log('[Payment] 📦 Success payload preparado:', successPayload);
+
+      // Guardar en sessionStorage de forma SÍNCRONA
+      const dataString = JSON.stringify(successPayload);
+      sessionStorage.setItem('booking_success_data', dataString);
+      console.log('[Payment] 💾 Datos guardados en sessionStorage (', dataString.length, 'chars)');
+      
+      // Verificar que se guardó correctamente
+      const verification = sessionStorage.getItem('booking_success_data');
+      console.log('[Payment] ✓ Verificación de guardado:', !!verification, verification ? verification.length : 0, 'chars');
+
+      // Redirigir usando window.location para asegurar navegación completa
+      console.log('[Payment] 🔀 Redirigiendo a success...');
+      window.location.href = `/booking/success?from=payment&id=${reservation?.reservation_id || reservation?.id}`;
     } catch (error) {
       console.error('[Payment] ❌ Error COMPLETO al procesar pago:', error);
       console.error('[Payment] 💥 Error stack:', error instanceof Error ? error.stack : 'No stack available');

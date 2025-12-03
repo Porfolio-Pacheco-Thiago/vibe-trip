@@ -53,23 +53,90 @@ function SuccessContent() {
   const searchParams = useSearchParams();
   const { refreshUserProfile } = useAuth();
   const [successData, setSuccessData] = useState<SuccessData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const data = searchParams.get('data');
-    if (data) {
+    const id = searchParams.get('id');
+    const from = searchParams.get('from');
+    
+    console.log('[Success] 🔍 Buscando datos de reserva...', { hasData: !!data, hasId: !!id, from });
+    console.log('[Success] 🔎 Verificando sessionStorage inmediatamente...');
+    
+    // Verificar sessionStorage inmediatamente
+    const immediateCheck = sessionStorage.getItem('booking_success_data');
+    console.log('[Success] � SessionStorage check inmediato:', !!immediateCheck, immediateCheck ? immediateCheck.length : 0, 'chars');
+    
+    let attemptCount = 0;
+    const maxAttempts = 10;
+    
+    const tryLoadData = () => {
+      attemptCount++;
+      console.log(`[Success] � Intento ${attemptCount}/${maxAttempts} de cargar datos...`);
+      
       try {
-        const parsed = JSON.parse(decodeURIComponent(data));
-        setSuccessData(parsed);
+        let parsed = null;
         
-        // Actualizar perfil para reflejar puntos usados o ganados
-        refreshUserProfile();
+        // SIEMPRE intentar sessionStorage primero (método más confiable)
+        const storedData = sessionStorage.getItem('booking_success_data');
+        if (storedData) {
+          console.log('[Success] � ✅ Datos encontrados en sessionStorage (', storedData.length, 'chars)');
+          parsed = JSON.parse(storedData);
+          // Limpiar sessionStorage después de usar
+          sessionStorage.removeItem('booking_success_data');
+        } 
+        // Si no hay en sessionStorage, intentar de URL (fallback)
+        else if (data) {
+          console.log('[Success] 📦 Parseando datos de URL...');
+          parsed = JSON.parse(decodeURIComponent(data));
+        }
+        
+        if (parsed) {
+          console.log('[Success] ✅ Datos de reserva cargados exitosamente:', parsed);
+          setSuccessData(parsed);
+          setIsLoading(false);
+          
+          // Actualizar perfil para reflejar puntos usados o ganados
+          refreshUserProfile();
+          return true; // Datos cargados exitosamente
+        } else if (attemptCount < maxAttempts) {
+          // Reintentar después de un delay
+          console.log('[Success] ⏳ Datos no encontrados, reintentando en 100ms...');
+          setTimeout(tryLoadData, 100);
+          return false;
+        } else {
+          // Después de todos los intentos, si venimos de payment y hay ID, NO redirigir
+          if (from === 'payment' && id) {
+            console.error('[Success] ❌ No se encontraron datos después de', maxAttempts, 'intentos, pero viniendo de payment. NO redirigiendo.');
+            setIsLoading(false);
+            // Mostrar error pero NO redirigir
+            return false;
+          } else {
+            console.warn('[Success] ⚠️ No se encontraron datos de reserva después de', maxAttempts, 'intentos');
+            setIsLoading(false);
+            setTimeout(() => {
+              console.log('[Success] 🔄 Redirigiendo a home...');
+              router.push('/');
+            }, 2000);
+            return false;
+          }
+        }
       } catch (error) {
-        console.error('Error al parsear datos de éxito:', error);
-        router.push('/');
+        console.error('[Success] ❌ Error al procesar datos de éxito:', error);
+        if (attemptCount < maxAttempts) {
+          setTimeout(tryLoadData, 100);
+          return false;
+        } else {
+          setIsLoading(false);
+          return false;
+        }
       }
-    } else {
-      router.push('/');
-    }
+    };
+    
+    // Iniciar la carga de datos
+    const timeout = setTimeout(tryLoadData, 50);
+
+    return () => clearTimeout(timeout);
   }, [searchParams, router, refreshUserProfile]);
 
   const formatDate = (dateString: string) => {
@@ -93,7 +160,7 @@ function SuccessContent() {
     });
   };
 
-  if (!successData) {
+  if (isLoading || !successData) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
@@ -103,7 +170,9 @@ function SuccessContent() {
 
   const numberOfPeople = successData.isTour ? (successData.participants || 1) : (successData.guests || 1);
   const subtotalAmount = numberOfPeople * 1.00;
-  const totalAmount = successData.discount ? successData.discount.total : subtotalAmount;
+  const totalAmount = successData.discount && typeof successData.discount.total === 'number' 
+    ? successData.discount.total 
+    : subtotalAmount;
 
   return (
     <>
