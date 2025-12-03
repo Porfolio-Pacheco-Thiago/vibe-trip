@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { establishmentService, type TourOut } from '@/services/establishmentService';
 import { tourService, type TourFilters } from '@/services/tourService';
+import { reviewService } from '@/services/reviewService';
 import { getErrorMessage } from '@/lib/error-handler';
 import { useAlert } from '@/hooks/use-alert';
 import { useAuth } from '@/contexts/auth-context';
@@ -35,6 +36,7 @@ export default function ToursPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [tours, setTours] = useState<TourOut[]>([]);
+  const [reviewSummaries, setReviewSummaries] = useState<Record<number, any>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -130,6 +132,25 @@ export default function ToursPage() {
       const toursData = await tourService.getTours(apiFilters);
       
       console.log('✅ Tours cargados:', toursData.length);
+
+      // Fetch review summaries for all tours
+      const summaries: Record<number, any> = {};
+      await Promise.allSettled(
+        toursData.map(async (tour) => {
+          try {
+            const summary = await reviewService.getTourReviewsSummary(tour.id);
+            if (summary) {
+              summaries[tour.id] = summary;
+            }
+          } catch (error) {
+            // Ignore errors, will use cached values as fallback
+            console.warn(`Failed to fetch review summary for tour ${tour.id}:`, error);
+          }
+        })
+      );
+      
+      // Update review summaries state
+      setReviewSummaries(prev => ({ ...prev, ...summaries }));
 
       if (reset) {
         setTours(toursData);
@@ -461,13 +482,33 @@ export default function ToursPage() {
   const toursAsActivities = useMemo(() => {
     return filteredTours.map((tour) => {
       const agency = agencies[tour.agency_id];
-      const verifiedCount = tour.verified_reviews_count || 0;
-      const unverifiedCount = tour.unverified_reviews_count || 0;
+      
+      // Use review summary from /summary endpoint if available, otherwise fallback to cached values
+      const summary = reviewSummaries[tour.id];
+      
+      const verifiedCount = summary?.verified_reviews_count ?? tour.verified_reviews_count ?? 0;
+      const unverifiedCount = summary?.unverified_reviews_count ?? tour.unverified_reviews_count ?? 0;
       const totalCount = verifiedCount + unverifiedCount;
       
-      // NO redondear antes del cálculo, solo al final para display
-      const totalRating = tour.total_score || 0;
-      const rawVerifiedScore = tour.verified_score || 0;
+      // Calculate total rating from summary if available
+      let totalRating = 0;
+      let rawVerifiedScore = 0;
+      
+      if (summary) {
+        // Use summary data (always fresh from /summary endpoint)
+        const verifiedAvg = summary.verified_average_rating ?? null;
+        const unverifiedAvg = summary.unverified_average_rating ?? null;
+        
+        // Calculate total average from summary
+        if (totalCount > 0) {
+          totalRating = ((verifiedAvg ?? 0) * verifiedCount + (unverifiedAvg ?? 0) * unverifiedCount) / totalCount;
+        }
+        rawVerifiedScore = verifiedAvg ?? 0;
+      } else {
+        // Fallback to cached values if summary not available
+        totalRating = tour.total_score || 0;
+        rawVerifiedScore = tour.verified_score || 0;
+      }
       
       // Solo mostrar rating verificado si:
       // 1. Tiene verified_score
@@ -504,7 +545,8 @@ export default function ToursPage() {
         type: 'Tour',
         description: tour.description || 'Agencia de tours y excursiones',
         price: Number(tour.price) || 0,
-        rating: parseFloat(totalRating.toFixed(1)),
+        // Priority: verified rating > total rating
+        rating: verifiedRating > 0 ? parseFloat(verifiedRating.toFixed(1)) : parseFloat(totalRating.toFixed(1)),
         reviews: 0,
         verifiedRating,
         unverifiedRating,
@@ -523,7 +565,7 @@ export default function ToursPage() {
         image: '/placeholder.svg',
       };
     });
-  }, [filteredTours, agencies]);
+  }, [filteredTours, agencies, reviewSummaries]);
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-green-50/30 via-white to-emerald-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">
