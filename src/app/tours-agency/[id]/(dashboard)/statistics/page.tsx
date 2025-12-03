@@ -3,10 +3,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import type { EChartsOption } from 'echarts';
-import { Calendar, Gauge, Percent, Star, Users, Clock, ArrowRight } from 'lucide-react';
+import { Calendar, Gauge, Percent, Star, Users, Clock, ArrowRight, MapPin } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
 
 import { RouteGuard } from '@/components/auth/route-guard';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import { ChartCard } from '@/components/statistics/echart-card';
 import { MetricCardWithTrend, MetricSkeleton } from '@/components/statistics/metric-card-with-trend';
 import { DateRangeFilter, type DateRangePreset } from '@/components/statistics/date-range-filter';
@@ -103,6 +111,14 @@ export default function EstablishmentStatisticsPage() {
   // Date range filter state
   const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
   const [preset, setPreset] = useState<DateRangePreset>('allTime');
+  
+  // Tour selection filter state
+  const [selectedTours, setSelectedTours] = useState<Set<number>>(new Set());
+
+  // Filter tours by selection
+  const filteredToursData = useMemo(() => {
+    return toursData.filter(td => selectedTours.has(td.tour.id));
+  }, [toursData, selectedTours]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -164,6 +180,9 @@ export default function EstablishmentStatisticsPage() {
 
         setToursData(detailed);
         setAllReviews(allReviewsList);
+        
+        // Initialize selected tours with all tour IDs
+        setSelectedTours(new Set(detailed.map(t => t.tour.id)));
       } catch (err) {
         console.error('Error loading statistics', err);
         setError(
@@ -179,8 +198,8 @@ export default function EstablishmentStatisticsPage() {
 
   // Get all reservations without filters for data collection
   const allReservationsRaw = useMemo(
-    () => toursData.flatMap((tour) => tour.reservations),
-    [toursData]
+    () => filteredToursData.flatMap((tour) => tour.reservations),
+    [filteredToursData]
   );
 
   // Filter reservations by date range
@@ -323,10 +342,10 @@ export default function EstablishmentStatisticsPage() {
     }));
   }, [allReservations]);
 
-  const aggregatedRatings = useMemo(() => aggregateRatings(toursData), [toursData]);
+  const aggregatedRatings = useMemo(() => aggregateRatings(filteredToursData), [filteredToursData]);
 
   const topTours = useMemo(() => {
-    return toursData
+    return filteredToursData
       .map((item) => {
         // Filter reservations by date range
         const filteredRes = filterByDateRange(item.reservations, dateRange);
@@ -340,7 +359,7 @@ export default function EstablishmentStatisticsPage() {
       })
       .sort((a, b) => b.bookings - a.bookings)
       .slice(0, 8);
-  }, [toursData, dateRange]);
+  }, [filteredToursData, dateRange]);
 
   const monthlyOption = useMemo<EChartsOption | undefined>(() => {
     if (!monthlySeries.length) return undefined;
@@ -533,7 +552,7 @@ export default function EstablishmentStatisticsPage() {
 
   // Chart: Rating comparativo verificadas vs no verificadas por tour
   const verifiedRatingsByTourOption = useMemo<EChartsOption | undefined>(() => {
-    const data = toursData
+    const data = filteredToursData
       .filter((item) => (item.reviews?.total_reviews_count ?? 0) > 0)
       .map((item) => ({
         name: item.tour.title || `Tour ${item.tour.id}`,
@@ -612,7 +631,7 @@ export default function EstablishmentStatisticsPage() {
       animationEasing: 'cubicOut',
       animationDuration: 1000,
     };
-  }, [toursData]);
+  }, [filteredToursData]);
 
   // Chart: Distribución de pasajeros
   const guestDistributionOption = useMemo<EChartsOption | undefined>(() => {
@@ -670,7 +689,7 @@ export default function EstablishmentStatisticsPage() {
 
   // Chart: Ingresos por tour
   const revenueByTourOption = useMemo<EChartsOption | undefined>(() => {
-    const tourRevenue = toursData
+    const tourRevenue = filteredToursData
       .map((item) => {
         const filteredRes = filterByDateRange(item.reservations, dateRange);
         const confirmedRes = filteredRes.filter((r) => r.status === 'confirmed');
@@ -786,12 +805,71 @@ export default function EstablishmentStatisticsPage() {
             Análisis completo del rendimiento de todos tus tours y reservas
           </p>
           
-          <DateRangeFilter
-            dateRange={dateRange}
-            onDateRangeChange={setDateRange}
-            preset={preset}
-            onPresetChange={setPreset}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <DateRangeFilter
+              dateRange={dateRange}
+              onDateRangeChange={setDateRange}
+              preset={preset}
+              onPresetChange={setPreset}
+            />
+            
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="gap-2">
+                  <MapPin className="h-4 w-4" />
+                  Tours
+                  <Badge variant="secondary" className="ml-1">
+                    {selectedTours.size}/{toursData.length}
+                  </Badge>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" align="start">
+                <div className="space-y-4">
+                  <h4 className="font-medium text-sm">Seleccionar Tours</h4>
+                  <div className="max-h-[300px] overflow-y-auto space-y-2">
+                    {toursData.map((td) => {
+                      const isSelected = selectedTours.has(td.tour.id);
+                      return (
+                        <div
+                          key={td.tour.id}
+                          className="flex items-center space-x-2 p-2 rounded hover:bg-accent cursor-pointer"
+                          onClick={() => {
+                            const newSelected = new Set(selectedTours);
+                            if (isSelected) {
+                              newSelected.delete(td.tour.id);
+                            } else {
+                              newSelected.add(td.tour.id);
+                            }
+                            setSelectedTours(newSelected);
+                          }}
+                        >
+                          <Checkbox
+                            id={`tour-${td.tour.id}`}
+                            checked={isSelected}
+                            onCheckedChange={(checked) => {
+                              const newSelected = new Set(selectedTours);
+                              if (checked) {
+                                newSelected.add(td.tour.id);
+                              } else {
+                                newSelected.delete(td.tour.id);
+                              }
+                              setSelectedTours(newSelected);
+                            }}
+                          />
+                          <label
+                            htmlFor={`tour-${td.tour.id}`}
+                            className="text-sm font-medium leading-none cursor-pointer flex-1"
+                          >
+                            {td.tour.title}
+                          </label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
 
         {error && (
@@ -840,9 +918,9 @@ export default function EstablishmentStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Tours Activos"
-                value={toursData.length.toString()}
-                subtitle={`${topTours[0]?.bookings ?? 0} reservas en el más popular`}
+                title="Tours Seleccionados"
+                value={filteredToursData.length.toString()}
+                subtitle={`De ${toursData.length} tours totales`}
                 icon={Gauge}
               />
 
