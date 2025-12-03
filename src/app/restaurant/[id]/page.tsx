@@ -163,8 +163,8 @@ export default function RestaurantDetailPage() {
     );
   }
 
-  const firstImage = images.length > 0 
-    ? establishmentService.getRestaurantImageUrl(restaurantId, images[0].id)
+  const firstImage = images.length > 0 && images[0].image_url
+    ? buildImageUrl(images[0].image_url)
     : '/placeholder.svg';
 
   return (
@@ -225,7 +225,7 @@ export default function RestaurantDetailPage() {
                   {images.map((image) => (
                     <div key={image.id} className="relative h-48 rounded-lg overflow-hidden">
                       <Image
-                        src={establishmentService.getRestaurantImageUrl(restaurantId, image.id)}
+                        src={image.image_url ? buildImageUrl(image.image_url) : '/placeholder.svg'}
                         alt={restaurant.title}
                         fill
                         className="object-cover hover:scale-110 transition-transform duration-300"
