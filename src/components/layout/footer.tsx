@@ -2,14 +2,12 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Github, Instagram, Twitter, Linkedin, Heart } from 'lucide-react';
-import UserMenu from '@/components/layout/user-menu';
 import { useEffect, useState } from 'react';
 
 const links = [
-  { href: '/activity', label: 'Actividades' },
-  { href: '/booking', label: 'Reservas' },
-  { href: '/#explorar', label: 'Explorar' },
-  { href: '/#contacto', label: 'Contacto' },
+  { href: '/', label: 'Inicio' },
+  { href: '/restaurant', label: 'Restaurantes' },
+  { href: '/tour', label: 'Tours' },
 ];
 
 export function Footer() {
@@ -26,24 +24,22 @@ export function Footer() {
       {/* ambient gradient full-width */}
       <div className="pointer-events-none absolute -top-14 left-0 -z-10 h-20 w-full bg-[radial-gradient(ellipse_at_top,theme(colors.primary/18),transparent_60%)] blur-2xl" />
 
-      {/* CTA strip */}
-      <div className="w-full bg-gradient-to-r from-primary/10 via-tertiary/10 to-secondary/10">
-        <div className="flex w-full items-center justify-between gap-3 px-3 py-3 sm:px-6">
-          <p className="text-sm text-foreground/80">
-            ¿Listo para tu próxima experiencia?
-          </p>
-          {isAuthenticated ? (
-            <UserMenu />
-          ) : (
+      {/* CTA strip - solo mostrar si NO está autenticado */}
+      {!isAuthenticated && (
+        <div className="w-full bg-gradient-to-r from-primary/10 via-tertiary/10 to-secondary/10">
+          <div className="flex w-full items-center justify-between gap-3 px-3 py-3 sm:px-6">
+            <p className="text-sm text-foreground/80">
+              ¿Listo para tu próxima experiencia?
+            </p>
             <Link
               href="/auth/register"
               className="rounded-md bg-primary px-4 py-2 text-xs font-medium text-primary-foreground transition hover:bg-primary-hover"
             >
               Crear cuenta
             </Link>
-          )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="w-full px-0">
         <div className="w-full px-3 py-8 sm:px-6 md:py-10">
@@ -68,14 +64,13 @@ export function Footer() {
                 />
               </div>
               <p className="mt-3 max-w-md text-sm text-foreground/70">
-                Tu compañero para descubrir, planificar y vivir experiencias
-                inolvidables. Diseño cuidado, micro-animaciones y performance de
-                primera.
+                Descubrí, reservá y viví las mejores experiencias gastronómicas
+                y turísticas de Argentina. Tu próxima aventura comienza acá.
               </p>
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold">Mapa del sitio</h3>
+              <h3 className="text-sm font-semibold">Navegación</h3>
               <ul className="mt-3 space-y-2 text-sm">
                 {links.map((l) => (
                   <li key={l.href}>
