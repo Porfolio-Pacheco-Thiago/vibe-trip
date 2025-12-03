@@ -77,6 +77,14 @@ export const reviewService = {
       params.append('min_rating', filters.min_rating.toString());
     }
 
+    // Date range filters
+    if (filters?.from_date) {
+      params.append('from_date', filters.from_date);
+    }
+    if (filters?.to_date) {
+      params.append('to_date', filters.to_date);
+    }
+
     const url = buildApiUrl(`/restaurants/${restaurantId}/reviews?${params.toString()}`);
     const headers: HeadersInit = { 'Content-Type': 'application/json' };
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -234,6 +242,14 @@ export const reviewService = {
     // Rating filter - use min_rating when filtering by exact rating
     if (filters?.min_rating !== undefined) {
       params.append('min_rating', filters.min_rating.toString());
+    }
+
+    // Date range filters
+    if (filters?.from_date) {
+      params.append('from_date', filters.from_date);
+    }
+    if (filters?.to_date) {
+      params.append('to_date', filters.to_date);
     }
 
     const url = buildApiUrl(`/tours/${tourId}/reviews?${params.toString()}`);
@@ -762,6 +778,170 @@ export const reviewService = {
     } catch (error) {
       // Network error or other issue - return null gracefully
       console.warn('Error fetching tour reviews summary:', error);
+      return null;
+    }
+  },
+
+  /**
+   * Get review summary for a restaurant with date range filtering
+   * Uses optimized summary endpoint when no dates, otherwise fetches and filters client-side
+   * @param restaurantId - Restaurant ID
+   * @param fromDate - Start date (ISO format: YYYY-MM-DD)
+   * @param toDate - End date (ISO format: YYYY-MM-DD)
+   * @returns Promise with review summary statistics
+   */
+  getRestaurantReviewsSummaryByDateRange: async (
+    restaurantId: number,
+    fromDate?: string,
+    toDate?: string
+  ): Promise<ReviewSummary | null> => {
+    try {
+      // If no date filtering, use optimized summary endpoint
+      if (!fromDate && !toDate) {
+        return await reviewService.getRestaurantReviewsSummary(restaurantId);
+      }
+
+      // Fetch reviews with server-side date filtering (API max is 100 per page)
+      // We need to paginate to get all reviews
+      let allReviews: any[] = [];
+      let page = 1;
+      let hasMore = true;
+      
+      while (hasMore) {
+        const response = await reviewService.getRestaurantReviews(restaurantId, {
+          page: page,
+          page_size: 100, // API maximum
+          from_date: fromDate,
+          to_date: toDate,
+        });
+        
+        allReviews = allReviews.concat(response.reviews);
+        
+        // Check if there are more pages
+        hasMore = response.reviews.length === 100;
+        page++;
+        
+        // Safety limit to avoid infinite loops
+        if (page > 50) break; // Max 5000 reviews
+      }
+
+      // Server has already filtered by date range
+      const reviews = allReviews;
+
+      // Calculate summary from filtered reviews
+      const verifiedReviews = reviews.filter(r => r.is_verified);
+      const unverifiedReviews = reviews.filter(r => !r.is_verified);
+
+      const verifiedCount = verifiedReviews.length;
+      const unverifiedCount = unverifiedReviews.length;
+      const totalCount = reviews.length;
+
+      const verifiedAvg = verifiedCount > 0
+        ? verifiedReviews.reduce((sum, r) => sum + r.rating, 0) / verifiedCount
+        : null;
+
+      const unverifiedAvg = unverifiedCount > 0
+        ? unverifiedReviews.reduce((sum, r) => sum + r.rating, 0) / unverifiedCount
+        : null;
+
+      const totalAverage = totalCount > 0
+        ? reviews.reduce((sum, r) => sum + r.rating, 0) / totalCount
+        : null;
+
+      return {
+        verified_average_rating: verifiedAvg,
+        unverified_average_rating: unverifiedAvg,
+        verified_reviews_count: verifiedCount,
+        unverified_reviews_count: unverifiedCount,
+        total_reviews_count: totalCount,
+        total_reviews: totalCount,
+        average_rating: totalAverage ?? 0,
+        rating_distribution: {},
+      };
+    } catch (error) {
+      console.warn('Error calculating restaurant reviews summary with date range:', error);
+      return null;
+    }
+  },
+
+  /**
+   * Get review summary for a tour with date range filtering
+   * Uses optimized summary endpoint when no dates, otherwise fetches and filters client-side
+   * @param tourId - Tour ID
+   * @param fromDate - Start date (ISO format: YYYY-MM-DD)
+   * @param toDate - End date (ISO format: YYYY-MM-DD)
+   * @returns Promise with review summary statistics
+   */
+  getTourReviewsSummaryByDateRange: async (
+    tourId: number,
+    fromDate?: string,
+    toDate?: string
+  ): Promise<ReviewSummary | null> => {
+    try {
+      // If no date filtering, use optimized summary endpoint
+      if (!fromDate && !toDate) {
+        return await reviewService.getTourReviewsSummary(tourId);
+      }
+
+      // Fetch reviews with server-side date filtering (API max is 100 per page)
+      // We need to paginate to get all reviews
+      let allReviews: any[] = [];
+      let page = 1;
+      let hasMore = true;
+      
+      while (hasMore) {
+        const response = await reviewService.getTourReviews(tourId, {
+          page: page,
+          page_size: 100, // API maximum
+          from_date: fromDate,
+          to_date: toDate,
+        });
+        
+        allReviews = allReviews.concat(response.reviews);
+        
+        // Check if there are more pages
+        hasMore = response.reviews.length === 100;
+        page++;
+        
+        // Safety limit to avoid infinite loops
+        if (page > 50) break; // Max 5000 reviews
+      }
+
+      // Server has already filtered by date range
+      const reviews = allReviews;
+
+      // Calculate summary from filtered reviews
+      const verifiedReviews = reviews.filter(r => r.is_verified);
+      const unverifiedReviews = reviews.filter(r => !r.is_verified);
+
+      const verifiedCount = verifiedReviews.length;
+      const unverifiedCount = unverifiedReviews.length;
+      const totalCount = reviews.length;
+
+      const verifiedAvg = verifiedCount > 0
+        ? verifiedReviews.reduce((sum, r) => sum + r.rating, 0) / verifiedCount
+        : null;
+
+      const unverifiedAvg = unverifiedCount > 0
+        ? unverifiedReviews.reduce((sum, r) => sum + r.rating, 0) / unverifiedCount
+        : null;
+
+      const totalAverage = totalCount > 0
+        ? reviews.reduce((sum, r) => sum + r.rating, 0) / totalCount
+        : null;
+
+      return {
+        verified_average_rating: verifiedAvg,
+        unverified_average_rating: unverifiedAvg,
+        verified_reviews_count: verifiedCount,
+        unverified_reviews_count: unverifiedCount,
+        total_reviews_count: totalCount,
+        total_reviews: totalCount,
+        average_rating: totalAverage ?? 0,
+        rating_distribution: {},
+      };
+    } catch (error) {
+      console.warn('Error calculating tour reviews summary with date range:', error);
       return null;
     }
   },

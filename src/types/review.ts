@@ -107,6 +107,8 @@ export interface ReviewFilterOptions {
   sort_by?: 'newest' | 'oldest' | 'highest_rating' | 'lowest_rating' | 'most_liked';
   page?: number; // Page number for pagination (1-based)
   page_size?: number; // Number of reviews per page
+  from_date?: string; // Filter reviews from this date (ISO format: YYYY-MM-DD)
+  to_date?: string; // Filter reviews until this date (ISO format: YYYY-MM-DD)
 }
 
 /**
