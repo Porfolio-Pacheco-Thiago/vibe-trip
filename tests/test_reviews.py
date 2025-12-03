@@ -569,6 +569,371 @@ async def test_list_restaurant_reviews(
 
 
 @pytest.mark.asyncio
+async def test_list_restaurant_reviews_with_date_filter(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    past_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test listing restaurant reviews with date filter."""
+    token = tourist_with_token["token"]
+    tourist = tourist_with_token["tourist"]
+
+    # Create multiple reviews with different dates
+    base_date = datetime.now(timezone.utc)
+    
+    # Create additional reservations for multiple reviews
+    # Reservation 2: 2 days ago
+    reservation2_date = date.today() - timedelta(days=2)
+    code2 = await generate_test_verification_code(db_session)
+    reservation2 = RestaurantReservation(
+        user_id=tourist.id,
+        restaurant_id=restaurant.id,
+        reservation_date=reservation2_date,
+        reservation_time=time(12, 0, 0),
+        reservation_duration=60,
+        attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        verification_code=code2,
+        verificated=True,
+    )
+    db_session.add(reservation2)
+    await db_session.commit()
+    await db_session.refresh(reservation2)
+    
+    # Reservation 3: today
+    reservation3_date = date.today()
+    code3 = await generate_test_verification_code(db_session)
+    reservation3 = RestaurantReservation(
+        user_id=tourist.id,
+        restaurant_id=restaurant.id,
+        reservation_date=reservation3_date,
+        reservation_time=time(12, 0, 0),
+        reservation_duration=60,
+        attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        verification_code=code3,
+        verificated=True,
+    )
+    db_session.add(reservation3)
+    await db_session.commit()
+    await db_session.refresh(reservation3)
+    
+    # Review 1: Created 5 days ago (with reservation)
+    review1_data = {
+        "title": "Old review",
+        "description": "This is an old review.",
+        "rating": 3,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
+    }
+    create_response1 = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review1_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response1.status_code == 201
+    review1_id = create_response1.json()["id"]
+    
+    # Manually set created_at to 5 days ago
+    review1 = (await db_session.execute(
+        select(Review).where(Review.id == review1_id)
+    )).scalar_one()
+    review1.created_at = base_date - timedelta(days=5)
+    await db_session.commit()
+    
+    # Review 2: Created 2 days ago (with reservation2)
+    review2_data = {
+        "title": "Recent review",
+        "description": "This is a recent review.",
+        "rating": 5,
+        "restaurant_reservation_id": reservation2.id,
+    }
+    create_response2 = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review2_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response2.status_code == 201
+    review2_id = create_response2.json()["id"]
+    
+    # Manually set created_at to 2 days ago
+    review2 = (await db_session.execute(
+        select(Review).where(Review.id == review2_id)
+    )).scalar_one()
+    review2.created_at = base_date - timedelta(days=2)
+    await db_session.commit()
+    
+    # Review 3: Created today (with reservation3)
+    review3_data = {
+        "title": "Today's review",
+        "description": "This is today's review.",
+        "rating": 4,
+        "restaurant_reservation_id": reservation3.id,
+    }
+    create_response3 = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review3_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response3.status_code == 201
+    review3_id = create_response3.json()["id"]
+    
+    # Manually set created_at to today
+    review3 = (await db_session.execute(
+        select(Review).where(Review.id == review3_id)
+    )).scalar_one()
+    review3.created_at = base_date
+    await db_session.commit()
+    
+    # Test: Get all reviews (no filter)
+    response = await client.get(f"/api/v1/restaurants/{restaurant.id}/reviews")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 3
+    
+    # Test: Filter reviews from 3 days ago (should include review2 and review3)
+    from_date = (base_date - timedelta(days=3)).isoformat()
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        params={"from_date": from_date}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 2
+    titles = [review["title"] for review in data]
+    assert "Recent review" in titles
+    assert "Today's review" in titles
+    assert "Old review" not in titles
+    
+    # Test: Filter reviews from 1 day ago (should include only review3)
+    from_date = (base_date - timedelta(days=1)).isoformat()
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        params={"from_date": from_date}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["title"] == "Today's review"
+    
+    # Test: Filter reviews from future date (should return empty)
+    from_date = (base_date + timedelta(days=1)).isoformat()
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        params={"from_date": from_date}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 0
+
+
+@pytest.mark.asyncio
+async def test_list_tour_reviews_with_date_filter(
+    client: AsyncClient,
+    tourist_with_token,
+    tour,
+    past_tour_reservation,
+    db_session: AsyncSession,
+):
+    """Test listing tour reviews with date filter."""
+    token = tourist_with_token["token"]
+    tourist = tourist_with_token["tourist"]
+
+    # Create multiple reviews with different dates
+    base_date = datetime.now(timezone.utc)
+    
+    # Create additional reservation for second review
+    # Reservation 2: 1 day ago
+    reservation2_date = date.today() - timedelta(days=1)
+    code2 = await generate_test_verification_code(db_session)
+    reservation2 = TourReservation(
+        tourist_id=tourist.id,
+        tour_id=tour.id,
+        reservation_date=reservation2_date,
+        reservation_time=time(10, 0, 0),
+        reservation_duration=60,
+        attendees=3,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        verification_code=code2,
+        verificated=True,
+    )
+    db_session.add(reservation2)
+    await db_session.commit()
+    await db_session.refresh(reservation2)
+    
+    # Review 1: Created 7 days ago
+    review1_data = {
+        "title": "Old tour review",
+        "description": "This is an old tour review.",
+        "rating": 3,
+        "tour_reservation_id": past_tour_reservation.id,
+    }
+    create_response1 = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=review1_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response1.status_code == 201
+    review1_id = create_response1.json()["id"]
+    
+    # Manually set created_at to 7 days ago
+    review1 = (await db_session.execute(
+        select(Review).where(Review.id == review1_id)
+    )).scalar_one()
+    review1.created_at = base_date - timedelta(days=7)
+    await db_session.commit()
+    
+    # Review 2: Created 1 day ago (with reservation2)
+    review2_data = {
+        "title": "Recent tour review",
+        "description": "This is a recent tour review.",
+        "rating": 5,
+        "tour_reservation_id": reservation2.id,
+    }
+    create_response2 = await client.post(
+        f"/api/v1/tours/{tour.id}/reviews",
+        json=review2_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response2.status_code == 201
+    review2_id = create_response2.json()["id"]
+    
+    # Manually set created_at to 1 day ago
+    review2 = (await db_session.execute(
+        select(Review).where(Review.id == review2_id)
+    )).scalar_one()
+    review2.created_at = base_date - timedelta(days=1)
+    await db_session.commit()
+    
+    # Test: Get all reviews (no filter)
+    response = await client.get(f"/api/v1/tours/{tour.id}/reviews")
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 2
+    
+    # Test: Filter reviews from 3 days ago (should include only review2)
+    from_date = (base_date - timedelta(days=3)).isoformat()
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/reviews",
+        params={"from_date": from_date}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["title"] == "Recent tour review"
+    
+    # Test: Filter reviews from 10 days ago (should include both)
+    from_date = (base_date - timedelta(days=10)).isoformat()
+    response = await client.get(
+        f"/api/v1/tours/{tour.id}/reviews",
+        params={"from_date": from_date}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 2
+
+
+@pytest.mark.asyncio
+async def test_list_restaurant_reviews_date_filter_with_other_filters(
+    client: AsyncClient,
+    tourist_with_token,
+    restaurant,
+    past_restaurant_reservation,
+    db_session: AsyncSession,
+):
+    """Test that date filter works in combination with other filters."""
+    token = tourist_with_token["token"]
+    tourist = tourist_with_token["tourist"]
+
+    base_date = datetime.now(timezone.utc)
+    
+    # Create additional reservation for second review
+    # Reservation 2: 1 day ago
+    reservation2_date = date.today() - timedelta(days=1)
+    code2 = await generate_test_verification_code(db_session)
+    reservation2 = RestaurantReservation(
+        user_id=tourist.id,
+        restaurant_id=restaurant.id,
+        reservation_date=reservation2_date,
+        reservation_time=time(12, 0, 0),
+        reservation_duration=60,
+        attendees=2,
+        first_name="Test",
+        last_name="Tourist",
+        email="tourist@example.com",
+        phone="+1234567890",
+        verification_code=code2,
+        verificated=True,
+    )
+    db_session.add(reservation2)
+    await db_session.commit()
+    await db_session.refresh(reservation2)
+    
+    # Create reviews with different dates and ratings
+    # Review 1: Old, low rating
+    review1_data = {
+        "title": "Old low rating",
+        "description": "Old review with low rating.",
+        "rating": 2,
+        "restaurant_reservation_id": past_restaurant_reservation.id,
+    }
+    create_response1 = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review1_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response1.status_code == 201
+    review1_id = create_response1.json()["id"]
+    review1 = (await db_session.execute(
+        select(Review).where(Review.id == review1_id)
+    )).scalar_one()
+    review1.created_at = base_date - timedelta(days=10)
+    await db_session.commit()
+    
+    # Review 2: Recent, high rating (with reservation2)
+    review2_data = {
+        "title": "Recent high rating",
+        "description": "Recent review with high rating.",
+        "rating": 5,
+        "restaurant_reservation_id": reservation2.id,
+    }
+    create_response2 = await client.post(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        json=review2_data,
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert create_response2.status_code == 201
+    review2_id = create_response2.json()["id"]
+    review2 = (await db_session.execute(
+        select(Review).where(Review.id == review2_id)
+    )).scalar_one()
+    review2.created_at = base_date - timedelta(days=1)
+    await db_session.commit()
+    
+    # Test: Date filter + min_rating filter
+    from_date = (base_date - timedelta(days=5)).isoformat()
+    response = await client.get(
+        f"/api/v1/restaurants/{restaurant.id}/reviews",
+        params={"from_date": from_date, "min_rating": 4}
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert len(data) == 1
+    assert data[0]["title"] == "Recent high rating"
+    assert data[0]["rating"] == 5
+
+
+@pytest.mark.asyncio
 async def test_update_review_success(
     client: AsyncClient,
     tourist_with_token,
