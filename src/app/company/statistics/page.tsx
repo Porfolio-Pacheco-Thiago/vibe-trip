@@ -25,6 +25,7 @@ import { ChartCard } from '@/components/statistics/echart-card';
 import { MetricCardWithTrend, MetricSkeleton } from '@/components/statistics/metric-card-with-trend';
 import { DateRangeFilter, type DateRangePreset } from '@/components/statistics/date-range-filter';
 import { exportToCSV } from '@/components/statistics/export-button';
+import { StatisticsGuideButton } from '@/components/statistics/statistics-guide-button';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -1918,124 +1919,11 @@ export default function CompanyStatisticsPage() {
       <div className="container mx-auto space-y-8 py-8">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-3">
               <h1 className="text-3xl font-bold">Estadísticas Generales</h1>
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <Info className="h-5 w-5 text-muted-foreground hover:text-foreground" />
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-                  <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                      <Info className="h-5 w-5" />
-                      Guía de Estadísticas
-                    </DialogTitle>
-                    <DialogDescription>
-                      Aprende a usar todas las funcionalidades del panel de estadísticas
-                    </DialogDescription>
-                  </DialogHeader>
-                  
-                  <div className="space-y-6 text-sm">
-                    {/* Filtros */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <Calendar className="h-4 w-4" />
-                        Filtros de Fecha
-                      </h3>
-                      <p className="text-muted-foreground">
-                        Usa el selector de rango de fechas para analizar períodos específicos. Puedes elegir presets rápidos (Este Mes, Mes Anterior, etc.) o seleccionar un rango personalizado.
-                      </p>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li><strong>Sin filtro:</strong> Muestra todos los datos históricos</li>
-                        <li><strong>Con filtro:</strong> Las métricas de reseñas y ratings se recalculan para el período seleccionado</li>
-                        <li><strong>Reservas:</strong> Siempre se filtran por el rango de fechas seleccionado</li>
-                      </ul>
-                    </div>
-
-                    {/* Tipos */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <Building2 className="h-4 w-4" />
-                        Filtros por Tipo y Establecimiento
-                      </h3>
-                      <p className="text-muted-foreground">
-                        <strong>Filtro por Tipo:</strong> Elige ver solo Restaurantes, solo Agencias de Tours, o ambos.
-                      </p>
-                      <p className="text-muted-foreground">
-                        <strong>Filtro por Establecimiento:</strong> Haz clic en el botón "Establecimientos" para seleccionar/deseleccionar establecimientos específicos. Esto te permite comparar solo los que te interesan.
-                      </p>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li>Todos están seleccionados por defecto</li>
-                        <li>Cada establecimiento tiene su color único en los gráficos</li>
-                        <li>Los colores se mantienen consistentes en todas las visualizaciones</li>
-                      </ul>
-                    </div>
-
-                    {/* Comparaciones */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <TrendingUp className="h-4 w-4" />
-                        Comparaciones de Período
-                      </h3>
-                      <p className="text-muted-foreground">
-                        Los indicadores como <Badge variant="secondary" className="mx-1">+1.2%</Badge> comparan el período actual con el anterior del mismo tamaño:
-                      </p>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li><strong>Verde con ↑:</strong> Mejora respecto al período anterior</li>
-                        <li><strong>Rojo con ↓:</strong> Disminución respecto al período anterior</li>
-                        <li><strong>"vs periodo":</strong> Comparación automática con el período equivalente previo</li>
-                      </ul>
-                      <p className="text-muted-foreground mt-2">
-                        <strong>Ejemplo:</strong> Si filtras "Este Mes" (1-30 Nov), se compara con "Mes Anterior" (1-30 Oct)
-                      </p>
-                    </div>
-
-                    {/* Métricas Clave */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <Star className="h-4 w-4" />
-                        Métricas de Reseñas
-                      </h3>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li><strong>Rating Verificado:</strong> Solo de usuarios con reservas confirmadas</li>
-                        <li><strong>Rating No Verificado:</strong> De usuarios sin reserva verificada</li>
-                        <li><strong>Total de Reseñas:</strong> Suma de todas las reseñas (verificadas + no verificadas)</li>
-                      </ul>
-                    </div>
-
-                    {/* Gráficos Interactivos */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <BarChart3 className="h-4 w-4" />
-                        Gráficos Interactivos
-                      </h3>
-                      <p className="text-muted-foreground">
-                        Todos los gráficos son interactivos:
-                      </p>
-                      <ul className="list-disc list-inside space-y-1 text-muted-foreground ml-4">
-                        <li><strong>Hover:</strong> Pasa el mouse sobre los elementos para ver detalles</li>
-                        <li><strong>Leyendas:</strong> Haz clic en las leyendas para mostrar/ocultar series</li>
-                        <li><strong>Zoom:</strong> En algunos gráficos puedes hacer zoom arrastrando</li>
-                      </ul>
-                    </div>
-
-                    {/* Navegación */}
-                    <div className="space-y-2">
-                      <h3 className="font-semibold text-base flex items-center gap-2">
-                        <ArrowRight className="h-4 w-4" />
-                        Acceso Rápido
-                      </h3>
-                      <p className="text-muted-foreground">
-                        Al final de la página, encontrarás tarjetas de "Acceso Rápido" para cada establecimiento. Haz clic para ver sus estadísticas detalladas individuales.
-                      </p>
-                    </div>
-                  </div>
-                </DialogContent>
-              </Dialog>
+              <StatisticsGuideButton showEstablishmentFilters={true} />
             </div>
-            <p className="mt-1 text-muted-foreground">
+            <p className="mt-2 text-muted-foreground">
               Análisis comparativo de todos tus establecimientos
             </p>
           </div>
