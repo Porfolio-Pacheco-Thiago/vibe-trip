@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
-import { Calendar, Clock, Users, User, Mail, Phone, CreditCard, Check } from 'lucide-react';
+import { Calendar, Clock, Users, User, Mail, Phone, CreditCard, Check, HelpCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -82,6 +82,7 @@ export default function RestaurantBookingConfirmation({
 
   const [selectedDiscount, setSelectedDiscount] = useState<DiscountTier>(discountTiers[0]);
   const [loading, setLoading] = useState(false);
+  const [showHowItWorks, setShowHowItWorks] = useState(false);
   const [restaurantImage, setRestaurantImage] = useState<string>('/placeholder.svg');
 
   // Cargar imagen del restaurante
@@ -137,18 +138,10 @@ export default function RestaurantBookingConfirmation({
     setLoading(true);
 
     try {
-      // Calcular totales
-      const subtotal = form.guests * 1.00;
-      const discountAmount = (subtotal * selectedDiscount.discount) / 100;
-      const total = subtotal - discountAmount;
-
       // Preparar datos de descuento (solo si hay descuento aplicado)
       const discountData = selectedDiscount.discount > 0 ? {
         points: selectedDiscount.points,
-        discount: selectedDiscount.discount,
-        amount: discountAmount,
-        subtotal: subtotal,
-        total: total
+        discount: selectedDiscount.discount
       } : undefined;
 
       // Redirigir a la página de pago con los datos de la reserva
@@ -315,11 +308,6 @@ export default function RestaurantBookingConfirmation({
                               <div className="flex items-center justify-between">
                                 <div>
                                   <p className="font-medium">{tier.label}</p>
-                                  {tier.discount > 0 && (
-                                    <p className={`text-xs ${isSelected ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>
-                                      Ahorra ${((form.guests * 1.00 * tier.discount) / 100).toFixed(2)} USD
-                                    </p>
-                                  )}
                                 </div>
                                 {isSelected && (
                                   <Check className="h-5 w-5" />
@@ -341,16 +329,68 @@ export default function RestaurantBookingConfirmation({
                         <p className="text-sm text-green-800 flex items-center gap-2">
                           <Check className="h-4 w-4" />
                           <span>
-                            ¡Descuento aplicado! Usarás <strong>{selectedDiscount.points.toLocaleString()} puntos</strong> y obtendrás <strong>{selectedDiscount.discount}% de descuento</strong> en los consumos del restaurante.
+                            ¡Descuento aplicado! Obtendrás <strong>{selectedDiscount.discount}% de descuento</strong> sobre tus consumos en el restaurante.
                           </span>
                         </p>
                       </div>
                     )}
 
-                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                      <p className="text-xs text-blue-800">
-                        <strong>💡 Nota importante:</strong> El monto de la reserva ($1.00 USD por persona) se descontará de tu consumo total en el restaurante. El descuento con puntos se aplicará sobre los gastos que realices en el establecimiento.
-                      </p>
+                    {/* Explicación de cómo funciona */}
+                    <div className="border border-blue-200 rounded-lg overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => setShowHowItWorks(!showHowItWorks)}
+                        className="w-full p-3 bg-blue-50 hover:bg-blue-100 transition-colors flex items-center justify-between"
+                      >
+                        <div className="flex items-center gap-2">
+                          <HelpCircle className="h-4 w-4 text-blue-600" />
+                          <span className="text-sm font-medium text-blue-900">¿Cómo funciona el descuento?</span>
+                        </div>
+                        {showHowItWorks ? (
+                          <ChevronUp className="h-4 w-4 text-blue-600" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4 text-blue-600" />
+                        )}
+                      </button>
+
+                      {showHowItWorks && (
+                        <div className="p-4 bg-white border-t border-blue-200 space-y-3">
+                          <p className="text-sm text-gray-700">
+                            <strong>� Cómo funciona:</strong>
+                          </p>
+                          <ol className="text-sm text-gray-700 space-y-2 list-decimal list-inside">
+                            <li>Pagas <strong>${(form.guests * 1.00).toFixed(2)} USD</strong> ahora para confirmar tu reserva ({form.guests} {form.guests === 1 ? 'persona' : 'personas'} × $1.00)</li>
+                            <li>Al consumir en el restaurante, se aplicará tu descuento{selectedDiscount.discount > 0 ? ` del ${selectedDiscount.discount}%` : ''}</li>
+                            <li>El monto de la reserva se descuenta del total de tus consumos</li>
+                          </ol>
+
+                          <div className="mt-3 p-3 bg-blue-50 rounded border border-blue-200">
+                            <p className="text-xs font-semibold text-blue-900 mb-2">💡 Ejemplo con tus valores:</p>
+                            {(() => {
+                              // Cálculos dinámicos basados en la selección del usuario
+                              const reservationAmount = form.guests * 1.00;
+                              const exampleConsumption = 10.00; // Ejemplo de consumo
+                              const discountPercent = selectedDiscount.discount;
+                              const discountAmount = (exampleConsumption * discountPercent) / 100;
+                              const afterDiscount = exampleConsumption - discountAmount;
+                              const finalTotal = afterDiscount - reservationAmount;
+
+                              return (
+                                <p className="text-xs text-blue-800">
+                                  Reservas para <strong>{form.guests} {form.guests === 1 ? 'persona' : 'personas'}</strong> {discountPercent > 0 ? `con <strong>${discountPercent}% de descuento</strong>` : 'sin descuento'}:<br />
+                                  • Pagas ahora: <strong>${reservationAmount.toFixed(2)}</strong> (reserva)<br />
+                                  • Consumes en el restaurante: <strong>${exampleConsumption.toFixed(2)}</strong><br />
+                                  {discountPercent > 0 && (
+                                    <>• Se aplica descuento del {discountPercent}%: <strong>${exampleConsumption.toFixed(2)} - ${discountAmount.toFixed(2)} = ${afterDiscount.toFixed(2)}</strong><br /></>
+                                  )}
+                                  • Se descuenta la reserva: <strong>${(discountPercent > 0 ? afterDiscount : exampleConsumption).toFixed(2)} - ${reservationAmount.toFixed(2)} = ${finalTotal.toFixed(2)}</strong><br />
+                                  <span className="font-semibold">→ Total a pagar en el restaurante: ${finalTotal.toFixed(2)}</span>
+                                </p>
+                              );
+                            })()}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -442,36 +482,28 @@ export default function RestaurantBookingConfirmation({
                     <span className="text-muted-foreground">Cantidad de personas:</span>
                     <span className="font-medium">× {form.guests}</span>
                   </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Subtotal:</span>
-                    <span className="font-medium">${(form.guests * 1.00).toFixed(2)} USD</span>
-                  </div>
-
-                  {selectedDiscount.discount > 0 && (
-                    <>
-                      <div className="flex items-center justify-between text-sm text-green-600">
-                        <span className="font-medium">Descuento ({selectedDiscount.discount}%):</span>
-                        <span className="font-medium">-${((form.guests * 1.00 * selectedDiscount.discount) / 100).toFixed(2)} USD</span>
-                      </div>
-                      <div className="px-3 py-2 bg-green-50 border border-green-200 rounded text-xs text-green-700">
-                        Usando {selectedDiscount.points.toLocaleString()} puntos
-                      </div>
-                    </>
-                  )}
 
                   <Separator />
                   <div className="flex items-center justify-between">
-                    <span className="font-bold">Total a Pagar:</span>
+                    <span className="font-bold">Total a Pagar Ahora:</span>
                     <span className="text-xl font-bold text-primary">
-                      ${(form.guests * 1.00 * (1 - selectedDiscount.discount / 100)).toFixed(2)} USD
+                      ${(form.guests * 1.00).toFixed(2)} USD
                     </span>
                   </div>
 
                   {selectedDiscount.discount > 0 && (
-                    <p className="text-xs text-muted-foreground text-center pt-2">
-                      💰 Ahorras ${((form.guests * 1.00 * selectedDiscount.discount) / 100).toFixed(2)} USD con tu descuento
-                    </p>
+                    <div className="px-3 py-2 bg-green-50 border border-green-200 rounded">
+                      <p className="text-xs text-green-700">
+                        ✨ <strong>{selectedDiscount.discount}% de descuento</strong> se aplicará sobre tus consumos en el restaurante
+                      </p>
+                    </div>
                   )}
+
+                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                    <p className="text-xs text-blue-800">
+                      � Este monto se descontará de tu consumo total en el restaurante
+                    </p>
+                  </div>
                 </div>
 
                 <Separator />
