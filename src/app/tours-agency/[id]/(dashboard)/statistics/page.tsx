@@ -135,7 +135,7 @@ export default function EstablishmentStatisticsPage() {
           tours.map(async (tour) => {
             try {
               let page = 1;
-              const pageSize = 200;
+              const pageSize = 100; // API maximum
               let hasMore = true;
 
               while (hasMore) {
@@ -326,16 +326,20 @@ export default function EstablishmentStatisticsPage() {
 
   const topTours = useMemo(() => {
     return toursData
-      .map((item) => ({
-        name: item.tour.title || `Tour ${item.tour.id}`,
-        confirmed: item.reservations.filter((r) => r.status === 'confirmed').length,
-        cancelled: item.reservations.filter((r) => r.status === 'cancelled').length,
-        bookings: item.reservations.length,
-        rating: item.reviews?.average_rating ?? 0,
-      }))
+      .map((item) => {
+        // Filter reservations by date range
+        const filteredRes = filterByDateRange(item.reservations, dateRange);
+        return {
+          name: item.tour.title || `Tour ${item.tour.id}`,
+          confirmed: filteredRes.filter((r) => r.status === 'confirmed').length,
+          cancelled: filteredRes.filter((r) => r.status === 'cancelled').length,
+          bookings: filteredRes.length,
+          rating: item.reviews?.average_rating ?? 0,
+        };
+      })
       .sort((a, b) => b.bookings - a.bookings)
       .slice(0, 8);
-  }, [toursData]);
+  }, [toursData, dateRange]);
 
   const monthlyOption = useMemo<EChartsOption | undefined>(() => {
     if (!monthlySeries.length) return undefined;
@@ -526,124 +530,226 @@ export default function EstablishmentStatisticsPage() {
     } as unknown) as EChartsOption;
   }, [allReservations.length, bookingHeatmap]);
 
-  const ratingOption = useMemo<EChartsOption | undefined>(() => {
-    if (!aggregatedRatings.totalReviews) return undefined;
-    const ratings = [5, 4, 3, 2, 1];
-    return {
-      color: ['#f59e0b'],
-      tooltip: { 
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' }
-      },
-      grid: { left: 60, right: 30, bottom: 40, top: 40 },
-      xAxis: { 
-        type: 'category', 
-        data: ratings.map((r) => `${r} ⭐`),
-        axisLabel: { fontSize: 12 }
-      },
-      yAxis: { 
-        type: 'value', 
-        name: 'Reseñas',
-        nameTextStyle: { fontSize: 12 }
-      },
-      series: [
-        {
-          type: 'bar',
-          data: ratings.map((r) => aggregatedRatings.distribution[r] || 0),
-          label: { show: true, position: 'top' },
-          itemStyle: {
-            borderRadius: [4, 4, 0, 0],
-          },
-          animationDelay: (idx: number) => idx * 100,
-        },
-      ],
-      animationEasing: 'elasticOut',
-    };
-  }, [aggregatedRatings]);
+  // Chart: Rating comparativo verificadas vs no verificadas por tour
+  const verifiedRatingsByTourOption = useMemo<EChartsOption | undefined>(() => {
+    const data = toursData
+      .filter((item) => (item.reviews?.total_reviews_count ?? 0) > 0)
+      .map((item) => ({
+        name: item.tour.title || `Tour ${item.tour.id}`,
+        verifiedAvg: item.reviews?.verified_average_rating ?? 0,
+        unverifiedAvg: item.reviews?.unverified_average_rating ?? 0,
+      }))
+      .sort((a, b) => (b.verifiedAvg + b.unverifiedAvg) - (a.verifiedAvg + a.unverifiedAvg));
 
-  const verifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
-    const verifiedReviews = filteredReviews.filter((r) => r.is_verified);
-    if (verifiedReviews.length === 0) return undefined;
-    
-    const ratings = [5, 4, 3, 2, 1];
-    const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    verifiedReviews.forEach((r) => {
-      distribution[r.rating] = (distribution[r.rating] || 0) + 1;
-    });
-    
-    return {
-      color: ['#eab308'],
-      tooltip: { 
-        trigger: 'axis',
-        axisPointer: { type: 'shadow' }
-      },
-      grid: { left: 60, right: 30, bottom: 40, top: 40 },
-      xAxis: { 
-        type: 'category', 
-        data: ratings.map((r) => `${r} ⭐`),
-        axisLabel: { fontSize: 12 }
-      },
-      yAxis: { 
-        type: 'value', 
-        name: 'Reseñas',
-        nameTextStyle: { fontSize: 12 }
-      },
-      series: [
-        {
-          type: 'bar',
-          data: ratings.map((r) => distribution[r]),
-          label: { show: true, position: 'top' },
-          itemStyle: {
-            borderRadius: [4, 4, 0, 0],
-          },
-          animationDelay: (idx: number) => idx * 100,
-        },
-      ],
-      animationEasing: 'elasticOut',
-    };
-  }, [filteredReviews]);
+    if (data.length === 0) return undefined;
 
-  const unverifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
-    const unverifiedReviews = filteredReviews.filter((r) => !r.is_verified);
-    if (unverifiedReviews.length === 0) return undefined;
-    
-    const ratings = [5, 4, 3, 2, 1];
-    const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    unverifiedReviews.forEach((r) => {
-      distribution[r.rating] = (distribution[r.rating] || 0) + 1;
-    });
-    
     return {
-      color: ['#9ca3af'],
-      tooltip: { 
+      tooltip: {
         trigger: 'axis',
-        axisPointer: { type: 'shadow' }
+        axisPointer: { type: 'shadow' },
+        formatter: (params: any) => {
+          let result = `${params[0].axisValue}<br/>`;
+          params.forEach((item: any) => {
+            result += `${item.marker} ${item.seriesName}: ⭐ ${item.value.toFixed(2)}<br/>`;
+          });
+          return result;
+        },
       },
-      grid: { left: 60, right: 30, bottom: 40, top: 40 },
-      xAxis: { 
-        type: 'category', 
-        data: ratings.map((r) => `${r} ⭐`),
-        axisLabel: { fontSize: 12 }
+      legend: {
+        data: ['Verificadas', 'No Verificadas'],
+        bottom: 0,
       },
-      yAxis: { 
-        type: 'value', 
-        name: 'Reseñas',
-        nameTextStyle: { fontSize: 12 }
+      grid: {
+        left: '3%',
+        right: '4%',
+        bottom: '15%',
+        top: '10%',
+        containLabel: true,
+      },
+      xAxis: {
+        type: 'value',
+        max: 5,
+      },
+      yAxis: {
+        type: 'category',
+        data: data.map((d) => d.name),
+        axisLabel: {
+          overflow: 'truncate',
+          width: 150,
+        },
+      },
+      series: [
+        {
+          name: 'Verificadas',
+          type: 'bar',
+          data: data.map((d) => d.verifiedAvg),
+          itemStyle: {
+            color: '#eab308',
+            borderRadius: [0, 8, 8, 0],
+          },
+          label: {
+            show: true,
+            position: 'right',
+            formatter: (params: any) => params.value > 0 ? `⭐ ${params.value.toFixed(2)}` : '',
+          },
+        },
+        {
+          name: 'No Verificadas',
+          type: 'bar',
+          data: data.map((d) => d.unverifiedAvg),
+          itemStyle: {
+            color: '#9ca3af',
+            borderRadius: [0, 8, 8, 0],
+          },
+          label: {
+            show: true,
+            position: 'right',
+            formatter: (params: any) => params.value > 0 ? `${params.value.toFixed(2)}` : '',
+          },
+        },
+      ],
+      animationEasing: 'cubicOut',
+      animationDuration: 1000,
+    };
+  }, [toursData]);
+
+  // Chart: Distribución de pasajeros
+  const guestDistributionOption = useMemo<EChartsOption | undefined>(() => {
+    if (allReservations.length === 0) return undefined;
+
+    const distribution: Record<number, number> = {};
+    allReservations.forEach((res) => {
+      const attendees = res.attendees || 0;
+      distribution[attendees] = (distribution[attendees] || 0) + 1;
+    });
+
+    const sortedKeys = Object.keys(distribution)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .slice(0, 15); // Limitar a 15 categorías más comunes
+
+    return {
+      color: ['#06b6d4'],
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: (params: any) => {
+          const p = params[0];
+          return `${p.axisValue} pasajeros<br/>${p.marker}${p.value} reservas`;
+        },
+      },
+      grid: { left: 60, right: 30, bottom: 60, top: 40 },
+      xAxis: {
+        type: 'category',
+        data: sortedKeys.map((k) => `${k}`),
+        name: 'Número de Pasajeros',
+        nameLocation: 'middle',
+        nameGap: 45,
+        axisLabel: { fontSize: 12 },
+      },
+      yAxis: {
+        type: 'value',
+        name: 'Cantidad de Reservas',
+        nameTextStyle: { fontSize: 12 },
       },
       series: [
         {
           type: 'bar',
-          data: ratings.map((r) => distribution[r]),
+          data: sortedKeys.map((k) => distribution[k]),
           label: { show: true, position: 'top' },
           itemStyle: {
             borderRadius: [4, 4, 0, 0],
           },
-          animationDelay: (idx: number) => idx * 100,
+          animationDelay: (idx: number) => idx * 50,
         },
       ],
       animationEasing: 'elasticOut',
     };
-  }, [filteredReviews]);
+  }, [allReservations]);
+
+  // Chart: Ingresos por tour
+  const revenueByTourOption = useMemo<EChartsOption | undefined>(() => {
+    const tourRevenue = toursData
+      .map((item) => {
+        const filteredRes = filterByDateRange(item.reservations, dateRange);
+        const confirmedRes = filteredRes.filter((r) => r.status === 'confirmed');
+        const totalPassengers = confirmedRes.reduce((sum, r) => sum + (r.attendees || 0), 0);
+        const revenue = (item.tour.price || 0) * totalPassengers;
+        return {
+          name: item.tour.title || `Tour ${item.tour.id}`,
+          revenue,
+          passengers: totalPassengers,
+          price: item.tour.price || 0,
+        };
+      })
+      .filter((item) => item.revenue > 0)
+      .sort((a, b) => b.revenue - a.revenue)
+      .slice(0, 10); // Top 10 tours por ingresos
+
+    if (tourRevenue.length === 0) return undefined;
+
+    return {
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'shadow' },
+        formatter: (params: any) => {
+          const idx = params[0].dataIndex;
+          const tour = tourRevenue[idx];
+          return `${params[0].axisValue}<br/>` +
+            `${params[0].marker}Ingresos: $${tour.revenue.toLocaleString()}<br/>` +
+            `Pasajeros: ${tour.passengers}<br/>` +
+            `Precio unitario: $${tour.price.toLocaleString()}`;
+        },
+      },
+      grid: {
+        left: '3%',
+        right: '4%',
+        bottom: '15%',
+        top: '10%',
+        containLabel: true,
+      },
+      xAxis: {
+        type: 'value',
+        name: 'Ingresos ($)',
+        nameLocation: 'middle',
+        nameGap: 35,
+        axisLabel: {
+          formatter: (value: number) => `$${(value / 1000).toFixed(0)}k`,
+        },
+      },
+      yAxis: {
+        type: 'category',
+        data: tourRevenue.map((t) => t.name),
+        axisLabel: {
+          overflow: 'truncate',
+          width: 150,
+        },
+      },
+      series: [
+        {
+          type: 'bar',
+          data: tourRevenue.map((t) => t.revenue),
+          itemStyle: {
+            color: '#10b981',
+            borderRadius: [0, 8, 8, 0],
+          },
+          label: {
+            show: true,
+            position: 'right',
+            formatter: (params: any) => `$${(params.value / 1000).toFixed(1)}k`,
+          },
+          emphasis: {
+            itemStyle: {
+              shadowBlur: 10,
+              shadowColor: 'rgba(16, 185, 129, 0.5)',
+            },
+          },
+        },
+      ],
+      animationEasing: 'cubicOut',
+      animationDuration: 1000,
+    };
+  }, [toursData, dateRange]);
 
   // Export handlers
   const handleExportReservationsCSV = () => {
@@ -878,65 +984,77 @@ export default function EstablishmentStatisticsPage() {
                 onExportCSV={handleExportReservationsCSV}
               />
               <ChartCard
-                title="Distribución de Rating"
-                description="Reseñas agregadas de todos los tours por estrellas"
-                option={ratingOption}
+                title="Rating por Tour: Verificadas vs No Verificadas"
+                description="Comparación de calificaciones según estado de verificación"
+                option={verifiedRatingsByTourOption}
                 isLoading={loading}
                 emptyMessage="Todavía no hay reseñas en los tours"
-                height={400}
+                height={450}
                 onExportCSV={() => {
-                  const data = [5, 4, 3, 2, 1].map((rating) => ({
-                    Estrellas: rating,
-                    Cantidad: aggregatedRatings.distribution[rating] || 0,
-                  }));
-                  exportToCSV(data, 'distribucion_rating_agencia');
+                  const data = toursData
+                    .filter((item) => (item.reviews?.total_reviews_count ?? 0) > 0)
+                    .map((item) => ({
+                      Tour: item.tour.title || `Tour ${item.tour.id}`,
+                      'Rating Verificadas': item.reviews?.verified_average_rating?.toFixed(2) ?? 'N/A',
+                      'Rating No Verificadas': item.reviews?.unverified_average_rating?.toFixed(2) ?? 'N/A',
+                    }));
+                  exportToCSV(data, 'rating_por_tour_verificadas_vs_no_verificadas');
                 }}
               />
             </div>
           </div>
 
-          {/* Sección: Calidad y Satisfacción */}
+          {/* Sección: Análisis de Pasajeros e Ingresos */}
           <div>
-            <h2 className="text-2xl font-semibold mb-4">Calidad y Satisfacción</h2>
+            <h2 className="text-2xl font-semibold mb-4">Análisis de Pasajeros e Ingresos</h2>
             <div className="grid gap-6 lg:grid-cols-2">
               <ChartCard
-                title="Distribución de Rating: Verificadas"
-                description="Reseñas verificadas por nivel de calificación"
-                option={verifiedRatingOption}
+                title="Distribución de Pasajeros"
+                description="Cantidad de reservas por número de pasajeros"
+                option={guestDistributionOption}
                 isLoading={loading}
-                emptyMessage="Todavía no hay reseñas verificadas"
+                emptyMessage="Todavía no hay reservas"
                 height={400}
                 onExportCSV={() => {
-                  const verifiedReviews = filteredReviews.filter((r) => r.is_verified);
-                  const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-                  verifiedReviews.forEach((r) => {
-                    distribution[r.rating] = (distribution[r.rating] || 0) + 1;
+                  const distribution: Record<number, number> = {};
+                  allReservations.forEach((res) => {
+                    const attendees = res.attendees || 0;
+                    distribution[attendees] = (distribution[attendees] || 0) + 1;
                   });
-                  const data = [5, 4, 3, 2, 1].map((rating) => ({
-                    Estrellas: rating,
-                    Cantidad: distribution[rating],
-                  }));
-                  exportToCSV(data, 'distribucion_rating_verificadas_agencia');
+                  const data = Object.keys(distribution)
+                    .map(Number)
+                    .sort((a, b) => a - b)
+                    .map((attendees) => ({
+                      Pasajeros: attendees,
+                      Cantidad: distribution[attendees],
+                    }));
+                  exportToCSV(data, 'distribucion_pasajeros_agencia');
                 }}
               />
               <ChartCard
-                title="Distribución de Rating: No Verificadas"
-                description="Reseñas no verificadas por nivel de calificación"
-                option={unverifiedRatingOption}
+                title="Ingresos por Tour"
+                description="Top 10 tours ordenados por ingresos totales"
+                option={revenueByTourOption}
                 isLoading={loading}
-                emptyMessage="Todavía no hay reseñas no verificadas"
+                emptyMessage="Todavía no hay tours con ingresos"
                 height={400}
                 onExportCSV={() => {
-                  const unverifiedReviews = filteredReviews.filter((r) => !r.is_verified);
-                  const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-                  unverifiedReviews.forEach((r) => {
-                    distribution[r.rating] = (distribution[r.rating] || 0) + 1;
-                  });
-                  const data = [5, 4, 3, 2, 1].map((rating) => ({
-                    Estrellas: rating,
-                    Cantidad: distribution[rating],
-                  }));
-                  exportToCSV(data, 'distribucion_rating_no_verificadas_agencia');
+                  const tourRevenue = toursData
+                    .map((item) => {
+                      const filteredRes = filterByDateRange(item.reservations, dateRange);
+                      const confirmedRes = filteredRes.filter((r) => r.status === 'confirmed');
+                      const totalPassengers = confirmedRes.reduce((sum, r) => sum + (r.attendees || 0), 0);
+                      const revenue = (item.tour.price || 0) * totalPassengers;
+                      return {
+                        Tour: item.tour.title || `Tour ${item.tour.id}`,
+                        Precio: item.tour.price || 0,
+                        Pasajeros: totalPassengers,
+                        Ingresos: revenue,
+                      };
+                    })
+                    .filter((item) => item.Ingresos > 0)
+                    .sort((a, b) => b.Ingresos - a.Ingresos);
+                  exportToCSV(tourRevenue, 'ingresos_por_tour_agencia');
                 }}
               />
             </div>
