@@ -68,7 +68,7 @@ export default function RestaurantBookingConfirmation({
     { points: 0, discount: 0, label: 'Sin descuento' },
     { points: 1500, discount: 10, label: '10% de descuento (1,500 pts)' },
     { points: 2500, discount: 20, label: '20% de descuento (2,500 pts)' },
-    { points: 5000, discount: 30, label: '30% de descuento (5,000 pts)' }
+    { points: 3750, discount: 30, label: '30% de descuento (3,750 pts)' }
   ];
 
   const [form, setForm] = useState<BookingForm>({

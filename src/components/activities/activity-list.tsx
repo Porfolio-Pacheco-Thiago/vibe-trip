@@ -3,7 +3,7 @@
 import type { Activity } from '@/lib/activities-data';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Edit2 } from 'lucide-react';
 import ActivityCardGrid from './shared/activity-card-grid';
 
@@ -22,90 +22,118 @@ export default function ActivityList({
   currentEstablishmentId,
   linkBasePath = '/activity',
 }: ActivityListProps) {
-  const [activitiesWithImages, setActivitiesWithImages] = useState<Activity[]>(activities);
-  const [isLoadingImages, setIsLoadingImages] = useState(false);
+  // Separate image loading state from activity data
+  const [imageMap, setImageMap] = useState<Map<number, string[]>>(new Map());
+  const [loadingImageIds, setLoadingImageIds] = useState<Set<number>>(new Set());
+  const loadingRef = useRef(false);
+  const loadedImageIdsRef = useRef<Set<number>>(new Set());
+  const previousActivityIdsRef = useRef<string>('');
 
-  // Actualizar inmediatamente cuando cambia el array de actividades
-  useEffect(() => {
-    setActivitiesWithImages(activities);
-  }, [activities]);
+  // Create a stable key from activity IDs - only changes when IDs change
+  const activityIdsKey = useMemo(() => {
+    return activities.map(a => a.id).sort().join(',');
+  }, [activities.map(a => a.id).join(',')]);
+  
+  // Use activities directly - we'll handle image loading separately
+  const activitiesMemo = activities;
 
-  // Cargar imágenes para las actividades visibles
+  // Merge activities with loaded images without triggering full re-renders
+  const activitiesWithImages = useMemo(() => {
+    return activitiesMemo.map(activity => {
+      const loadedImages = imageMap.get(activity.id);
+      if (loadedImages && loadedImages.length > 0) {
+        return {
+          ...activity,
+          media: { photos: loadedImages },
+          image: loadedImages[0],
+        };
+      }
+      return activity;
+    });
+  }, [activitiesMemo, imageMap]);
+
+  // Load images separately - only when activity IDs change, not when other data changes
   useEffect(() => {
     const loadImages = async () => {
-      // Evitar cargas múltiples
-      if (isLoadingImages) return;
+      // Prevent multiple simultaneous loads
+      if (loadingRef.current) return;
       
-      // Detectar si es un tour basado en linkBasePath
-      const isTour = linkBasePath === '/tour';
-      
-      // Filtrar solo las actividades que necesitan imágenes
-      const needsImages = activities.filter(
-        activity => !activity.media?.photos || 
-                   activity.media.photos.length === 0 || 
-                   activity.media.photos[0].includes('placeholder')
-      );
-      
-      // Si no hay actividades que necesiten imágenes, usar las actividades tal cual
-      if (needsImages.length === 0) {
-        setActivitiesWithImages(activities);
+      // Check if activity IDs have actually changed
+      if (previousActivityIdsRef.current === activityIdsKey) {
+        // IDs haven't changed, skip loading
         return;
       }
       
-      setIsLoadingImages(true);
+      // Update the ref to track current IDs
+      previousActivityIdsRef.current = activityIdsKey;
       
+      const isTour = linkBasePath === '/tour';
+      if (!isTour) return;
+
+      // Get activity IDs that need images
+      const activityIds = activitiesMemo
+        .filter(activity => {
+          const alreadyLoaded = loadedImageIdsRef.current.has(activity.id);
+          const needsImages = !activity.media?.photos || 
+                            activity.media.photos.length === 0 || 
+                            activity.media.photos[0]?.includes('placeholder');
+          return !alreadyLoaded && needsImages;
+        })
+        .map(a => a.id);
+
+      if (activityIds.length === 0) return;
+
+      loadingRef.current = true;
+      setLoadingImageIds(prev => new Set([...prev, ...activityIds]));
+
       try {
-        if (isTour) {
-          // Cargar imágenes de tours en batch
-          const { tourMediaService } = await import('@/services/tourMediaService');
-          
-          // Crear un mapa de ID -> URLs de imágenes
-          const imageMap = new Map<number, string[]>();
-          
-          // Cargar todas las imágenes en paralelo
-          await Promise.all(
-            needsImages.map(async (activity) => {
-              try {
-                const images = await tourMediaService.getImages(activity.id);
-                if (images.length > 0) {
-                  const imageUrls = images.map(img => 
-                    tourMediaService.getImageFileUrl(activity.id, img.id)
-                  );
-                  imageMap.set(activity.id, imageUrls);
-                }
-              } catch (error) {
-                console.error(`Error loading images for tour ${activity.id}:`, error);
+        const { tourMediaService } = await import('@/services/tourMediaService');
+        
+        // Load images in parallel
+        const imageResults = await Promise.allSettled(
+          activityIds.map(async (activityId) => {
+            try {
+              const images = await tourMediaService.getImages(activityId);
+              if (images.length > 0) {
+                const imageUrls = images.map(img => 
+                  tourMediaService.getImageFileUrl(activityId, img.id)
+                );
+                return { activityId, imageUrls };
               }
-            })
-          );
-          
-          // Actualizar todas las actividades con las imágenes cargadas
-          const updatedActivities = activities.map(activity => {
-            const images = imageMap.get(activity.id);
-            if (images && images.length > 0) {
-              return {
-                ...activity,
-                media: { photos: images },
-                image: images[0],
-              };
+              return { activityId, imageUrls: [] };
+            } catch (error) {
+              console.error(`Error loading images for tour ${activityId}:`, error);
+              return { activityId, imageUrls: [] };
             }
-            return activity;
+          })
+        );
+
+        // Update image map only for successfully loaded images
+        setImageMap(prev => {
+          const newMap = new Map(prev);
+          imageResults.forEach(result => {
+            if (result.status === 'fulfilled' && result.value.imageUrls.length > 0) {
+              newMap.set(result.value.activityId, result.value.imageUrls);
+              loadedImageIdsRef.current.add(result.value.activityId);
+            }
           });
-          
-          setActivitiesWithImages(updatedActivities);
-        } else {
-          // It is a restaurant
-        }
+          return newMap;
+        });
       } catch (error) {
         console.error('Error in image loading process:', error);
-        setActivitiesWithImages(activities);
       } finally {
-        setIsLoadingImages(false);
+        setLoadingImageIds(prev => {
+          const newSet = new Set(prev);
+          activityIds.forEach(id => newSet.delete(id));
+          return newSet;
+        });
+        loadingRef.current = false;
       }
     };
 
     loadImages();
-  }, [activities, linkBasePath]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activityIdsKey, linkBasePath]);
 
   if (activities.length === 0) {
     return (

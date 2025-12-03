@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import { establishmentService, type RestaurantOut, type RestaurantFilters } from '@/services/establishmentService';
+import { reviewService } from '@/services/reviewService';
 import { getErrorMessage } from '@/lib/error-handler';
 import { useAlert } from '@/hooks/use-alert';
 import { buildImageUrl } from '@/lib/api-config';
@@ -32,6 +33,7 @@ export default function RestaurantsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [restaurants, setRestaurants] = useState<RestaurantOut[]>([]);
+  const [reviewSummaries, setReviewSummaries] = useState<Record<number, any>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
@@ -119,11 +121,11 @@ export default function RestaurantsPage() {
       
       console.log('✅ Restaurantes cargados:', restaurantsData.length);
 
-      // Cargar imágenes para cada restaurante
+      // Cargar imágenes y review summaries para cada restaurante
       const restaurantsWithImages = await Promise.all(
         restaurantsData.map(async (restaurant) => {
           try {
-            const images = await establishmentService.getRestaurantImages(restaurant.id);
+            const images = await establishmentService.getRestaurantImages(restaurant.id).catch(() => []);
             return {
               ...restaurant,
               images,
@@ -136,6 +138,25 @@ export default function RestaurantsPage() {
           }
         })
       );
+      
+      // Fetch review summaries for all restaurants in parallel
+      const summaries: Record<number, any> = {};
+      await Promise.allSettled(
+        restaurantsData.map(async (restaurant) => {
+          try {
+            const summary = await reviewService.getRestaurantReviewsSummary(restaurant.id);
+            if (summary) {
+              summaries[restaurant.id] = summary;
+            }
+          } catch (error) {
+            // Ignore errors, will use cached values as fallback
+            console.warn(`Failed to fetch review summary for restaurant ${restaurant.id}:`, error);
+          }
+        })
+      );
+      
+      // Update review summaries state
+      setReviewSummaries(prev => ({ ...prev, ...summaries }));
 
       if (reset) {
         setRestaurants(restaurantsWithImages as any);
@@ -389,13 +410,32 @@ export default function RestaurantsPage() {
   // Convertir restaurantes al formato de actividades para usar los componentes existentes
   const restaurantsAsActivities = useMemo(() => {
     return filteredRestaurants.map((restaurant: any) => {
-      const verifiedCount = restaurant.verified_reviews_count || 0;
-      const unverifiedCount = restaurant.unverified_reviews_count || 0;
+      // Use review summary from /summary endpoint if available, otherwise fallback to cached values
+      const summary = reviewSummaries[restaurant.id];
+      
+      const verifiedCount = summary?.verified_reviews_count ?? restaurant.verified_reviews_count ?? 0;
+      const unverifiedCount = summary?.unverified_reviews_count ?? restaurant.unverified_reviews_count ?? 0;
       const totalCount = verifiedCount + unverifiedCount;
       
-      // NO redondear antes del cálculo, solo al final para display
-      const totalRating = restaurant.total_score || 0;
-      const rawVerifiedScore = restaurant.verified_score || 0;
+      // Calculate total rating from summary if available
+      let totalRating = 0;
+      let rawVerifiedScore = 0;
+      
+      if (summary) {
+        // Use summary data (always fresh from /summary endpoint)
+        const verifiedAvg = summary.verified_average_rating ?? null;
+        const unverifiedAvg = summary.unverified_average_rating ?? null;
+        
+        // Calculate total average from summary
+        if (totalCount > 0) {
+          totalRating = ((verifiedAvg ?? 0) * verifiedCount + (unverifiedAvg ?? 0) * unverifiedCount) / totalCount;
+        }
+        rawVerifiedScore = verifiedAvg ?? 0;
+      } else {
+        // Fallback to cached values if summary not available
+        totalRating = restaurant.total_score || 0;
+        rawVerifiedScore = restaurant.verified_score || 0;
+      }
       
       // Solo mostrar rating verificado si:
       // 1. Tiene verified_score
@@ -432,7 +472,8 @@ export default function RestaurantsPage() {
         type: 'Restaurante',
         description: restaurant.description || 'Restaurante',
         price: 0,
-        rating: parseFloat(totalRating.toFixed(1)),
+        // Priority: verified rating > total rating
+        rating: verifiedRating > 0 ? parseFloat(verifiedRating.toFixed(1)) : parseFloat(totalRating.toFixed(1)),
         reviews: 0,
         verifiedRating,
         unverifiedRating,
@@ -451,7 +492,7 @@ export default function RestaurantsPage() {
         image: restaurant.imageUrl || '/placeholder.svg',
       };
     });
-  }, [filteredRestaurants]);
+  }, [filteredRestaurants, reviewSummaries]);
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-orange-50/30 via-white to-red-50/30 dark:from-gray-950 dark:via-gray-900 dark:to-gray-950">

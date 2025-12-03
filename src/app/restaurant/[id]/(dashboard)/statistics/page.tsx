@@ -95,7 +95,7 @@ export default function RestaurantStatisticsPage() {
         // Fetch all reviews by loading multiple pages if needed
         let allReviewsList: Review[] = [];
         let page = 1;
-        const pageSize = 200;
+        const pageSize = 100; // API maximum
         let hasMore = true;
 
         while (hasMore) {
@@ -144,6 +144,44 @@ export default function RestaurantStatisticsPage() {
     () => filterByDateRange(allReservations, dateRange),
     [allReservations, dateRange]
   );
+
+  // Filter reviews by date range (using created_at field)
+  const filteredReviews = useMemo(() => {
+    if (!dateRange?.from || !dateRange?.to) return allReviews;
+    
+    // Create end of day for 'to' date to include full day
+    const endOfDay = new Date(dateRange.to);
+    endOfDay.setHours(23, 59, 59, 999);
+    
+    return allReviews.filter((review) => {
+      if (!review.created_at) return false;
+      const reviewDate = new Date(review.created_at);
+      return reviewDate >= dateRange.from! && reviewDate <= endOfDay;
+    });
+  }, [allReviews, dateRange]);
+
+  // Calculate average rating from filtered reviews
+  const currentAverageRating = useMemo(() => {
+    if (filteredReviews.length === 0) return null;
+    const sum = filteredReviews.reduce((acc, review) => acc + review.rating, 0);
+    return sum / filteredReviews.length;
+  }, [filteredReviews]);
+
+  // Calculate average rating for verified reviews
+  const verifiedAverageRating = useMemo(() => {
+    const verifiedReviews = filteredReviews.filter(review => review.is_verified);
+    if (verifiedReviews.length === 0) return null;
+    const sum = verifiedReviews.reduce((acc, review) => acc + review.rating, 0);
+    return sum / verifiedReviews.length;
+  }, [filteredReviews]);
+
+  // Calculate average rating for unverified reviews
+  const unverifiedAverageRating = useMemo(() => {
+    const unverifiedReviews = filteredReviews.filter(review => !review.is_verified);
+    if (unverifiedReviews.length === 0) return null;
+    const sum = unverifiedReviews.reduce((acc, review) => acc + review.rating, 0);
+    return sum / unverifiedReviews.length;
+  }, [filteredReviews]);
 
   // Get comparison period data
   const comparisonReservations = useMemo(() => {
@@ -402,9 +440,8 @@ export default function RestaurantStatisticsPage() {
   }, [reservations.length, bookingHeatmap]);
 
   const verifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
-    // Note: Reviews are NOT filtered by date range since they represent all-time satisfaction
-    // Only reservations are filtered by date range
-    const verifiedReviews = allReviews.filter((r) => r.is_verified);
+    // Filter verified reviews from date-filtered reviews
+    const verifiedReviews = filteredReviews.filter((r) => r.is_verified);
     if (verifiedReviews.length === 0) return undefined;
     
     const ratings = [5, 4, 3, 2, 1];
@@ -419,9 +456,17 @@ export default function RestaurantStatisticsPage() {
         trigger: 'axis',
         axisPointer: { type: 'shadow' }
       },
-      grid: { left: 40, right: 20, bottom: 24, top: 20 },
-      xAxis: { type: 'category', data: ratings.map((r) => `${r} ⭐`) },
-      yAxis: { type: 'value', name: 'Reseñas' },
+      grid: { left: 60, right: 30, bottom: 40, top: 40 },
+      xAxis: { 
+        type: 'category', 
+        data: ratings.map((r) => `${r} ⭐`),
+        axisLabel: { fontSize: 12 }
+      },
+      yAxis: { 
+        type: 'value', 
+        name: 'Reseñas',
+        nameTextStyle: { fontSize: 12 }
+      },
       series: [
         {
           type: 'bar',
@@ -435,12 +480,11 @@ export default function RestaurantStatisticsPage() {
       ],
       animationEasing: 'elasticOut',
     };
-  }, [allReviews]);
+  }, [filteredReviews]);
 
   const unverifiedRatingOption = useMemo<EChartsOption | undefined>(() => {
-    // Note: Reviews are NOT filtered by date range since they represent all-time satisfaction
-    // Only reservations are filtered by date range
-    const unverifiedReviews = allReviews.filter((r) => !r.is_verified);
+    // Filter unverified reviews from date-filtered reviews
+    const unverifiedReviews = filteredReviews.filter((r) => !r.is_verified);
     if (unverifiedReviews.length === 0) return undefined;
     
     const ratings = [5, 4, 3, 2, 1];
@@ -455,9 +499,17 @@ export default function RestaurantStatisticsPage() {
         trigger: 'axis',
         axisPointer: { type: 'shadow' }
       },
-      grid: { left: 40, right: 20, bottom: 24, top: 20 },
-      xAxis: { type: 'category', data: ratings.map((r) => `${r} ⭐`) },
-      yAxis: { type: 'value', name: 'Reseñas' },
+      grid: { left: 60, right: 30, bottom: 40, top: 40 },
+      xAxis: { 
+        type: 'category', 
+        data: ratings.map((r) => `${r} ⭐`),
+        axisLabel: { fontSize: 12 }
+      },
+      yAxis: { 
+        type: 'value', 
+        name: 'Reseñas',
+        nameTextStyle: { fontSize: 12 }
+      },
       series: [
         {
           type: 'bar',
@@ -471,7 +523,7 @@ export default function RestaurantStatisticsPage() {
       ],
       animationEasing: 'elasticOut',
     };
-  }, [allReviews]);
+  }, [filteredReviews]);
 
   // Chart: Guest distribution
   const guestDistributionOption: EChartsOption = useMemo(() => {
@@ -498,17 +550,20 @@ export default function RestaurantStatisticsPage() {
         },
       },
       grid: {
-        left: 40,
-        right: 20,
-        bottom: 30,
-        top: 32,
+        left: 60,
+        right: 30,
+        bottom: 60,
+        top: 40,
       },
       xAxis: {
         type: 'category',
         data: sortedGuests.map(String),
         name: 'Número de comensales',
         nameLocation: 'middle',
-        nameGap: 25,
+        nameGap: 35,
+        nameTextStyle: {
+          fontSize: 12,
+        },
       },
       yAxis: {
         type: 'value',
@@ -574,10 +629,10 @@ export default function RestaurantStatisticsPage() {
         },
       },
       grid: {
-        left: 40,
-        right: 20,
-        bottom: 24,
-        top: 32,
+        left: 60,
+        right: 30,
+        bottom: 80,
+        top: 40,
       },
       xAxis: {
         type: 'category',
@@ -585,6 +640,7 @@ export default function RestaurantStatisticsPage() {
         axisLabel: {
           rotate: 45,
           interval: 1,
+          fontSize: 11,
         },
       },
       yAxis: {
@@ -702,25 +758,17 @@ export default function RestaurantStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Rating Promedio"
-                value={reviews?.average_rating ? reviews.average_rating.toFixed(2) : 'N/A'}
-                subtitle={`${reviews?.total_reviews ?? 0} reseñas totales`}
+                title="Rating Promedio Verificadas"
+                value={verifiedAverageRating !== null ? verifiedAverageRating.toFixed(2) : 'N/A'}
+                subtitle={`${filteredReviews.filter(r => r.is_verified).length} reseñas verificadas`}
                 icon={Star}
               />
 
               <MetricCardWithTrend
-                title="Tasa de Cancelación"
-                value={`${cancellationRate.toFixed(1)}%`}
-                subtitle={`${cancelled.length} de ${reservations.length} reservas`}
-                icon={Percent}
-                trend={
-                  dateRange?.from && dateRange?.to && comparisonReservations.length > 0
-                    ? {
-                        value: prevCancellationRate - cancellationRate,
-                        period: 'vs anterior',
-                      }
-                    : undefined
-                }
+                title="Rating Promedio No Verificadas"
+                value={unverifiedAverageRating !== null ? unverifiedAverageRating.toFixed(2) : 'N/A'}
+                subtitle={`${filteredReviews.filter(r => !r.is_verified).length} reseñas no verificadas`}
+                icon={Star}
               />
             </>
           )}
@@ -751,7 +799,7 @@ export default function RestaurantStatisticsPage() {
               />
 
               <MetricCardWithTrend
-                title="Promedio Diario"
+                title="Reservas Promedio Diario"
                 value={(() => {
                   if (reservations.length === 0) return '0';
                   const uniqueDates = new Set(reservations.map((r) => r.reservation_date));
@@ -896,7 +944,7 @@ export default function RestaurantStatisticsPage() {
                 emptyMessage="Todavía no hay reseñas verificadas"
                 height={400}
                 onExportCSV={() => {
-                  const verifiedReviews = allReviews.filter((r) => r.is_verified);
+                  const verifiedReviews = filteredReviews.filter((r) => r.is_verified);
                   const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
                   verifiedReviews.forEach((r) => {
                     distribution[r.rating] = (distribution[r.rating] || 0) + 1;
@@ -916,7 +964,7 @@ export default function RestaurantStatisticsPage() {
                 emptyMessage="Todavía no hay reseñas no verificadas"
                 height={400}
                 onExportCSV={() => {
-                  const unverifiedReviews = allReviews.filter((r) => !r.is_verified);
+                  const unverifiedReviews = filteredReviews.filter((r) => !r.is_verified);
                   const distribution: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
                   unverifiedReviews.forEach((r) => {
                     distribution[r.rating] = (distribution[r.rating] || 0) + 1;

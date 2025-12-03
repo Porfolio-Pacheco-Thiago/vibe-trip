@@ -7,6 +7,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { establishmentService, type RestaurantOut, type EstablishmentImageOut, type EstablishmentVideoOut, type EstablishmentAvailabilityOut } from '@/services/establishmentService';
 import { ownerService, type OwnerOut } from '@/services/ownerService';
+import { reviewService } from '@/services/reviewService';
 import { Button } from '@/components/ui/button';
 import { BackButton } from '@/components/shared';
 import { MapPin, Phone, Mail, Globe, Star, Users, Calendar, Clock, Building2, Facebook, Instagram, Twitter, Video, AlertCircle } from 'lucide-react';
@@ -36,6 +37,8 @@ export default function RestaurantDetailPage() {
   const [socialNetworks, setSocialNetworks] = useState<SocialNetworks>({});
   const [ownerName, setOwnerName] = useState<string>('');
   const [ownerInfo, setOwnerInfo] = useState<OwnerOut | null>(null);
+  const [reviewSummary, setReviewSummary] = useState<any>(null);
+  const [reviewSummaryLoading, setReviewSummaryLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,12 +61,24 @@ export default function RestaurantDetailPage() {
         setLoading(true);
         console.log(`🏪 [RestaurantDetail] Cargando restaurante ID: ${restaurantId}`);
         
-        // 1. Obtener datos del restaurante
+        // 1. Fetch review summary first (priority: verified reviews)
+        setReviewSummaryLoading(true);
+        try {
+          const summary = await reviewService.getRestaurantReviewsSummary(restaurantId);
+          setReviewSummary(summary); // Set to null if summary is null (explicitly handled)
+        } catch (err) {
+          console.warn('⚠️ [RestaurantDetail] No se pudo cargar el resumen de reseñas:', err);
+          setReviewSummary(null); // Explicitly set to null on error
+        } finally {
+          setReviewSummaryLoading(false);
+        }
+        
+        // 2. Obtener datos del restaurante
         const restaurantData = await establishmentService.getRestaurant(restaurantId, '');
         console.log('✅ [RestaurantDetail] Datos del restaurante cargados:', restaurantData);
         setRestaurant(restaurantData);
         
-        // 2. Obtener imágenes
+        // 3. Obtener imágenes
         try {
           const imagesData = await establishmentService.getRestaurantImages(restaurantId);
           console.log(`📸 [RestaurantDetail] Imágenes encontradas: ${imagesData.length}`);
@@ -73,7 +88,7 @@ export default function RestaurantDetailPage() {
           setImages([]);
         }
         
-        // 3. Obtener videos
+        // 4. Obtener videos
         try {
           const videosData = await establishmentService.getRestaurantVideos(restaurantId);
           console.log(`🎥 [RestaurantDetail] Videos encontrados: ${videosData.length}`);
@@ -83,7 +98,7 @@ export default function RestaurantDetailPage() {
           setVideos([]);
         }
         
-        // 4. Obtener horarios de apertura
+        // 5. Obtener horarios de apertura
         try {
           const hoursData = await establishmentService.getOpeningHours(restaurantId, 'restaurant');
           console.log('🕒 [RestaurantDetail] Horarios cargados:', hoursData);
@@ -93,7 +108,7 @@ export default function RestaurantDetailPage() {
           setOpeningHours(null);
         }
         
-        // 5. Procesar redes sociales
+        // 6. Procesar redes sociales
         if (restaurantData.social_networks && Array.isArray(restaurantData.social_networks)) {
           const socials: SocialNetworks = {};
           restaurantData.social_networks.forEach((url: string) => {
@@ -105,7 +120,7 @@ export default function RestaurantDetailPage() {
           setSocialNetworks(socials);
         }
         
-        // 6. Obtener información completa del owner/compañía
+        // 7. Obtener información completa del owner/compañía
         if (restaurantData.owner_id) {
           try {
             const ownerData = await establishmentService.getOwner(restaurantData.owner_id, '');
@@ -187,12 +202,50 @@ export default function RestaurantDetailPage() {
         <div className="absolute bottom-0 left-0 right-0 p-8 text-white">
           <div className="max-w-7xl mx-auto">
             <h1 className="text-4xl md:text-5xl font-bold mb-2">{restaurant.title}</h1>
-            {restaurant.review_score && (
-              <div className="flex items-center gap-2 text-lg">
-                <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
-                <span className="font-semibold">{restaurant.review_score.toFixed(1)}</span>
-              </div>
-            )}
+            {(() => {
+              // Don't show rating until review summary is loaded (to avoid showing stale cached data)
+              if (reviewSummaryLoading) {
+                // Show skeleton while loading
+                return (
+                  <div className="flex items-center gap-2 text-lg animate-pulse">
+                    <Star className="w-5 h-5 fill-yellow-400/50 text-yellow-400/50" />
+                    <div className="h-6 w-12 bg-white/20 rounded"></div>
+                  </div>
+                );
+              }
+              
+              // Priority: verified rating from summary > verified_score from restaurant > total_score from restaurant > review_score
+              let displayRating: number | null = null;
+              let verifiedCount = 0;
+              
+              if (reviewSummary?.verified_average_rating !== null && reviewSummary?.verified_reviews_count > 0) {
+                // Use verified rating from summary (highest priority)
+                displayRating = reviewSummary.verified_average_rating;
+                verifiedCount = reviewSummary.verified_reviews_count;
+              } else if (restaurant.verified_score && restaurant.verified_score > 0) {
+                // Fallback to verified_score from restaurant
+                displayRating = restaurant.verified_score;
+                verifiedCount = restaurant.verified_reviews_count || 0;
+              } else if (restaurant.total_score && restaurant.total_score > 0) {
+                // Fallback to total_score
+                displayRating = restaurant.total_score;
+              } else if (restaurant.review_score && restaurant.review_score > 0) {
+                // Final fallback to review_score (only if summary explicitly returned null/empty)
+                displayRating = restaurant.review_score;
+              }
+              
+              return displayRating ? (
+                <div className="flex items-center gap-2 text-lg">
+                  <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+                  <span className="font-semibold">{displayRating.toFixed(1)}</span>
+                  {verifiedCount > 0 && (
+                    <span className="text-sm text-gray-300 ml-1">
+                      ({verifiedCount} verificadas)
+                    </span>
+                  )}
+                </div>
+              ) : null;
+            })()}
           </div>
         </div>
       </div>

@@ -12,6 +12,7 @@ import { BackButton } from '@/components/shared';
 import { useState, useEffect, useMemo } from 'react';
 import { establishmentService, type ToursAgencyOut } from '@/services/establishmentService';
 import { ownerService, type OwnerOut } from '@/services/ownerService';
+import { reviewService } from '@/services/reviewService';
 import dynamic from 'next/dynamic';
 import ReviewList from '@/components/reviews/review-list';
 import { buildImageUrl } from '@/lib/api-config';
@@ -33,6 +34,8 @@ export default function TourDetails({ tour }: TourDetailsProps) {
   const [loading, setLoading] = useState(true);
   const [isReserving, setIsReserving] = useState(false);
   const [failedVideos, setFailedVideos] = useState<Set<string>>(new Set());
+  const [reviewSummary, setReviewSummary] = useState<any>(null);
+  const [reviewSummaryLoading, setReviewSummaryLoading] = useState(true);
 
   // Determine if current user is the owner of this tour's agency
   const isEstablishmentOwner = useMemo(() => {
@@ -51,6 +54,18 @@ export default function TourDetails({ tour }: TourDetailsProps) {
     const loadData = async () => {
       try {
         setLoading(true);
+        
+        // Fetch review summary first (priority: verified reviews)
+        setReviewSummaryLoading(true);
+        try {
+          const summary = await reviewService.getTourReviewsSummary(tour.id);
+          setReviewSummary(summary); // Set to null if summary is null (explicitly handled)
+        } catch (err) {
+          console.warn('No se pudo cargar el resumen de reseñas:', err);
+          setReviewSummary(null); // Explicitly set to null on error
+        } finally {
+          setReviewSummaryLoading(false);
+        }
         
         // Cargar agencia si existe establishmentId
         if (tour.establishmentId) {
@@ -81,7 +96,7 @@ export default function TourDetails({ tour }: TourDetailsProps) {
     };
 
     loadData();
-  }, [tour.establishmentId]);
+  }, [tour.establishmentId, tour.id]);
 
   const handleReserve = () => {
     setIsReserving(true);
@@ -136,13 +151,51 @@ export default function TourDetails({ tour }: TourDetailsProps) {
             <h1 className="text-4xl md:text-5xl font-black mb-3 drop-shadow-lg">{tour.name}</h1>
             
             <div className="flex items-center gap-4 flex-wrap">
-              {tour.rating && (
-                <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full">
-                  <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
-                  <span className="font-bold text-lg">{tour.rating.toFixed(1)}</span>
-                  <span className="text-sm text-gray-200">/ 5.0</span>
-                </div>
-              )}
+              {(() => {
+                // Don't show rating until review summary is loaded (to avoid showing stale cached data)
+                if (reviewSummaryLoading) {
+                  // Show skeleton while loading
+                  return (
+                    <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full animate-pulse">
+                      <Star className="w-5 h-5 fill-yellow-400/50 text-yellow-400/50" />
+                      <div className="h-5 w-12 bg-white/20 rounded"></div>
+                    </div>
+                  );
+                }
+                
+                // Priority: verified rating from summary > verified rating from tour > total rating from summary > tour.rating
+                let displayRating: number | null = null;
+                let verifiedCount = 0;
+                
+                if (reviewSummary?.verified_average_rating !== null && reviewSummary?.verified_reviews_count > 0) {
+                  // Use verified rating from summary (highest priority)
+                  displayRating = reviewSummary.verified_average_rating;
+                  verifiedCount = reviewSummary.verified_reviews_count;
+                } else if (tour.verifiedRating && tour.verifiedRating > 0) {
+                  // Fallback to verified rating from tour object
+                  displayRating = tour.verifiedRating;
+                  verifiedCount = tour.verifiedReviewsCount || 0;
+                } else if (reviewSummary?.average_rating && reviewSummary.average_rating > 0) {
+                  // Fallback to total average from summary
+                  displayRating = reviewSummary.average_rating;
+                } else if (tour.rating && tour.rating > 0) {
+                  // Final fallback to tour.rating (only if summary explicitly returned null/empty)
+                  displayRating = tour.rating;
+                }
+                
+                return displayRating ? (
+                  <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full">
+                    <Star className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+                    <span className="font-bold text-lg">{displayRating.toFixed(1)}</span>
+                    <span className="text-sm text-gray-200">/ 5.0</span>
+                    {verifiedCount > 0 && (
+                      <span className="text-xs text-gray-300 ml-1">
+                        ({verifiedCount} verificadas)
+                      </span>
+                    )}
+                  </div>
+                ) : null;
+              })()}
               
               {tour.location?.city && (
                 <div className="flex items-center gap-2 bg-white/10 backdrop-blur-sm px-4 py-2 rounded-full">
