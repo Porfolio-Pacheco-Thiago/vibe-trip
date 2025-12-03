@@ -8,7 +8,7 @@ import { useState, useMemo } from 'react';
 import { Dialog, DialogContent, DialogTrigger, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Maximize2, X, MapPin, Star, Building2, UtensilsCrossed } from 'lucide-react';
+import { Maximize2, X, MapPin, Building2, UtensilsCrossed } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { getEstablishmentRoute } from '@/lib/establishment-routes';
 
@@ -189,15 +189,9 @@ export default function CompanyMapView({ establishments, ownerLocation }: Compan
                     {establishment.name}
                   </h3>
                   
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mb-3">
                     <MapPin className="w-3 h-3" />
                     <span>{establishment.city}, {establishment.country}</span>
-                  </div>
-                  
-                  <div className="flex items-center gap-1 text-xs mb-3">
-                    <Star className="w-3 h-3 fill-primary text-primary" />
-                    <span className="font-semibold">{establishment.rating.toFixed(1)}</span>
-                    <span className="text-muted-foreground">({establishment.reviews} reseñas)</span>
                   </div>
                   
                   <Button
