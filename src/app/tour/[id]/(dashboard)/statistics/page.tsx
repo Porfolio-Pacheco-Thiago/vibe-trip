@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import type { EChartsOption } from 'echarts';
-import { Calendar, TrendingUp, Users, Star, Percent, Clock, DollarSign } from 'lucide-react';
+import { Calendar, TrendingUp, Users, Star, Percent, Clock, DollarSign, Gauge } from 'lucide-react';
 import type { DateRange } from 'react-day-picker';
 
 import { RouteGuard } from '@/components/auth/route-guard';
@@ -626,15 +626,6 @@ export default function TourStatisticsPage() {
                 isLoading={loading}
                 emptyMessage="Aún no hay reservas para mostrar"
                 height={400}
-                onExportCSV={() => {
-                  const data = monthlySeries.map((item) => ({
-                    Mes: item.label,
-                    Confirmadas: item.confirmed,
-                    Canceladas: item.cancelled,
-                    Total: item.total,
-                  }));
-                  exportToCSV(data, 'reservas_mensuales');
-                }}
               />
               <ChartCard
                 title="Reservas por Día de la Semana"
@@ -658,16 +649,6 @@ export default function TourStatisticsPage() {
                 isLoading={loading}
                 emptyMessage="Aún no hay datos de ingresos"
                 height={400}
-                onExportCSV={() => {
-                  if (!tour?.price) return;
-                  const data = monthlySeries.map((item) => ({
-                    Mes: item.label,
-                    Reservas: item.confirmed,
-                    Pasajeros: item.confirmed * averageParty,
-                    Ingresos: `$${(item.confirmed * averageParty * (tour.price || 0)).toFixed(2)}`,
-                  }));
-                  exportToCSV(data, 'ingresos_mensuales');
-                }}
               />
               <ChartCard
                 title="Estado de las Reservas"
@@ -676,13 +657,6 @@ export default function TourStatisticsPage() {
                 isLoading={loading}
                 emptyMessage="Aún no hay reservas para mostrar"
                 height={400}
-                onExportCSV={() => {
-                  const data = [
-                    { Estado: 'Confirmadas', Cantidad: confirmed.length },
-                    { Estado: 'Canceladas', Cantidad: cancelled.length },
-                  ];
-                  exportToCSV(data, 'estado_reservas');
-                }}
               />
             </div>
           </div>
@@ -698,7 +672,6 @@ export default function TourStatisticsPage() {
                 isLoading={loading}
                 emptyMessage="Aún no hay reservas que graficar"
                 height={400}
-                onExportCSV={handleExportReservationsCSV}
               />
               <ChartCard
                 title="Distribución de Rating"
@@ -707,14 +680,6 @@ export default function TourStatisticsPage() {
                 isLoading={loading}
                 emptyMessage="Todavía no hay reseñas"
                 height={400}
-                onExportCSV={() => {
-                  if (!reviews?.rating_distribution) return;
-                  const data = [5, 4, 3, 2, 1].map((rating) => ({
-                    Estrellas: rating,
-                    Cantidad: reviews.rating_distribution[rating] || 0,
-                  }));
-                  exportToCSV(data, 'distribucion_rating');
-                }}
               />
             </div>
           </div>

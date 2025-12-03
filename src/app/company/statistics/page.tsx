@@ -431,6 +431,8 @@ export default function CompanyStatisticsPage() {
     }
 
     const updateRatings = async () => {
+      if (!dateRange.from || !dateRange.to) return;
+      
       const fromDateStr = toISODateString(dateRange.from);
       const toDateStr = toISODateString(dateRange.to);
 
