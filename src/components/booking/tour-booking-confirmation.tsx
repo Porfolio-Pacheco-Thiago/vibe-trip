@@ -68,7 +68,7 @@ export default function TourBookingConfirmation({
     { points: 0, discount: 0, label: 'Sin descuento' },
     { points: 1500, discount: 10, label: '10% de descuento (1,500 pts)' },
     { points: 2500, discount: 20, label: '20% de descuento (2,500 pts)' },
-    { points: 5000, discount: 30, label: '30% de descuento (5,000 pts)' }
+    { points: 3750, discount: 30, label: '30% de descuento (3,750 pts)' }
   ];
 
   const [form, setForm] = useState<BookingForm>({
@@ -308,10 +308,10 @@ export default function TourBookingConfirmation({
                             onClick={() => isAvailable && setSelectedDiscount(tier)}
                             disabled={!isAvailable}
                             className={`w-full p-4 rounded-lg border-2 text-left transition-all ${isSelected
-                                ? 'border-primary bg-primary/10'
-                                : isAvailable
-                                  ? 'border-gray-200 hover:border-primary/50 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800'
-                                  : 'border-gray-200 bg-gray-50 opacity-50 cursor-not-allowed dark:border-gray-800 dark:bg-gray-900'
+                              ? 'border-primary bg-primary/10'
+                              : isAvailable
+                                ? 'border-gray-200 hover:border-primary/50 hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800'
+                                : 'border-gray-200 bg-gray-50 opacity-50 cursor-not-allowed dark:border-gray-800 dark:bg-gray-900'
                               }`}
                           >
                             <div className="flex items-center justify-between">
