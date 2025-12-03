@@ -197,13 +197,20 @@ export default function CompanyStatisticsPage() {
 
           tourReviewSummaries.forEach(summary => {
             if (summary) {
-              if (summary.verified_average_rating && summary.verified_reviews_count > 0) {
-                totalVerifiedRatingSum += summary.verified_average_rating * summary.verified_reviews_count;
-                totalVerifiedCount += summary.verified_reviews_count;
+              // Handle verified reviews
+              const verifiedCount = summary.verified_reviews_count || 0;
+              const verifiedRating = summary.verified_average_rating;
+              if (verifiedRating !== null && verifiedRating !== undefined && verifiedCount > 0) {
+                totalVerifiedRatingSum += verifiedRating * verifiedCount;
+                totalVerifiedCount += verifiedCount;
               }
-              if (summary.unverified_average_rating && summary.unverified_reviews_count > 0) {
-                totalUnverifiedRatingSum += summary.unverified_average_rating * summary.unverified_reviews_count;
-                totalUnverifiedCount += summary.unverified_reviews_count;
+              
+              // Handle unverified reviews
+              const unverifiedCount = summary.unverified_reviews_count || 0;
+              const unverifiedRating = summary.unverified_average_rating;
+              if (unverifiedRating !== null && unverifiedRating !== undefined && unverifiedCount > 0) {
+                totalUnverifiedRatingSum += unverifiedRating * unverifiedCount;
+                totalUnverifiedCount += unverifiedCount;
               }
             }
           });
@@ -212,6 +219,16 @@ export default function CompanyStatisticsPage() {
           const unverifiedAvg = totalUnverifiedCount > 0 ? totalUnverifiedRatingSum / totalUnverifiedCount : 0;
           const totalReviews = totalVerifiedCount + totalUnverifiedCount;
           const overallAvg = totalReviews > 0 ? (totalVerifiedRatingSum + totalUnverifiedRatingSum) / totalReviews : 0;
+
+          console.log(`Agency ${agency.title} (ID: ${agency.id}):`, {
+            tours: toursData.length,
+            totalReviews,
+            verifiedAvg,
+            unverifiedAvg,
+            overallAvg,
+            verifiedCount: totalVerifiedCount,
+            unverifiedCount: totalUnverifiedCount,
+          });
 
           return {
             id: agency.id,
@@ -1350,10 +1367,9 @@ export default function CompanyStatisticsPage() {
       legend: {
         data: allEstablishmentsData.map(e => e.name),
         type: 'scroll',
-        orient: 'vertical',
-        right: 10,
-        top: 20,
-        bottom: 20,
+        orient: 'horizontal',
+        bottom: 5,
+        left: 'center',
         textStyle: { fontSize: 11 },
       },
       radar: {
@@ -1364,8 +1380,8 @@ export default function CompanyStatisticsPage() {
           { name: 'Reseñas', max: 100 },
           { name: 'Retención\\n(%)', max: 100 },
         ],
-        radius: '60%',
-        center: ['40%', '50%'],
+        radius: '55%',
+        center: ['50%', '45%'],
         splitNumber: 4,
         axisName: {
           color: '#666',
