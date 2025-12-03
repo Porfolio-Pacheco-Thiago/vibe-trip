@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { Edit2 } from 'lucide-react';
+import { memo } from 'react';
 
 interface ActivityCardGridProps {
   activity: {
@@ -27,24 +28,29 @@ interface ActivityCardGridProps {
 /**
  * Grid view activity card component
  * Used in the main activities list grid layout
+ * Memoized to prevent unnecessary re-renders when only images change
  */
-export default function ActivityCardGrid({
+function ActivityCardGrid({
   activity,
   images,
   showEditButton = false,
   showDetailsButton = true,
   linkBasePath = '/activity',
 }: ActivityCardGridProps) {
+  const mainImage = images[0] || '/placeholder.svg';
+  
   return (
     <div className="group flex flex-col rounded-xl border border-border bg-card p-5 shadow-md transition-shadow hover:shadow-lg min-h-[340px]">
       
       <div className="relative w-full h-56 mb-4 overflow-hidden rounded-xl">
         <Image
-          src={images[0] || '/placeholder.svg'}
+          key={mainImage}
+          src={mainImage}
           alt={activity.name}
           fill
           className="object-cover"
           sizes="(max-width: 768px) 100vw, 384px"
+          loading="lazy"
         />
       </div>
 
@@ -139,3 +145,20 @@ export default function ActivityCardGrid({
     </div>
   );
 }
+
+// Memoize to prevent re-renders when only images change
+export default memo(ActivityCardGrid, (prevProps, nextProps) => {
+  // Only re-render if essential data changes, not just images
+  return (
+    prevProps.activity.id === nextProps.activity.id &&
+    prevProps.activity.name === nextProps.activity.name &&
+    prevProps.activity.rating === nextProps.activity.rating &&
+    prevProps.activity.price === nextProps.activity.price &&
+    prevProps.activity.location.city === nextProps.activity.location.city &&
+    prevProps.activity.verifiedRating === nextProps.activity.verifiedRating &&
+    prevProps.activity.unverifiedRating === nextProps.activity.unverifiedRating &&
+    prevProps.activity.verifiedReviewsCount === nextProps.activity.verifiedReviewsCount &&
+    prevProps.activity.unverifiedReviewsCount === nextProps.activity.unverifiedReviewsCount &&
+    prevProps.images[0] === nextProps.images[0] // Only check first image
+  );
+});
