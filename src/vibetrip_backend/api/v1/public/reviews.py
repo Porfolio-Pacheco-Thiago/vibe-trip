@@ -677,6 +677,7 @@ async def list_restaurant_reviews(
     min_rating: Optional[int] = Query(None, ge=1, le=5, description="Filter by minimum rating"),
     verified_only: Optional[bool] = Query(None, description="Filter verified reviews only"),
     from_date: Optional[datetime] = Query(None, description="Filter reviews created on or after this date (ISO 8601 format)"),
+    to_date: Optional[datetime] = Query(None, description="Filter reviews created on or before this date (ISO 8601 format). If from_date==to_date, returns reviews from that specific date"),
 ):
     """
     Get reviews for a restaurant with pagination, sorting, and filtering.
@@ -688,6 +689,7 @@ async def list_restaurant_reviews(
     - **min_rating**: Filter by minimum rating (1-5)
     - **verified_only**: Show only verified reviews (linked to reservations)
     - **from_date**: Filter reviews created on or after this date (ISO 8601 format)
+    - **to_date**: Filter reviews created on or before this date (ISO 8601 format). If from_date==to_date, returns reviews from that specific date
     """
     # Check if restaurant exists
     result = await db.execute(
@@ -715,12 +717,37 @@ async def list_restaurant_reviews(
     if min_rating is not None:
         query = query.where(Review.rating >= min_rating)
 
-    if from_date is not None:
-        # Ensure timezone-aware datetime for comparison
-        filter_date = from_date
-        if filter_date.tzinfo is None:
-            filter_date = filter_date.replace(tzinfo=timezone.utc)
-        query = query.where(Review.created_at >= filter_date)
+    # Apply date range filter
+    if from_date is not None or to_date is not None:
+        # Check if from_date and to_date are the same date (for single-day filtering)
+        same_date = (from_date is not None and to_date is not None and 
+                    from_date.date() == to_date.date())
+        
+        if same_date:
+            # For same date, filter for the entire day (start of day to end of day)
+            filter_from_date = from_date
+            if filter_from_date.tzinfo is None:
+                filter_from_date = filter_from_date.replace(tzinfo=timezone.utc)
+            filter_to_date = to_date
+            if filter_to_date.tzinfo is None:
+                filter_to_date = filter_to_date.replace(tzinfo=timezone.utc)
+            
+            start_of_day = filter_from_date.replace(hour=0, minute=0, second=0, microsecond=0)
+            end_of_day = filter_to_date.replace(hour=23, minute=59, second=59, microsecond=999999)
+            query = query.where(Review.created_at >= start_of_day, Review.created_at <= end_of_day)
+        else:
+            # For date range, apply from_date and to_date separately
+            if from_date is not None:
+                filter_from_date = from_date
+                if filter_from_date.tzinfo is None:
+                    filter_from_date = filter_from_date.replace(tzinfo=timezone.utc)
+                query = query.where(Review.created_at >= filter_from_date)
+            
+            if to_date is not None:
+                filter_to_date = to_date
+                if filter_to_date.tzinfo is None:
+                    filter_to_date = filter_to_date.replace(tzinfo=timezone.utc)
+                query = query.where(Review.created_at <= filter_to_date)
 
     if verified_only:
         # Filter for verified reviews (where reservation date has passed AND owner confirmed)
@@ -837,6 +864,7 @@ async def list_tour_reviews(
     min_rating: Optional[int] = Query(None, ge=1, le=5, description="Filter by minimum rating"),
     verified_only: Optional[bool] = Query(None, description="Filter verified reviews only"),
     from_date: Optional[datetime] = Query(None, description="Filter reviews created on or after this date (ISO 8601 format)"),
+    to_date: Optional[datetime] = Query(None, description="Filter reviews created on or before this date (ISO 8601 format). If from_date==to_date, returns reviews from that specific date"),
 ):
     """
     Get reviews for a tour with pagination, sorting, and filtering.
@@ -848,6 +876,7 @@ async def list_tour_reviews(
     - **min_rating**: Filter by minimum rating (1-5)
     - **verified_only**: Show only verified reviews (linked to reservations)
     - **from_date**: Filter reviews created on or after this date (ISO 8601 format)
+    - **to_date**: Filter reviews created on or before this date (ISO 8601 format). If from_date==to_date, returns reviews from that specific date
     """
     # Check if tour exists
     result = await db.execute(select(Tour).where(Tour.id == tour_id))
@@ -873,12 +902,37 @@ async def list_tour_reviews(
     if min_rating is not None:
         query = query.where(Review.rating >= min_rating)
 
-    if from_date is not None:
-        # Ensure timezone-aware datetime for comparison
-        filter_date = from_date
-        if filter_date.tzinfo is None:
-            filter_date = filter_date.replace(tzinfo=timezone.utc)
-        query = query.where(Review.created_at >= filter_date)
+    # Apply date range filter
+    if from_date is not None or to_date is not None:
+        # Check if from_date and to_date are the same date (for single-day filtering)
+        same_date = (from_date is not None and to_date is not None and 
+                    from_date.date() == to_date.date())
+        
+        if same_date:
+            # For same date, filter for the entire day (start of day to end of day)
+            filter_from_date = from_date
+            if filter_from_date.tzinfo is None:
+                filter_from_date = filter_from_date.replace(tzinfo=timezone.utc)
+            filter_to_date = to_date
+            if filter_to_date.tzinfo is None:
+                filter_to_date = filter_to_date.replace(tzinfo=timezone.utc)
+            
+            start_of_day = filter_from_date.replace(hour=0, minute=0, second=0, microsecond=0)
+            end_of_day = filter_to_date.replace(hour=23, minute=59, second=59, microsecond=999999)
+            query = query.where(Review.created_at >= start_of_day, Review.created_at <= end_of_day)
+        else:
+            # For date range, apply from_date and to_date separately
+            if from_date is not None:
+                filter_from_date = from_date
+                if filter_from_date.tzinfo is None:
+                    filter_from_date = filter_from_date.replace(tzinfo=timezone.utc)
+                query = query.where(Review.created_at >= filter_from_date)
+            
+            if to_date is not None:
+                filter_to_date = to_date
+                if filter_to_date.tzinfo is None:
+                    filter_to_date = filter_to_date.replace(tzinfo=timezone.utc)
+                query = query.where(Review.created_at <= filter_to_date)
 
     if verified_only:
         # Filter for verified reviews (where reservation date has passed AND owner confirmed)
