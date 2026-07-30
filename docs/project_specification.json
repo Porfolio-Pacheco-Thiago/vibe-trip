@@ -1,0 +1,878 @@
+{
+  "project_metadata": {
+    "name": "VibeTrip Backend",
+    "description": "Backend system for a tourism and local activities platform",
+    "version": "1.0.0",
+    "created_date": "2024",
+    "document_type": "unified_project_specification",
+    "source_files": ["Estimation.md", "product_backlog.md"]
+  },
+  "project_overview": {
+    "total_user_stories": 44,
+    "total_story_points": 95,
+    "priority_breakdown": {
+      "must_have": 32,
+      "should_have": 10,
+      "could_have": 2
+    },
+    "categories": [
+      "Authentication and Account Management",
+      "Search and Exploration", 
+      "Reservations and Payments",
+      "Reviews and Ratings",
+      "Establishment Profile Management",
+      "Reservation Management (Owners)",
+      "Review Management (Owners)",
+      "Statistics and Positioning"
+    ]
+  },
+  "user_stories": [
+    {
+      "id": "US-1",
+      "title": "Crear cuenta con email y contraseña",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Authentication and Account Management",
+      "user_persona": "turista/local",
+      "user_goal": "registrar una cuenta con mi correo y una contraseña",
+      "business_value": "poder acceder a la plataforma",
+      "acceptance_criteria": [
+        "El sistema debe permitir un nuevo registro con un correo electrónico y una contraseña como campos mínimos",
+        "El registro se realiza en formato formulario y debe permitir los campos opcionales: nombre y apellido",
+        "La contraseña debe cumplir los requisitos mínimos de seguridad establecidos: al menos 8 caracteres, al menos un carácter especial, al menos un número",
+        "Si el correo ya existe, se debe mostrar un mensaje de error",
+        "Si la contraseña no cumple los requisitos, se debe mostrar un mensaje de error",
+        "Si el registro es exitoso, la cuenta queda creada y asociada al correo ingresado",
+        "Tras un registro exitoso, se debe notificar al usuario que la cuenta fue creada"
+      ],
+      "technical_notes": "Requires user registration endpoint, password validation, email uniqueness check"
+    },
+    {
+      "id": "US-2", 
+      "title": "Iniciar sesión con email y contraseña",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Authentication and Account Management",
+      "user_persona": "usuario registrado",
+      "user_goal": "ingresar con mis credenciales",
+      "business_value": "continuar usando mi cuenta",
+      "acceptance_criteria": [
+        "Se debe permitir ingresar con correo electrónico y contraseña",
+        "El sistema debe validar que las credenciales coinciden con una cuenta registrada",
+        "Si las credenciales son correctas, el acceso a la cuenta debe quedar habilitado",
+        "Si el correo no existe, se debe mostrar un mensaje de error",
+        "Si la contraseña es incorrecta, se debe mostrar un mensaje de error",
+        "Tras un inicio de sesión exitoso, el usuario debe quedar identificado en la sesión activa"
+      ],
+      "technical_notes": "Requires login endpoint, credential validation, session management"
+    },
+    {
+      "id": "US-3",
+      "title": "Mantener sesión iniciada", 
+      "priority": "Should have",
+      "story_points": 2,
+      "category": "Authentication and Account Management",
+      "user_persona": "usuario",
+      "user_goal": "mantener mi sesión abierta",
+      "business_value": "no tener que ingresar mis datos cada vez",
+      "acceptance_criteria": [
+        "El usuario debe poder seleccionar la opción de mantener la sesión iniciada",
+        "Si la opción está activada, el usuario no debe volver a ingresar credenciales al reabrir la aplicación",
+        "La sesión debe mantenerse abierta incluso si la aplicación se cierra y vuelve a abrir",
+        "La sesión guardada debe expirar después de un tiempo de inactividad prolongado definido"
+      ],
+      "technical_notes": "Requires persistent session storage, token refresh mechanism"
+    },
+    {
+      "id": "US-4",
+      "title": "Cerrar sesión en dispositivo actual",
+      "priority": "Must have", 
+      "story_points": 1,
+      "category": "Authentication and Account Management",
+      "user_persona": "usuario",
+      "user_goal": "cerrar mi sesión en el dispositivo actual",
+      "business_value": "asegurar mi privacidad",
+      "acceptance_criteria": [
+        "El usuario debe tener disponible una opción clara para cerrar sesión",
+        "Al seleccionar la opción, la sesión activa debe finalizarse en el dispositivo actual",
+        "Tras cerrar sesión, no debe quedar acceso a datos de la cuenta sin volver a ingresar credenciales",
+        "El sistema debe redirigir al usuario a la pantalla de inicio de sesión o bienvenida",
+        "El cierre de sesión debe aplicarse únicamente al dispositivo actual, sin afectar a otros dispositivos conectados"
+      ],
+      "technical_notes": "Requires logout endpoint, session invalidation"
+    },
+    {
+      "id": "US-5",
+      "title": "Buscar actividades por nombre",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "buscar actividades escribiendo su nombre",
+      "business_value": "encontrar fácilmente opciones que me interesen",
+      "acceptance_criteria": [
+        "El usuario debe disponer de un campo de búsqueda para ingresar texto",
+        "El sistema debe aceptar búsquedas parciales, no sólo coincidencias exactas",
+        "Al confirmar la búsqueda, deben mostrarse actividades que contengan el texto ingresado en su nombre",
+        "Si no hay actividades coincidentes, debe mostrarse un mensaje claro indicando que no se encontraron resultados",
+        "Los resultados deben actualizarse de acuerdo al texto ingresado por el usuario"
+      ],
+      "technical_notes": "Requires search endpoint with text matching, partial search support"
+    },
+    {
+      "id": "US-6",
+      "title": "Filtrar actividades por ubicación",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Search and Exploration", 
+      "user_persona": "turista/local",
+      "user_goal": "filtrar actividades según su ubicación",
+      "business_value": "encontrar fácilmente opciones de un lugar específico",
+      "acceptance_criteria": [
+        "El usuario debe disponer de una opción para seleccionar ubicación a partir de varias listas dropdown. Cada una con distinto nivel de precisión. Ejemplo: país, ciudad, localidad/barrio",
+        "El filtro debe poder combinarse con el resto de criterios de búsqueda aplicados",
+        "Al aplicar el filtro, deben mostrarse únicamente actividades correspondientes a la ubicación seleccionada",
+        "El usuario debe poder quitar el filtro y volver a ver las actividades sin discriminación por ubicación",
+        "Si no existen actividades en la ubicación seleccionada, debe mostrarse un mensaje claro sin resultados"
+      ],
+      "technical_notes": "Requires location-based filtering, hierarchical location data structure"
+    },
+    {
+      "id": "US-7",
+      "title": "Filtrar actividades por tipo",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local", 
+      "user_goal": "filtrar actividades según el tipo (ej. restaurante, tour, hotel)",
+      "business_value": "enfocarme en lo que busco",
+      "acceptance_criteria": [
+        "El usuario debe contar con una opción para elegir uno o varios tipos de actividades (ej. restaurante, tour, hotel)",
+        "El filtro debe poder combinarse con el resto de criterios de búsqueda aplicados",
+        "Al aplicar el filtro, deben mostrarse únicamente actividades del tipo seleccionado",
+        "El usuario debe poder quitar el filtro en cualquier momento y recuperar la lista completa de actividades",
+        "Si no existen actividades del tipo elegido, debe mostrarse un mensaje claro indicando que no hay resultados"
+      ],
+      "technical_notes": "Requires activity type categorization, multi-select filtering"
+    },
+    {
+      "id": "US-8",
+      "title": "Ver actividades más populares (trending)",
+      "priority": "Must have",
+      "story_points": 3,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "ver las actividades mejor valoradas por mayor cantidad de gente recientemente",
+      "business_value": "descubrir las opciones más populares",
+      "acceptance_criteria": [
+        "Las actividades con mayor relación cantidad de votos/calificación promedio recientes deben aparecer en la parte superior de la lista general de actividades",
+        "La popularidad debe considerar tanto la cantidad de reseñas como la valoración promedio reciente",
+        "Los trending se actualizan diariamente"
+      ],
+      "technical_notes": "Requires popularity algorithm, daily trending calculation, rating aggregation"
+    },
+    {
+      "id": "US-9",
+      "title": "Filtrar actividades por calificación",
+      "priority": "Should have",
+      "story_points": 2,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "filtrar actividades según su rango de calificación",
+      "business_value": "conocer la opinión general de las distintas opciones",
+      "acceptance_criteria": [
+        "El usuario debe disponer de un control para seleccionar un rango de calificación (ej. de 1 a 5 estrellas)",
+        "El filtro debe poder combinarse con el resto de criterios de búsqueda aplicados",
+        "Al aplicar el filtro, deben mostrarse únicamente actividades dentro del rango elegido",
+        "El usuario debe poder quitar el filtro y volver a ver las actividades sin discriminación por ubicación",
+        "Si no existen actividades dentro del rango seleccionado, debe mostrarse un mensaje claro sin resultados"
+      ],
+      "technical_notes": "Requires rating range filtering, average rating calculation"
+    },
+    {
+      "id": "US-10",
+      "title": "Filtrar actividades por rango de precio",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "filtrar actividades por precio",
+      "business_value": "ajustarme a mi presupuesto",
+      "acceptance_criteria": [
+        "El usuario debe contar con un control para seleccionar un rango de precios (mínimo y máximo)",
+        "El filtro debe poder combinarse con el resto de criterios de búsqueda aplicados",
+        "Al aplicar el filtro, deben mostrarse únicamente actividades dentro del rango seleccionado",
+        "El usuario debe poder quitar el filtro y volver a ver las actividades sin discriminación por ubicación",
+        "Si no existen actividades dentro del rango de precio seleccionado, debe mostrarse un mensaje claro sin resultados"
+      ],
+      "technical_notes": "Requires price range filtering, price comparison logic"
+    },
+    {
+      "id": "US-11",
+      "title": "Seleccionar fecha de actividad",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Reservations and Payments",
+      "user_persona": "turista/local",
+      "user_goal": "elegir la fecha de una actividad",
+      "business_value": "reservar en el momento que me convenga",
+      "acceptance_criteria": [
+        "El usuario ha seleccionado una actividad específica",
+        "El usuario debe visualizar las fechas disponibles para la actividad seleccionada",
+        "Solo deben mostrarse fechas que tengan cupo disponible",
+        "El usuario debe poder seleccionar una fecha concreta de las opciones ofrecidas",
+        "La fecha elegida debe quedar registrada como parte de la reserva",
+        "Si no hay fechas disponibles, debe mostrarse un mensaje claro indicando que no es posible reservar"
+      ],
+      "technical_notes": "Requires availability checking, date selection interface, booking calendar"
+    },
+    {
+      "id": "US-12",
+      "title": "Indicar cantidad de asistentes",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Reservations and Payments",
+      "user_persona": "usuario",
+      "user_goal": "indicar cuántas personas asistirán a la actividad",
+      "business_value": "que se reserven los cupos correctos",
+      "acceptance_criteria": [
+        "El usuario debe disponer de un campo o selector para indicar la cantidad de asistentes",
+        "El número de asistentes no puede ser menor que uno",
+        "El número de asistentes no puede superar el cupo máximo disponible para la actividad",
+        "La cantidad indicada debe quedar registrada como parte de la reserva",
+        "Si el usuario ingresa un número fuera de los límites permitidos, debe mostrarse un mensaje de error"
+      ],
+      "technical_notes": "Requires capacity validation, attendee count tracking"
+    },
+    {
+      "id": "US-13",
+      "title": "Ingresar datos de pago",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Reservations and Payments",
+      "user_persona": "turista/local",
+      "user_goal": "ingresar mis datos de pago",
+      "business_value": "completar la reserva de la actividad",
+      "acceptance_criteria": [
+        "El usuario debe disponer de un formulario para ingresar datos de pago",
+        "Los datos de pago ingresados deben ser validados antes de confirmar la reserva",
+        "Si los datos son válidos, la información debe registrarse junto con la reserva",
+        "Si los datos son inválidos o incompletos, debe mostrarse un mensaje de error claro",
+        "Los datos de pago no deben quedar visibles ni accesibles después de finalizar la operación"
+      ],
+      "technical_notes": "Requires payment form validation, secure payment data handling, PCI compliance"
+    },
+    {
+      "id": "US-14",
+      "title": "Confirmar reserva",
+      "priority": "Must have",
+      "story_points": 3,
+      "category": "Reservations and Payments",
+      "user_persona": "turista/local",
+      "user_goal": "confirmar mi reserva mediante el pago",
+      "business_value": "asegurar mi asistencia a la actividad elegida",
+      "acceptance_criteria": [
+        "El usuario debe poder revisar los datos de la reserva antes de confirmar (actividad, fecha, asistentes, precio total)",
+        "La confirmación de la reserva debe requerir un método de pago válido",
+        "Si el pago se procesa correctamente, la reserva debe quedar confirmada",
+        "El usuario debe recibir una notificación clara de que la reserva fue confirmada",
+        "Si el pago no se procesa, la reserva no debe quedar registrada como confirmada",
+        "En caso de error de pago, debe mostrarse un mensaje explicando que la operación no fue completada"
+      ],
+      "technical_notes": "Requires payment processing integration, booking confirmation system, error handling"
+    },
+    {
+      "id": "US-15",
+      "title": "Cancelar reserva (usuario)",
+      "priority": "Should have",
+      "story_points": 3,
+      "category": "Reservations and Payments",
+      "user_persona": "turista/local",
+      "user_goal": "cancelar una reserva",
+      "business_value": "ajustar mis planes si no puedo asistir",
+      "acceptance_criteria": [
+        "El usuario debe poder acceder al listado de sus reservas activas",
+        "Cada reserva activa debe tener disponible la opción de cancelación",
+        "Al cancelar, la reserva debe quedar marcada como anulada",
+        "El usuario debe recibir una confirmación clara de que la cancelación se realizó con éxito",
+        "Una reserva cancelada no debe aparecer más como activa ni estar disponible para uso",
+        "Si la política de la actividad no permite cancelaciones, debe mostrarse un mensaje claro explicándolo"
+      ],
+      "technical_notes": "Requires cancellation policy management, booking status updates"
+    },
+    {
+      "id": "US-16",
+      "title": "Descuento por gamificación",
+      "priority": "Must have",
+      "story_points": 3,
+      "category": "Reservations and Payments",
+      "user_persona": "turista/local",
+      "user_goal": "usar mis puntos de gamificación",
+      "business_value": "tener un descuento en una reserva específica",
+      "acceptance_criteria": [
+        "Antes de confirmar la reserva, el usuario debe tener la opción de aplicar un descuento a la reserva",
+        "El usuario debe tener puntos de gamificación suficientes para acceder al descuento elegido",
+        "Se deberá descontar los puntos de gamificación tras la reserva",
+        "El usuario debe poder visualizar el precio final de la reserva con el descuento aplicado",
+        "El usuario debe poder seleccionar entre diferentes niveles de descuento (por ejemplo: 10%, 20%) siempre que tenga suficientes puntos",
+        "El descuento aplicado y la cantidad de puntos gastados deben quedar registrados en el perfil del usuario"
+      ],
+      "technical_notes": "Requires gamification point system, discount calculation, point redemption tracking"
+    },
+    {
+      "id": "US-17",
+      "title": "Seleccionar medio de pago",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Reservations and Payments",
+      "user_persona": "turista/local",
+      "user_goal": "seleccionar mi medio de pago preferido",
+      "business_value": "completar la reserva de la actividad",
+      "acceptance_criteria": [
+        "El sistema debe mostrar un listado de medios de pago disponibles (ej. tarjeta, billetera virtual, transferencia)",
+        "El usuario debe poder elegir un único medio de pago por reserva",
+        "El medio de pago seleccionado debe guardarse junto con la reserva",
+        "Si el medio de pago no está disponible, debe mostrarse un mensaje de error o indisponibilidad"
+      ],
+      "technical_notes": "Requires payment method selection, multiple payment gateway integration"
+    },
+    {
+      "id": "US-18",
+      "title": "Recibir notificaciones de reserva",
+      "priority": "Should have",
+      "story_points": 3,
+      "category": "Reservations and Payments",
+      "user_persona": "turista/local",
+      "user_goal": "recibir notificaciones de mis reservas por correo electrónico y en la campanita de la aplicación",
+      "business_value": "mantenerme informado",
+      "acceptance_criteria": [
+        "Existe una campanita de notificaciones con la lista de notificaciones que tiene el usuario",
+        "El usuario debe recibir un mail de confirmación al generar una reserva",
+        "El usuario debe recibir una notificación en la campanita de la aplicación cuando se confirme una reserva",
+        "El sistema debe enviar notificaciones de cambios o cancelaciones de reservas en ambos canales",
+        "Las notificaciones deben llegar únicamente al usuario que realizó la reserva"
+      ],
+      "technical_notes": "Requires notification system, email service, in-app notifications"
+    },
+    {
+      "id": "US-19",
+      "title": "Calificar actividad",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Reviews and Ratings",
+      "user_persona": "turista/local",
+      "user_goal": "asignar una calificación a una actividad a la que asistí",
+      "business_value": "reflejar mi experiencia",
+      "acceptance_criteria": [
+        "El usuario debe disponer de un control para seleccionar la calificación (ej. escala de 1 a 5)",
+        "La calificación seleccionada debe registrarse asociada a la actividad y al usuario",
+        "Si el usuario hace una reseña de una actividad cuya reserva fue hecha a través de la plataforma, se debe aplicar una gamificación (descuento para reserva futura)",
+        "El usuario debe recibir confirmación de que su calificación fue registrada correctamente",
+        "El usuario no debe poder calificar dos veces al mismo lugar"
+      ],
+      "technical_notes": "Requires rating system, duplicate rating prevention, gamification integration"
+    },
+    {
+      "id": "US-20",
+      "title": "Escribir reseña en texto",
+      "priority": "Must have",
+      "story_points": 1,
+      "category": "Reviews and Ratings",
+      "user_persona": "turista/local",
+      "user_goal": "escribir una opinión en texto sobre una actividad",
+      "business_value": "compartir mi experiencia con otros",
+      "acceptance_criteria": [
+        "El usuario debe disponer de un campo de texto para redactar su opinión",
+        "El texto debe quedar registrado en la reseña",
+        "El texto de la reseña debe tener al menos 50 caracteres",
+        "El texto de la reseña debe tener un máximo de 20000 caracteres"
+      ],
+      "technical_notes": "Requires text review system, character limit validation"
+    },
+    {
+      "id": "US-21",
+      "title": "Titular reseña",
+      "priority": "Should have",
+      "story_points": 1,
+      "category": "Reviews and Ratings",
+      "user_persona": "turista/local",
+      "user_goal": "agregar un título a mi reseña",
+      "business_value": "resumir mi experiencia",
+      "acceptance_criteria": [
+        "El usuario debe disponer de un campo específico para escribir el título de la reseña",
+        "El título debe quedar registrado en la reseña",
+        "El título no debe admitirse vacío",
+        "El título debe mostrarse visible al consultar la reseña publicada",
+        "El título debe tener un máximo de 150 caracteres"
+      ],
+      "technical_notes": "Requires review title system, character limit validation"
+    },
+    {
+      "id": "US-22",
+      "title": "Adjuntar fotos en reseña",
+      "priority": "Should have",
+      "story_points": 2,
+      "category": "Reviews and Ratings",
+      "user_persona": "turista/local",
+      "user_goal": "adjuntar fotos a mi reseña",
+      "business_value": "mostrar mi experiencia visualmente",
+      "acceptance_criteria": [
+        "El usuario debe disponer de una opción para seleccionar y cargar fotos desde su dispositivo",
+        "La reseña debe poder publicarse con una o varias fotos opcionales",
+        "Si la carga de fotos falla, debe mostrarse un mensaje de error claro sin impedir publicar el texto de la reseña",
+        "Las fotos adjuntas deben visualizarse junto al texto y título de la reseña publicada",
+        "El sistema debe limitar la cantidad y el tamaño máximo permitido de fotos adjuntas"
+      ],
+      "technical_notes": "Requires image upload system, file size validation, image storage"
+    },
+    {
+      "id": "US-23",
+      "title": "Subir reseña",
+      "priority": "Must have",
+      "story_points": 3,
+      "category": "Reviews and Ratings",
+      "user_persona": "turista/local",
+      "user_goal": "subir mi reseña a la plataforma",
+      "business_value": "compartir mi opinión con el resto de usuarios",
+      "acceptance_criteria": [
+        "Si alguno de los campos obligatorios está vacío, no se debe subir la reseña y se debe mostrar un mensaje de error",
+        "Si la reseña corresponde a una reserva realizada a través de la app, se deben otorgar puntos de gamificación al usuario para ser utilizados en futuras reservas"
+      ],
+      "technical_notes": "Requires review submission system, validation, gamification point awarding"
+    },
+    {
+      "id": "US-24",
+      "title": "Editar nombre del establecimiento",
+      "priority": "Must have",
+      "story_points": 1,
+      "category": "Establishment Profile Management",
+      "user_persona": "dueño de establecimiento",
+      "user_goal": "definir o editar el nombre de mi local",
+      "business_value": "que los usuarios lo identifiquen correctamente",
+      "acceptance_criteria": [
+        "El dueño debe disponer de un campo para ingresar o modificar el nombre del local",
+        "El nombre no debe admitirse vacío",
+        "Al guardar los cambios, el nuevo nombre debe quedar registrado en el perfil del establecimiento",
+        "El nombre definido o editado debe mostrarse en la información pública del local",
+        "El nombre debe tener un máximo de 150 caracteres"
+      ],
+      "technical_notes": "Requires establishment profile management, name validation"
+    },
+    {
+      "id": "US-25",
+      "title": "Definir horarios de atención",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Establishment Profile Management",
+      "user_persona": "dueño",
+      "user_goal": "indicar los horarios de apertura y cierre de mi local",
+      "business_value": "que los usuarios sepan cuándo está disponible",
+      "acceptance_criteria": [
+        "El dueño debe disponer de un campo o selector para ingresar horarios de apertura y cierre",
+        "Los horarios deben poder definirse para cada día de la semana",
+        "No debe permitirse ingresar un horario de cierre anterior al de apertura",
+        "Al guardar los cambios, los horarios deben quedar registrados en el perfil del establecimiento",
+        "Los horarios definidos deben mostrarse en la información pública del local"
+      ],
+      "technical_notes": "Requires schedule management system, time validation"
+    },
+    {
+      "id": "US-26",
+      "title": "Definir ubicación del establecimiento",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Establishment Profile Management",
+      "user_persona": "dueño",
+      "user_goal": "indicar la ubicación de mi establecimiento",
+      "business_value": "que los usuarios lo puedan encontrar fácilmente",
+      "acceptance_criteria": [
+        "El dueño debe disponer de un campo para ingresar la dirección del establecimiento",
+        "La dirección debe poder complementarse con datos adicionales (ej. número, piso, referencias)",
+        "El dueño debe poder actualizar la ubicación en cualquier momento",
+        "Al guardar los cambios, la ubicación debe quedar registrada en el perfil del establecimiento",
+        "La ubicación definida debe mostrarse en la información pública del local"
+      ],
+      "technical_notes": "Requires location management, address validation"
+    },
+    {
+      "id": "US-27",
+      "title": "Definir datos de contacto",
+      "priority": "Must have",
+      "story_points": 1,
+      "category": "Establishment Profile Management",
+      "user_persona": "dueño",
+      "user_goal": "agregar información de contacto (teléfono, email)",
+      "business_value": "que los usuarios puedan comunicarse",
+      "acceptance_criteria": [
+        "El dueño debe disponer de campos específicos para ingresar teléfono y correo electrónico de contacto",
+        "El correo electrónico ingresado debe tener un formato válido",
+        "El número de teléfono debe cumplir con el formato definido (ej. código de área y dígitos mínimos)",
+        "El dueño debe poder actualizar los datos de contacto en cualquier momento",
+        "Al guardar los cambios, los datos deben quedar registrados en el perfil del establecimiento",
+        "La información de contacto debe mostrarse en la sección pública del local"
+      ],
+      "technical_notes": "Requires contact information management, email and phone validation"
+    },
+    {
+      "id": "US-28",
+      "title": "Subir fotos al perfil del establecimiento",
+      "priority": "Should have",
+      "story_points": 2,
+      "category": "Establishment Profile Management",
+      "user_persona": "dueño",
+      "user_goal": "subir fotos de mi establecimiento",
+      "business_value": "mostrarlo a los usuarios",
+      "acceptance_criteria": [
+        "El dueño debe disponer de una opción para seleccionar y cargar fotos desde su dispositivo",
+        "Las fotos cargadas deben quedar asociadas al perfil del establecimiento",
+        "El sistema debe permitir subir una o varias fotos",
+        "El sistema debe limitar el tamaño y la cantidad máxima de fotos permitidas",
+        "Si la carga de fotos falla, debe mostrarse un mensaje de error claro sin impedir guardar otros cambios en el perfil",
+        "Las fotos subidas deben visualizarse en la sección pública del establecimiento"
+      ],
+      "technical_notes": "Requires image upload system for establishments, file size validation"
+    },
+    {
+      "id": "US-29",
+      "title": "Subir videos al perfil del establecimiento",
+      "priority": "Could have",
+      "story_points": 3,
+      "category": "Establishment Profile Management",
+      "user_persona": "dueño",
+      "user_goal": "subir videos de mi establecimiento",
+      "business_value": "mostrar mejor mi propuesta",
+      "acceptance_criteria": [
+        "El dueño debe disponer de una opción para seleccionar y cargar videos desde su dispositivo",
+        "Los videos cargados deben quedar asociados al perfil del establecimiento",
+        "El sistema debe permitir subir uno o varios videos",
+        "El sistema debe limitar la duración, el tamaño y la cantidad máxima de videos permitidos",
+        "Si la carga de un video falla, debe mostrarse un mensaje de error claro sin impedir guardar otros cambios en el perfil",
+        "Los videos subidos deben visualizarse en la sección pública del establecimiento",
+        "El dueño debe recibir confirmación de que los videos fueron guardados correctamente"
+      ],
+      "technical_notes": "Requires video upload system, video processing, storage optimization"
+    },
+    {
+      "id": "US-30",
+      "title": "Definir precios de actividades/servicios",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Establishment Profile Management",
+      "user_persona": "dueño",
+      "user_goal": "definir los precios de mis servicios o actividades",
+      "business_value": "que los usuarios sepan cuánto cuesta",
+      "acceptance_criteria": [
+        "El dueño debe disponer de un campo para ingresar el precio de cada servicio o actividad",
+        "El precio debe aceptarse únicamente en valores numéricos válidos",
+        "No debe permitirse ingresar precios negativos ni nulos",
+        "El dueño debe poder actualizar los precios en cualquier momento",
+        "Al guardar los cambios, los precios deben quedar registrados en el perfil del establecimiento",
+        "Los precios definidos deben mostrarse en la información pública de cada servicio o actividad",
+        "Debe visualizarse cuál será el precio final tras la comisión",
+        "El dueño debe recibir confirmación de que los precios fueron guardados correctamente"
+      ],
+      "technical_notes": "Requires pricing management system, commission calculation"
+    },
+    {
+      "id": "US-31",
+      "title": "Visualizar reservas activas (dueño)",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Reservation Management (Owners)",
+      "user_persona": "dueño",
+      "user_goal": "ver el listado de reservas hechas por usuarios",
+      "business_value": "organizar la atención",
+      "acceptance_criteria": [
+        "El dueño debe disponer de una sección dedicada a la visualización de reservas",
+        "Cada reserva listada debe mostrar al menos: nombre del usuario, fecha, hora y cantidad de asistentes",
+        "El listado debe incluir únicamente reservas activas y vigentes",
+        "Si no existen reservas activas, debe mostrarse un mensaje claro indicando que no hay registros disponibles",
+        "El listado de reservas activas se actualiza tras cada nueva reserva confirmada"
+      ],
+      "technical_notes": "Requires owner dashboard, booking management interface"
+    },
+    {
+      "id": "US-32",
+      "title": "Actualizar disponibilidad de vacantes",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Reservation Management (Owners)",
+      "user_persona": "dueño",
+      "user_goal": "actualizar los cupos disponibles de mi establecimiento",
+      "business_value": "gestionar la ocupación",
+      "acceptance_criteria": [
+        "El dueño debe disponer de un campo o control para modificar la cantidad de cupos disponibles",
+        "No debe permitirse establecer un número negativo de cupos",
+        "Al guardar los cambios, la nueva disponibilidad debe quedar registrada en el perfil del establecimiento",
+        "La actualización de cupos debe reflejarse en la información visible para los usuarios al momento de reservar",
+        "El dueño debe recibir confirmación de que los cupos fueron actualizados correctamente"
+      ],
+      "technical_notes": "Requires capacity management system, availability updates"
+    },
+    {
+      "id": "US-33",
+      "title": "Cancelar una reserva de usuario (dueño)",
+      "priority": "Should have",
+      "story_points": 3,
+      "category": "Reservation Management (Owners)",
+      "user_persona": "dueño",
+      "user_goal": "cancelar reservas que no puedan cumplirse",
+      "business_value": "mantener la información actualizada",
+      "acceptance_criteria": [
+        "El dueño debe poder acceder al listado de reservas activas",
+        "Cada reserva debe tener disponible la opción de cancelación",
+        "Una reserva cancelada no debe mostrarse más como activa en el listado del dueño ni en el del usuario",
+        "El dueño debe recibir confirmación de que la cancelación fue realizada con éxito",
+        "El turno cancelado debe ponerse como disponible nuevamente",
+        "Dado que se efectuó una reserva con un descuento obtenido por puntos de gamificación, cuando el servicio reservado cancela la reserva se reintegran los puntos utilizados al turista/local"
+      ],
+      "technical_notes": "Requires owner cancellation system, point refund mechanism"
+    },
+    {
+      "id": "US-34",
+      "title": "Visualizar reseñas recibidas (dueño)",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Review Management (Owners)",
+      "user_persona": "dueño",
+      "user_goal": "ver las reseñas que los usuarios dejaron sobre mi establecimiento",
+      "business_value": "conocer su opinión",
+      "acceptance_criteria": [
+        "El dueño debe disponer de una sección para visualizar las reseñas asociadas a su establecimiento",
+        "Cada reseña debe mostrar al menos: nombre del usuario, calificación, título (si existe), texto y fecha de publicación",
+        "Las reseñas deben mostrarse en orden cronológico inverso (más recientes primero)",
+        "El dueño debe poder consultar todas las reseñas, no solo un resumen",
+        "Si el establecimiento aún no tiene reseñas, debe mostrarse un mensaje claro indicando que no existen opiniones disponibles"
+      ],
+      "technical_notes": "Requires owner review dashboard, chronological sorting"
+    },
+    {
+      "id": "US-35",
+      "title": "Publicar respuesta a una reseña (dueño)",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Review Management (Owners)",
+      "user_persona": "dueño",
+      "user_goal": "responder a una reseña",
+      "business_value": "interactuar con los usuarios y dar feedback",
+      "acceptance_criteria": [
+        "El dueño debe disponer de una opción para redactar una respuesta en cada reseña recibida",
+        "La respuesta debe quedar asociada de forma visible a la reseña correspondiente",
+        "El texto de la respuesta no debe admitirse vacío",
+        "Cada reseña debe aceptar solo una respuesta por parte del dueño",
+        "El usuario que publicó la reseña debe poder visualizar la respuesta al consultar su opinión"
+      ],
+      "technical_notes": "Requires review response system, owner reply functionality"
+    },
+    {
+      "id": "US-36",
+      "title": "Consultar estadísticas de calificaciones y reseñas",
+      "priority": "Should have",
+      "story_points": 5,
+      "category": "Statistics and Positioning",
+      "user_persona": "dueño",
+      "user_goal": "acceder a estadísticas de calificaciones y reseñas",
+      "business_value": "entender el desempeño de mi establecimiento",
+      "acceptance_criteria": [
+        "El dueño debe disponer de una sección dedicada a estadísticas",
+        "Las estadísticas deben incluir promedio general de calificaciones",
+        "Las estadísticas deben mostrar la cantidad total de reseñas recibidas",
+        "El dueño debe poder filtrar estadísticas por rango de fechas",
+        "Las métricas deben actualizarse automáticamente cuando se agreguen nuevas calificaciones y reseñas",
+        "Si no existen reseñas en el período seleccionado, debe mostrarse un mensaje claro indicando que no hay suficientes datos disponibles"
+      ],
+      "technical_notes": "Requires analytics dashboard, statistical calculations, date filtering"
+    },
+    {
+      "id": "US-37",
+      "title": "Filtrar actividades por disponibilidad",
+      "priority": "Must have",
+      "story_points": 3,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "filtrar actividades por disponibilidad",
+      "business_value": "encontrar solo las que tienen cupos en la fecha que me interesa",
+      "acceptance_criteria": [
+        "El usuario debe poder seleccionar una fecha para aplicar el filtro de disponibilidad",
+        "Aplicar el filtro debe mostrar únicamente actividades con cupos disponibles en la fecha seleccionada",
+        "Las actividades sin disponibilidad no deben aparecer en los resultados filtrados",
+        "El usuario debe poder quitar el filtro y volver a ver las actividades sin discriminación por ubicación",
+        "Si no existen actividades dentro del rango seleccionado, debe mostrarse un mensaje claro sin resultados"
+      ],
+      "technical_notes": "Requires availability-based filtering, real-time capacity checking"
+    },
+    {
+      "id": "US-38",
+      "title": "Buscar lugares con geolocalización",
+      "priority": "Should have",
+      "story_points": 5,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "buscar lugares en un mapa interactivo",
+      "business_value": "ubicar actividades según su localización geográfica",
+      "acceptance_criteria": [
+        "El usuario debe disponer de un mapa interactivo para visualizar actividades y establecimientos",
+        "Debe mostrarse un marcador para cada lugar disponible",
+        "El usuario debe poder hacer zoom y mover el mapa para explorar diferentes zonas",
+        "Al seleccionar un marcador, debe mostrarse información básica de la actividad o establecimiento",
+        "El mapa debe centrarse en una ubicación inicial definida (ej. ciudad o región del usuario)"
+      ],
+      "technical_notes": "Requires map integration, geolocation services, interactive map interface"
+    },
+    {
+      "id": "US-39",
+      "title": "Lista básica de actividades",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "visualizar una lista simple de las actividades disponibles",
+      "business_value": "encontrar rápidamente opciones relevantes sin tener que revisar una por una",
+      "acceptance_criteria": [
+        "El sistema debe mostrar una lista con todas las actividades disponibles en la plataforma",
+        "Cada actividad debe mostrar información básica: nombre, tipo, ubicación y precio",
+        "Si no hay actividades disponibles, debe mostrarse un mensaje claro indicando que no existen opciones",
+        "La lista debe permitir desplazamiento (scroll) cuando hay muchas actividades",
+        "Cada elemento de la lista debe ser seleccionable para acceder a más detalles"
+      ],
+      "technical_notes": "Requires activity listing system, basic information display"
+    },
+    {
+      "id": "US-40",
+      "title": "Ver detalles básicos de actividad",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "seleccionar una actividad y ver sus detalles básicos",
+      "business_value": "conocer información esencial que me ayude a decidir si me interesa",
+      "acceptance_criteria": [
+        "El usuario debe poder seleccionar una actividad de la lista haciendo clic/tap",
+        "Al seleccionar, se debe mostrar una vista de detalles con: nombre completo, descripción detallada, tipo de actividad, precios específicos, horarios",
+        "Debe existir una forma clara de regresar a la lista principal"
+      ],
+      "technical_notes": "Requires activity detail view, navigation system"
+    },
+    {
+      "id": "US-41",
+      "title": "Ver ubicación de actividad",
+      "priority": "Must have",
+      "story_points": 1,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "ver la ubicación específica de una actividad",
+      "business_value": "saber dónde se encuentra y cómo llegar",
+      "acceptance_criteria": [
+        "En la vista de detalles debe mostrarse la dirección completa de la actividad",
+        "Debe incluirse información de contacto (teléfono, email) si está disponible",
+        "La ubicación debe ser clara y comprensible para el usuario",
+        "Debe indicarse si la actividad tiene alguna referencia específica para encontrarla"
+      ],
+      "technical_notes": "Requires location display, contact information integration"
+    },
+    {
+      "id": "US-42",
+      "title": "Ver fotos y videos de actividad",
+      "priority": "Should have",
+      "story_points": 2,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "ver fotos y videos de una actividad",
+      "business_value": "tener una mejor idea visual de lo que ofrece",
+      "acceptance_criteria": [
+        "Si la actividad tiene fotos cargadas, deben mostrarse en la vista de detalles",
+        "Si la actividad tiene videos, deben estar disponibles para reproducir",
+        "Si no hay medios disponibles, debe mostrarse un mensaje apropiado",
+        "Los medios deben cargarse de forma optimizada para no afectar el rendimiento"
+      ],
+      "technical_notes": "Requires media display system, optimized loading"
+    },
+    {
+      "id": "US-43",
+      "title": "Ver reseñas de actividad",
+      "priority": "Should have",
+      "story_points": 2,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "leer las reseñas de otros usuarios sobre una actividad",
+      "business_value": "conocer experiencias reales antes de tomar mi decisión",
+      "acceptance_criteria": [
+        "En la vista de detalles debe mostrarse el promedio de calificaciones",
+        "Deben listarse las reseñas más recientes o relevantes",
+        "Cada reseña debe mostrar: calificación, título, texto y fecha",
+        "Si no hay reseñas, debe indicarse claramente",
+        "Debe mostrarse la cantidad total de reseñas"
+      ],
+      "technical_notes": "Requires review display system, rating aggregation"
+    },
+    {
+      "id": "US-44",
+      "title": "Acceder a reserva desde detalles",
+      "priority": "Must have",
+      "story_points": 2,
+      "category": "Search and Exploration",
+      "user_persona": "turista/local",
+      "user_goal": "poder iniciar el proceso de reserva desde la vista de detalles",
+      "business_value": "proceder con la reserva una vez que decidí que la actividad me interesa",
+      "acceptance_criteria": [
+        "Debe existir un botón claro para 'Reservar' o 'Hacer reserva'",
+        "El botón debe estar visible y accesible en la vista de detalles",
+        "Al hacer clic, debe dirigir al flujo de reserva correspondiente",
+        "Si la actividad no tiene cupos disponibles, el botón debe estar deshabilitado con un mensaje claro",
+        "Debe mostrarse información básica de disponibilidad antes del botón"
+      ],
+      "technical_notes": "Requires booking flow integration, availability checking"
+    }
+  ],
+  "estimation_summary": {
+    "total_story_points": 95,
+    "average_story_points_per_story": 2.16,
+    "story_points_by_priority": {
+      "Must have": 67,
+      "Should have": 25,
+      "Could have": 3
+    },
+    "story_points_by_category": {
+      "Authentication and Account Management": 7,
+      "Search and Exploration": 25,
+      "Reservations and Payments": 18,
+      "Reviews and Ratings": 8,
+      "Establishment Profile Management": 11,
+      "Reservation Management (Owners)": 7,
+      "Review Management (Owners)": 4,
+      "Statistics and Positioning": 15
+    }
+  },
+  "technical_considerations": {
+    "backend_requirements": [
+      "User authentication and authorization system",
+      "Database design for users, establishments, activities, bookings, reviews",
+      "Payment processing integration",
+      "File upload system for images and videos",
+      "Search and filtering capabilities",
+      "Notification system (email and in-app)",
+      "Gamification point system",
+      "Analytics and statistics calculation",
+      "Map and geolocation integration",
+      "Real-time availability checking"
+    ],
+    "api_endpoints_needed": [
+      "Authentication endpoints (register, login, logout)",
+      "User management endpoints",
+      "Establishment management endpoints",
+      "Activity search and filtering endpoints",
+      "Booking management endpoints",
+      "Review and rating endpoints",
+      "Payment processing endpoints",
+      "Notification endpoints",
+      "Analytics endpoints"
+    ],
+    "external_integrations": [
+      "Payment gateway (Stripe, PayPal, etc.)",
+      "Email service (SendGrid, AWS SES, etc.)",
+      "Map service (Google Maps, Mapbox, etc.)",
+      "File storage (AWS S3, Cloudinary, etc.)",
+      "Push notification service (Firebase, etc.)"
+    ]
+  }
+}

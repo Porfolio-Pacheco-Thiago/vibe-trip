@@ -1,0 +1,2562 @@
+{
+  "tourists": [
+    {
+      "email": "tourist1@example.com",
+      "password": "string.123",
+      "first_name": "Tourist",
+      "last_name": "1"
+    },
+    {
+      "email": "tourist2@example.com",
+      "password": "string.123",
+      "first_name": "Tourist",
+      "last_name": "2"
+    },
+    {
+      "email": "tourist3@example.com",
+      "password": "string.123",
+      "first_name": "Tourist",
+      "last_name": "3"
+    },
+    {
+      "email": "tourist4@example.com",
+      "password": "string.123",
+      "first_name": "Tourist",
+      "last_name": "4"
+    },
+    {
+      "email": "tourist5@example.com",
+      "password": "string.123",
+      "first_name": "Tourist",
+      "last_name": "5"
+    }
+  ],
+  "owners": [
+    {
+      "email": "owner1@example.com",
+      "password": "string.123",
+      "name": "Juan Carlos",
+      "formatted_address": "Mendoza, Argentina",
+      "latitude": -32.8894,
+      "longitude": -68.8458,
+      "contact_phone": "+1234567890",
+      "contact_email": "owner1@example.com",
+      "website": "https://owner1.com",
+      "description": "Experienced tourism professional in Mendoza.",
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "postal_code": "1000",
+      "profile_picture_path": "scripts/populate_db/source_images/owners/owner_1.jpg"
+    },
+    {
+      "email": "owner2@example.com",
+      "password": "string.123",
+      "name": "Gabriela Silva",
+      "formatted_address": "Rio de Janeiro, Brazil",
+      "latitude": -22.9068,
+      "longitude": -43.1729,
+      "contact_phone": "+1234567890",
+      "contact_email": "owner2@example.com",
+      "website": "https://owner2.com",
+      "description": "Experienced tourism professional in Rio de Janeiro.",
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "postal_code": "1000",
+      "profile_picture_path": "scripts/populate_db/source_images/owners/owner_2.jpg"
+    },
+    {
+      "email": "owner3@example.com",
+      "password": "string.123",
+      "name": "Ahmed Hassan",
+      "formatted_address": "Cairo, Egypt",
+      "latitude": 30.0444,
+      "longitude": 31.2357,
+      "contact_phone": "+1234567890",
+      "contact_email": "owner3@example.com",
+      "website": "https://owner3.com",
+      "description": "Experienced tourism professional in Cairo.",
+      "country": "Egypt",
+      "locality": "Cairo",
+      "postal_code": "1000",
+      "profile_picture_path": "scripts/populate_db/source_images/owners/owner_3.jpg"
+    },
+    {
+      "email": "owner4@example.com",
+      "password": "string.123",
+      "name": "Kenji Tanaka",
+      "formatted_address": "Kyoto, Japan",
+      "latitude": 35.0116,
+      "longitude": 135.7681,
+      "contact_phone": "+1234567890",
+      "contact_email": "owner4@example.com",
+      "website": "https://owner4.com",
+      "description": "Experienced tourism professional in Kyoto.",
+      "country": "Japan",
+      "locality": "Kyoto",
+      "postal_code": "1000",
+      "profile_picture_path": "scripts/populate_db/source_images/owners/owner_4.jpg"
+    },
+    {
+      "email": "owner5@example.com",
+      "password": "string.123",
+      "name": "Marie Dubois",
+      "formatted_address": "Paris, France",
+      "latitude": 48.8566,
+      "longitude": 2.3522,
+      "contact_phone": "+1234567890",
+      "contact_email": "owner5@example.com",
+      "website": "https://owner5.com",
+      "description": "Experienced tourism professional in Paris.",
+      "country": "France",
+      "locality": "Paris",
+      "postal_code": "1000",
+      "profile_picture_path": "scripts/populate_db/source_images/owners/owner_5.jpg"
+    }
+  ],
+  "restaurants": [
+    {
+      "owner_email": "owner1@example.com",
+      "title": "Mendoza Fine Dining 1",
+      "description": "A wonderful Fine Dining experience in the heart of Mendoza. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest1@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Street 1, Mendoza",
+      "latitude": -32.8894,
+      "longitude": -68.8458,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant1.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_1.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner1@example.com",
+      "title": "Mendoza Casual 2",
+      "description": "A wonderful Casual experience in the heart of Mendoza. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest2@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Street 2, Mendoza",
+      "latitude": -32.888400000000004,
+      "longitude": -68.84479999999999,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant2.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_2.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner1@example.com",
+      "title": "Mendoza Traditional 3",
+      "description": "A wonderful Traditional experience in the heart of Mendoza. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest3@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Street 3, Mendoza",
+      "latitude": -32.8874,
+      "longitude": -68.8438,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant3.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_3.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner1@example.com",
+      "title": "Mendoza Street Food 4",
+      "description": "A wonderful Street Food experience in the heart of Mendoza. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest4@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Street 4, Mendoza",
+      "latitude": -32.8864,
+      "longitude": -68.8428,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant4.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_4.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner2@example.com",
+      "title": "Rio de Janeiro Fine Dining 1",
+      "description": "A wonderful Fine Dining experience in the heart of Rio de Janeiro. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest5@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Street 5, Rio de Janeiro",
+      "latitude": -22.9068,
+      "longitude": -43.1729,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant5.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_5.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner2@example.com",
+      "title": "Rio de Janeiro Casual 2",
+      "description": "A wonderful Casual experience in the heart of Rio de Janeiro. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest6@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Street 6, Rio de Janeiro",
+      "latitude": -22.9058,
+      "longitude": -43.1719,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant6.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_6.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner2@example.com",
+      "title": "Rio de Janeiro Traditional 3",
+      "description": "A wonderful Traditional experience in the heart of Rio de Janeiro. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest7@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Street 7, Rio de Janeiro",
+      "latitude": -22.9048,
+      "longitude": -43.170899999999996,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant7.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_7.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner2@example.com",
+      "title": "Rio de Janeiro Street Food 4",
+      "description": "A wonderful Street Food experience in the heart of Rio de Janeiro. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest8@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Street 8, Rio de Janeiro",
+      "latitude": -22.9038,
+      "longitude": -43.1699,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant8.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_8.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner3@example.com",
+      "title": "Cairo Fine Dining 1",
+      "description": "A wonderful Fine Dining experience in the heart of Cairo. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest9@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Street 9, Cairo",
+      "latitude": 30.0444,
+      "longitude": 31.2357,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant9.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_9.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner3@example.com",
+      "title": "Cairo Casual 2",
+      "description": "A wonderful Casual experience in the heart of Cairo. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest10@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Street 10, Cairo",
+      "latitude": 30.0454,
+      "longitude": 31.236700000000003,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant10.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_10.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner3@example.com",
+      "title": "Cairo Traditional 3",
+      "description": "A wonderful Traditional experience in the heart of Cairo. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest11@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Street 11, Cairo",
+      "latitude": 30.0464,
+      "longitude": 31.2377,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant11.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_11.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner3@example.com",
+      "title": "Cairo Street Food 4",
+      "description": "A wonderful Street Food experience in the heart of Cairo. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest12@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Street 12, Cairo",
+      "latitude": 30.0474,
+      "longitude": 31.2387,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant12.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_12.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner4@example.com",
+      "title": "Kyoto Fine Dining 1",
+      "description": "A wonderful Fine Dining experience in the heart of Kyoto. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest13@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Street 13, Kyoto",
+      "latitude": 35.0116,
+      "longitude": 135.7681,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant13.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_13.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner4@example.com",
+      "title": "Kyoto Casual 2",
+      "description": "A wonderful Casual experience in the heart of Kyoto. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest14@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Street 14, Kyoto",
+      "latitude": 35.0126,
+      "longitude": 135.7691,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant14.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_14.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner4@example.com",
+      "title": "Kyoto Traditional 3",
+      "description": "A wonderful Traditional experience in the heart of Kyoto. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest15@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Street 15, Kyoto",
+      "latitude": 35.013600000000004,
+      "longitude": 135.7701,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant15.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_15.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner4@example.com",
+      "title": "Kyoto Street Food 4",
+      "description": "A wonderful Street Food experience in the heart of Kyoto. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest16@example.com",
+      "contact_phone": "+1234567890",
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Street 16, Kyoto",
+      "latitude": 35.0146,
+      "longitude": 135.7711,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant16.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_16.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner5@example.com",
+      "title": "Paris Fine Dining 1",
+      "description": "A wonderful Fine Dining experience in the heart of Paris. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest17@example.com",
+      "contact_phone": "+1234567890",
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Street 17, Paris",
+      "latitude": 48.8566,
+      "longitude": 2.3522,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant17.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_17.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner5@example.com",
+      "title": "Paris Casual 2",
+      "description": "A wonderful Casual experience in the heart of Paris. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest18@example.com",
+      "contact_phone": "+1234567890",
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Street 18, Paris",
+      "latitude": 48.8576,
+      "longitude": 2.3531999999999997,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant18.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_18.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner5@example.com",
+      "title": "Paris Traditional 3",
+      "description": "A wonderful Traditional experience in the heart of Paris. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest19@example.com",
+      "contact_phone": "+1234567890",
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Street 19, Paris",
+      "latitude": 48.8586,
+      "longitude": 2.3541999999999996,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant19.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_19.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner5@example.com",
+      "title": "Paris Street Food 4",
+      "description": "A wonderful Street Food experience in the heart of Paris. Offering authentic flavors and a great atmosphere.",
+      "capacity": 50,
+      "contact_email": "rest20@example.com",
+      "contact_phone": "+1234567890",
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Street 20, Paris",
+      "latitude": 48.8596,
+      "longitude": 2.3552,
+      "social_networks": [
+        "instagram",
+        "facebook"
+      ],
+      "website": "https://restaurant20.com",
+      "opening_hours": {
+        "monday_open": "09:00",
+        "monday_close": "22:00",
+        "tuesday_open": "09:00",
+        "tuesday_close": "22:00",
+        "wednesday_open": "09:00",
+        "wednesday_close": "22:00",
+        "thursday_open": "09:00",
+        "thursday_close": "22:00",
+        "friday_open": "09:00",
+        "friday_close": "23:00",
+        "saturday_open": "10:00",
+        "saturday_close": "23:00",
+        "sunday_open": "10:00",
+        "sunday_close": "21:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/restaurants/restaurant_20.jpg"
+      ]
+    }
+  ],
+  "tour_agencies": [
+    {
+      "owner_email": "owner1@example.com",
+      "title": "Mendoza Adventures Agency",
+      "description": "Premier adventures agency in Mendoza.",
+      "formatted_address": "Avenue 1, Mendoza",
+      "latitude": -32.8894,
+      "longitude": -68.8458,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency1@example.com",
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_1.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner1@example.com",
+      "title": "Mendoza Cultural Tours Agency",
+      "description": "Premier cultural tours agency in Mendoza.",
+      "formatted_address": "Avenue 2, Mendoza",
+      "latitude": -32.8844,
+      "longitude": -68.8408,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency2@example.com",
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_2.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner2@example.com",
+      "title": "Rio de Janeiro Adventures Agency",
+      "description": "Premier adventures agency in Rio de Janeiro.",
+      "formatted_address": "Avenue 3, Rio de Janeiro",
+      "latitude": -22.9068,
+      "longitude": -43.1729,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency3@example.com",
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_3.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner2@example.com",
+      "title": "Rio de Janeiro Cultural Tours Agency",
+      "description": "Premier cultural tours agency in Rio de Janeiro.",
+      "formatted_address": "Avenue 4, Rio de Janeiro",
+      "latitude": -22.9018,
+      "longitude": -43.167899999999996,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency4@example.com",
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_4.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner3@example.com",
+      "title": "Cairo Adventures Agency",
+      "description": "Premier adventures agency in Cairo.",
+      "formatted_address": "Avenue 5, Cairo",
+      "latitude": 30.0444,
+      "longitude": 31.2357,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency5@example.com",
+      "country": "Egypt",
+      "locality": "Cairo",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_5.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner3@example.com",
+      "title": "Cairo Cultural Tours Agency",
+      "description": "Premier cultural tours agency in Cairo.",
+      "formatted_address": "Avenue 6, Cairo",
+      "latitude": 30.0494,
+      "longitude": 31.2407,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency6@example.com",
+      "country": "Egypt",
+      "locality": "Cairo",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_6.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner4@example.com",
+      "title": "Kyoto Adventures Agency",
+      "description": "Premier adventures agency in Kyoto.",
+      "formatted_address": "Avenue 7, Kyoto",
+      "latitude": 35.0116,
+      "longitude": 135.7681,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency7@example.com",
+      "country": "Japan",
+      "locality": "Kyoto",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_7.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner4@example.com",
+      "title": "Kyoto Cultural Tours Agency",
+      "description": "Premier cultural tours agency in Kyoto.",
+      "formatted_address": "Avenue 8, Kyoto",
+      "latitude": 35.016600000000004,
+      "longitude": 135.7731,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency8@example.com",
+      "country": "Japan",
+      "locality": "Kyoto",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_8.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner5@example.com",
+      "title": "Paris Adventures Agency",
+      "description": "Premier adventures agency in Paris.",
+      "formatted_address": "Avenue 9, Paris",
+      "latitude": 48.8566,
+      "longitude": 2.3522,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency9@example.com",
+      "country": "France",
+      "locality": "Paris",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_9.jpg"
+      ]
+    },
+    {
+      "owner_email": "owner5@example.com",
+      "title": "Paris Cultural Tours Agency",
+      "description": "Premier cultural tours agency in Paris.",
+      "formatted_address": "Avenue 10, Paris",
+      "latitude": 48.8616,
+      "longitude": 2.3571999999999997,
+      "contact_phone": "+1234567890",
+      "contact_email": "agency10@example.com",
+      "country": "France",
+      "locality": "Paris",
+      "images": [
+        "scripts/populate_db/source_images/agencies/agency_10.jpg"
+      ]
+    }
+  ],
+  "tours": [
+    {
+      "agency_title": "Mendoza Adventures Agency",
+      "title": "Mendoza Experience 1",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 1, Mendoza",
+      "latitude": -32.8894,
+      "longitude": -68.8458,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_1.jpg"
+      ]
+    },
+    {
+      "agency_title": "Mendoza Adventures Agency",
+      "title": "Mendoza Experience 2",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 2, Mendoza",
+      "latitude": -32.8874,
+      "longitude": -68.8438,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_2.jpg"
+      ]
+    },
+    {
+      "agency_title": "Mendoza Adventures Agency",
+      "title": "Mendoza Experience 3",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 3, Mendoza",
+      "latitude": -32.885400000000004,
+      "longitude": -68.84179999999999,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_3.jpg"
+      ]
+    },
+    {
+      "agency_title": "Mendoza Adventures Agency",
+      "title": "Mendoza Experience 4",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 4, Mendoza",
+      "latitude": -32.8834,
+      "longitude": -68.8398,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_4.jpg"
+      ]
+    },
+    {
+      "agency_title": "Mendoza Adventures Agency",
+      "title": "Mendoza Experience 5",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 5, Mendoza",
+      "latitude": -32.8814,
+      "longitude": -68.8378,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_5.jpg"
+      ]
+    },
+    {
+      "agency_title": "Mendoza Cultural Tours Agency",
+      "title": "Mendoza Experience 6",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 6, Mendoza",
+      "latitude": -32.8894,
+      "longitude": -68.8458,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_6.jpg"
+      ]
+    },
+    {
+      "agency_title": "Mendoza Cultural Tours Agency",
+      "title": "Mendoza Experience 7",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 7, Mendoza",
+      "latitude": -32.8874,
+      "longitude": -68.8438,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_7.jpg"
+      ]
+    },
+    {
+      "agency_title": "Mendoza Cultural Tours Agency",
+      "title": "Mendoza Experience 8",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 8, Mendoza",
+      "latitude": -32.885400000000004,
+      "longitude": -68.84179999999999,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_8.jpg"
+      ]
+    },
+    {
+      "agency_title": "Mendoza Cultural Tours Agency",
+      "title": "Mendoza Experience 9",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 9, Mendoza",
+      "latitude": -32.8834,
+      "longitude": -68.8398,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_9.jpg"
+      ]
+    },
+    {
+      "agency_title": "Mendoza Cultural Tours Agency",
+      "title": "Mendoza Experience 10",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Mendoza. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Argentina",
+      "locality": "Mendoza",
+      "formatted_address": "Start Point 10, Mendoza",
+      "latitude": -32.8814,
+      "longitude": -68.8378,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_10.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Adventures Agency",
+      "title": "Rio de Janeiro Experience 11",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 11, Rio de Janeiro",
+      "latitude": -22.9068,
+      "longitude": -43.1729,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_11.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Adventures Agency",
+      "title": "Rio de Janeiro Experience 12",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 12, Rio de Janeiro",
+      "latitude": -22.9048,
+      "longitude": -43.170899999999996,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_12.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Adventures Agency",
+      "title": "Rio de Janeiro Experience 13",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 13, Rio de Janeiro",
+      "latitude": -22.9028,
+      "longitude": -43.1689,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_13.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Adventures Agency",
+      "title": "Rio de Janeiro Experience 14",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 14, Rio de Janeiro",
+      "latitude": -22.9008,
+      "longitude": -43.1669,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_14.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Adventures Agency",
+      "title": "Rio de Janeiro Experience 15",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 15, Rio de Janeiro",
+      "latitude": -22.8988,
+      "longitude": -43.164899999999996,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_15.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Cultural Tours Agency",
+      "title": "Rio de Janeiro Experience 16",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 16, Rio de Janeiro",
+      "latitude": -22.9068,
+      "longitude": -43.1729,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_16.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Cultural Tours Agency",
+      "title": "Rio de Janeiro Experience 17",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 17, Rio de Janeiro",
+      "latitude": -22.9048,
+      "longitude": -43.170899999999996,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_17.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Cultural Tours Agency",
+      "title": "Rio de Janeiro Experience 18",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 18, Rio de Janeiro",
+      "latitude": -22.9028,
+      "longitude": -43.1689,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_18.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Cultural Tours Agency",
+      "title": "Rio de Janeiro Experience 19",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 19, Rio de Janeiro",
+      "latitude": -22.9008,
+      "longitude": -43.1669,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_19.jpg"
+      ]
+    },
+    {
+      "agency_title": "Rio de Janeiro Cultural Tours Agency",
+      "title": "Rio de Janeiro Experience 20",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Rio de Janeiro. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Brazil",
+      "locality": "Rio de Janeiro",
+      "formatted_address": "Start Point 20, Rio de Janeiro",
+      "latitude": -22.8988,
+      "longitude": -43.164899999999996,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_20.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Adventures Agency",
+      "title": "Cairo Experience 21",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 21, Cairo",
+      "latitude": 30.0444,
+      "longitude": 31.2357,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_21.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Adventures Agency",
+      "title": "Cairo Experience 22",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 22, Cairo",
+      "latitude": 30.0464,
+      "longitude": 31.2377,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_22.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Adventures Agency",
+      "title": "Cairo Experience 23",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 23, Cairo",
+      "latitude": 30.0484,
+      "longitude": 31.239700000000003,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_23.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Adventures Agency",
+      "title": "Cairo Experience 24",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 24, Cairo",
+      "latitude": 30.0504,
+      "longitude": 31.2417,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_24.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Adventures Agency",
+      "title": "Cairo Experience 25",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 25, Cairo",
+      "latitude": 30.0524,
+      "longitude": 31.2437,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_25.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Cultural Tours Agency",
+      "title": "Cairo Experience 26",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 26, Cairo",
+      "latitude": 30.0444,
+      "longitude": 31.2357,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_26.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Cultural Tours Agency",
+      "title": "Cairo Experience 27",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 27, Cairo",
+      "latitude": 30.0464,
+      "longitude": 31.2377,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_27.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Cultural Tours Agency",
+      "title": "Cairo Experience 28",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 28, Cairo",
+      "latitude": 30.0484,
+      "longitude": 31.239700000000003,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_28.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Cultural Tours Agency",
+      "title": "Cairo Experience 29",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 29, Cairo",
+      "latitude": 30.0504,
+      "longitude": 31.2417,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_29.jpg"
+      ]
+    },
+    {
+      "agency_title": "Cairo Cultural Tours Agency",
+      "title": "Cairo Experience 30",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Cairo. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Egypt",
+      "locality": "Cairo",
+      "formatted_address": "Start Point 30, Cairo",
+      "latitude": 30.0524,
+      "longitude": 31.2437,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_30.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Adventures Agency",
+      "title": "Kyoto Experience 31",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 31, Kyoto",
+      "latitude": 35.0116,
+      "longitude": 135.7681,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_31.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Adventures Agency",
+      "title": "Kyoto Experience 32",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 32, Kyoto",
+      "latitude": 35.013600000000004,
+      "longitude": 135.7701,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_32.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Adventures Agency",
+      "title": "Kyoto Experience 33",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 33, Kyoto",
+      "latitude": 35.0156,
+      "longitude": 135.7721,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_33.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Adventures Agency",
+      "title": "Kyoto Experience 34",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 34, Kyoto",
+      "latitude": 35.0176,
+      "longitude": 135.7741,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_34.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Adventures Agency",
+      "title": "Kyoto Experience 35",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 35, Kyoto",
+      "latitude": 35.019600000000004,
+      "longitude": 135.7761,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_35.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Cultural Tours Agency",
+      "title": "Kyoto Experience 36",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 36, Kyoto",
+      "latitude": 35.0116,
+      "longitude": 135.7681,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_36.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Cultural Tours Agency",
+      "title": "Kyoto Experience 37",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 37, Kyoto",
+      "latitude": 35.013600000000004,
+      "longitude": 135.7701,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_37.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Cultural Tours Agency",
+      "title": "Kyoto Experience 38",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 38, Kyoto",
+      "latitude": 35.0156,
+      "longitude": 135.7721,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_38.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Cultural Tours Agency",
+      "title": "Kyoto Experience 39",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 39, Kyoto",
+      "latitude": 35.0176,
+      "longitude": 135.7741,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_39.jpg"
+      ]
+    },
+    {
+      "agency_title": "Kyoto Cultural Tours Agency",
+      "title": "Kyoto Experience 40",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Kyoto. Includes guide and transport.",
+      "capacity": 15,
+      "country": "Japan",
+      "locality": "Kyoto",
+      "formatted_address": "Start Point 40, Kyoto",
+      "latitude": 35.019600000000004,
+      "longitude": 135.7761,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_40.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Adventures Agency",
+      "title": "Paris Experience 41",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 41, Paris",
+      "latitude": 48.8566,
+      "longitude": 2.3522,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_41.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Adventures Agency",
+      "title": "Paris Experience 42",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 42, Paris",
+      "latitude": 48.8586,
+      "longitude": 2.3541999999999996,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_42.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Adventures Agency",
+      "title": "Paris Experience 43",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 43, Paris",
+      "latitude": 48.8606,
+      "longitude": 2.3562,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_43.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Adventures Agency",
+      "title": "Paris Experience 44",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 44, Paris",
+      "latitude": 48.8626,
+      "longitude": 2.3581999999999996,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_44.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Adventures Agency",
+      "title": "Paris Experience 45",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 45, Paris",
+      "latitude": 48.8646,
+      "longitude": 2.3602,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_45.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Cultural Tours Agency",
+      "title": "Paris Experience 46",
+      "price": 50.0,
+      "description": "An unforgettable landscape tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 46, Paris",
+      "latitude": 48.8566,
+      "longitude": 2.3522,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_46.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Cultural Tours Agency",
+      "title": "Paris Experience 47",
+      "price": 60.0,
+      "description": "An unforgettable city tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 47, Paris",
+      "latitude": 48.8586,
+      "longitude": 2.3541999999999996,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_47.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Cultural Tours Agency",
+      "title": "Paris Experience 48",
+      "price": 70.0,
+      "description": "An unforgettable mountain tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 48, Paris",
+      "latitude": 48.8606,
+      "longitude": 2.3562,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_48.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Cultural Tours Agency",
+      "title": "Paris Experience 49",
+      "price": 80.0,
+      "description": "An unforgettable nature tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 49, Paris",
+      "latitude": 48.8626,
+      "longitude": 2.3581999999999996,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_49.jpg"
+      ]
+    },
+    {
+      "agency_title": "Paris Cultural Tours Agency",
+      "title": "Paris Experience 50",
+      "price": 90.0,
+      "description": "An unforgettable landmark tour in Paris. Includes guide and transport.",
+      "capacity": 15,
+      "country": "France",
+      "locality": "Paris",
+      "formatted_address": "Start Point 50, Paris",
+      "latitude": 48.8646,
+      "longitude": 2.3602,
+      "opening_hours": {
+        "monday_open": "08:00",
+        "monday_close": "18:00",
+        "tuesday_open": "08:00",
+        "tuesday_close": "18:00",
+        "wednesday_open": "08:00",
+        "wednesday_close": "18:00",
+        "thursday_open": "08:00",
+        "thursday_close": "18:00",
+        "friday_open": "08:00",
+        "friday_close": "18:00",
+        "saturday_open": "09:00",
+        "saturday_close": "17:00",
+        "sunday_open": "09:00",
+        "sunday_close": "17:00"
+      },
+      "images": [
+        "scripts/populate_db/source_images/tours/tour_50.jpg"
+      ]
+    }
+  ]
+}

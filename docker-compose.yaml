@@ -1,0 +1,18 @@
+services:
+  vibetrip-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vibetrip-backend
+    ports:
+      - '${PORT:-8000}:8000'
+    environment:
+      - DATABASE_URL=${DATABASE_URL}
+      - JWT_SECRET=${JWT_SECRET:-change-me-in-production}
+      - ENV=${ENV:-production}
+      - SUPPRESS_SEND=${SUPPRESS_SEND:-false}
+      - POPULATE_DB=${POPULATE_DB:-true} 
+    volumes:
+      - ../files/data:/app/data  # Persist database data
+      - ../files/uploads:/app/uploads  # Persist uploaded images
+    restart: unless-stopped
